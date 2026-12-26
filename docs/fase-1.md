@@ -172,8 +172,8 @@ Abrem com `Ctrl+,`, pelo rodapé do painel esquerdo ou pela paleta. Tudo vale na
 
 | Configuração | Opções | Onde fica |
 |---|---|---|
-| **Tema** | Escuro, claro ou igual ao Windows | Neste computador |
 | **Atualizar o app sozinho** | Ligado ou desligado | Neste computador |
+| **Tema** | Escuro, claro ou igual ao Windows | No cofre |
 | **Fonte das notas** | Padrão, com serifa ou monoespaçada | No cofre |
 | **Largura do texto** | Estreita, normal, larga ou toda a janela | No cofre |
 | **Pasta de anexos** | Qualquer pasta do cofre | No cofre |
@@ -182,6 +182,9 @@ Abrem com `Ctrl+,`, pelo rodapé do painel esquerdo ou pela paleta. Tudo vale na
 | **Verificar a ortografia** | Desligada, português, inglês ou os dois | No cofre |
 
 - As do cofre ficam em `.mynotion/settings.json`. Se esse arquivo tiver um erro, valem os valores padrão e o app não grava por cima.
+- **Tema, capas ocultas e ordem da lista** também acompanham o cofre. Abrir um cofre não grava nada nele: enquanto você não muda uma dessas opções ali, vale a última escolha do computador.
+- Uma configuração mudada em outro computador, por exemplo com o cofre no OneDrive, vale assim que o arquivo chega, sem reabrir o cofre.
+- Painéis, abas abertas, páginas recentes e posição da janela ficam em cada computador.
 - Se a pasta de anexos ou a de notas novas for renomeada no app, a configuração acompanha.
 - **Ortografia:** o botão direito na palavra mostra as sugestões. O dicionário pode ser baixado da internet, do servidor do Chromium. Com os dois idiomas ligados, as sugestões vêm só em inglês.
 - **Tamanho do texto:** muda com o zoom do app, `Ctrl` `+` e `Ctrl` `-`.

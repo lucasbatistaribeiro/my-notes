@@ -13,11 +13,13 @@ async function read(root: string): Promise<{ saved: Record<string, unknown>; has
   return { saved: saved as Record<string, unknown>, hash: sha(data) }
 }
 
-/** Com um erro no arquivo, valem os valores padrão. */
-export async function loadSettings(root: string): Promise<VaultSettings> {
-  const { saved } = await read(root).catch(() => ({ saved: {} }))
-  return { ...DEFAULTS, ...validSettings(saved) }
+/** Falha se o arquivo tiver um erro, como quando ele ainda está chegando de outro computador. */
+export async function readSettings(root: string): Promise<VaultSettings> {
+  return { ...DEFAULTS, ...validSettings((await read(root)).saved) }
 }
+
+/** Com um erro no arquivo, valem os valores padrão. */
+export const loadSettings = (root: string): Promise<VaultSettings> => readSettings(root).catch(() => DEFAULTS)
 
 export async function saveSettings(root: string, changes: unknown): Promise<VaultSettings> {
   const current = await read(root).catch((error) => {

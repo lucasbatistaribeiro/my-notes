@@ -12,12 +12,12 @@ import { LinkResolver } from '../vault/links'
 import { baseOf, canOpen, folderOf, isBase, isImage, isPdf, joinPath, kindOf, movedPath, opensInApp, plain, plural, titleOf, viewOnly } from '../vault/names'
 import { toEditor } from '../vault/text'
 import type { OpenFile } from '../vault/open-file'
-import { DEFAULTS, FONTS, type VaultSettings, WIDTHS } from '../vault/vault-settings'
+import { DEFAULTS, FONTS, type Sort, SORTS, type VaultSettings, WIDTHS } from '../vault/vault-settings'
 import { findPaths, toEntries } from '../vault/find'
 import { withFolder } from '../vault/search'
 import { countWords, type Heading, outline } from '../vault/outline'
 import { MoveDialog, TrashDialog } from './dialogs'
-import { FileTree, type Sort, SORTS, type TreeItem } from './FileTree'
+import { FileTree, type TreeItem } from './FileTree'
 import { RightPanelIcon } from '../ui/icons'
 import { Dialog } from '../ui/Dialog'
 import { IconButton } from '../ui/IconButton'
@@ -64,17 +64,12 @@ export function App() {
   const [selected, setSelected] = useState<TreeItem | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [titleOfFile, setTitleOfFile] = useState<OpenFile | null>(null)
-  const [sort, setSort] = useState<Sort>(() => {
-    const saved = localStorage.getItem('ordem')
-    return saved && saved in SORTS ? (saved as Sort) : 'name'
-  })
   const [menu, setMenu] = useState<MenuState | null>(null)
   const [moving, setMoving] = useState<TreeItem | null>(null)
   const [showTrash, setShowTrash] = useState(false)
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null)
   const [panel, setPanel] = useState<'files' | 'search'>('files')
   const [query, setQuery] = useState('')
-  const [coversHidden, setCoversHidden] = useSetting<boolean>('capas-ocultas', false)
   const [leftOpen, setLeftOpen] = useSetting<boolean>('painel-esquerdo', true)
   const [leftWidth, setLeftWidth] = useSetting<number>('largura-esquerda', 280)
   const [rightOpen, setRightOpen] = useSetting<boolean>('painel-direito', false)
@@ -84,6 +79,11 @@ export function App() {
   const [picker, setPicker] = useState<'quick' | 'commands' | 'vaults' | 'settings' | null>(null)
   const [update, setUpdate] = useState<UpdateState>({ step: 'idle' })
   const [settings, setSettings] = useState<VaultSettings>(DEFAULTS)
+  // Acompanham o cofre. A cópia deste computador vale nos cofres em que nada foi escolhido.
+  const [localCovers, setLocalCovers] = useSetting<boolean>('capas-ocultas', false)
+  const [localSort, setLocalSort] = useState(() => localStorage.getItem('ordem'))
+  const coversHidden = settings.hideCovers ?? localCovers
+  const sort: Sort = settings.sort ?? (localSort && Object.hasOwn(SORTS, localSort) ? (localSort as Sort) : 'name')
   const [recent, setRecent] = useState<string[]>([])
   const [headings, setHeadings] = useState<Heading[]>([])
   const [size, setSize] = useState<{ words: number; characters: number } | null>(null)
@@ -109,6 +109,20 @@ export function App() {
     [go]
   )
   const showError = useCallback((error: unknown) => setError(messageOf(error)), [])
+  /** Vale na hora, antes de ser gravado no cofre. */
+  const changeSettings = (changes: Partial<VaultSettings>) => {
+    setSettings((settings) => ({ ...settings, ...changes }))
+    platform.saveVaultSettings(changes).catch(showError)
+  }
+  const setCoversHidden = (hideCovers: boolean) => {
+    setLocalCovers(hideCovers)
+    changeSettings({ hideCovers })
+  }
+  const setSort = (sort: Sort) => {
+    localStorage.setItem('ordem', sort)
+    setLocalSort(sort)
+    changeSettings({ sort })
+  }
   const navigate = (change: (ws: tabs.Workspace) => tabs.Workspace) => {
     setError('')
     void go(change)
@@ -157,6 +171,7 @@ export function App() {
         setSelected((item) => item && { ...item, path: movedPath(item.path, from, to) })
         platform.vaultSettings().then(setSettings, () => {})
       }
+      else if (event.type === 'settings') setSettings(event.settings)
       else if (event.type === 'progress') setIndex({ busy: true, text: `Indexando ${event.done} de ${event.total}` })
       else if (event.type === 'ready')
         setIndex({ busy: false, text: `${event.total} arquivos, ${event.indexed} lidos em ${event.ms} ms` })
@@ -647,10 +662,7 @@ export function App() {
             <>
               <FileToolbar
                 sort={sort}
-                onSort={(key) => {
-                  localStorage.setItem('ordem', key)
-                  setSort(key)
-                }}
+                onSort={setSort}
                 onNote={() => createNote(newNotes)}
                 onCanvas={() => createCanvas(folderHere)}
                 onFolder={() => createFolder(folderHere)}

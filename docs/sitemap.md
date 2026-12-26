@@ -117,7 +117,7 @@ O app para Android fica para depois do MVP. Este é o plano.
 
 | Seção | Itens | Onde vale |
 |---|---|---|
-| Aparência | Tema | Neste aparelho |
+| Aparência | Tema | No cofre |
 | App | Atualizar sozinho | Neste aparelho |
 | Editor | Fonte, largura da linha, verificação ortográfica | No cofre |
 | Arquivos | Pasta de anexos, pasta das notas novas, atualizar links ao renomear | No cofre |

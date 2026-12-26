@@ -21,7 +21,18 @@ export const SPELLING = {
   both: { label: 'Português e inglês', languages: ['pt-BR', 'en-US'] }
 }
 
+export const THEMES = { system: 'Igual ao Windows', light: 'Claro', dark: 'Escuro' }
+export type Theme = keyof typeof THEMES
+
+/** A ordem da lista de arquivos. */
+export const SORTS = { name: 'Nome (A a Z)', nameDown: 'Nome (Z a A)', newest: 'Mais recentes', oldest: 'Mais antigos' }
+export type Sort = keyof typeof SORTS
+
 export interface VaultSettings {
+  /** null, nestes três: nada foi escolhido no cofre, e vale a última escolha deste computador. */
+  theme: Theme | null
+  hideCovers: boolean | null
+  sort: Sort | null
   /** Vazio: a raiz do cofre. */
   attachmentsFolder: string
   /** null: na pasta em uso. Vazio: a raiz do cofre. */
@@ -34,6 +45,9 @@ export interface VaultSettings {
 }
 
 export const DEFAULTS: VaultSettings = {
+  theme: null,
+  hideCovers: null,
+  sort: null,
   attachmentsFolder: 'Anexos',
   newNotesFolder: null,
   updateLinks: true,
@@ -53,6 +67,9 @@ export function folderProblem(path: string): string | null {
 }
 
 const VALID: { [K in keyof VaultSettings]: (value: unknown) => boolean } = {
+  theme: (value) => typeof value === 'string' && Object.hasOwn(THEMES, value),
+  hideCovers: (value) => typeof value === 'boolean',
+  sort: (value) => typeof value === 'string' && Object.hasOwn(SORTS, value),
   attachmentsFolder: (value) => typeof value === 'string' && !folderProblem(value),
   newNotesFolder: (value) => value === null || (typeof value === 'string' && !folderProblem(value)),
   updateLinks: (value) => typeof value === 'boolean',

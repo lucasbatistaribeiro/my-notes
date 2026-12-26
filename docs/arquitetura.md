@@ -94,12 +94,12 @@ Design/
 ├── Início.md
 └── .mynotion/
     ├── vault.json          # identificador e nome do cofre
-    ├── settings.json       # pasta de anexos, fonte e outras preferências
+    ├── settings.json       # tema, fonte, pasta de anexos e outras preferências
     └── trash/              # lixeira do cofre
 ```
 
 - O app ignora outras pastas que começam com ponto, como `.obsidian` e `.git`: não mostra, não altera e não sincroniza.
-- Abas abertas, tamanho dos painéis, tema e dados de conexão são de cada aparelho e ficam fora do cofre.
+- Abas abertas, tamanho dos painéis e dados de conexão são de cada aparelho e ficam fora do cofre.
 
 ### Nota
 

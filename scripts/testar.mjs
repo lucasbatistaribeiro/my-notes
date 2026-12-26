@@ -275,9 +275,11 @@ const configFiles = {
   'Pasta/Alvo.md': 'alvo\n',
   'Alvo.md': 'outro com o mesmo nome\n',
   'Quadro.canvas': interfaceFiles['Quadro.canvas'],
+  'Capa.md': '---\ncapa: "[[Ponto.png]]"\n---\ntexto\n',
   '.mynotion/settings.json': '{"doFuturo": {"x": 1}, "font": "não existe"}'
 }
 for (const [name, content] of Object.entries(configFiles)) writeFileSync(join(configVault, name), content)
+copyFileSync(join(canvasVault, 'Ponto.png'), join(configVault, 'Ponto.png'))
 
 /** Roda um teste no app e devolve o que ele escreveu. */
 const play = (script, env, program = electron) =>
@@ -313,7 +315,10 @@ const suites = {
     const first = await play('testar-config.cjs', env)
     if (!first.ok) return first
     const second = await play('testar-config.cjs', { ...env, MYNOTION_ETAPA: '2' })
-    return { text: first.text + second.text, ok: second.ok }
+    if (!second.ok) return { text: first.text + second.text, ok: false }
+    // O mesmo cofre em outro computador, que nunca abriu o app.
+    const third = await play('testar-config.cjs', { MYNOTION_COFRE: configVault, MYNOTION_DADOS: data('config-outro'), MYNOTION_ETAPA: '3' })
+    return { text: first.text + second.text + third.text, ok: third.ok }
   },
   async interface() {
     const env = { MYNOTION_OUTRO: otherVault, MYNOTION_DADOS: data('interface') }

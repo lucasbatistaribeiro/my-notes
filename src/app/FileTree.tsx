@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { FileEntry } from '../platform'
 import { folderOf, kindOf, titleOf } from '../vault/names'
+import type { Sort } from '../vault/vault-settings'
 import { NameInput } from '../ui/NameInput'
 import { DRAG } from '../ui/drag'
 import { VirtualList } from '../ui/VirtualList'
@@ -16,9 +17,6 @@ export interface TreeItem {
   folder: boolean
 }
 type Row = TreeItem & { name: string; depth: number; open: boolean }
-
-export const SORTS = { name: 'Nome (A a Z)', nameDown: 'Nome (Z a A)', newest: 'Mais recentes', oldest: 'Mais antigos' }
-export type Sort = keyof typeof SORTS
 
 const order = new Intl.Collator('pt-BR', { numeric: true })
 const byName = (a: string, b: string) => order.compare(titleOf(a), titleOf(b))

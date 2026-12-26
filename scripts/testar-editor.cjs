@@ -276,7 +276,7 @@ async function main() {
   await sleep(200)
   check('e a das outras páginas', await cover(`!c && document.querySelector('.page-title textarea')?.value === 'Capa'`))
   check('sem mudar o arquivo', read('Capa antiga.md') === saved && read('Capa.md').includes('lago.png'))
-  check('a escolha fica guardada', (await run(`localStorage.getItem('capas-ocultas')`)) === 'true')
+  check('a escolha fica guardada no cofre', await soon(() => JSON.parse(read('.mynotion/settings.json') || '{}').hideCovers === true))
   await click('Mostrar capas')
   check('mostrar traz de volta', await cover(`!!c`))
   await run(`document.querySelector('[aria-label="Mais opções"]').click()`)

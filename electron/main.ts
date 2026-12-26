@@ -13,7 +13,8 @@ import { forgetVault, isFolder, knownVaults, listVaults, rememberVault } from '.
 import { autoUpdate, currentTheme, loadTheme, rememberWindow, setAutoUpdate, setTheme, windowButtons, windowColor, windowPlace } from './preferences'
 import { setSpelling, textMenu } from './spelling'
 import { checkUpdates, installUpdate, startUpdates, updateState } from './updates'
-import { loadSettings, saveSettings } from './vault-settings'
+import { loadSettings, readSettings, saveSettings } from './vault-settings'
+import type { VaultSettings } from '../src/vault/vault-settings'
 import { attach, createFile, createFolder, duplicate, listTrash, moveItem, moveToTrash, purge, restore } from './vault-files'
 
 const IMAGES: Record<string, string> = {
@@ -87,8 +88,19 @@ async function openVault(root: string) {
   let changed = new Set<string>()
   let missed = false
   let timer: NodeJS.Timeout | undefined
+  let settingsTimer: NodeJS.Timeout | undefined
   const watcher = watch(root, { recursive: true }, (_, name) => {
     const path = name?.replaceAll('\\', '/')
+    if (path === '.mynotion/settings.json') {
+      clearTimeout(settingsTimer)
+      settingsTimer = setTimeout(async () => {
+        const settings = await readSettings(root).catch(() => null)
+        if (!settings || vault?.watcher !== watcher) return
+        applySettings(settings)
+        emit({ type: 'settings', settings })
+      }, 150)
+      return
+    }
     if (path?.split('/').some((part) => part.startsWith('.'))) return
     if (path) changed.add(path)
     else missed = true
@@ -110,8 +122,14 @@ async function openVault(root: string) {
   await rememberVault(root).catch(() => {})
   // Por último: a tela precisa saber que o cofre abriu antes de receber os avisos do índice.
   post({ type: 'open', root, db })
-  setSpelling((await loadSettings(root)).spelling)
+  applySettings(await loadSettings(root))
   return root
+}
+
+/** As configurações do cofre que não dependem da tela. */
+function applySettings({ spelling, theme }: VaultSettings) {
+  setSpelling(spelling)
+  if (theme && theme !== currentTheme()) setTheme(theme)
 }
 
 function startSync(root: string, state: string, config: string) {
@@ -280,7 +298,7 @@ function registerHandlers() {
   ipcMain.handle('settings:save', (_, changes: unknown) =>
     change(async (root) => {
       const settings = await saveSettings(root, changes)
-      setSpelling(settings.spelling)
+      applySettings(settings)
       return settings
     })
   )
@@ -289,7 +307,11 @@ function registerHandlers() {
     if (problem) throw new Error(problem)
   })
   ipcMain.handle('theme:read', () => currentTheme())
-  ipcMain.handle('theme:save', (_, theme: unknown) => setTheme(theme))
+  ipcMain.handle('theme:save', async (_, choice: unknown) => {
+    const theme = setTheme(choice)
+    if (vault) await change((root) => saveSettings(root, { theme }))
+    return theme
+  })
   ipcMain.handle('app:version', () => app.getVersion())
   ipcMain.handle('update:state', () => updateState())
   ipcMain.handle('update:check', () => checkUpdates())

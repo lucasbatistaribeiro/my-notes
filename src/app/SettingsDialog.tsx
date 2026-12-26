@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react'
 import { platform, type Theme, type UpdateState } from '../platform'
-import { DEFAULTS, FONTS, SPELLING, type VaultSettings, WIDTHS } from '../vault/vault-settings'
+import { DEFAULTS, FONTS, SPELLING, THEMES, type VaultSettings, WIDTHS } from '../vault/vault-settings'
 import { Dialog } from '../ui/Dialog'
 import { Problem } from '../ui/messages'
 import { CheckSetting, ChoiceSetting, Setting } from '../ui/Setting'
 import { messageOf } from './use-workspace'
 import { vaultName } from './VaultList'
 
-const THEMES: Record<Theme, string> = { system: 'Igual ao Windows', light: 'Claro', dark: 'Escuro' }
 const RELEASES = 'https://github.com/lucasbatistaribeiro/mynotion/releases'
 
 function updateText(update: UpdateState) {
@@ -56,12 +55,15 @@ export function SettingsDialog({ vault, folders, settings, update, onInstall, on
     task.catch((e) => setError(messageOf(e)))
   }
   useEffect(() => {
-    attempt(platform.theme().then(setTheme))
     attempt(platform.version().then(setVersion))
     attempt(platform.autoUpdate().then(setAutoUpdate))
     // O arquivo pode ter mudado fora do app.
     attempt(platform.vaultSettings().then(onSettings))
   }, [onSettings])
+  // O tema também muda pelo botão e quando o cofre muda em outro computador.
+  useEffect(() => {
+    platform.theme().then(setTheme, () => {})
+  }, [settings])
   const change = (changes: Partial<VaultSettings>) => attempt(platform.saveVaultSettings(changes).then(onSettings))
 
   // A pasta escolhida aparece mesmo se ainda não existir: ela é criada no primeiro uso.
@@ -89,7 +91,6 @@ export function SettingsDialog({ vault, folders, settings, update, onInstall, on
       {error && <Problem>{error}</Problem>}
       <div className="settings">
         <h3>Neste computador</h3>
-        {theme && <ChoiceSetting label="Tema" value={theme} options={THEMES} onChange={(next) => attempt(platform.setTheme(next).then(setTheme))} />}
         {autoUpdate !== null && (
           <CheckSetting
             label="Atualizar o app sozinho"
@@ -100,6 +101,7 @@ export function SettingsDialog({ vault, folders, settings, update, onInstall, on
         )}
 
         <h3>No cofre {vaultName(vault)}</h3>
+        {theme && <ChoiceSetting label="Tema" value={theme} options={THEMES} onChange={(next) => attempt(platform.setTheme(next).then(setTheme))} />}
         <ChoiceSetting label="Fonte das notas" value={settings.font} options={labels(FONTS)} onChange={(font) => change({ font })} />
         <ChoiceSetting label="Largura do texto" value={settings.lineWidth} options={labels(WIDTHS)} onChange={(lineWidth) => change({ lineWidth })} />
         <Setting label="Pasta de anexos" hint="Vale para os próximos anexos. Os que já existem ficam onde estão.">
