@@ -6,7 +6,7 @@
 .cover-actions { position: absolute; right: 24px; bottom: 12px; display: flex; gap: 2px; padding: 2px; background: var(--pop); color: var(--text); border: 1px solid var(--pop-line); border-radius: var(--radius-s); opacity: 0; }
 .cover:hover .cover-actions, .cover-actions:focus-within { opacity: 1; }
 .cover-actions button { font-size: 12px; }
-.card-editor .cover { height: 140px; margin-top: -6px; margin-bottom: 12px; }
+.card-editor .cover { height: auto; aspect-ratio: 3 / 2; margin-top: -6px; margin-bottom: 12px; }
 .page-head { font: 14px/1.5 var(--ui); }
 .page-actions { display: flex; flex-wrap: wrap; gap: 2px; min-height: 28px; margin-left: -4px; color: var(--muted); opacity: 0; }
 .page-head:hover .page-actions, .page-actions:focus-within { opacity: 1; }
