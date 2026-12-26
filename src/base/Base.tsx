@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type FileEntry, type PageInfo, platform } from '../platform'
 import { HistoryButtons } from '../ui/HistoryButtons'
-import { EyeIcon, FilterIcon, FolderIcon, NewBaseIcon, PlusIcon, SortIcon, TagIcon } from '../ui/icons'
+import { EyeIcon, FilterIcon, FolderIcon, PlusIcon, SortIcon, TagIcon } from '../ui/icons'
 import type { MenuItem, MenuState } from '../ui/Menu'
 import { MenuButton } from '../ui/MenuButton'
 import { Empty, Hint, Notice } from '../ui/messages'
@@ -21,6 +21,7 @@ import { type Column, FilterDialog, NewPropertyDialog, ShowDialog, SortDialog } 
 import { isEmpty, type Scope, toText } from './expression'
 import { demands, type Group, passes, sourceOf, withSource } from './filters'
 import { type Pages, usePages } from './use-pages'
+import { ViewBar } from './ViewBar'
 
 export interface BaseProps {
   file: OpenFile
@@ -193,6 +194,13 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
   /** A linha que a lista traz para a tela. */
   const [show, setShow] = useState(-1)
   const rowAt = (path?: string) => rows.findIndex(({ page }) => page.path === path)
+  const pickView = (at: number) => {
+    setViewAt(at)
+    setCreated([])
+    setNaming(null)
+    setShow(-1)
+    select(null)
+  }
   const select = (place: Place | null, edit = false) => {
     setActive(place)
     setEditing(edit)
@@ -421,13 +429,8 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
 
   return (
     <div ref={root} className="base">
+      <ViewBar doc={doc} at={at} onPick={pickView} showMenu={showMenu} />
       <div className="base-bar" role="toolbar" aria-label="Base">
-        {data.views.length > 1 && (
-          <MenuButton className="labeled" showMenu={showMenu} items={() => data.views.map(({ name }, i) => ({ label: name, checked: i === at, run: () => setViewAt(i) }))}>
-            <NewBaseIcon />
-            {view.name}
-          </MenuButton>
-        )}
         <MenuButton className="labeled" showMenu={showMenu} items={sourceMenu}>
           {source.tags.length && !source.folders.length ? <TagIcon /> : <FolderIcon />}
           <span className="ellipsis">{from.join(', ') || 'Todo o cofre'}</span>
@@ -453,13 +456,13 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
           Nova página
         </button>
       </div>
-      {view.missing.length > 0 && <Hint>Esta tabela também usa {view.missing.join(' e ')}. O app ainda não mostra isso, mas nada foi tirado do arquivo.</Hint>}
+      {view.missing.length > 0 && <Hint>Esta visualização também usa {view.missing.join(' e ')}. O app ainda não mostra isso, mas nada foi tirado do arquivo.</Hint>}
       {[...problems].slice(0, 3).map(([text, message]) => (
         <Notice key={text} text={`O filtro ${text} não valeu: ${message}.`}>
           <button onClick={() => setOpen('filter')}>Ver filtros</button>
         </Notice>
       ))}
-      <div ref={box} className="base-table" role="grid" aria-label={titleOf(file.path)} aria-rowcount={rows.length + 1} aria-colcount={view.columns.length} style={{ '--columns': template, '--pinned': `${view.columns[0] === NAME ? widthOf(NAME) : 0}px` } as React.CSSProperties}>
+      <div key={at} ref={box} className="base-table" role="grid" aria-label={titleOf(file.path)} aria-rowcount={rows.length + 1} aria-colcount={view.columns.length} style={{ '--columns': template, '--pinned': `${view.columns[0] === NAME ? widthOf(NAME) : 0}px` } as React.CSSProperties}>
         <VirtualList
           items={rows}
           rowHeight={ROW}

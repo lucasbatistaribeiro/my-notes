@@ -2,7 +2,7 @@
  * O arquivo .base, no formato do Obsidian. Cada mudança mexe só no trecho dela:
  * comentários e opções que o app não conhece continuam no arquivo.
  */
-import { type Document, isMap, isSeq, parseDocument } from 'yaml'
+import { type Document, isMap, isSeq, parseDocument, type YAMLSeq } from 'yaml'
 import type { OpenFile } from '../vault/open-file'
 import { type PropertyType, TYPES } from '../vault/properties'
 import { type Node, parseExpression } from './expression'
@@ -46,7 +46,7 @@ const isObject = (value: unknown): value is Json => typeof value === 'object' &&
 const list = (value: unknown) => (Array.isArray(value) ? value : [])
 
 function readView(data: unknown): View {
-  if (!isObject(data)) throw new Error('Uma das tabelas desta base não pôde ser lida.')
+  if (!isObject(data)) throw new Error('Uma das visualizações desta base não pôde ser lida.')
   const columns = [...new Set(list(data.order).filter((id) => typeof id === 'string').map(fullId))]
   const missing = [
     data.type !== undefined && data.type !== 'table' && 'o formato que não é tabela',
@@ -73,7 +73,7 @@ function open(text: string) {
 
 export function parseBase(text: string): BaseData {
   const data = (open(text).toJS() ?? {}) as Json
-  if (data.views !== undefined && data.views !== null && !Array.isArray(data.views)) throw new Error('As tabelas desta base não puderam ser lidas.')
+  if (data.views !== undefined && data.views !== null && !Array.isArray(data.views)) throw new Error('As visualizações desta base não puderam ser lidas.')
   const properties = Object.entries(isObject(data.properties) ? data.properties : {}).flatMap(([id, item]) => (isObject(item) ? [[fullId(id), item] as const] : []))
   const views = list(data.views).map(readView)
   return {
@@ -94,6 +94,14 @@ export function parseBase(text: string): BaseData {
 }
 
 const print = (doc: Document) => doc.toString({ lineWidth: 0 })
+
+/** Com um número, se o nome já estiver em uso: 'Tabela 2'. */
+export function freeName(name: string, taken: string[]) {
+  const stem = name.replace(/ \d+$/, '')
+  let free = name
+  for (let i = 2; taken.includes(free); i++) free = `${stem} ${i}`
+  return free
+}
 
 /** O que dá para desfazer: uma mudança na base ou numa página. */
 export interface Step {
@@ -192,12 +200,46 @@ export class BaseDoc {
 
   // Mudanças
 
+  /** As visualizações no arquivo. Se ele não tem nenhuma, ganha a que está na tela. */
+  private viewsIn(doc: Document) {
+    const views = doc.get('views')
+    if (!isSeq(views) || !views.items.length) doc.set('views', doc.createNode([{ type: 'table', name: this.data.views[0].name, order: this.data.views[0].columns.map(shortId) }]))
+    return doc.get('views') as YAMLSeq
+  }
+
   private inView(at: number, change: (doc: Document, path: (string | number)[]) => void, key?: string) {
     this.apply((doc) => {
-      const views = doc.get('views')
-      if (!isSeq(views) || !views.items.length) doc.set('views', doc.createNode([{ type: 'table', name: this.data.views[0].name, order: this.data.views[0].columns.map(shortId) }]))
+      this.viewsIn(doc)
       change(doc, ['views', at])
     }, key)
+  }
+
+  private freeName = (name: string) => freeName(name, this.data.views.map((view) => view.name))
+
+  /** Uma visualização nova, no fim. Devolve o lugar dela. */
+  addView(name: string, columns: string[]) {
+    this.apply((doc) => this.viewsIn(doc).add(doc.createNode({ type: 'table', name: this.freeName(name), order: columns.map(shortId) })))
+    return this.data.views.length - 1
+  }
+
+  renameView(at: number, name: string) {
+    this.inView(at, (doc, path) => doc.setIn([...path, 'name'], name))
+  }
+
+  /** A cópia fica logo depois, com tudo o que a original tem no arquivo. Devolve o lugar dela. */
+  duplicateView(at: number) {
+    this.apply((doc) => {
+      const views = this.viewsIn(doc)
+      const copy = (views.items[at] as YAMLSeq).clone()
+      views.items.splice(at + 1, 0, copy)
+      doc.setIn(['views', at + 1, 'name'], this.freeName(this.data.views[at].name))
+    })
+    return at + 1
+  }
+
+  /** Uma base tem sempre pelo menos uma. */
+  removeView(at: number) {
+    if (this.data.views.length > 1) this.inView(at, (doc, path) => doc.deleteIn(path))
   }
 
   setColumns(at: number, columns: string[]) {

@@ -1,5 +1,9 @@
 /* A tabela de uma base. */
 .base { display: flex; flex-direction: column; height: 100%; }
+.base-views { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px 12px 0; }
+.base-views > .labeled { flex: none; max-width: 220px; color: var(--muted); }
+.base-views > [aria-pressed='true'] { color: var(--text); font-weight: 600; }
+.base-views .name-input { flex: 0 0 200px; }
 .base-bar { flex: none; display: flex; align-items: center; gap: 4px; padding: 4px 12px 8px; }
 .base-bar .labeled { flex: none; max-width: 240px; }
 .base-count { flex: 1; min-width: 0; margin-left: 6px; font-size: 12px; white-space: nowrap; }

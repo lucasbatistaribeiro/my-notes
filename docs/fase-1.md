@@ -131,6 +131,7 @@ O arquivo é um JSON com a lista `nodes`, como num canvas, sem posições. Renom
 
 Um arquivo `.base` mostra páginas do cofre numa tabela: cada linha é uma página, e cada coluna é uma propriedade dela. O formato é o mesmo do Obsidian. Crie pela barra da esquerda, pelos menus ou pela paleta de comandos.
 
+- **Visualizações:** uma base pode ter várias, cada uma com seus filtros, sua ordem e suas colunas. Elas ficam no alto: um clique troca, o duplo clique renomeia e o `+` cria. Outro clique na que está aberta, ou o botão direito, abre o menu, que também duplica e exclui. `Ctrl+Z` desfaz.
 - **De onde vêm as páginas:** o cofre todo, uma pasta com tudo dentro dela, ou uma tag.
 - **Editar:** clique na célula. O valor é gravado na própria página. `Enter` grava e desce, `Tab` grava e vai para o lado, `Esc` desiste, `Delete` esvazia. As setas andam pela tabela, e `Ctrl+Z` desfaz.
 - **Abrir:** um clique no nome. Com `Ctrl`, abre em outra aba. O botão direito também renomeia (`F2`) e exclui.

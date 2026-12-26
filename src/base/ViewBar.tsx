@@ -1,0 +1,87 @@
+/** As visualizações da base, uma ao lado da outra. Um clique troca, e outro abre o menu. */
+import { useState } from 'react'
+import { IconButton } from '../ui/IconButton'
+import { NewBaseIcon, PlusIcon } from '../ui/icons'
+import type { MenuItem, MenuState } from '../ui/Menu'
+import { NameInput } from '../ui/NameInput'
+import type { BaseDoc } from './base-doc'
+
+interface Props {
+  doc: BaseDoc
+  at: number
+  onPick(at: number): void
+  showMenu(menu: MenuState): void
+}
+
+export function ViewBar({ doc, at, onPick, showMenu }: Props) {
+  const { views } = doc.data
+  const [naming, setNaming] = useState<number | null>(null)
+  const nameProblem = (name: string, i: number) =>
+    !name
+      ? 'O nome não pode ficar vazio.'
+      : /[#^[\]|]/.test(name)
+        ? 'O nome não pode ter # ^ [ ] |, porque os links deixariam de funcionar.'
+        : views.some((view, other) => other !== i && view.name === name)
+          ? 'Já existe uma visualização com esse nome.'
+          : null
+  /** Mostra a que acabou de ser criada, com o nome pronto para ser escrito. */
+  const start = (created: number) => {
+    onPick(created)
+    setNaming(created)
+  }
+  const remove = (i: number) => {
+    doc.removeView(i)
+    onPick(i < at || at === doc.data.views.length ? at - 1 : at)
+  }
+  const menuOf = (i: number): MenuItem[] => [
+    { label: 'Renomear', run: () => setNaming(i) },
+    { label: 'Duplicar', run: () => start(doc.duplicateView(i)) },
+    ...(views.length > 1 ? (['line', { label: 'Excluir', danger: true, run: () => remove(i) }] as const) : [])
+  ]
+  const openMenu = (button: HTMLElement, i: number) => {
+    const { left, bottom } = button.getBoundingClientRect()
+    showMenu({ x: left, y: bottom + 4, items: menuOf(i) })
+  }
+  return (
+    <div className="base-views" role="group" aria-label="Visualizações">
+      {views.map(({ name }, i) =>
+        naming === i ? (
+          <NameInput
+            key={i}
+            name={name}
+            label="Nome da visualização"
+            check={(next) => nameProblem(next, i)}
+            onSubmit={async (next) => {
+              doc.renameView(i, next)
+              return null
+            }}
+            onClose={() => setNaming(null)}
+          />
+        ) : (
+          <button
+            key={i}
+            className="labeled"
+            aria-pressed={i === at}
+            title={name}
+            // O segundo clique de um duplo clique não abre o menu de novo.
+            onClick={({ currentTarget, detail }) => {
+              if (i !== at) onPick(i)
+              else if (detail < 2) openMenu(currentTarget, i)
+            }}
+            onDoubleClick={() => setNaming(i)}
+            onContextMenu={(event) => {
+              event.preventDefault()
+              openMenu(event.currentTarget, i)
+            }}
+          >
+            <NewBaseIcon />
+            <span className="ellipsis">{name}</span>
+          </button>
+        )
+      )}
+      <IconButton label="Nova visualização" onClick={() => start(doc.addView('Tabela', views[at].columns))}>
+        <PlusIcon />
+      </IconButton>
+    </div>
+  )
+}

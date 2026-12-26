@@ -146,9 +146,9 @@ function GroupEditor({ group, known, onChange }: { group: Group; known: Known; o
 }
 
 interface FilterProps extends Known {
-  /** Os filtros desta tabela. */
+  /** Os filtros desta visualização. */
   own: Group
-  /** Os que valem para todas as tabelas da base, sem contar a origem. */
+  /** Os que valem para todas as visualizações da base, sem contar a origem. */
   shared: Group
   onOwn(group: Group): void
   onShared(group: Group): void
@@ -161,7 +161,7 @@ export function FilterDialog({ own, shared, onOwn, onShared, onClose, ...known }
   return (
     <Dialog title="Filtrar" onClose={onClose}>
       <div className="base-dialog">
-        {both && <h3>Só nesta tabela</h3>}
+        {both && <h3>Só nesta visualização</h3>}
         <GroupEditor group={own} known={known} onChange={onOwn} />
         {both && (
           <>
