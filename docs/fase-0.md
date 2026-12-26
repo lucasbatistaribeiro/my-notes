@@ -56,7 +56,7 @@ O comando `npm run test:sync` confere:
 - criar, editar, renomear, mover e apagar, com os arquivos iguais byte a byte, inclusive um de 20 MB;
 - ficar sem internet, fechar o app e voltar depois;
 - perder a resposta do servidor depois que ele já gravou;
-- encerrar o processo à força no meio do trabalho;
+- encerrar o processo à força no meio do trabalho, inclusive em cada troca de arquivo ao receber;
 - cada caso da [tabela de conflitos](arquitetura.md#conflitos) e as [proteções](arquitetura.md#proteções);
 - o app aberto recebendo e enviando mudanças em tempo real;
 - sequências aleatórias em 3 aparelhos com quedas de rede: no fim, todos ficam iguais e nenhum texto some;

@@ -11,7 +11,7 @@ import { startCouch } from './couchdb.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const { Couch, SyncEngine, mergeCanvas, mergeText, invalidPath } = createRequire(import.meta.url)('../out/main/engine.js')
-const base = resolve(here, '../.tmp', `sync-${process.pid}`)
+const base = resolve(here, '../.tmp', `sync-${process.pid}-${Date.now()}`)
 let failed = 0
 const check = (name, ok, detail = '') => {
   if (!ok) failed++
@@ -40,6 +40,8 @@ async function network(target) {
       up.end(Buffer.concat(chunks))
     })
   })
+  // Senão, o Node fecha as conexões paradas, e uma pausa longa da máquina parece uma queda de rede.
+  server.keepAliveTimeout = 0
   await new Promise((done) => server.listen(0, '127.0.0.1', done))
   net.url = `http://127.0.0.1:${server.address().port}`
   net.close = () => (server.closeAllConnections(), server.close())
@@ -496,6 +498,179 @@ const tests = {
     await sameEverywhere('encerrar o processo no meio não perde nem repete nada', [pc, cel], () => killed > 0 && cel.names().length === total && !cel.names().some((n) => n.includes('conflito')))
     check('os temporários que sobraram são limpos', temps().length === 0, temps())
     console.log(`      ${left.length} temporários, ${killed} de 32 execuções encerradas no meio`)
+  },
+
+  /** A queda acontece logo antes ou logo depois de um arquivo trocar de lugar no disco, quando o estado ainda não foi gravado. */
+  async 'queda ao receber'() {
+    const crash = async (device, { file = '.', nth = 1, moment = 'depois' }) => {
+      await device.engine.stop()
+      const code = `
+        const fs = require('node:fs/promises')
+        const [engine, root, state, url, user, password, file, nth, moment] = process.argv.slice(1)
+        const rename = fs.rename
+        let left = Number(nth)
+        fs.rename = async (from, to) => {
+          const last = new RegExp(file).test(to.slice(root.length)) && --left === 0
+          if (last && moment === 'antes') process.kill(process.pid, 'SIGKILL')
+          await rename(from, to)
+          if (last) process.kill(process.pid, 'SIGKILL')
+        }
+        const { SyncEngine, Couch } = require(engine)
+        new SyncEngine(root, state, new Couch(url, user, password)).syncOnce().then(() => process.exit(0), () => process.exit(2))`
+      const args = [join(here, '../out/main/engine.js'), device.root, device.state, device.url, couch.app.user, couch.app.password, file, String(nth), moment]
+      const child = spawn(process.execPath, ['-e', code, ...args], { stdio: 'ignore', windowsHide: true })
+      const exit = await new Promise((done) => child.on('exit', done))
+      device.connect()
+      if (exit === 2) throw new Error('a sincronização falhou em vez de cair')
+      return exit !== 0
+    }
+    /** Os dois aparelhos com a mesma nota. */
+    const shared = async (text) => {
+      const [pc, cel] = await vault()
+      pc.write('Nota.md', text)
+      await settle([pc, cel])
+      return [pc, cel]
+    }
+    const only = (device, name, text) => device.names().join() === name && device.read(name) === text
+
+    const cases = [
+      async () => {
+        const [pc, cel] = await vault()
+        pc.write('Nota.md', 'primeira\n')
+        await pc.sync()
+        const fell = await crash(cel, { file: 'Nota' })
+        pc.write('Nota.md', 'segunda\n')
+        await pc.sync()
+        await sameEverywhere('nota nova: a queda ao receber não cria cópia', [cel, pc], () => fell && only(cel, 'Nota.md', 'segunda\n'))
+      },
+      async () => {
+        const [pc, cel] = await shared('primeira\n')
+        pc.write('Nota.md', 'segunda\n')
+        await pc.sync()
+        const fell = await crash(cel, { file: 'Nota' })
+        pc.write('Nota.md', 'terceira\n')
+        await pc.sync()
+        await sameEverywhere('nota editada: a queda ao receber não cria cópia', [cel, pc], () => fell && only(cel, 'Nota.md', 'terceira\n'))
+      },
+      async () => {
+        const [pc, cel] = await shared('primeira\n')
+        pc.write('Nota.md', 'segunda\n')
+        await pc.sync()
+        pc.rename('Nota.md', 'Pasta/Outra.md')
+        await pc.sync()
+        const fell = await crash(cel, { file: 'Outra' })
+        pc.write('Pasta/Outra.md', 'terceira\n')
+        await pc.sync()
+        await sameEverywhere('nota editada e movida: a queda ao receber não cria cópia', [cel, pc], () => fell && only(cel, 'Pasta/Outra.md', 'terceira\n'))
+        const { rows } = await couch.request('GET', `/${pc.vault}/_all_docs`)
+        check('nota editada e movida: continua sendo o mesmo documento', rows.filter((r) => r.id.startsWith('file_')).length === 1, rows)
+      },
+      async () => {
+        const [pc, cel] = await shared('a\nb\nc\nd\ne\n')
+        cel.write('Nota.md', 'a\nb\nc\nd\ncelular\n')
+        pc.write('Nota.md', 'pc 1\nb\nc\nd\ne\n')
+        await pc.sync()
+        const fell = await crash(cel, { file: 'Nota' })
+        pc.write('Nota.md', 'pc 2\nb\nc\nd\ne\n')
+        await pc.sync()
+        await sameEverywhere('notas juntadas: a queda não cria cópia nem perde a edição', [cel, pc], () => fell && only(cel, 'Nota.md', 'pc 2\nb\nc\nd\ncelular\n'))
+      },
+      async () => {
+        const [pc, cel] = await shared('primeira\n')
+        cel.remove('Nota.md')
+        pc.write('Nota.md', 'segunda\n')
+        await pc.sync()
+        const fell = await crash(cel, { file: 'Nota' })
+        pc.write('Nota.md', 'terceira\n')
+        await pc.sync()
+        await sameEverywhere('apagada aqui e editada lá: a queda ao receber não cria cópia', [cel, pc], () => fell && only(cel, 'Nota.md', 'terceira\n'))
+      },
+      async () => {
+        const [pc, cel] = await vault()
+        pc.write('Nota.md', 'primeira\n')
+        await pc.sync()
+        const fell = await crash(cel, { file: 'Nota' })
+        pc.remove('Nota.md')
+        await pc.sync()
+        await sameEverywhere('nota apagada no outro depois da queda não volta', [cel, pc], () => fell && !cel.names().length)
+      },
+      // Daqui para baixo, há texto dos dois lados. Uma cópia a mais é aceita, mas nada pode sumir.
+      async () => {
+        const [pc, cel] = await vault()
+        pc.write('Nota.md', 'primeira\n')
+        await pc.sync()
+        const fell = await crash(cel, { file: 'Nota' })
+        cel.write('Nota.md', 'primeira\ndo celular\n')
+        pc.write('Nota.md', 'primeira\ndo pc\n')
+        await pc.sync()
+        const kept = () => ['do celular', 'do pc'].every((text) => Object.values(cel.files()).some((data) => data.includes(text)))
+        await sameEverywhere('nota nova editada nos dois depois da queda: nenhum texto some', [cel, pc], () => fell && kept())
+      },
+      async () => {
+        const [pc, cel] = await shared('primeira\n')
+        pc.write('Nota.md', 'segunda\n')
+        await pc.sync()
+        const fell = await crash(cel, { file: 'Nota' })
+        cel.write('Nota.md', 'segunda\ndo celular\n')
+        pc.write('Nota.md', 'segunda\ndo pc\n')
+        await pc.sync()
+        const kept = () => ['do celular', 'do pc'].every((text) => Object.values(cel.files()).some((data) => data.includes(text)))
+        await sameEverywhere('nota editada nos dois depois da queda: nenhum texto some', [cel, pc], () => fell && kept())
+      },
+      async () => {
+        const [pc, cel] = await shared('primeira\n')
+        cel.write('Nota.md', 'do celular\n')
+        pc.write('Nota.md', 'do pc\n')
+        await pc.sync()
+        const fell = await crash(cel, { file: 'conflito|Nota' })
+        const kept = () => ['do celular', 'do pc'].every((text) => Object.values(cel.files()).some((data) => data.includes(text)))
+        await sameEverywhere('conflito de verdade: a queda não perde nem repete a cópia', [cel, pc], () => fell && kept() && cel.names().length === 2)
+      },
+      async () => {
+        const [pc, cel] = await vault()
+        pc.write('Nota.md', 'primeira\n')
+        await pc.sync()
+        const fell = await crash(cel, { file: 'Nota' })
+        cel.remove('Nota.md')
+        await sameEverywhere('nota que sumiu daqui depois da queda não é apagada no outro', [cel, pc], () => fell && only(pc, 'Nota.md', 'primeira\n'))
+      }
+    ]
+    await Promise.all(cases.map((run) => run().catch((error) => check('queda ao receber', false, error.stack))))
+
+    // Uma queda em cada gravação de uma rodada com um pouco de tudo, com edição só no pc.
+    const bad = []
+    let falls = 0
+    const everywhere = async (nth, moment) => {
+      const [pc, cel] = await vault()
+      for (const name of ['editada', 'movida', 'editada e movida', 'apagada', 'igual']) pc.write(`${name}.md`, `${name} 1\n`)
+      pc.write('imagem.png', Buffer.from([0xff, 1]))
+      await settle([pc, cel])
+      const change = (turn) => {
+        for (const name of ['editada', 'nova']) pc.write(`${name}.md`, `${name} ${turn}\n`)
+        pc.write('imagem.png', Buffer.from([0xff, turn]))
+      }
+      change(2)
+      pc.rename('movida.md', 'Pasta/movida.md')
+      pc.rename('editada e movida.md', 'Pasta/editada e movida.md')
+      pc.write('Pasta/editada e movida.md', 'editada e movida 2\n')
+      pc.remove('apagada.md')
+      await pc.sync()
+      const fell = await crash(cel, { nth, moment })
+      if (fell) falls++
+      change(3)
+      pc.write('Pasta/movida.md', 'movida 3\n')
+      pc.write('Pasta/editada e movida.md', 'editada e movida 3\n')
+      await pc.sync()
+      for (const name of cel.names().filter((name) => name.endsWith('.tmp'))) cel.remove(name)
+      const quiet = await settle([cel, pc])
+      if (!quiet || equal(pc, cel).length || pc.names().length !== 6) bad.push({ nth, moment, quiet, pc: pc.names(), cel: cel.names() })
+      return fell
+    }
+    const points = Array.from({ length: 10 }, (_, i) => i + 1).flatMap((nth) => [[nth, 'antes'], [nth, 'depois']])
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      for (let point; (point = points.shift()); ) await everywhere(...point)
+    }))
+    check(`uma queda em cada gravação da rodada (${falls} quedas): nenhuma cópia, nada perdido`, falls >= 10 && !bad.length, bad)
   },
 
   async 'app'() {

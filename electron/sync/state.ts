@@ -43,6 +43,10 @@ export class SyncState {
         rev TEXT NOT NULL, hash TEXT NOT NULL, base BLOB, size INTEGER NOT NULL, ctime REAL NOT NULL,
         sentHash TEXT NOT NULL, sentBase BLOB
       );
+      CREATE TABLE IF NOT EXISTS writes (
+        id TEXT PRIMARY KEY, disk TEXT NOT NULL, path TEXT NOT NULL, remotePath TEXT NOT NULL,
+        rev TEXT NOT NULL, hash TEXT NOT NULL, base BLOB, size INTEGER NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     `)
     // Antes guardava a data de modificação. Com o valor antigo, cada arquivo é lido de novo uma vez.
@@ -84,6 +88,26 @@ export class SyncState {
            size = @size, ctime = @ctime, sentHash = @sentHash, sentBase = @sentBase, key = @key`
       )
       .run({ ...row, key: keyOf(row.path) })
+    this.forgetWrite(row.id)
+  }
+
+  /**
+   * Anota como o registro vai ficar, antes de mexer no arquivo. disk é o hash que o arquivo terá em row.path.
+   * Some ao gravar o registro. Se sobrar, o app caiu entre uma coisa e outra.
+   */
+  willWrite(row: Row, disk: string) {
+    this
+      .prepare('INSERT OR REPLACE INTO writes (id, disk, path, remotePath, rev, hash, base, size) VALUES (@id, @disk, @path, @remotePath, @rev, @hash, @base, @size)')
+      .run({ ...row, disk })
+  }
+
+  unfinishedWrites(): { row: Row; disk: string }[] {
+    const all = this.prepare('SELECT * FROM writes').all() as (Omit<Row, 'ctime' | 'sentHash' | 'sentBase'> & { disk: string })[]
+    return all.map(({ disk, ...row }) => ({ disk, row: { ...row, ctime: 0, sentHash: '', sentBase: null } }))
+  }
+
+  forgetWrite(id: string) {
+    this.prepare('DELETE FROM writes WHERE id = ?').run(id)
   }
 
   move(id: string, path: string) {
@@ -97,6 +121,7 @@ export class SyncState {
 
   remove(id: string) {
     this.prepare('DELETE FROM files WHERE id = ?').run(id)
+    this.forgetWrite(id)
   }
 
   transaction(task: () => void) {
@@ -105,7 +130,7 @@ export class SyncState {
 
   reset(instance: string) {
     this.transaction(() => {
-      this.db.exec('DELETE FROM files; DELETE FROM meta;')
+      this.db.exec('DELETE FROM files; DELETE FROM writes; DELETE FROM meta;')
       this.set('instance', instance)
     })
   }

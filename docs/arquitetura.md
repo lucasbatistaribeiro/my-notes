@@ -250,6 +250,7 @@ O motor fala com o CouchDB por HTTP, com `fetch`. O cliente e a junção de vers
 - Se a pasta do cofre não for encontrada ou não puder ser lida, a sincronização para.
 - O que foi apagado em outro aparelho vai para a lixeira.
 - Um caminho recebido do servidor nunca é gravado fora do cofre nem em pastas com ponto.
+- Antes de gravar na pasta o que chegou, o aparelho anota no estado o que vai gravar. Se o app cair no meio, ele reconhece o arquivo ao voltar e não o confunde com uma edição feita ali.
 
 ### Conflitos
 
