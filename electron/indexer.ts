@@ -4,7 +4,8 @@ import { join, relative, sep } from 'node:path'
 import Database from 'better-sqlite3'
 import { LinkResolver } from '../src/vault/links'
 import { splitNote } from '../src/vault/cover'
-import { baseOf, isBase, isBoard, isNote, movedPath } from '../src/vault/names'
+import { baseOf, isBase, isBoard, isNote, movedPath, plain } from '../src/vault/names'
+import { readSearch } from '../src/vault/search'
 import { parseCanvasFile, parseNote } from './parse-note'
 import type { FileEntry, PageInfo, SearchResult, TagCount, VaultEvent } from '../src/platform/types'
 
@@ -35,7 +36,7 @@ interface Found {
   ctime: number
 }
 
-const SCHEMA_VERSION = 4
+const SCHEMA_VERSION = 5
 const BATCH = 200
 
 let root = ''
@@ -50,6 +51,7 @@ function openDatabase(file: string) {
   db = new Database(file)
   db.pragma('journal_mode = WAL')
   db.pragma('synchronous = NORMAL')
+  db.function('plain', { deterministic: true }, (text) => plain(String(text)))
   if (db.pragma('user_version', { simple: true }) !== SCHEMA_VERSION) {
     db.exec(`
       DROP TABLE IF EXISTS files; DROP TABLE IF EXISTS notes;
@@ -58,7 +60,7 @@ function openDatabase(file: string) {
       CREATE TABLE folders (path TEXT PRIMARY KEY);
       CREATE TABLE files (id INTEGER PRIMARY KEY, path TEXT UNIQUE NOT NULL, size INTEGER, mtime REAL, ctime REAL, data TEXT);
       CREATE VIRTUAL TABLE notes USING fts5(name, body, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');
-      CREATE TABLE links (file INTEGER NOT NULL, target TEXT NOT NULL, link TEXT NOT NULL);
+      CREATE TABLE links (file INTEGER NOT NULL, target TEXT NOT NULL, link TEXT NOT NULL, markdown INTEGER NOT NULL);
       CREATE INDEX links_target ON links (target);
       CREATE INDEX links_file ON links (file);
       CREATE TABLE tags (file INTEGER NOT NULL, tag TEXT NOT NULL);
@@ -115,7 +117,7 @@ async function indexFiles(files: Found[], onProgress?: (done: number) => void) {
   const findId = db.prepare('SELECT id FROM files WHERE path = ?').pluck()
   const addFile = db.prepare('INSERT INTO files (path, size, mtime, ctime, data) VALUES (?, ?, ?, ?, ?)')
   const addNote = db.prepare('INSERT INTO notes (rowid, name, body) VALUES (?, ?, ?)')
-  const addLink = db.prepare('INSERT INTO links VALUES (?, ?, ?)')
+  const addLink = db.prepare('INSERT INTO links VALUES (?, ?, ?, ?)')
   const addTag = db.prepare('INSERT INTO tags VALUES (?, ?)')
   const addProp = db.prepare('INSERT INTO props VALUES (?, ?, ?)')
 
@@ -134,7 +136,8 @@ async function indexFiles(files: Found[], onProgress?: (done: number) => void) {
         const note = isNote(file.path) ? parseNote(text) : isBoard(file.path) ? parseCanvasFile(text) : null
         addNote.run(id, baseOf(file.path).replace(/\.md$/i, ''), note?.body ?? '')
         if (!note) return
-        for (const link of note.links) addLink.run(id, linkName(link), link)
+        for (const link of note.links) addLink.run(id, linkName(link), link, 0)
+        for (const path of note.addresses) addLink.run(id, linkName(path), path, 1)
         for (const tag of note.tags) addTag.run(id, tag)
         for (const [key, value] of note.props) addProp.run(id, key, value)
       })
@@ -244,50 +247,61 @@ function linking(from: string, to: string): Linking {
     if (moved !== path) names.add(linkName(path)).add(linkName(moved))
   }
   const find = db.prepare('SELECT DISTINCT f.path FROM links l JOIN files f ON f.id = l.file WHERE l.target = ?').pluck()
+  // Uma nota que mudou de pasta leva junto os links relativos dela.
+  const own = (db.prepare('SELECT DISTINCT f.path FROM links l JOIN files f ON f.id = l.file WHERE l.markdown = 1').pluck().all() as string[])
+    .filter((path) => movedPath(path, from, to) !== path)
   // Uma base cita pastas nos filtros. São poucas, então todas são conferidas.
   const bases = paths.filter(isBase)
-  return { paths, sources: [...new Set([...[...names].flatMap((name) => find.all(name) as string[]), ...bases])] }
+  return { paths, sources: [...new Set([...[...names].flatMap((name) => find.all(name) as string[]), ...own, ...bases])] }
 }
 
 function search(query: string): SearchResult {
   const start = performance.now()
-  const tags: string[] = []
-  const words = query.replace(/(^|\s)#([\p{L}\p{N}_/-]+)/gu, (_, space, tag) => {
-    tags.push(tag.toLowerCase())
-    return space
-  })
-  const terms = words.match(/[\p{L}\p{N}]+/gu) ?? []
-  if (!terms.length && !tags.length) return { hits: [], ms: 0 }
-  // #projeto também acha #projeto/casa.
-  const tagged = tags.map(() => "f.id IN (SELECT file FROM tags WHERE tag = ? OR substr(tag, 1, length(?) + 1) = ? || '/')").join(' AND ')
-  const tagValues = tags.flatMap((tag) => [tag, tag, tag])
-  if (!terms.length) {
+  const { words, tags, paths } = readSearch(query)
+  if (!words.length && !tags.length && !paths.length) return { hits: [], ms: 0 }
+  const filters = [
+    // #projeto também acha #projeto/casa.
+    ...tags.map((tag) => ({ sql: "f.id IN (SELECT file FROM tags WHERE tag = ? OR substr(tag, 1, length(?) + 1) = ? || '/')", values: [tag, tag, tag] })),
+    // A partir da raiz, o nome é exato. Sem a barra, serve qualquer parte do caminho.
+    ...paths.map((path) =>
+      path.startsWith('/')
+        ? { sql: 'substr(f.path, 1, length(?)) = ?', values: [path.slice(1), path.slice(1)] }
+        : { sql: 'instr(plain(f.path), ?) > 0', values: [plain(path)] }
+    )
+  ]
+  const where = filters.map(({ sql }) => sql).join(' AND ')
+  const values = filters.flatMap((filter) => filter.values)
+  if (!words.length) {
+    // Numa pasta também há anexos. As notas vêm antes.
     const hits = db
-      .prepare(`SELECT f.path AS path, '' AS snippet FROM files f WHERE ${tagged} ORDER BY f.mtime DESC LIMIT 50`)
-      .all(...tagValues) as SearchResult['hits']
+      .prepare(`SELECT f.path AS path, '' AS snippet FROM files f WHERE ${where} ORDER BY ${tags.length ? '' : "f.path LIKE '%.md' DESC, "}f.mtime DESC LIMIT 50`)
+      .all(...values) as SearchResult['hits']
     return { hits, ms: performance.now() - start }
   }
-  const match = terms.map((term) => `"${term}"*`).join(' ')
+  const match = words.map((term) => `"${term}"*`).join(' ')
   // O nome da nota pesa mais. O trecho só é montado para as 50 melhores.
   const hits = db
     .prepare(
       `SELECT f.path AS path, snippet(notes, 1, char(1), char(2), '…', 14) AS snippet
        FROM notes JOIN files f ON f.id = notes.rowid
-       WHERE notes MATCH ? AND rank MATCH 'bm25(10.0, 1.0)' ${tagged && `AND ${tagged}`} ORDER BY rank LIMIT 50`
+       WHERE notes MATCH ? AND rank MATCH 'bm25(10.0, 1.0)' ${where && `AND ${where}`} ORDER BY rank LIMIT 50`
     )
-    .all(match, ...tagValues) as SearchResult['hits']
+    .all(match, ...values) as SearchResult['hits']
   return { hits, ms: performance.now() - start }
+}
+
+/** O arquivo de um link, a partir da nota onde ele está. */
+function resolveLink(link: string, markdown: number, source: string) {
+  resolver ??= new LinkResolver(db.prepare('SELECT path FROM files').pluck().all() as string[])
+  return markdown ? resolver.markdown(link, source) : resolver.resolve(link)
 }
 
 function backlinks(path: string): string[] {
   const rows = db
-    .prepare('SELECT f.path AS path, l.link AS link FROM links l JOIN files f ON f.id = l.file WHERE l.target = ? ORDER BY f.path')
-    .all(linkName(path)) as { path: string; link: string }[]
-  if (!rows.length) return []
+    .prepare('SELECT f.path AS path, l.link AS link, l.markdown AS markdown FROM links l JOIN files f ON f.id = l.file WHERE l.target = ? ORDER BY f.path')
+    .all(linkName(path)) as { path: string; link: string; markdown: number }[]
   // Com nomes repetidos, só contam os links que levam a este arquivo.
-  resolver ??= new LinkResolver(db.prepare('SELECT path FROM files').pluck().all() as string[])
-  const links = resolver
-  return [...new Set(rows.filter((row) => links.resolve(row.link) === path).map((row) => row.path))]
+  return [...new Set(rows.filter((row) => resolveLink(row.link, row.markdown, row.path) === path).map((row) => row.path))]
 }
 
 type Row = { id: number; path: string; size: number; mtime: number; ctime: number; data: string }
@@ -297,10 +311,15 @@ function pages(paths?: string[]): PageInfo[] {
   const find = db.prepare(`${fields} WHERE path = ?`)
   const rows = (paths ? paths.flatMap((path) => find.all(path)) : db.prepare(fields).all()) as Row[]
   const lists = { tags: new Map<number, string[]>(), links: new Map<number, string[]>() }
-  for (const [name, column] of [['tags', 'tag'], ['links', 'link']] as const) {
-    const all = paths ? db.prepare(`SELECT file, ${column} AS text FROM ${name} WHERE file = ?`) : null
-    const found = (all ? rows.flatMap(({ id }) => all.all(id)) : db.prepare(`SELECT file, ${column} AS text FROM ${name}`).all()) as { file: number; text: string }[]
-    for (const { file, text } of found) lists[name].get(file)?.push(text) ?? lists[name].set(file, [text])
+  const pathOf = new Map(rows.map(({ id, path }) => [id, path]))
+  for (const [name, columns] of [['tags', 'tag AS text, 0 AS markdown'], ['links', 'link AS text, markdown']] as const) {
+    const all = paths ? db.prepare(`SELECT file, ${columns} FROM ${name} WHERE file = ?`) : null
+    const found = (all ? rows.flatMap(({ id }) => all.all(id)) : db.prepare(`SELECT file, ${columns} FROM ${name}`).all()) as { file: number; text: string; markdown: number }[]
+    for (const { file, text: written, markdown } of found) {
+      // Fora da nota, um caminho relativo não diz nada: vai o caminho no cofre.
+      const text = markdown ? (resolveLink(written, 1, pathOf.get(file)!) ?? written) : written
+      lists[name].get(file)?.push(text) ?? lists[name].set(file, [text])
+    }
   }
   return rows.map(({ id, data, ...file }) => ({ ...file, tags: lists.tags.get(id) ?? [], links: lists.links.get(id) ?? [], props: JSON.parse(data) }))
 }

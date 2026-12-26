@@ -114,7 +114,23 @@ class WarningWidget extends WidgetType {
   }
 }
 
-/** Troca só o trecho que mudou, para o desfazer e o cursor continuarem certos. */
+/** Só o trecho que mudou, para o desfazer e o cursor continuarem certos. */
+function difference(old: string, next: string, at = 0) {
+  let start = 0
+  while (start < old.length && old[start] === next[start]) start++
+  let tail = 0
+  while (tail < Math.min(old.length, next.length) - start && old.at(-1 - tail) === next.at(-1 - tail)) tail++
+  return { from: at + start, to: at + old.length - tail, insert: next.slice(start, next.length - tail) }
+}
+
+/** Muda a nota aberta, também nas propriedades. Devolve o texto novo, ou null se a mudança não é possível. */
+export function editText(view: EditorView, change: (text: string) => string | null): string | null {
+  const text = view.state.doc.toString()
+  const next = change(text)
+  if (next !== null && next !== text) view.dispatch({ changes: difference(text, next), annotations: fromPanel.of(true), userEvent: 'input.property' })
+  return next
+}
+
 function editYaml(view: EditorView, change: (yaml: string) => string | null): boolean {
   const { end, yaml } = view.state.field(panel)
   const next = change(yaml)
@@ -123,13 +139,7 @@ function editYaml(view: EditorView, change: (yaml: string) => string | null): bo
   let changes
   if (!end) changes = { from: 0, insert: `---\n${next}---\n` }
   else if (!next.trim()) changes = { from: 0, to: Math.min(end + 1, view.state.doc.length) }
-  else {
-    let start = 0
-    while (start < yaml.length && yaml[start] === next[start]) start++
-    let tail = 0
-    while (tail < Math.min(yaml.length, next.length) - start && yaml.at(-1 - tail) === next.at(-1 - tail)) tail++
-    changes = { from: 4 + start, to: 4 + yaml.length - tail, insert: next.slice(start, next.length - tail) }
-  }
+  else changes = difference(yaml, next, 4)
   view.dispatch({ changes, annotations: fromPanel.of(true), userEvent: 'input.property' })
   return true
 }

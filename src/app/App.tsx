@@ -1,17 +1,20 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CanvasOrError } from '../canvas/Canvas'
-import { BaseOrError } from '../base/Base'
+import { BaseOrError, type BaseProps } from '../base/Base'
+import { parseBase } from '../base/base-doc'
+import { EmbeddedBase } from '../base/EmbeddedBase'
 import { ImageView } from '../image/ImageView'
 import { TimelineOrError } from '../timeline/Timeline'
 import type { Suggestions } from '../editor/complete'
 import { Editor, type EditorHandle } from '../editor/Editor'
 import { type FileEntry, platform, type UpdateState } from '../platform'
 import { LinkResolver } from '../vault/links'
-import { baseOf, canOpen, folderOf, isBase, isImage, joinPath, kindOf, movedPath, opensInApp, plain, plural, titleOf } from '../vault/names'
+import { baseOf, canOpen, folderOf, isBase, isImage, isPdf, joinPath, kindOf, movedPath, opensInApp, plain, plural, titleOf, viewOnly } from '../vault/names'
 import { toEditor } from '../vault/text'
 import type { OpenFile } from '../vault/open-file'
 import { DEFAULTS, FONTS, type VaultSettings, WIDTHS } from '../vault/vault-settings'
 import { findPaths, toEntries } from '../vault/find'
+import { withFolder } from '../vault/search'
 import { countWords, type Heading, outline } from '../vault/outline'
 import { MoveDialog, TrashDialog } from './dialogs'
 import { FileTree, type Sort, SORTS, type TreeItem } from './FileTree'
@@ -48,6 +51,9 @@ function shortcutOf(event: KeyboardEvent) {
 }
 
 const SYNC_TEXT = { syncing: 'Sincronizando…', synced: 'Sincronizado', offline: 'Sem internet', error: 'Erro ao sincronizar' }
+
+/** O leitor de PDF é grande, então só é carregado quando um PDF é aberto. */
+const PdfView = lazy(() => import('../pdf/PdfView').then(({ PdfView }) => ({ default: PdfView })))
 
 export function App() {
   const [vault, setVault] = useState<string | null>(null)
@@ -292,6 +298,10 @@ export function App() {
     setLeftOpen(true)
     setPanel(view)
   }
+  const searchIn = (folder: string) => {
+    setQuery(withFolder('', folder))
+    showLeft('search')
+  }
   const createFolder = (folder: string) =>
     void run(async () => {
       const created = await platform.createFolder(folder)
@@ -339,7 +349,8 @@ export function App() {
           { label: 'Nova timeline', run: () => createTimeline(item.path) },
           { label: 'Nova base', run: () => createBase(item.path) },
           { label: 'Nova pasta', run: () => createFolder(item.path) },
-          'line'
+          'line',
+          { label: 'Buscar nesta pasta', run: () => searchIn(item.path) }
         ] as const)
       : []),
     { label: 'Renomear', run: renameIt },
@@ -479,6 +490,8 @@ export function App() {
         const path = links.resolve(target)
         return path && platform.assetUrl(path)
       },
+      // Um cartão de texto não tem caminho próprio: vale o do canvas.
+      fromMarkdown: (url: string, source?: string) => links.target(url, source || shown.current?.path || ''),
       linkExists: (target: string) => target.trim().startsWith('#') || links.resolve(target) !== null,
       openLink: (target: string, newTab: boolean) => {
         if (/^https?:\/\//i.test(target)) return void window.open(target)
@@ -490,7 +503,7 @@ export function App() {
         }
         else {
           const note = name.trim().replace(/\.md$/i, '')
-          if (isImage(note) || /\.pdf$/i.test(note) || kindOf(note)) setError(`${note} não está no cofre.`)
+          if (viewOnly(note) || kindOf(note)) setError(`${note} não está no cofre.`)
           else if (note) void create(joinPath(note.includes('/') ? '' : (settings.newNotesFolder ?? ''), `${note}.md`), false, newTab)
         }
       }
@@ -511,6 +524,8 @@ export function App() {
       const path = target.trim() ? links.resolve(target) : null
       if (target.trim() && !path) return []
       const text = path && path !== shown.current?.path ? toEditor((await platform.readFile(path)).text) : (editor.current?.text() ?? '')
+      // Numa base, no lugar dos títulos vêm as visualizações.
+      if (path && isBase(path)) return parseBase(text).views.map(({ name }) => name)
       return outline(text).map((heading) => heading.text)
     },
     tags: async () => (await platform.tags()).sort((a, b) => b.count - a.count).map(({ tag }) => tag)
@@ -536,6 +551,23 @@ export function App() {
     const known = links.resolve(name)
     const link = !known || known === path ? name : path
     return /\.(png|jpe?g|gif|webp|svg)$/i.test(name) ? `![[${link}]]` : `[[${link}]]`
+  }
+
+  /** O que uma base usa do app, numa aba ou dentro de uma página. */
+  const baseTools: Omit<BaseProps, 'file'> = {
+    folders,
+    newNotes: settings.newNotesFolder,
+    resolve: resolveLink,
+    imageUrl: preview.imageUrl,
+    openLink: preview.openLink,
+    loadTags: suggest.tags,
+    // A página pode ser a que está na tela, com a base dentro dela.
+    editNote: (path, change) => (editor.current?.file.path === path ? editor.current.edit(change) : editNote(path, change)),
+    openFile: openPath,
+    onRename: (path, name) => rename({ path, folder: false }, name),
+    onTrash: (path) => trash({ path, folder: false }),
+    showMenu: setMenu,
+    onError: showError
   }
 
   /** Abre outro cofre. Com o que está aberto gravado antes. */
@@ -650,7 +682,7 @@ export function App() {
               />
             </>
           ) : (
-            <SearchPanel query={query} onQuery={setQuery} indexing={index.busy} onOpen={openPath} />
+            <SearchPanel query={query} folders={folders} onQuery={setQuery} indexing={index.busy} onOpen={openPath} />
           )}
         </Sidebar>
       )}
@@ -753,23 +785,13 @@ export function App() {
               onError={showError}
             />
           ) : isBase(file.path) ? (
-            <BaseOrError
-              key={fileKey(file)}
-              file={file}
-              folders={folders}
-              newNotes={settings.newNotesFolder}
-              resolve={resolveLink}
-              openLink={preview.openLink}
-              loadTags={suggest.tags}
-              editNote={editNote}
-              openFile={openPath}
-              onRename={(path, name) => rename({ path, folder: false }, name)}
-              onTrash={(path) => trash({ path, folder: false })}
-              showMenu={setMenu}
-              onError={showError}
-            />
+            <BaseOrError key={fileKey(file)} file={file} {...baseTools} />
           ) : isImage(file.path) ? (
             <ImageView key={fileKey(file)} src={platform.assetUrl(file.path, file.version)} name={titleOf(file.path)} />
+          ) : isPdf(file.path) ? (
+            <Suspense>
+              <PdfView key={fileKey(file)} file={file} name={titleOf(file.path)} />
+            </Suspense>
           ) : (
             <Editor
               file={file}
@@ -784,6 +806,7 @@ export function App() {
               preview={preview}
               suggest={suggest}
               attach={attach}
+              embed={(target, onReady) => <EmbeddedBase target={target} page={file.path} borrow={borrow} giveBack={giveBack} onReady={onReady} {...baseTools} />}
               onReady={(handle) => (editor.current = handle)}
               onEdit={onEdit}
             />

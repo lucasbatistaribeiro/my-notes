@@ -21,6 +21,7 @@
 | UI | Tailwind CSS, shadcn/ui, lucide-react | Componentes e ícones |
 | Editor | CodeMirror 6 | Edição de Markdown com formatação ao vivo |
 | Canvas | React Flow (`@xyflow/react`) | Zoom, cartões, setas e seleção |
+| PDF | pdf.js (`pdfjs-dist`) | Desenha as páginas, o texto selecionável e a busca |
 | Propriedades | `yaml` | Lê e grava o bloco YAML no topo da nota |
 | Índice e busca | SQLite com FTS5 | Nomes, texto, links, tags e propriedades. `better-sqlite3` no Windows e `@capacitor-community/sqlite` no Android |
 | Estado de UI | React, sem biblioteca | Abas, painéis e seleção |
@@ -33,6 +34,7 @@
 - **Desempenho:** o Tauri usaria menos memória e leria arquivos mais rápido. Mas, no Windows, os dois desenham a tela com o motor do Chromium, então digitar e mover o canvas tende a ser igual. Se a indexação ficar lenta, só essa parte pode ser escrita em Rust e usada dentro do Electron.
 - **SQLite e não um índice em memória:** o índice fica em disco, então o app não precisa carregar o texto do cofre inteiro para abrir ou buscar.
 - **CodeMirror 6 e não BlockNote ou Milkdown:** o CodeMirror edita o próprio texto Markdown, então o arquivo só muda onde você digitou. Editores de blocos convertem a nota para um formato interno e de volta. Nessa conversão, podem perder ou reformatar partes que não conhecem, o que seria ruim para um cofre também usado em outro editor.
+- **pdf.js e não o visualizador do Chromium:** o do Chromium exige ligar os plugins na janela, executa os scripts do PDF e tem uma barra própria, que não segue o tema nem os botões do app. O pdf.js roda na mesma janela isolada, sem mudar as regras de segurança, e funciona sem internet, porque as fontes e as tabelas de letras vão no app. O custo é um instalador uns 1,5 MB maior.
 - **JSON Canvas:** é um formato aberto (MIT), simples e já usado pelo Obsidian.
 - **CouchDB numa VPS:** sincroniza nos dois sentidos e aceita aparelhos que ficam sem internet. A hospedagem compartilhada da Hostinger não aceita conexões WebSocket de entrada e corta requisições em 120 segundos; a VPS não tem essas limitações.
 
@@ -76,6 +78,8 @@ O front-end não chama Electron nem Capacitor diretamente. Ele usa uma interface
 | Senhas | `safeStorage`, protegido pela conta do Windows | Keystore |
 
 No Electron, a interface roda isolada: `contextIsolation` e `sandbox` ligados, `nodeIntegration` desligado e só as funções necessárias expostas pelo `preload`. O HTML dentro das notas é limpo antes de aparecer, para uma nota copiada da internet não executar código.
+
+Um PDF também não é confiável. Ele é lido num processo à parte da tela (um Web Worker por aba), que é encerrado ao sair, e nenhum script dele é executado. O front-end pede o arquivo ao processo principal por partes, e só de arquivos `.pdf` do cofre. Assim, um PDF grande não vai inteiro para a memória, e só as páginas próximas da tela são desenhadas. Os links passam pelo mesmo caminho dos outros: só `http` e `https` abrem, no navegador.
 
 ## Estrutura de um cofre
 
@@ -250,6 +254,7 @@ O motor fala com o CouchDB por HTTP, com `fetch`. O cliente e a junção de vers
 - Se a pasta do cofre não for encontrada ou não puder ser lida, a sincronização para.
 - O que foi apagado em outro aparelho vai para a lixeira.
 - Um caminho recebido do servidor nunca é gravado fora do cofre nem em pastas com ponto.
+- Antes de gravar na pasta o que chegou, o aparelho anota no estado o que vai gravar. Se o app cair no meio, ele reconhece o arquivo ao voltar e não o confunde com uma edição feita ali.
 
 ### Conflitos
 
@@ -295,7 +300,7 @@ Sincronização não substitui backup: uma exclusão também sincroniza. A lixei
 
 - **Salvar:** 800 ms depois da última tecla, e na hora ao trocar de aba, trocar de cofre ou sair. A gravação usa um arquivo temporário e depois troca, para não corromper a nota.
 - **Arquivo mudou fora do app:** sem edição pendente, a tela atualiza. Com edição pendente, valem as regras de conflito.
-- **Renomear ou mover:** atualiza os links `[[ ]]` e os cartões de canvas que apontam para o arquivo.
+- **Renomear ou mover:** atualiza os links `[[ ]]` e `[texto](nota.md)` e os cartões de canvas que apontam para o arquivo.
 - **Nomes repetidos:** `[[Nota]]` leva à nota mais perto da raiz do cofre e, se empatar, à primeira em ordem alfabética. Ao atualizar um link, o app usa o caminho completo quando o nome sozinho levaria a outra nota.
 - **Excluir:** move para `.mynotion/trash/<id>/`, com o caminho de origem e a data em `<id>.json`. Restaurar nunca passa por cima de outro arquivo. Links para a nota ficam sem destino, mas não são apagados.
 - **Nomes inválidos:** o app bloqueia caracteres e nomes que o Windows não aceita, também no Android, para o cofre funcionar nos dois.
@@ -325,8 +330,9 @@ mynotion/
 │   ├── editor/              # CodeMirror, propriedades e menu /
 │   ├── canvas/              # React Flow e JSON Canvas
 │   ├── timeline/            # a estrada e os arquivos .timeline
-│   ├── base/                # a tabela, os filtros e os arquivos .base
+│   ├── base/                # a tabela, os cards, os filtros, as fórmulas e os arquivos .base
 │   ├── image/               # a imagem aberta numa aba
+│   ├── pdf/                 # o PDF aberto numa aba, com o pdf.js
 │   ├── platform/            # interface comum para Electron e Capacitor
 │   ├── sync/                # cliente do CouchDB e junção de versões
 │   ├── ui/                  # componentes compartilhados: botões, menus, barras, avisos, diálogos, cartão de página e ícones

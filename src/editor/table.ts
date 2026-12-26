@@ -87,12 +87,12 @@ function draw(into: HTMLElement, text: string, options: PreviewOptions) {
     }
     if (name === 'Image') {
       const match = /^!\[([^\]]*)\]\(<?([^)>]+?)>?(?:\s+"[^"]*")?\)$/.exec(text.slice(from, to))
-      if (match) return image(parent, match[2], match[1] || match[2])
+      if (match) return image(parent, options.fromMarkdown(match[2]), match[1] || match[2])
     }
     if (name === 'Link') {
       const url = node.getChild('URL')
       const marks = node.getChildren('LinkMark')
-      if (url && marks.length > 1) return inside(node, link(parent, cleanUrl(text.slice(url.from, url.to)), false), marks[0].to, marks[1].from)
+      if (url && marks.length > 1) return inside(node, link(parent, options.fromMarkdown(cleanUrl(text.slice(url.from, url.to))), false), marks[0].to, marks[1].from)
     }
     const tag = TAGS[name] ?? (name === 'InlineCode' ? 'code' : null)
     if (!tag) return inside(node, parent)
@@ -130,8 +130,8 @@ export class RowWidget extends WidgetType {
   ) {
     super()
     this.found = cells
-      .flatMap((text) => [...text.matchAll(/(!?)\[\[([^\]|\\]+)/g)])
-      .map(([, embed, target]) => (embed ? options.imageUrl(target) : options.linkExists(target)))
+      .flatMap((text) => [...text.matchAll(/(!?)\[\[([^\]|\\]+)|\]\(<?([^)>]+)/g)])
+      .map(([, embed, target, url]) => (url ? options.imageUrl(options.fromMarkdown(url)) + options.fromMarkdown(url) : embed ? options.imageUrl(target) : options.linkExists(target)))
       .join()
   }
   private same(other: RowWidget) {

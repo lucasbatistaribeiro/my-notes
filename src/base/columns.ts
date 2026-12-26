@@ -54,6 +54,28 @@ export function valueAt(id: string, scope: Scope): Value | Error {
   }
 }
 
+export interface Trial {
+  /** O primeiro resultado que não é vazio. */
+  result?: { path: string; value: Value }
+  /** O primeiro erro. */
+  error?: { path: string; message: string }
+}
+/** Bastam algumas páginas para saber se uma fórmula dá certo. */
+const TRIES = 200
+
+/** Calcula uma coluna em algumas páginas. Com erro e sem nenhum resultado, ela não dá certo. */
+export function tryColumn(id: string, scopes: Scope[]): Trial {
+  const trial: Trial = {}
+  for (const scope of scopes.slice(0, TRIES)) {
+    const { path } = scope.page
+    const value = valueAt(id, scope)
+    if (value instanceof Error) trial.error ??= { path, message: value.message }
+    else if (!isEmpty(value)) trial.result ??= { path, value }
+    if (trial.error && trial.result) break
+  }
+  return trial
+}
+
 /** Como uma coluna pode ser filtrada. O de uma fórmula depende do que ela dá nas páginas. */
 export function kindOfColumn(id: string, types: ReadonlyMap<string, PropertyType>, sample: () => Iterable<Scope>): Kind {
   if (id === 'file.folder') return 'folder'

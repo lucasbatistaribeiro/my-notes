@@ -1,4 +1,4 @@
-const { readFileSync, readdirSync, writeFileSync } = require('node:fs')
+const { mkdirSync, readFileSync, readdirSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { start, sleep, until } = require('./driver.cjs')
 
@@ -63,6 +63,40 @@ async function main() {
   check('arquivo criado fora do app entra na busca', found)
   check('links inversos', (await run(`window.mynotion.backlinks('CRLF.md').then((p) => p.join())`)) === 'Organização.md')
   check('sintaxe de busca digitada não quebra', (await search('"a* OR (')) !== null)
+
+  // Filtro por pasta
+  const made = {
+    'Projeto/Um.md': 'abacaxi #fruta',
+    'Projeto/Sub/Dois.md': 'abacaxi',
+    'Projeto/Anexo.txt': '',
+    'Projetos 2026/Três.md': 'abacaxi #fruta',
+    'Arquivo/Projeto/Quatro.md': 'abacaxi',
+    "100%_D'Ávila/Cinco.md": 'abacaxi',
+    "100xyD'Ávila/Seis.md": 'abacaxi'
+  }
+  // Mais novas e com a palavra no nome: sem o filtro, só elas caberiam nos 50 resultados.
+  for (let i = 0; i < 60; i++) made[`Fora/Abacaxi ${i}.md`] = 'abacaxi'
+  for (const [name, text] of Object.entries(made)) {
+    mkdirSync(join(vault, name, '..'), { recursive: true })
+    writeFileSync(join(vault, name), text)
+  }
+  await until(async () => (await run(`window.mynotion.pages().then((p) => p.length)`)) >= readdirSync(vault, { recursive: true }).filter((f) => /\.\w+$/.test(f) && !f.startsWith('.')).length, 'indexar as pastas', 20_000)
+  const finds = async (name, query, wanted) => {
+    const got = (await search(query)).split(',').sort().join()
+    check(name, got === [...wanted].sort().join(), got)
+  }
+  check('sem filtro, a pasta não aparece nos 50 primeiros', !(await search('abacaxi')).includes('Projeto/Um.md'))
+  await finds('pasta e palavra, com as subpastas e antes do corte de 50', 'abacaxi path:"/Projeto/"', ['Projeto/Um.md', 'Projeto/Sub/Dois.md'])
+  await finds('pasta e tag', '#fruta path:"/Projeto/"', ['Projeto/Um.md'])
+  await finds('pasta, tag e palavra', 'path:"/Projetos 2026/" abacaxi #fruta', ['Projetos 2026/Três.md'])
+  await finds('só a pasta lista o que há nela', 'path:"/Projeto/"', ['Projeto/Um.md', 'Projeto/Sub/Dois.md', 'Projeto/Anexo.txt'])
+  check('com os anexos depois das notas', (await search('path:"/Projeto/"')).endsWith('Projeto/Anexo.txt'), await search('path:"/Projeto/"'))
+  await finds('path: escrito acha qualquer parte do caminho', 'path:projeto abacaxi', ['Projeto/Um.md', 'Projeto/Sub/Dois.md', 'Projetos 2026/Três.md', 'Arquivo/Projeto/Quatro.md'])
+  await finds('entre aspas, sem acentos nem maiúsculas', 'path:"PROJETOS 2026/tres"', ['Projetos 2026/Três.md'])
+  await finds('dois path: valem juntos', 'path:arquivo path:projeto', ['Arquivo/Projeto/Quatro.md'])
+  await finds('%, _ e apóstrofo valem como letras', `path:"/100%_D'Ávila/"`, ["100%_D'Ávila/Cinco.md"])
+  await finds('também no path: escrito', "path:%_d'avila", ["100%_D'Ávila/Cinco.md"])
+  await finds('pasta que não existe não acha nada', 'abacaxi path:"/Nada/"', [''])
 
   // Segurança
   const refused = []

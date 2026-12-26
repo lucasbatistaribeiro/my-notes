@@ -4,6 +4,7 @@ import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import electron from 'electron'
+import { pdfFiles } from './pdf-de-teste.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const base = resolve(here, '../.tmp', `teste-${process.pid}-${Date.now()}`)
@@ -90,6 +91,19 @@ const editorFiles = {
   'Pasta/Igual.md': ''
 }
 for (const [name, text] of Object.entries(editorFiles)) writeFileSync(join(editorVault, name), text)
+
+// Cofre dos testes de uma base dentro de uma página.
+const embedVault = join(base, 'cofre-pagina')
+mkdirSync(join(embedVault, 'Itens'), { recursive: true })
+const embedFiles = {
+  'Lista.base':
+    'filters:\n  and:\n    - file.inFolder("Itens")\nviews:\n  - type: table\n    name: Todos\n    order:\n      - file.name\n      - nota\n  - type: cards\n    name: Fichas\n  - type: table\n    name: Daqui\n    filters: file.name == this.file.name\n    order:\n      - file.name\n',
+  'Itens/Um.md': '---\nnota: 1\n---\n',
+  'Itens/Dois.md': '---\nnota: 2\n---\n',
+  'Itens/Com base.md': '---\nnota: 3\n---\nantes\n\n![[Lista.base]]\n\nmeio\n\n![[Lista.base#daqui]]\n\nfim\n',
+  'Itens/Sem destino.md': '![[Sumida.base]]\n\n![[Lista.base#Nada]]\n\n'
+}
+for (const [name, text] of Object.entries(embedFiles)) writeFileSync(join(embedVault, name), text)
 
 // Cofre dos testes de escrita.
 const writeVault = join(base, 'cofre-escrita')
@@ -231,6 +245,7 @@ views:
   'Outros/Fora.md': '---\nnota: 10\ntags: [livro]\n---\n'
 }
 for (const [name, content] of Object.entries(baseFiles)) writeFileSync(join(baseVault, name), content)
+copyFileSync(join(canvasVault, 'Ponto.png'), join(baseVault, 'Ponto.png'))
 
 // Cofre dos testes de imagens.
 const imageVault = join(base, 'cofre-imagem')
@@ -245,6 +260,12 @@ const imageFiles = {
 }
 for (const [name, content] of Object.entries(imageFiles)) writeFileSync(join(imageVault, name), content)
 copyFileSync(join(canvasVault, 'Ponto.png'), join(imageVault, 'Ponto.png'))
+
+// Cofre dos testes de PDF.
+const pdfVault = join(base, 'cofre-pdf')
+mkdirSync(pdfVault)
+for (const [name, content] of Object.entries(pdfFiles())) writeFileSync(join(pdfVault, name), content)
+writeFileSync(join(pdfVault, 'Nota.md'), 'primeira linha\n\nveja [[Livro.pdf]]\n')
 
 // Cofre dos testes de configurações.
 const configVault = join(base, 'cofre-config')
@@ -271,7 +292,13 @@ const data = (name) => join(base, `dados-${name}`)
 const suites = {
   app: () => play('testar-app.cjs', { MYNOTION_COFRE: vault, MYNOTION_DADOS: data('app') }),
   arquivos: () => play('testar-arquivos.cjs', { MYNOTION_COFRE: organize, MYNOTION_DADOS: data('arquivos') }),
-  editor: () => play('testar-editor.cjs', { MYNOTION_COFRE: editorVault, MYNOTION_DADOS: data('editor') }),
+  async editor() {
+    const parts = await Promise.all([
+      play('testar-editor.cjs', { MYNOTION_COFRE: editorVault, MYNOTION_DADOS: data('editor') }),
+      play('testar-base-pagina.cjs', { MYNOTION_COFRE: embedVault, MYNOTION_DADOS: data('pagina') })
+    ])
+    return { text: parts.map(({ text }) => text).join('\n'), ok: parts.every(({ ok }) => ok) }
+  },
   escrita: () => play('testar-escrita.cjs', { MYNOTION_COFRE: writeVault, MYNOTION_DADOS: data('escrita') }),
   tabela: () => play('testar-tabela.cjs', { MYNOTION_COFRE: tableVault, MYNOTION_DADOS: data('tabela') }),
   canvas: () => play('testar-canvas.cjs', { MYNOTION_COFRE: canvasVault, MYNOTION_DADOS: data('canvas') }),
@@ -279,6 +306,7 @@ const suites = {
   regras: () => play('testar-base-regras.mjs', {}, process.execPath),
   base: () => play('testar-base.cjs', { MYNOTION_COFRE: baseVault, MYNOTION_DADOS: data('base') }),
   imagem: () => play('testar-imagem.cjs', { MYNOTION_COFRE: imageVault, MYNOTION_DADOS: data('imagem') }),
+  pdf: () => play('testar-pdf.cjs', { MYNOTION_COFRE: pdfVault, MYNOTION_DADOS: data('pdf') }),
   timeline: () => play('testar-timeline.cjs', { MYNOTION_COFRE: timeVault, MYNOTION_DADOS: data('timeline') }),
   async config() {
     const env = { MYNOTION_COFRE: configVault, MYNOTION_DADOS: data('config') }

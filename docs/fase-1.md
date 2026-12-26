@@ -13,10 +13,11 @@ A meta é usar o app no dia a dia, só com cofres locais. Cada parte entra num P
 ## Arquivos
 
 - **Criar:** botões acima da árvore, menu do botão direito ou `Ctrl+N`. A nota nova já pede o título. Clicar num link sem nota cria a nota.
-- **Renomear:** com duplo clique na lista de arquivos, clicando no título, com `F2` ou pelo menu. Vale para páginas, canvas, timelines, bases, imagens e pastas.
+- **Renomear:** com duplo clique na lista de arquivos, clicando no título, com `F2` ou pelo menu. Vale para páginas, canvas, timelines, bases, imagens, PDFs e pastas.
 - **Mover:** arrastando ou em "Mover para…".
 - **Excluir:** com `Delete` ou pelo menu. O aviso traz "Desfazer", e a lixeira fica ao lado do nome do cofre.
 - **Imagens:** PNG, JPG, GIF, WebP e SVG abrem numa aba, só para ver. A imagem aparece inteira. Dois cliques ou `1` mostram o tamanho real, e `0` volta. `Ctrl` + rolar muda o zoom, e arrastar move.
+- **PDF:** abre numa aba, só para ler. Dá para rolar, escrever o número da página, selecionar e copiar o texto e buscar com `Ctrl+F`, que não liga para acentos. `Ctrl` + rolar muda o zoom, `1` mostra o tamanho real e `0` ajusta à janela. Enquanto a aba existir, o app volta à página em que você parou. Sites abrem no navegador, e os scripts do PDF não são executados. Um PDF com senha ou com defeito mostra um aviso. As páginas têm sempre as cores do documento, também no tema escuro. **Ainda não dá para anotar, nem buscar o texto de um PDF pela busca do cofre.**
 - **Pastas vazias** aparecem na árvore.
 
 ### Como os links são atualizados
@@ -25,7 +26,10 @@ A meta é usar o app no dia a dia, só com cofres locais. Cada parte entra num P
 - Se o nome passar a existir em dois lugares, o link recebe o caminho completo.
 - Apelidos, títulos (`#`), propriedades e textos de cartões são mantidos. Trechos de código não mudam.
 - Nos canvas, só o caminho do cartão muda. A formatação do arquivo continua igual.
-- **Links no formato `[texto](nota.md)` ainda não são atualizados.**
+- Links no formato `[texto](nota.md)` e `![texto](imagem.png)` também são atualizados e contam nos links inversos. Só o endereço muda: o texto, o título entre aspas e o resto do arquivo ficam iguais.
+- O endereço pode ser relativo à nota, a partir da raiz do cofre ou só o nome, nessa ordem. O link continua do jeito que foi escrito, com `%20` ou entre `<` e `>`. Abrir o link segue a mesma regra.
+- Mover uma nota corrige os links relativos dela. Numa nota na raiz, os dois jeitos são iguais, então o link conta como relativo.
+- Endereços da internet, links que já não levavam a um arquivo e links no formato `[texto][referência]` não mudam.
 
 ### Tempos
 
@@ -48,7 +52,9 @@ O tempo maior aparece quando o índice ainda está ocupado com a mudança anteri
 - **Painel direito:** links inversos, sumário e tags. Clicar numa tag busca as notas dela.
 - **Busca rápida** (`Ctrl+O`): procura pelo nome, sem acentos nem maiúsculas. Sem texto, mostra as últimas notas abertas. Se nada tiver o nome digitado, oferece criar a nota.
 - **Paleta de comandos** (`Ctrl+P`): todas as ações do app, com os atalhos.
-- **Busca no cofre** (`Ctrl+Shift+F`): aceita palavras e `#tag`. `#projeto` também acha `#projeto/casa`. **O filtro por pasta ainda não existe.**
+- **Busca no cofre** (`Ctrl+Shift+F`): aceita palavras e `#tag`. `#projeto` também acha `#projeto/casa`. Mostra os 50 melhores resultados.
+- **Filtro por pasta:** o botão abaixo do texto escolhe a pasta, e o `x` ao lado volta ao cofre todo. "Buscar nesta pasta", no botão direito da lista de arquivos, faz o mesmo. As subpastas entram, e dá para somar palavras e `#tag`. Só com a pasta, aparecem as notas dela, das mais novas para as mais antigas, e depois os anexos.
+- **`path:` na busca:** o botão e o texto são o mesmo filtro. Escolher uma pasta escreve `path:"/Projetos/"`, e escrever um `path:` muda o botão. Com `/` no começo, o caminho conta a partir da raiz do cofre e o nome é exato. Sem ela, como em `path:Projetos` ou `path:"Pasta com espaço"`, vale qualquer parte do caminho, sem acentos nem maiúsculas, então também acha `Projetos 2026` e arquivos com esse nome. Com mais de um `path:`, valem todos juntos.
 - **Cofres recentes:** o app abre no último cofre, com as abas de antes. Clicar no nome do cofre troca para outro. Tirar um cofre da lista não apaga nada.
 - **Links inversos** agora distinguem notas com o mesmo nome em pastas diferentes.
 
@@ -129,26 +135,32 @@ O arquivo é um JSON com a lista `nodes`, como num canvas, sem posições. Renom
 
 ## Bases
 
-Um arquivo `.base` mostra páginas do cofre numa tabela: cada linha é uma página, e cada coluna é uma propriedade dela. O formato é o mesmo do Obsidian. Crie pela barra da esquerda, pelos menus ou pela paleta de comandos.
+Um arquivo `.base` mostra páginas do cofre numa tabela ou em cards. Na tabela, cada linha é uma página, e cada coluna é uma propriedade dela. O formato é o mesmo do Obsidian. Crie pela barra da esquerda, pelos menus ou pela paleta de comandos.
 
+- **Visualizações:** uma base pode ter várias, cada uma com seus filtros, sua ordem e suas colunas. Elas ficam no alto: um clique troca, o duplo clique renomeia e o `+` cria. Outro clique na que está aberta, ou o botão direito, abre o menu, que também troca o formato, duplica e exclui. `Ctrl+Z` desfaz.
+- **Cards:** cada página é um card com a capa, o nome e as propriedades visíveis que têm valor. Um clique abre a página. Os valores são mudados na página ou numa tabela.
 - **De onde vêm as páginas:** o cofre todo, uma pasta com tudo dentro dela, ou uma tag.
 - **Editar:** clique na célula. O valor é gravado na própria página. `Enter` grava e desce, `Tab` grava e vai para o lado, `Esc` desiste, `Delete` esvazia. As setas andam pela tabela, e `Ctrl+Z` desfaz.
 - **Abrir:** um clique no nome. Com `Ctrl`, abre em outra aba. O botão direito também renomeia (`F2`) e exclui.
 - **Página nova:** o botão no alto cria a página na pasta da base, já com o que os filtros simples pedem, como a tag ou `status` igual a `ler`.
 - **Nova propriedade:** o `+` no fim das colunas pede o tipo, como Data ou Texto, e o nome, que é livre. Se as páginas já têm uma propriedade com esse nome, a coluna mostra os valores dela.
+- **Fórmulas:** o `+` também cria uma coluna calculada, como `nota * 2`. A janela tem listas de propriedades e de funções para inserir, e mostra o resultado numa página enquanto se escreve. Uma fórmula mal escrita não pode ser salva. Se a conta não dá certo nas páginas, a base avisa no alto. Na tabela, o menu da coluna muda e exclui a fórmula. Excluir a tira de todas as visualizações.
 - **Exibir:** mostra e oculta as propriedades da base e o que toda página tem, como tags, pasta e datas. Ocultar não apaga nada, e a propriedade continua na lista.
 - **Colunas:** o duplo clique no alto da coluna muda o nome dela, só na base. O menu ordena, muda o nome, move, oculta e tira da base. Tirar da base também não muda as páginas. A largura muda arrastando a borda.
+- **Dentro de uma página:** `![[Nome.base]]` mostra a base ali mesmo, na primeira visualização, e `![[Nome.base#Visualização]]` mostra a pedida. As sugestões depois do `#` são as visualizações. Tudo funciona como na aba da base. Trocar a visualização vale só para aquele lugar, e o nome da base, no canto, a abre. Nos filtros, `this` é a página onde a base está.
 - **Filtrar e ordenar:** condições em campos, conforme o tipo da propriedade, e uma ordem com várias colunas.
 
 O que ainda não dá para fazer no app:
 
 | No arquivo | Como aparece |
 |---|---|
-| Fórmulas | São calculadas, mas só mudam no arquivo |
-| Cartões, listas e mapas | Aparecem como tabela, com um aviso |
+| Mudar o nome de uma fórmula | Muda só o título da coluna. O nome usado nas outras fórmulas continua o mesmo |
+| Listas, quadros e mapas | Aparecem como tabela, com um aviso |
+| Imagem, corte, altura e tamanho dos cards | Valem como estão no arquivo, mas só mudam nele. Sem a opção `image`, vale a capa da página. Imagens da internet não aparecem |
 | Agrupamento e resumos | Um aviso. Nada sai do arquivo |
 | Condições com funções que o app não conhece | Um aviso, e a condição não esconde nenhuma página |
-| Base dentro de uma página | Ainda não |
+| Base dentro de um cartão de canvas, ou num bloco de código `base` | Aparece só o texto |
+| Links para uma visualização, depois de mudar o nome dela | Não são corrigidos. A base mostra a primeira, com um aviso |
 
 Renomear uma pasta corrige os filtros que a citam. Uma página com erro nas propriedades aparece na tabela, mas não é editada. Os filtros são lidos pelo app, e nunca executados como código.
 

@@ -5,8 +5,8 @@ import { extname, join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, shell, utilityProcess, type UtilityProcess } from 'electron'
 import type { MoveResult, VaultEvent } from '../src/platform/types'
 import { LinkUpdater } from '../src/vault/links'
-import { isBase, isBoard, isImage, movedPath, opensInApp } from '../src/vault/names'
-import { readStamp, readText, resolveInVault, writeText } from './files'
+import { isBase, isBoard, isPdf, movedPath, opensInApp, viewOnly } from '../src/vault/names'
+import { readPart, readStamp, readText, resolveInVault, writeText } from './files'
 import type { IndexerMessage, IndexerRequest, Linking } from './indexer'
 import type { SyncMessage, SyncRequest } from './sync'
 import { forgetVault, isFolder, knownVaults, listVaults, rememberVault } from './vaults'
@@ -185,12 +185,13 @@ async function move(root: string, from: string, to: string): Promise<MoveResult>
   const updater = new LinkUpdater(paths, from, to)
   const updated: string[] = []
   const failed: string[] = []
-  const queue = sources.map((source) => movedPath(source, from, to))
+  const queue = [...sources]
   await Promise.all(
     Array.from({ length: 16 }, async () => {
-      for (let path; (path = queue.pop()) !== undefined; ) {
+      for (let source; (source = queue.pop()) !== undefined; ) {
+        const path = movedPath(source, from, to)
         try {
-          if (await updateLinks(root, path, updater)) updated.push(path)
+          if (await updateLinks(root, path, source, updater)) updated.push(path)
         } catch {
           failed.push(path)
         }
@@ -203,11 +204,12 @@ async function move(root: string, from: string, to: string): Promise<MoveResult>
   return { path: to, updated: updated.length, failed }
 }
 
-async function updateLinks(root: string, path: string, updater: LinkUpdater): Promise<boolean> {
+/** source é o caminho de antes da mudança, de onde os links relativos partiam. */
+async function updateLinks(root: string, path: string, source: string, updater: LinkUpdater): Promise<boolean> {
   const file = await resolveInVault(root, path)
   for (let attempt = 0; attempt < 5; attempt++) {
     const { text, hash } = await readText(file)
-    const next = isBoard(path) ? updater.canvas(text) : isBase(path) ? updater.base(text) : updater.note(text)
+    const next = isBoard(path) ? updater.canvas(text, source) : isBase(path) ? updater.base(text) : updater.note(text, source)
     if (next === text) return false
     // Se outro programa gravou enquanto isso, lê de novo.
     if ((await writeText(file, next, hash)).ok) return true
@@ -236,7 +238,12 @@ function registerHandlers() {
   })
   ipcMain.handle('file:read', async (_, path: unknown) => {
     const file = await resolveInVault(currentVault().root, path)
-    return isImage(file) ? readStamp(file) : readText(file)
+    return viewOnly(file) ? readStamp(file) : readText(file)
+  })
+  ipcMain.handle('file:read-part', async (_, path: unknown, begin: unknown, end: unknown) => {
+    const file = await resolveInVault(currentVault().root, path)
+    if (!isPdf(file)) throw new Error('Este tipo de arquivo não é lido por partes')
+    return readPart(file, Number(begin), Number(end))
   })
   ipcMain.handle('file:write', (_, path: unknown, text: string, hash: string) =>
     change(async (root) => {

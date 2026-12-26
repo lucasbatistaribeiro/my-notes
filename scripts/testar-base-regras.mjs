@@ -1,4 +1,4 @@
-// As regras das bases, sem abrir o app: expressões, filtros e o que é gravado no arquivo.
+// As regras das bases e dos links, sem abrir o app: expressões, filtros e o que é gravado no arquivo.
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -17,13 +17,13 @@ const bundle = await rolldown({
       resolveId: (id) => (id === entry ? id : null),
       load: (id) =>
         id === entry
-          ? `export * from ${src('base/expression.ts')}; export * from ${src('base/filters.ts')}; export * from ${src('base/base-doc.ts')}; export * from ${src('vault/links.ts')}; export * from ${src('vault/cover.ts')}; export * from ${src('vault/properties.ts')}`
+          ? `export * from ${src('base/expression.ts')}; export * from ${src('base/filters.ts')}; export * from ${src('base/base-doc.ts')}; export * from ${src('base/columns.ts')}; export * from ${src('vault/links.ts')}; export * from ${src('vault/cover.ts')}; export * from ${src('vault/properties.ts')}; export * from ${src('vault/search.ts')}`
           : null
     }
   ]
 })
 await bundle.write({ file: join(out, 'regras.mjs'), format: 'esm' })
-const { parseExpression, evaluate, toText, passes, readFilter, readCondition, writeCondition, sourceOf, withSource, demands, BaseDoc, parseBase, LinkUpdater, changeNote, putProperty } = await import(
+const { parseExpression, evaluate, toText, passes, readFilter, readCondition, writeCondition, sourceOf, withSource, demands, BaseDoc, parseBase, LinkResolver, LinkUpdater, changeNote, putProperty, readSearch, folderIn, withFolder, tryColumn, imageIn } = await import(
   pathToFileURL(join(out, 'regras.mjs')).href
 )
 rmSync(out, { recursive: true, force: true })
@@ -164,7 +164,7 @@ views:
 let written = original
 const doc = new BaseDoc({ text: original, edit: (get) => (written = get()) })
 const view = () => doc.data.views[0]
-check('lê a base do Obsidian', view().columns.join() === 'file.name,note.nota,formula.dobro' && view().sort[0].down && view().widths.get('note.nota') === 90 && doc.data.labels.get('note.nota') === 'Nota' && doc.data.views.length === 2 && view().missing.length === 1 && doc.data.views[1].missing.length === 1, doc.data)
+check('lê a base do Obsidian', view().columns.join() === 'file.name,note.nota,formula.dobro' && view().sort[0].down && view().widths.get('note.nota') === 90 && doc.data.labels.get('note.nota') === 'Nota' && doc.data.views.length === 2 && view().missing.length === 1 && !doc.data.views[1].missing.length, doc.data)
 doc.setSort(0, [{ id: 'note.nota', down: false }])
 check('uma mudança mexe só no trecho dela', written === original.replace('direction: DESC', 'direction: ASC'), written)
 await doc.undo()
@@ -181,6 +181,65 @@ doc.setFilter(0, { join: 'and', items: ['ab'] }, 'filtro')
 await doc.undo()
 check('letras seguidas são um passo só', view().filter.items.length === 0, view().filter)
 check('comentários e opções desconhecidas ficam', written.includes('# minha base') && written.includes('# só livros') && written.includes('novidade: 1') && written.includes('groupBy:'))
+
+// Visualizações
+let many = original
+const book = new BaseDoc({ text: original, edit: (get) => (many = get()) })
+const viewNames = () => book.data.views.map(({ name }) => name).join()
+check('duplicar leva tudo o que a visualização tem', book.duplicateView(0) === 1 && viewNames() === 'Lidos,Lidos 2,Capas' && many.split('novidade: 1').length === 3 && many.split('groupBy:').length === 3, many)
+book.setFilter(1, { join: 'and', items: ['nota > 1'] })
+book.setSort(1, [])
+book.setColumns(1, ['file.name'])
+check('cada uma tem os seus filtros, a sua ordem e as suas colunas', !book.data.views[0].filter.items.length && book.data.views[0].sort.length === 1 && book.data.views[0].columns.length === 3 && book.data.views[1].filter.items.length === 1 && !book.data.views[1].sort.length && book.data.views[1].columns.length === 1, many)
+check('duplicar de novo não repete o nome', book.duplicateView(1) === 2 && viewNames() === 'Lidos,Lidos 2,Lidos 3,Capas', viewNames())
+book.removeView(2)
+book.removeView(1)
+check('excluir as cópias devolve o texto original', many === original, many)
+book.renameView(1, 'Capas: todas')
+check('renomear mexe só no nome', many === original.replace('name: Capas', 'name: "Capas: todas"'), many)
+check('uma nova fica no fim, com as colunas pedidas', book.addView('table', ['file.name', 'note.nota']) === 2 && many.endsWith('  - type: table\n    name: Tabela\n    order:\n      - file.name\n      - nota\n'), many)
+for (let i = 0; i < 3; i++) book.removeView(0)
+check('a última não pode ser excluída', book.data.views.length === 1 && viewNames() === 'Tabela', many)
+while (book.canUndo) await book.undo()
+check('e tudo pode ser desfeito', many === original, many)
+new BaseDoc({ text: '', edit: (get) => (many = get()) }).addView('table', ['file.name'])
+check('num arquivo vazio, a visualização que aparece também é gravada', parseBase(many).views.map(({ name }) => name).join() === 'Tabela,Tabela 2', many)
+
+// Fórmulas
+const withFormulas = original.replace('dobro: nota * 2', 'dobro: nota * 2 # vezes\n  "a: b": |-\n    if(nota > 5,\n      1)').replace('    novidade: 1', '      formula.dobro: 70\n    novidade: 1').replace('        direction: DESC\n', '        direction: DESC\n      - property: formula.dobro\n        direction: ASC\n').replace('properties:', 'properties:\n  formula.dobro:\n    displayName: Vezes')
+let math = withFormulas
+const mathDoc = new BaseDoc({ text: withFormulas, edit: (get) => (math = get()) })
+check('o texto das fórmulas é o do arquivo', mathDoc.data.formulaTexts.get('dobro') === 'nota * 2' && mathDoc.data.formulaTexts.get('a: b') === 'if(nota > 5,\n  1)', [...mathDoc.data.formulaTexts])
+mathDoc.setFormula(0, 'dobro', 'nota * 3')
+check('mudar uma fórmula não mexe no resto', math === withFormulas.replace('nota * 2', 'nota * 3'), math)
+mathDoc.setFormula(1, 'a: b', 'if(x, "é: #1",\n  2)')
+check('uma fórmula com sinais e linhas volta igual', parseBase(math).formulaTexts.get('a: b') === 'if(x, "é: #1",\n  2)' && !(parseBase(math).formulas.get('a: b') instanceof Error), math)
+mathDoc.setFormula(1, 'nova conta', 'nota + 1')
+check('uma nova vira coluna só na visualização aberta', math.includes('  nova conta: nota + 1\n') && mathDoc.data.views[1].columns.join() === 'file.name,formula.nova conta' && mathDoc.data.views[0].columns.length === 3, math)
+mathDoc.removeFormula('nova conta')
+mathDoc.removeFormula('a: b')
+mathDoc.removeFormula('dobro')
+check('excluir tira a fórmula e tudo o que era dela', !/formula|dobro|Vezes|nova conta/.test(math) && ['# minha base', 'novidade: 1', 'groupBy:', 'note.nota: 90', 'property: nota', 'displayName: Nota'].every((text) => math.includes(text)), math)
+while (mathDoc.canUndo) await mathDoc.undo()
+check('e tudo pode ser desfeito', math === withFormulas, math)
+new BaseDoc({ text: '', edit: (get) => (math = get()) }).setFormula(0, 'x', '1 + 1')
+check('num arquivo vazio, a fórmula e a visualização são gravadas', parseBase(math).formulaTexts.get('x') === '1 + 1' && parseBase(math).views[0].columns.join() === 'file.name,formula.x', math)
+const tried = (id) => tryColumn(id, [{ ...scope, page: frank }, scope])
+check('testar uma fórmula acha o primeiro resultado', tried('formula.dobro').result?.path === duna.path && tried('formula.dobro').result.value === 18, tried('formula.dobro'))
+check('e o erro, quando ela não dá certo', tried('formula.laço').error?.message.includes('depende dela mesma') && !tried('formula.laço').result && !!tried('formula.errada').error, tried('formula.laço'))
+
+// Cards
+const gallery = 'views:\n  - type: cards\n    name: Filmes\n    image: note.cartaz\n    imageFit: contain\n    imageAspectRatio: 1.5\n    cardSize: 180\n    order: [file.name]\n  - type: cards\n    name: Simples\n  - type: map\n    name: Mapa\n    coordinates: note.local\n'
+const [films, simple, map] = parseBase(gallery).views
+check('lê as opções dos cards do Obsidian', JSON.stringify(films.cards) === '{"image":"note.cartaz","contain":true,"ratio":1.5,"size":180}' && !films.missing.length && simple.cards.image === null, films)
+check('um formato desconhecido avisa', map.missing.join() === 'o formato "map"', map.missing)
+let galleryText = gallery
+const galleryDoc = new BaseDoc({ text: gallery, edit: (get) => (galleryText = get()) })
+galleryDoc.setLayout(2, 'cards')
+galleryDoc.setLayout(0, 'table')
+check('trocar o formato não tira as outras opções', galleryText === gallery.replace('type: map', 'type: X').replace('type: cards', 'type: table').replace('type: X', 'type: cards').replace('[file.name]', '[ file.name ]'), galleryText)
+check('a imagem de um valor, só se for do cofre', imageIn('![[A/x.png|100]]') === 'A/x.png' && imageIn(' x.JPG ') === 'x.JPG' && imageIn('https://a.b/x.png') === null && imageIn('[[Nota]]') === null)
+
 const empty = new BaseDoc({ text: '', edit: (get) => (written = get()) })
 check('um arquivo vazio é uma base com o nome das páginas', empty.data.views[0].columns.join() === 'file.name')
 empty.setColumns(0, ['file.name', 'note.file.x', 'note.a'])
@@ -199,12 +258,66 @@ check('um arquivo errado dá erro', errors.every(Boolean), errors)
 const updater = new LinkUpdater(['Livros/A.md', 'Outra/B.md'], 'Livros', 'Estante')
 check('renomear a pasta corrige o filtro', updater.base('- file.inFolder("Livros")\n- file.inFolder(\'Livros/Bons\')\n- "file.inFolder(\\"Livros\\")"\n- file.inFolder("Livrosx")\n') ===  '- file.inFolder("Estante")\n- file.inFolder(\'Estante/Bons\')\n- "file.inFolder(\\"Estante\\")"\n- file.inFolder("Livrosx")\n')
 
+// Links [texto](nota.md) ao renomear e mover
+const vaultFiles = ['Alvo.md', 'A.md', 'Foto.png', 'Pasta/A.md', 'Pasta/Nota.md', 'Pasta/Minha nota.md', 'Pasta/Água.md', 'Pasta/Sub/Funda.md', 'Outra/B.md', 'Outra/Só aqui.md', 'Rep/x.md', 'Outra/x.md']
+/** Move from para to e confere o texto de source, com o caminho de antes. */
+const moves = (name, from, to, source, text, wanted) => {
+  const result = new LinkUpdater(vaultFiles, from, to).note(text, source)
+  check(`link Markdown: ${name}`, result === wanted, `\n${JSON.stringify(result)}\n${JSON.stringify(wanted)}`)
+}
+const stays = (name, from, to, source, text) => moves(name, from, to, source, text, text)
+moves('renomear troca só o endereço', 'Pasta/Nota.md', 'Pasta/Novo.md', 'Pasta/A.md', '[Nota.md](Nota.md) [b](./Nota.md) [c](../Pasta/Nota.md) [d](Pasta/Nota.md) [e](Nota) ![f](Nota.md)', '[Nota.md](Novo.md) [b](./Novo.md) [c](../Pasta/Novo.md) [d](Pasta/Novo.md) [e](Novo) ![f](Novo.md)')
+moves('# e título continuam', 'Pasta/Nota.md', 'Pasta/Novo.md', 'Pasta/A.md', `[a](Nota.md#Parte%20um "Nota.md") [b]( Nota.md 'x (y)' ) [c](<Nota.md#x y> (z))`, `[a](Novo.md#Parte%20um "Nota.md") [b]( Novo.md 'x (y)' ) [c](<Novo.md#x y> (z))`)
+moves('espaço vira código, menos entre < >', 'Pasta/Nota.md', 'Pasta/É a (1) 50%.md', 'Pasta/A.md', '[a](Nota.md) [b](<Nota.md>)', '[a](É%20a%20%281%29%2050%25.md) [b](<É a (1) 50%25.md>)')
+moves('o jeito de codificar continua', 'Pasta/Água.md', 'Pasta/Água é.md', 'A.md', '[a](Pasta/%C3%81gua.md) [b](Pasta/Água.md) [c](<Pasta/Água.md>)', '[a](Pasta/%C3%81gua%20%C3%A9.md) [b](Pasta/Água%20é.md) [c](<Pasta/Água é.md>)')
+moves('nome com espaço', 'Pasta/Minha nota.md', 'Pasta/Sua nota.md', 'Pasta/A.md', '[a](Minha%20nota.md) [b](<Minha nota.md>) [c](Minha nota.md)', '[a](Sua%20nota.md) [b](<Sua nota.md>) [c](Minha nota.md)')
+moves('mover a nota corrige os links dela', 'Pasta/A.md', 'Outra/Nova/A.md', 'Pasta/A.md', '[a](Nota.md) [b](../Alvo.md) [c](Sub/Funda.md) ![d](../Foto.png) [e](Pasta/Nota.md) [f](A.md) [g](#x) [h](Minha%20nota.md)', '[a](../../Pasta/Nota.md) [b](../../Alvo.md) [c](../../Pasta/Sub/Funda.md) ![d](../../Foto.png) [e](Pasta/Nota.md) [f](A.md) [g](#x) [h](../../Pasta/Minha%20nota.md)')
+moves('da raiz para uma pasta', 'A.md', 'Outra/A2.md', 'A.md', '[a](Alvo.md) [b](Pasta/Nota.md) [c](Outra/B.md) [d](./A.md)', '[a](../Alvo.md) [b](../Pasta/Nota.md) [c](B.md) [d](./A2.md)')
+moves('mover uma pasta corrige os de dentro para fora', 'Pasta', 'Outra/Pasta', 'Pasta/A.md', '[a](Nota.md) [b](../Alvo.md) [c](Sub/Funda.md) [d](Pasta/Nota.md)', '[a](Nota.md) [b](../../Alvo.md) [c](Sub/Funda.md) [d](Outra/Pasta/Nota.md)')
+moves('e os de fora para dentro', 'Pasta', 'Pasta nova', 'Outra/B.md', '[a](../Pasta/Nota.md) [b](Pasta/Minha%20nota.md) [c](<../Pasta/Sub/Funda.md>) [d](../Alvo.md)', '[a](../Pasta%20nova/Nota.md) [b](Pasta%20nova/Minha%20nota.md) [c](<../Pasta nova/Sub/Funda.md>) [d](../Alvo.md)')
+stays('renomear a pasta não mexe nos links entre irmãos', 'Pasta', 'Pasta nova', 'Pasta/A.md', '[a](Nota.md) [b](./Sub/Funda.md) [c](../Alvo.md)')
+moves('só pelo nome', 'Outra/Só aqui.md', 'Outra/Mudou.md', 'Pasta/A.md', '[a](Só%20aqui.md)', '[a](Mudou.md)')
+stays('só pelo nome, ao mudar de pasta', 'Outra/Só aqui.md', 'Rep/Só aqui.md', 'Pasta/A.md', '[a](Só%20aqui.md)')
+moves('só pelo nome, que passa a se repetir', 'Outra/Só aqui.md', 'Outra/Alvo.md', 'Pasta/A.md', '[a](Só%20aqui.md)', '[a](Outra/Alvo.md)')
+moves('uma nota nova na frente não rouba o link', 'Outra/B.md', 'Pasta/Alvo.md', 'Pasta/A.md', '[a](Alvo.md) [b](../Alvo.md)', '[a](../Alvo.md) [b](../Alvo.md)')
+moves('entre os de mesmo nome, vale o da pasta da nota', 'Outra/x.md', 'Outra/y.md', 'Outra/B.md', '[a](x.md) [b](../Rep/x.md)', '[a](y.md) [b](../Rep/x.md)')
+stays('endereços de fora, links sem arquivo e nomes parecidos', 'Pasta/Nota.md', 'Pasta/Novo.md', 'Pasta/A.md', '[a](https://x.com/Nota.md) [b](mailto:Nota.md) [c](Outra.md) [d](../../Nota.md) [e](../Nota.md) [f](/Nota.md) [g]() [h](#Nota.md) <Nota.md> [i](Nota.md.md) [j](%zzNota.md)')
+stays('código, HTML e propriedades', 'Pasta/Nota.md', 'Pasta/Novo.md', 'Pasta/A.md', '---\na: "[x](Nota.md)"\n---\n`[a](Nota.md)` ``[b](Nota.md) ` ``\n\n```md\n[c](Nota.md)\n```\n\n~~~~\n[d](Nota.md)\n~~~\n[e](Nota.md)\n~~~~\n\n    [f](Nota.md)\n\n- x\n\n  ```\n  [g](Nota.md)\n  ```\n\n<!-- [h](Nota.md) -->\n\n\\[i](Nota.md)\n\n```\n[j](Nota.md)\n')
+moves('imagem dentro de link, tabela, citação e lista', 'Pasta/Nota.md', 'Pasta/Novo.md', 'Pasta/A.md', '[![x](../Foto.png)](Nota.md) [![y](Nota.md)](Nota.md)\n\n| a | b |\n|---|---|\n| [a](Nota.md) | `[a](Nota.md)` |\n\n> - [a](Nota.md) [[Nota]] [[x]](Nota.md)\n', '[![x](../Foto.png)](Novo.md) [![y](Novo.md)](Novo.md)\n\n| a | b |\n|---|---|\n| [a](Novo.md) | `[a](Nota.md)` |\n\n> - [a](Novo.md) [[Novo]] [[x]](Nota.md)\n')
+moves('BOM e quebras de linha misturadas', 'Pasta/Nota.md', 'Pasta/Novo.md', 'Pasta/A.md', '\uFEFF---\r\na: 1\r\n---\r\n[a](Nota.md)  \r\n```\r\n[b](Nota.md)\r\n```\r\n[c](Nota.md)\n[d](Nota.md\r\n"t")\rfim [e](Nota.md)\r\n\r\n', '\uFEFF---\r\na: 1\r\n---\r\n[a](Novo.md)  \r\n```\r\n[b](Nota.md)\r\n```\r\n[c](Novo.md)\n[d](Novo.md\r\n"t")\rfim [e](Novo.md)\r\n\r\n')
+moves('BOM sem propriedades', 'Pasta/Nota.md', 'Pasta/Novo.md', 'Pasta/A.md', '\uFEFF[a](Nota.md)', '\uFEFF[a](Novo.md)')
+const board = (link) => `{"nodes":[\n {"id":"1","type":"text","text":"${link}\\n\\"x\\""}], "file" : "A.md"}`
+check('link Markdown: cartão de texto, a partir da pasta do canvas', new LinkUpdater([...vaultFiles, 'Pasta/Q.canvas'], 'Pasta/Q.canvas', 'Q.canvas').canvas(board('[a](Nota.md)'), 'Pasta/Q.canvas') === board('[a](Pasta/Nota.md)'))
+const resolver = new LinkResolver(vaultFiles)
+check('link Markdown: abrir usa a mesma regra', ['../Pasta/Minha%20nota.md#Parte%20um', 'Nota', 'Pasta/Nota.md', 'https://x.com/a%20b', 'Falta%20uma.md', '#x'].map((url) => resolver.target(url, 'Pasta/A.md')).join('|') === 'Pasta/Minha nota.md#Parte um|Pasta/Nota.md|Pasta/Nota.md|https://x.com/a%20b|Falta uma.md|#x')
+
 // A página
 const put = (text, ...change) => changeNote(text, (yaml) => putProperty(yaml, ...change))
 check('a primeira propriedade cria o topo', put('texto\n', 'nota', 3, 'number') === '---\nnota: 3\n---\ntexto\n', put('texto\n', 'nota', 3, 'number'))
 check('mudar uma não mexe nas outras', put('---\na:   1 # x\nb: 2\n---\nt', 'b', 5, 'number') === '---\na:   1 # x\nb: 5\n---\nt')
 check('uma página com erro no topo não é mudada', put('---\na: [1\n---\nt', 'b', 5, 'number') === null)
 check('sem propriedades, o topo sai', changeNote('---\na: 1\n---\nt', () => '') === 't')
+
+// O texto da busca
+const reads = (text, words, tags, paths) => {
+  const got = readSearch(text)
+  return check(`busca: ${text}`, JSON.stringify([got.words, got.tags, got.paths]) === JSON.stringify([words, tags, paths]), got)
+}
+reads('casa #Projeto/Um path:Projetos azul', ['casa', 'azul'], ['projeto/um'], ['Projetos'])
+reads('path:"Pasta com espaço" casa', ['casa'], [], ['Pasta com espaço'])
+reads('path:"Lista #1 100%_D\'Ávila"', [], [], ["Lista #1 100%_D'Ávila"])
+reads('PATH:a path:"b c"', [], [], ['a', 'b c'])
+reads('path:"ainda sem fechar', [], [], ['ainda sem fechar'])
+reads('path:"com \\"aspas\\" dentro" x', ['x'], [], ['com "aspas" dentro'])
+reads('path:Projetos\\Casa', [], [], ['Projetos/Casa'])
+reads('casa path:', ['casa'], [], [])
+reads('path:""', [], [], [])
+reads('xpath:casa', ['xpath', 'casa'], [], [])
+check('o controle escreve a pasta e mantém as palavras', withFolder('casa path:Outra #tag path:"mais uma"', 'Pasta com espaço') === 'path:"/Pasta com espaço/" casa #tag')
+check('e a limpa', withFolder('path:"/Pasta com espaço/" casa #tag', null) === 'casa #tag' && withFolder('path:"/A/" ', null) === '')
+const odd = ['Projeto', "100%_D'Ávila/Sub #2", 'com "aspas"']
+check('a pasta escrita é a pasta lida', odd.every((folder) => folderIn(readSearch(withFolder('casa', folder)).paths[0]) === folder), odd.map((folder) => withFolder('casa', folder)))
+check('um pedaço do caminho não é uma pasta escolhida', ['Projeto', 'Projeto/', '/Projeto', '/'].every((path) => folderIn(path) === null))
 
 console.log(failed ? `${failed} falha(s)` : 'Tudo certo')
 process.exit(failed ? 1 : 0)

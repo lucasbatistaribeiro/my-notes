@@ -2,7 +2,7 @@
  * O arquivo .base, no formato do Obsidian. Cada mudança mexe só no trecho dela:
  * comentários e opções que o app não conhece continuam no arquivo.
  */
-import { type Document, isMap, isSeq, parseDocument } from 'yaml'
+import { type Document, isMap, isSeq, parseDocument, type YAMLSeq } from 'yaml'
 import type { OpenFile } from '../vault/open-file'
 import { type PropertyType, TYPES } from '../vault/properties'
 import { type Node, parseExpression } from './expression'
@@ -11,6 +11,21 @@ import { type Group, readFilter, writeFilter } from './filters'
 export interface Sort {
   id: string
   down: boolean
+}
+/** Como as páginas de uma visualização aparecem. */
+export const LAYOUTS = { table: 'Tabela', cards: 'Cards' }
+export type Layout = keyof typeof LAYOUTS
+
+/** Só mudam no arquivo. */
+export interface CardOptions {
+  /** A coluna que dá a imagem. Sem ela, vale a capa da página. */
+  image: string | null
+  /** A imagem aparece inteira, sem cortes. */
+  contain: boolean
+  /** A altura da imagem, dividida pela largura. */
+  ratio: number
+  /** A menor largura de um card. */
+  size: number
 }
 export interface View {
   name: string
@@ -21,12 +36,15 @@ export interface View {
   filter: Group
   widths: ReadonlyMap<string, number>
   limit: number | null
+  cards: CardOptions
   /** O que o arquivo pede e o app ainda não mostra. */
   missing: string[]
 }
 export interface BaseData {
   filter: Group
   formulas: ReadonlyMap<string, Node | Error>
+  /** As mesmas fórmulas, como estão no arquivo. */
+  formulaTexts: ReadonlyMap<string, string>
   /** Os nomes que aparecem no alto das colunas. */
   labels: ReadonlyMap<string, string>
   /** O tipo das propriedades criadas pela base, enquanto nenhuma página tem um valor. */
@@ -44,12 +62,13 @@ const shortId = (id: string) => (id.startsWith('note.') && !/^(file|note|formula
 
 const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
 const list = (value: unknown) => (Array.isArray(value) ? value : [])
+const positive = (value: unknown) => (typeof value === 'number' && value > 0 ? value : null)
 
 function readView(data: unknown): View {
-  if (!isObject(data)) throw new Error('Uma das tabelas desta base não pôde ser lida.')
+  if (!isObject(data)) throw new Error('Uma das visualizações desta base não pôde ser lida.')
   const columns = [...new Set(list(data.order).filter((id) => typeof id === 'string').map(fullId))]
   const missing = [
-    data.type !== undefined && data.type !== 'table' && 'o formato que não é tabela',
+    typeof data.type === 'string' && !Object.hasOwn(LAYOUTS, data.type) && `o formato "${data.type}"`,
     data.groupBy !== undefined && data.groupBy !== null && 'o agrupamento',
     isObject(data.summaries) && Object.keys(data.summaries).length > 0 && 'os resumos no fim das colunas'
   ].filter((text) => typeof text === 'string')
@@ -60,7 +79,14 @@ function readView(data: unknown): View {
     sort: list(data.sort).flatMap((item) => (isObject(item) && typeof item.property === 'string' ? [{ id: fullId(item.property), down: item.direction === 'DESC' }] : [])),
     filter: readFilter(data.filters),
     widths: new Map(Object.entries(isObject(data.columnSize) ? data.columnSize : {}).flatMap(([id, size]) => (typeof size === 'number' && size > 0 ? [[fullId(id), size]] : []))),
-    limit: typeof data.limit === 'number' && data.limit > 0 ? data.limit : null,
+    limit: positive(data.limit),
+    cards: {
+      image: typeof data.image === 'string' && data.image ? fullId(data.image) : null,
+      contain: data.imageFit === 'contain',
+      // No Obsidian, a imagem é quadrada. A capa daqui é uma faixa larga.
+      ratio: positive(data.imageAspectRatio) ?? (data.image ? 1 : 0.6),
+      size: Math.max(120, positive(data.cardSize) ?? 220)
+    },
     missing
   }
 }
@@ -73,20 +99,22 @@ function open(text: string) {
 
 export function parseBase(text: string): BaseData {
   const data = (open(text).toJS() ?? {}) as Json
-  if (data.views !== undefined && data.views !== null && !Array.isArray(data.views)) throw new Error('As tabelas desta base não puderam ser lidas.')
+  if (data.views !== undefined && data.views !== null && !Array.isArray(data.views)) throw new Error('As visualizações desta base não puderam ser lidas.')
   const properties = Object.entries(isObject(data.properties) ? data.properties : {}).flatMap(([id, item]) => (isObject(item) ? [[fullId(id), item] as const] : []))
   const views = list(data.views).map(readView)
+  const formulas = Object.entries(isObject(data.formulas) ? data.formulas : {}).map(([name, text]) => [name, String(text ?? '')] as const)
   return {
     filter: readFilter(data.filters),
     formulas: new Map(
-      Object.entries(isObject(data.formulas) ? data.formulas : {}).map(([name, text]): [string, Node | Error] => {
+      formulas.map(([name, text]): [string, Node | Error] => {
         try {
-          return [name, parseExpression(String(text))]
+          return [name, parseExpression(text)]
         } catch (error) {
           return [name, error as Error]
         }
       })
     ),
+    formulaTexts: new Map(formulas),
     labels: new Map(properties.flatMap(([id, item]) => (typeof item.displayName === 'string' && item.displayName ? [[id, item.displayName]] : []))),
     types: new Map(properties.flatMap(([id, item]) => (typeof item.type === 'string' && Object.hasOwn(TYPES, item.type) ? [[id, item.type as PropertyType]] : []))),
     views: views.length ? views : [readView({ order: [NAME] })]
@@ -94,6 +122,14 @@ export function parseBase(text: string): BaseData {
 }
 
 const print = (doc: Document) => doc.toString({ lineWidth: 0 })
+
+/** Com um número, se o nome já estiver em uso: 'Tabela 2'. */
+export function freeName(name: string, taken: string[]) {
+  const stem = name.replace(/ \d+$/, '')
+  let free = name
+  for (let i = 2; taken.includes(free); i++) free = `${stem} ${i}`
+  return free
+}
 
 /** O que dá para desfazer: uma mudança na base ou numa página. */
 export interface Step {
@@ -105,8 +141,9 @@ const STEPS = 200
 /** A base aberta: conteúdo, desfazer e gravação. Continua na memória do arquivo ao trocar de aba. */
 export class BaseDoc {
   data: BaseData
-  onChange: () => void = () => {}
   onError: (error: unknown) => void = () => {}
+  /** A mesma base pode aparecer mais de uma vez numa página. */
+  private listeners = new Set<() => void>()
   private text: string
   private past: Step[] = []
   private future: Step[] = []
@@ -126,6 +163,15 @@ export class BaseDoc {
     return known
   }
 
+  /** Avisa a cada mudança. Devolve como parar. */
+  subscribe(listener: () => void) {
+    this.listeners.add(listener)
+    return () => void this.listeners.delete(listener)
+  }
+  private changed() {
+    for (const listener of this.listeners) listener()
+  }
+
   get canUndo() {
     return this.past.length > 0
   }
@@ -137,14 +183,14 @@ export class BaseDoc {
     this.data = parseBase(text)
     this.text = text
     this.file.edit(() => this.text)
-    this.onChange()
+    this.changed()
   }
 
   private record(step: Step) {
     this.past = [...this.past, step].slice(-STEPS)
     this.future = []
     this.last = null
-    this.onChange()
+    this.changed()
   }
 
   /** key: mudanças seguidas com a mesma chave contam como uma. */
@@ -184,7 +230,7 @@ export class BaseDoc {
         await run(step)
         this[to].push(step)
       } finally {
-        this.onChange()
+        this.changed()
       }
     })
   undo = () => this.move('past', 'future', (step) => step.undo())
@@ -192,12 +238,50 @@ export class BaseDoc {
 
   // Mudanças
 
+  /** As visualizações no arquivo. Se ele não tem nenhuma, ganha a que está na tela. */
+  private viewsIn(doc: Document) {
+    const views = doc.get('views')
+    if (!isSeq(views) || !views.items.length) doc.set('views', doc.createNode([{ type: 'table', name: this.data.views[0].name, order: this.data.views[0].columns.map(shortId) }]))
+    return doc.get('views') as YAMLSeq
+  }
+
   private inView(at: number, change: (doc: Document, path: (string | number)[]) => void, key?: string) {
     this.apply((doc) => {
-      const views = doc.get('views')
-      if (!isSeq(views) || !views.items.length) doc.set('views', doc.createNode([{ type: 'table', name: this.data.views[0].name, order: this.data.views[0].columns.map(shortId) }]))
+      this.viewsIn(doc)
       change(doc, ['views', at])
     }, key)
+  }
+
+  private freeName = (name: string) => freeName(name, this.data.views.map((view) => view.name))
+
+  /** Uma visualização nova, no fim. Devolve o lugar dela. */
+  addView(type: Layout, columns: string[]) {
+    this.apply((doc) => this.viewsIn(doc).add(doc.createNode({ type, name: this.freeName(LAYOUTS[type]), order: columns.map(shortId) })))
+    return this.data.views.length - 1
+  }
+
+  setLayout(at: number, type: Layout) {
+    this.inView(at, (doc, path) => doc.setIn([...path, 'type'], type))
+  }
+
+  renameView(at: number, name: string) {
+    this.inView(at, (doc, path) => doc.setIn([...path, 'name'], name))
+  }
+
+  /** A cópia fica logo depois, com tudo o que a original tem no arquivo. Devolve o lugar dela. */
+  duplicateView(at: number) {
+    this.apply((doc) => {
+      const views = this.viewsIn(doc)
+      const copy = (views.items[at] as YAMLSeq).clone()
+      views.items.splice(at + 1, 0, copy)
+      doc.setIn(['views', at + 1, 'name'], this.freeName(this.data.views[at].name))
+    })
+    return at + 1
+  }
+
+  /** Uma base tem sempre pelo menos uma. */
+  removeView(at: number) {
+    if (this.data.views.length > 1) this.inView(at, (doc, path) => doc.deleteIn(path))
   }
 
   setColumns(at: number, columns: string[]) {
@@ -212,15 +296,49 @@ export class BaseDoc {
     })
   }
 
+  private forget(doc: Document, id: string) {
+    this.data.views.forEach((view, at) => {
+      const left = view.columns.filter((other) => other !== id)
+      if (left.length < view.columns.length) doc.setIn(['views', at, 'order'], doc.createNode((left.length ? left : [NAME]).map(shortId)))
+    })
+    this.setOption(doc, id, 'type', null)
+    this.setOption(doc, id, 'displayName', null)
+  }
+
   /** A base esquece a propriedade. Nas páginas, ela continua. */
   dropColumn(id: string) {
+    this.apply((doc) => this.forget(doc, id))
+  }
+
+  /** Muda uma fórmula. Uma nova também vira coluna desta visualização. */
+  setFormula(at: number, name: string, text: string) {
+    this.inView(at, (doc, path) => {
+      const isNew = !this.data.formulas.has(name)
+      if (!isMap(doc.get('formulas'))) doc.set('formulas', doc.createNode({}))
+      doc.setIn(['formulas', name], text)
+      if (isNew) doc.setIn([...path, 'order'], doc.createNode([...this.data.views[at].columns, `formula.${name}`].map(shortId)))
+    })
+  }
+
+  /** Apaga a fórmula, com as colunas, as larguras e as ordens dela em todas as visualizações. */
+  removeFormula(name: string) {
+    const id = `formula.${name}`
     this.apply((doc) => {
+      doc.deleteIn(['formulas', name])
+      const left = doc.get('formulas')
+      if (isMap(left) && !left.items.length) doc.delete('formulas')
+      this.forget(doc, id)
       this.data.views.forEach((view, at) => {
-        const left = view.columns.filter((other) => other !== id)
-        if (left.length < view.columns.length) doc.setIn(['views', at, 'order'], doc.createNode((left.length ? left : [NAME]).map(shortId)))
+        const sort = doc.getIn(['views', at, 'sort'])
+        if (isSeq(sort) && view.sort.some((item) => item.id === id)) {
+          sort.items = sort.items.filter((item) => !isMap(item) || item.get('property') !== id)
+          if (!sort.items.length) doc.deleteIn(['views', at, 'sort'])
+        }
+        if (view.widths.has(id)) {
+          doc.deleteIn(['views', at, 'columnSize', id])
+          if (view.widths.size === 1) doc.deleteIn(['views', at, 'columnSize'])
+        }
       })
-      this.setOption(doc, id, 'type', null)
-      this.setOption(doc, id, 'displayName', null)
     })
   }
 

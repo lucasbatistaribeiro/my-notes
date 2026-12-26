@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { createReadStream } from 'node:fs'
 import { mkdir, open, readFile, realpath, rename, rm } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import type { FileContent, WriteResult } from '../src/platform/types'
+import type { FileContent, FilePart, WriteResult } from '../src/platform/types'
 
 export const sha = (data: Buffer) => createHash('sha1').update(data).digest('hex')
 
@@ -49,8 +50,30 @@ export async function resolveInVault(root: string, path: unknown): Promise<strin
   return full
 }
 
-/** De uma imagem, o app só precisa saber se ela mudou. */
-export const readStamp = async (file: string): Promise<FileContent> => ({ text: '', hash: sha(await readFile(file)) })
+/** De uma imagem ou de um PDF, o app só precisa saber se mudou. Lê aos poucos, porque o arquivo pode ser enorme. */
+export async function readStamp(file: string): Promise<FileContent> {
+  const hash = createHash('sha1')
+  for await (const chunk of createReadStream(file, { highWaterMark: 2 ** 20 })) hash.update(chunk)
+  return { text: '', hash: hash.digest('hex') }
+}
+
+/** Abre e fecha a cada trecho, para outro programa poder trocar o arquivo enquanto ele está na tela. */
+export async function readPart(file: string, begin: number, end: number): Promise<FilePart> {
+  if (!Number.isSafeInteger(begin) || !Number.isSafeInteger(end) || begin < 0 || end < begin) throw new Error('Trecho inválido')
+  const handle = await open(file, 'r')
+  try {
+    const { size } = await handle.stat()
+    const data = new Uint8Array(Math.max(0, Math.min(end, size) - begin))
+    for (let done = 0; done < data.length; ) {
+      const { bytesRead } = await handle.read(data, done, data.length - done, begin + done)
+      if (!bytesRead) throw new Error('O arquivo mudou durante a leitura')
+      done += bytesRead
+    }
+    return { data, size }
+  } finally {
+    await handle.close()
+  }
+}
 
 export async function readText(file: string): Promise<FileContent> {
   const data = await readFile(file)
