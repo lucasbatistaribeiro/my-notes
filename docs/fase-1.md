@@ -135,26 +135,32 @@ O arquivo é um JSON com a lista `nodes`, como num canvas, sem posições. Renom
 
 ## Bases
 
-Um arquivo `.base` mostra páginas do cofre numa tabela: cada linha é uma página, e cada coluna é uma propriedade dela. O formato é o mesmo do Obsidian. Crie pela barra da esquerda, pelos menus ou pela paleta de comandos.
+Um arquivo `.base` mostra páginas do cofre numa tabela ou em cards. Na tabela, cada linha é uma página, e cada coluna é uma propriedade dela. O formato é o mesmo do Obsidian. Crie pela barra da esquerda, pelos menus ou pela paleta de comandos.
 
+- **Visualizações:** uma base pode ter várias, cada uma com seus filtros, sua ordem e suas colunas. Elas ficam no alto: um clique troca, o duplo clique renomeia e o `+` cria. Outro clique na que está aberta, ou o botão direito, abre o menu, que também troca o formato, duplica e exclui. `Ctrl+Z` desfaz.
+- **Cards:** cada página é um card com a capa, o nome e as propriedades visíveis que têm valor. Um clique abre a página. Os valores são mudados na página ou numa tabela.
 - **De onde vêm as páginas:** o cofre todo, uma pasta com tudo dentro dela, ou uma tag.
 - **Editar:** clique na célula. O valor é gravado na própria página. `Enter` grava e desce, `Tab` grava e vai para o lado, `Esc` desiste, `Delete` esvazia. As setas andam pela tabela, e `Ctrl+Z` desfaz.
 - **Abrir:** um clique no nome. Com `Ctrl`, abre em outra aba. O botão direito também renomeia (`F2`) e exclui.
 - **Página nova:** o botão no alto cria a página na pasta da base, já com o que os filtros simples pedem, como a tag ou `status` igual a `ler`.
 - **Nova propriedade:** o `+` no fim das colunas pede o tipo, como Data ou Texto, e o nome, que é livre. Se as páginas já têm uma propriedade com esse nome, a coluna mostra os valores dela.
+- **Fórmulas:** o `+` também cria uma coluna calculada, como `nota * 2`. A janela tem listas de propriedades e de funções para inserir, e mostra o resultado numa página enquanto se escreve. Uma fórmula mal escrita não pode ser salva. Se a conta não dá certo nas páginas, a base avisa no alto. Na tabela, o menu da coluna muda e exclui a fórmula. Excluir a tira de todas as visualizações.
 - **Exibir:** mostra e oculta as propriedades da base e o que toda página tem, como tags, pasta e datas. Ocultar não apaga nada, e a propriedade continua na lista.
 - **Colunas:** o duplo clique no alto da coluna muda o nome dela, só na base. O menu ordena, muda o nome, move, oculta e tira da base. Tirar da base também não muda as páginas. A largura muda arrastando a borda.
+- **Dentro de uma página:** `![[Nome.base]]` mostra a base ali mesmo, na primeira visualização, e `![[Nome.base#Visualização]]` mostra a pedida. As sugestões depois do `#` são as visualizações. Tudo funciona como na aba da base. Trocar a visualização vale só para aquele lugar, e o nome da base, no canto, a abre. Nos filtros, `this` é a página onde a base está.
 - **Filtrar e ordenar:** condições em campos, conforme o tipo da propriedade, e uma ordem com várias colunas.
 
 O que ainda não dá para fazer no app:
 
 | No arquivo | Como aparece |
 |---|---|
-| Fórmulas | São calculadas, mas só mudam no arquivo |
-| Cartões, listas e mapas | Aparecem como tabela, com um aviso |
+| Mudar o nome de uma fórmula | Muda só o título da coluna. O nome usado nas outras fórmulas continua o mesmo |
+| Listas, quadros e mapas | Aparecem como tabela, com um aviso |
+| Imagem, corte, altura e tamanho dos cards | Valem como estão no arquivo, mas só mudam nele. Sem a opção `image`, vale a capa da página. Imagens da internet não aparecem |
 | Agrupamento e resumos | Um aviso. Nada sai do arquivo |
 | Condições com funções que o app não conhece | Um aviso, e a condição não esconde nenhuma página |
-| Base dentro de uma página | Ainda não |
+| Base dentro de um cartão de canvas, ou num bloco de código `base` | Aparece só o texto |
+| Links para uma visualização, depois de mudar o nome dela | Não são corrigidos. A base mostra a primeira, com um aviso |
 
 Renomear uma pasta corrige os filtros que a citam. Uma página com erro nas propriedades aparece na tabela, mas não é editada. Os filtros são lidos pelo app, e nunca executados como código.
 

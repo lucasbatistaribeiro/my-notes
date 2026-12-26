@@ -330,7 +330,7 @@ mynotion/
 │   ├── editor/              # CodeMirror, propriedades e menu /
 │   ├── canvas/              # React Flow e JSON Canvas
 │   ├── timeline/            # a estrada e os arquivos .timeline
-│   ├── base/                # a tabela, os filtros e os arquivos .base
+│   ├── base/                # a tabela, os cards, os filtros, as fórmulas e os arquivos .base
 │   ├── image/               # a imagem aberta numa aba
 │   ├── pdf/                 # o PDF aberto numa aba, com o pdf.js
 │   ├── platform/            # interface comum para Electron e Capacitor

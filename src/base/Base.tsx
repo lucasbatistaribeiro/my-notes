@@ -1,8 +1,8 @@
-/** As páginas do cofre numa tabela. Cada linha é uma página, e cada coluna é uma propriedade dela. */
+/** As páginas do cofre numa tabela ou em cards. Na tabela, cada linha é uma página, e cada coluna é uma propriedade dela. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type FileEntry, type PageInfo, platform } from '../platform'
 import { HistoryButtons } from '../ui/HistoryButtons'
-import { EyeIcon, FilterIcon, FolderIcon, NewBaseIcon, PlusIcon, SortIcon, TagIcon } from '../ui/icons'
+import { EyeIcon, FilterIcon, FolderIcon, PlusIcon, SortIcon, TagIcon } from '../ui/icons'
 import type { MenuItem, MenuState } from '../ui/Menu'
 import { MenuButton } from '../ui/MenuButton'
 import { Empty, Hint, Notice } from '../ui/messages'
@@ -11,16 +11,19 @@ import { FilePicker } from '../ui/Picker'
 import { PropertyIcon } from '../ui/PropertyInput'
 import { VirtualList } from '../ui/VirtualList'
 import { changeNote } from '../vault/cover'
-import { baseOf, folderOf, isNote, joinPath, movedPath, plural, titleOf } from '../vault/names'
+import { baseOf, folderOf, isNote, joinPath, movedPath, plain, plural, titleOf } from '../vault/names'
 import type { OpenFile } from '../vault/open-file'
 import { type Property, type PropertyType, type PropertyValue, putProperty, removeProperty, TYPES } from '../vault/properties'
 import { BaseDoc, parseBase } from './base-doc'
+import { Cards } from './Cards'
 import { CellEditor, CellValue, type Step } from './Cell'
-import { FILE_FIELDS, GENERAL, keyOf, kindOfColumn, labelOf, NAME, sorted, typesOf, valueAt } from './columns'
+import { FILE_FIELDS, GENERAL, keyOf, kindOfColumn, labelOf, NAME, sorted, tryColumn, typesOf, valueAt } from './columns'
 import { type Column, FilterDialog, NewPropertyDialog, ShowDialog, SortDialog } from './dialogs'
-import { isEmpty, type Scope, toText } from './expression'
+import { isEmpty, type Node, parseExpression, type Scope, toText } from './expression'
 import { demands, type Group, passes, sourceOf, withSource } from './filters'
+import { FormulaDialog } from './FormulaDialog'
 import { type Pages, usePages } from './use-pages'
+import { ViewBar } from './ViewBar'
 
 export interface BaseProps {
   file: OpenFile
@@ -29,6 +32,8 @@ export interface BaseProps {
   newNotes: string | null
   /** O caminho para onde um link leva. */
   resolve(target: string): string | null
+  /** Endereço de uma imagem do cofre, ou null se ela não existir. */
+  imageUrl(target: string): string | null
   openLink(target: string, newTab: boolean): void
   loadTags(): Promise<string[]>
   editNote(path: string, change: (text: string) => string | null): Promise<string | null>
@@ -38,13 +43,20 @@ export interface BaseProps {
   onTrash(path: string): void
   showMenu(menu: MenuState): void
   onError(error: unknown): void
+  /** Quando a base aparece dentro de uma página. */
+  embed?: {
+    page: string
+    /** A visualização pedida no link. */
+    view: string | null
+  }
 }
 
 interface Memory {
   doc: BaseDoc
   pages: Pages | null
-  view: number
 }
+/** A última visualização de cada base, também dentro de cada página, para voltar a ela depois de abrir uma página. */
+const lastViews = new Map<string, string>()
 interface Place {
   path: string
   id: string
@@ -70,10 +82,10 @@ export function BaseOrError(props: BaseProps) {
   return problem ? <Empty>{problem} O arquivo não foi alterado.</Empty> : <Base {...props} />
 }
 
-function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, openFile, onRename, onTrash, showMenu, onError }: BaseProps) {
+function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, editNote, openFile, onRename, onTrash, showMenu, onError, embed }: BaseProps) {
   const [memory] = useState<Memory>(() => {
     const before = file.memory.view as Memory | undefined
-    const now = { doc: BaseDoc.of(file, before?.doc), pages: before?.pages ?? null, view: before?.view ?? 0 }
+    const now = { doc: BaseDoc.of(file, before?.doc), pages: before?.pages ?? null }
     file.memory.view = now
     return now
   })
@@ -81,22 +93,28 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
   const [data, setData] = useState(doc.data)
   const [, redraw] = useState(0)
   useEffect(() => {
-    doc.onChange = () => {
+    const stop = doc.subscribe(() => {
       setData(doc.data)
       // Desfazer pode ter mudado só uma página.
       redraw((count) => count + 1)
-    }
+    })
     return () => {
-      doc.onChange = () => {}
+      stop()
       void file.flush()
     }
   }, [doc, file])
   doc.onError = onError
 
-  const [viewAt, setViewAt] = useState(memory.view)
+  const place = embed ? `${embed.page}\n${file.path}#${embed.view ?? ''}` : file.path
+  const wanted = embed?.view ? data.views.findIndex(({ name }) => plain(name) === plain(embed.view!)) : 0
+  const [viewAt, setViewAt] = useState(() => {
+    const last = data.views.findIndex(({ name }) => name === lastViews.get(place))
+    return last < 0 ? Math.max(0, wanted) : last
+  })
   const at = Math.min(viewAt, data.views.length - 1)
-  memory.view = at
   const view = data.views[at]
+  useEffect(() => void lastViews.set(place, view.name))
+  const cards = view.type === 'cards'
 
   /** Páginas criadas agora ficam na tabela mesmo que os filtros não as deixem passar. */
   const [created, setCreated] = useState<string[]>([])
@@ -115,9 +133,10 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
 
   // Linhas
   const scopeOf = useMemo(() => {
-    const self = pages?.get(file.path) ?? null
+    // Dentro de uma página, this é a página.
+    const self = pages?.get(embed?.page ?? file.path) ?? null
     return (page: PageInfo): Scope => ({ page, self, formulas: data.formulas, resolve, pageAt: (path) => pages?.get(path) })
-  }, [pages, data, resolve, file])
+  }, [pages, data, resolve, file, embed?.page])
   const { rows, inBase, problems } = useMemo(() => {
     const problems = new Map<string, string>()
     const scopes = [...(pages?.values() ?? [])].map(scopeOf)
@@ -193,6 +212,13 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
   /** A linha que a lista traz para a tela. */
   const [show, setShow] = useState(-1)
   const rowAt = (path?: string) => rows.findIndex(({ page }) => page.path === path)
+  const pickView = (at: number) => {
+    setViewAt(at)
+    setCreated([])
+    setNaming(null)
+    setShow(-1)
+    select(null)
+  }
   const select = (place: Place | null, edit = false) => {
     setActive(place)
     setEditing(edit)
@@ -231,7 +257,7 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
     if (altKey || metaKey) return
     if (ctrlKey && key.toLowerCase() === 'z') void (shiftKey ? doc.redo() : doc.undo())
     else if (ctrlKey && key.toLowerCase() === 'y') void doc.redo()
-    else if (ctrlKey || !active || (target !== document.body && !target.closest('[role=gridcell]'))) return
+    else if (ctrlKey || cards || !active || (target !== document.body && !target.closest('[role=gridcell]'))) return
     else {
       const page = rows[rowAt(active.path)]?.page
       if (!page) return
@@ -256,7 +282,7 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
     const listen = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement
       if (document.querySelector('dialog[open], .menu') || target instanceof HTMLInputElement) return
-      if (target === document.body || root.current!.contains(target)) listener.current(event)
+      if ((target === document.body && !embed) || root.current!.contains(target)) listener.current(event)
     }
     window.addEventListener('keydown', listen)
     return () => window.removeEventListener('keydown', listen)
@@ -318,12 +344,46 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
   ]
   /** O tipo da propriedade que está sendo criada. */
   const [adding, setAdding] = useState<PropertyType | null>(null)
-  const typeMenu = (): MenuItem[] => (Object.keys(TYPES) as PropertyType[]).map((type) => ({ label: TYPES[type], run: () => setAdding(type) }))
+  /** A fórmula aberta na janela. Sem nome, uma nova. */
+  const [formula, setFormula] = useState<{ name: string | null } | null>(null)
+  const typeMenu = (): MenuItem[] => [
+    ...(Object.keys(TYPES) as PropertyType[]).map((type) => ({ label: TYPES[type], run: () => setAdding(type) })),
+    'line',
+    { label: 'Fórmula', run: () => setFormula({ name: null }) }
+  ]
+  /** A coluna nova é a última, e pode estar fora da tela. */
+  const showLast = () => requestAnimationFrame(() => box.current?.querySelector('.list')?.scrollBy({ left: 1e6 }))
   const addProperty = (key: string, type: PropertyType) => {
     doc.addColumn(at, `note.${key}`, type)
-    // A coluna nova é a última, e pode estar fora da tela.
-    requestAnimationFrame(() => box.current?.querySelector('.list')?.scrollBy({ left: 1e6 }))
+    showLast()
   }
+  const formulaOf = (id: string) => (id.startsWith('formula.') && data.formulas.has(id.slice(8)) ? id.slice(8) : null)
+  const formulaMenu = (id: string): MenuItem[] => {
+    const name = formulaOf(id)
+    return name === null ? [] : [{ label: 'Editar fórmula', run: () => setFormula({ name }) }]
+  }
+  const tryFormula = (name: string, text: string) => {
+    let node: Node | Error
+    try {
+      node = parseExpression(text)
+    } catch (error) {
+      node = error as Error
+    }
+    const formulas = new Map(data.formulas).set(name, node)
+    return tryColumn(`formula.${name}`, inBase.map((scope) => ({ ...scope, formulas })))
+  }
+  /** As fórmulas à vista que não dão certo em nenhuma página. */
+  const broken = useMemo(
+    () =>
+      view.columns.flatMap((id) => {
+        const node = data.formulas.get(id.slice(8))
+        if (!id.startsWith('formula.') || !node) return []
+        const { result, error } = tryColumn(id, inBase)
+        const message = node instanceof Error ? node.message : result ? undefined : error?.message
+        return message ? [{ id, message }] : []
+      }),
+    [view, data, inBase]
+  )
   const hide = (id: string) => doc.hideColumn(at, id, columnOf(id).type)
   const headMenu = (id: string): MenuItem[] => {
     const place = view.columns.indexOf(id)
@@ -337,11 +397,13 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
       { label: 'Ordem decrescente', checked: now?.down === true, run: () => doc.setSort(at, [{ id, down: true }]) },
       ...(view.sort.some((item) => item.id === id) ? [{ label: 'Tirar a ordem', run: () => doc.setSort(at, view.sort.filter((item) => item.id !== id)) }] : []),
       'line',
+      ...formulaMenu(id),
       { label: 'Mudar o nome', run: () => setLabeling(id) },
       ...(place > 0 ? [{ label: 'Mover para a esquerda', run: () => shift(-1) }] : []),
       ...(place < view.columns.length - 1 ? [{ label: 'Mover para a direita', run: () => shift(1) }] : []),
       ...(view.columns.length > 1 ? [{ label: 'Ocultar coluna', run: () => hide(id) }] : []),
-      ...(keyOf(id) !== null && !GENERAL.includes(id) ? [{ label: 'Tirar da base', run: () => doc.dropColumn(id) }] : [])
+      ...(keyOf(id) !== null && !GENERAL.includes(id) ? [{ label: 'Tirar da base', run: () => doc.dropColumn(id) }] : []),
+      ...(formulaOf(id) !== null ? [{ label: 'Excluir fórmula', danger: true, run: () => doc.removeFormula(formulaOf(id)!) }] : [])
     ]
   }
   const rowMenu = (event: React.MouseEvent, path: string, id: string) => {
@@ -353,7 +415,8 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
       items: [
         { label: 'Abrir', run: () => openFile(path) },
         { label: 'Abrir em outra aba', run: () => openFile(path, true) },
-        ...(view.columns.includes(NAME) ? [{ label: 'Renomear', shortcut: 'F2', run: () => setNaming(path) }] : []),
+        ...(cards || view.columns.includes(NAME) ? [{ label: 'Renomear', shortcut: cards ? undefined : 'F2', run: () => setNaming(path) }] : []),
+        ...formulaMenu(id),
         'line',
         { label: 'Excluir', danger: true, run: () => onTrash(path) }
       ]
@@ -419,15 +482,26 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
     return <CellValue id={id} value={valueAt(id, scope)} onOpen={openLink} />
   }
 
+  const nothing = pages && !rows.length && <Hint>{inBase.length ? 'Nenhuma página passa nos filtros.' : 'Ainda não há páginas aqui.'}</Hint>
+
   return (
-    <div ref={root} className="base">
+    <div ref={root} className={embed ? 'base embedded' : 'base'}>
+      <ViewBar
+        doc={doc}
+        at={at}
+        onPick={pickView}
+        showMenu={showMenu}
+        link={
+          embed && {
+            name: titleOf(file.path),
+            open(newTab) {
+              lastViews.set(file.path, view.name)
+              openFile(file.path, newTab)
+            }
+          }
+        }
+      />
       <div className="base-bar" role="toolbar" aria-label="Base">
-        {data.views.length > 1 && (
-          <MenuButton className="labeled" showMenu={showMenu} items={() => data.views.map(({ name }, i) => ({ label: name, checked: i === at, run: () => setViewAt(i) }))}>
-            <NewBaseIcon />
-            {view.name}
-          </MenuButton>
-        )}
         <MenuButton className="labeled" showMenu={showMenu} items={sourceMenu}>
           {source.tags.length && !source.folders.length ? <TagIcon /> : <FolderIcon />}
           <span className="ellipsis">{from.join(', ') || 'Todo o cofre'}</span>
@@ -447,102 +521,132 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
           <EyeIcon />
           Exibir
         </button>
+        {cards && (
+          <MenuButton label="Nova propriedade" showMenu={showMenu} items={typeMenu}>
+            <PlusIcon />
+          </MenuButton>
+        )}
         <HistoryButtons doc={doc} />
         <button className="labeled base-new" onClick={() => void newPage()}>
           <PlusIcon />
           Nova página
         </button>
       </div>
-      {view.missing.length > 0 && <Hint>Esta tabela também usa {view.missing.join(' e ')}. O app ainda não mostra isso, mas nada foi tirado do arquivo.</Hint>}
+      {wanted < 0 && <Hint>O link desta página pede a visualização “{embed!.view}”, que não existe nesta base.</Hint>}
+      {view.missing.length > 0 && <Hint>Esta visualização também usa {view.missing.join(' e ')}. O app ainda não mostra isso, mas nada foi tirado do arquivo.</Hint>}
       {[...problems].slice(0, 3).map(([text, message]) => (
         <Notice key={text} text={`O filtro ${text} não valeu: ${message}.`}>
           <button onClick={() => setOpen('filter')}>Ver filtros</button>
         </Notice>
       ))}
-      <div ref={box} className="base-table" role="grid" aria-label={titleOf(file.path)} aria-rowcount={rows.length + 1} aria-colcount={view.columns.length} style={{ '--columns': template, '--pinned': `${view.columns[0] === NAME ? widthOf(NAME) : 0}px` } as React.CSSProperties}>
-        <VirtualList
-          items={rows}
-          rowHeight={ROW}
+      {broken.slice(0, 3).map(({ id, message }) => (
+        <Notice key={id} text={`A fórmula “${labelOf(id, data)}” não dá certo. ${message}.`}>
+          <button onClick={() => setFormula({ name: id.slice(8) })}>Editar fórmula</button>
+        </Notice>
+      ))}
+      {cards ? (
+        <Cards
+          key={at}
+          ref={box}
+          label={titleOf(file.path)}
+          rows={rows}
+          options={view.cards}
+          columns={view.columns.filter((id) => id !== NAME).map(columnOf)}
           show={show}
-          header={
-            <div className="base-row base-head" role="row">
-              {view.columns.map((id) => {
-                const { label, type } = columnOf(id)
-                const order = view.sort.find((item) => item.id === id)
-                return (
-                  <div key={id} role="columnheader" className={id === NAME && id === view.columns[0] ? 'pinned' : undefined} aria-sort={order && (order.down ? 'descending' : 'ascending')} title={label === labelOf(id) ? undefined : `Nas páginas: ${labelOf(id)}`}>
-                    {labeling === id ? (
-                      <NameInput
-                        name={label}
-                        label="Nome da coluna"
-                        placeholder={labelOf(id)}
-                        check={() => null}
-                        // Vazio, volta o nome de origem.
-                        onSubmit={async (next) => {
-                          doc.setLabel(id, next && next !== labelOf(id) ? next : null)
-                          return null
+          imageUrl={imageUrl}
+          openLink={openLink}
+          nameOf={(scope) => cell(scope, NAME)}
+          onOpen={(path, newTab) => naming === path || openFile(path, newTab)}
+          onMenu={(event, path) => rowMenu(event, path, NAME)}
+        >
+          {nothing}
+        </Cards>
+      ) : (
+        <div key={at} ref={box} className="base-table" role="grid" aria-label={titleOf(file.path)} aria-rowcount={rows.length + 1} aria-colcount={view.columns.length} style={{ '--columns': template, '--pinned': `${view.columns[0] === NAME ? widthOf(NAME) : 0}px` } as React.CSSProperties}>
+          <VirtualList
+            items={rows}
+            rowHeight={ROW}
+            show={show}
+            header={
+              <div className="base-row base-head" role="row">
+                {view.columns.map((id) => {
+                  const { label, type } = columnOf(id)
+                  const order = view.sort.find((item) => item.id === id)
+                  return (
+                    <div key={id} role="columnheader" className={id === NAME && id === view.columns[0] ? 'pinned' : undefined} aria-sort={order && (order.down ? 'descending' : 'ascending')} title={label === labelOf(id) ? undefined : `Nas páginas: ${labelOf(id)}`}>
+                      {labeling === id ? (
+                        <NameInput
+                          name={label}
+                          label="Nome da coluna"
+                          placeholder={labelOf(id)}
+                          check={() => null}
+                          // Vazio, volta o nome de origem.
+                          onSubmit={async (next) => {
+                            doc.setLabel(id, next && next !== labelOf(id) ? next : null)
+                            return null
+                          }}
+                          onClose={() => setLabeling(null)}
+                        />
+                      ) : (
+                        <MenuButton className="labeled" showMenu={showMenu} items={() => headMenu(id)} onDoubleClick={() => setLabeling(id)}>
+                          <PropertyIcon name={id.slice(id.indexOf('.') + 1)} type={type} />
+                          <span className="ellipsis">{label}</span>
+                          {order && <span aria-hidden>{order.down ? '↓' : '↑'}</span>}
+                        </MenuButton>
+                      )}
+                      <span
+                        className="base-grip"
+                        title="Arraste para mudar a largura"
+                        onPointerDown={(event) => {
+                          event.currentTarget.setPointerCapture(event.pointerId)
+                          setSizing({ id, width: widthOf(id) })
                         }}
-                        onClose={() => setLabeling(null)}
+                        onPointerMove={(event) => {
+                          if (!sizing) return
+                          const { left } = event.currentTarget.parentElement!.getBoundingClientRect()
+                          setSizing({ id, width: Math.max(MIN_WIDTH, Math.round(event.clientX - left)) })
+                        }}
+                        onLostPointerCapture={() => {
+                          if (sizing && sizing.width !== (view.widths.get(id) ?? (id === NAME ? NAME_WIDTH : WIDTH))) doc.setWidth(at, id, sizing.width)
+                          setSizing(null)
+                        }}
                       />
-                    ) : (
-                      <MenuButton className="labeled" showMenu={showMenu} items={() => headMenu(id)} onDoubleClick={() => setLabeling(id)}>
-                        <PropertyIcon name={id.slice(id.indexOf('.') + 1)} type={type} />
-                        <span className="ellipsis">{label}</span>
-                        {order && <span aria-hidden>{order.down ? '↓' : '↑'}</span>}
-                      </MenuButton>
-                    )}
-                    <span
-                      className="base-grip"
-                      title="Arraste para mudar a largura"
-                      onPointerDown={(event) => {
-                        event.currentTarget.setPointerCapture(event.pointerId)
-                        setSizing({ id, width: widthOf(id) })
-                      }}
-                      onPointerMove={(event) => {
-                        if (!sizing) return
-                        const { left } = event.currentTarget.parentElement!.getBoundingClientRect()
-                        setSizing({ id, width: Math.max(MIN_WIDTH, Math.round(event.clientX - left)) })
-                      }}
-                      onLostPointerCapture={() => {
-                        if (sizing && sizing.width !== (view.widths.get(id) ?? (id === NAME ? NAME_WIDTH : WIDTH))) doc.setWidth(at, id, sizing.width)
-                        setSizing(null)
-                      }}
-                    />
-                  </div>
-                )
-              })}
-              <span className="base-plus">
-                <MenuButton label="Nova propriedade" showMenu={showMenu} items={typeMenu}>
-                  <PlusIcon />
-                </MenuButton>
-              </span>
-            </div>
-          }
-          render={(scope) => (
-            <div key={scope.page.path} className="base-row" role="row">
-              {view.columns.map((id) => {
-                const { page } = scope
-                const here = active?.path === page.path && active.id === id
-                return (
-                  <div
-                    key={id}
-                    role="gridcell"
-                    tabIndex={here ? 0 : -1}
-                    data-active={here || undefined}
-                    className={id === NAME && id === view.columns[0] ? 'pinned' : undefined}
-                    data-editable={editable(page, id) !== null || undefined}
-                    onClick={() => (here && editing) || naming === page.path || enter(page, id)}
-                    onContextMenu={(event) => rowMenu(event, page.path, id)}
-                  >
-                    {cell(scope, id)}
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        />
-        {pages && !rows.length && <Hint>{inBase.length ? 'Nenhuma página passa nos filtros.' : 'Ainda não há páginas aqui.'}</Hint>}
-      </div>
+                    </div>
+                  )
+                })}
+                <span className="base-plus">
+                  <MenuButton label="Nova propriedade" showMenu={showMenu} items={typeMenu}>
+                    <PlusIcon />
+                  </MenuButton>
+                </span>
+              </div>
+            }
+            render={(scope) => (
+              <div key={scope.page.path} className="base-row" role="row">
+                {view.columns.map((id) => {
+                  const { page } = scope
+                  const here = active?.path === page.path && active.id === id
+                  return (
+                    <div
+                      key={id}
+                      role="gridcell"
+                      tabIndex={here ? 0 : -1}
+                      data-active={here || undefined}
+                      className={id === NAME && id === view.columns[0] ? 'pinned' : undefined}
+                      data-editable={editable(page, id) !== null || undefined}
+                      onClick={() => (here && editing) || naming === page.path || enter(page, id)}
+                      onContextMenu={(event) => rowMenu(event, page.path, id)}
+                    >
+                      {cell(scope, id)}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          />
+          {nothing}
+        </div>
+      )}
 
       {open === 'filter' && (
         <FilterDialog
@@ -561,12 +665,27 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
       {open === 'show' && (
         <ShowDialog
           shown={view.columns}
-          columns={known}
+          columns={known.filter(({ id }) => !cards || id !== NAME)}
+          required={!cards}
           onToggle={(id, show) => (show ? doc.setColumns(at, [...view.columns, id]) : hide(id))}
           onClose={() => setOpen(null)}
         />
       )}
       {adding && <NewPropertyDialog type={adding} shown={view.columns} columns={columns} onAdd={addProperty} onClose={() => setAdding(null)} />}
+      {formula && (
+        <FormulaDialog
+          name={formula.name}
+          text={(formula.name !== null && data.formulaTexts.get(formula.name)) || ''}
+          taken={[...data.formulas.keys()]}
+          columns={listed.filter(({ id }) => id !== `formula.${formula.name}`)}
+          test={tryFormula}
+          onSave={(name, text) => {
+            doc.setFormula(at, name, text)
+            if (formula.name === null) showLast()
+          }}
+          onClose={() => setFormula(null)}
+        />
+      )}
       {open === 'folder' && <FilePicker label="Escolha a pasta das páginas" files={asFiles(folders)} recent={[]} onPick={(folder) => setSource({ folder })} onClose={() => setOpen(null)} />}
       {open === 'tag' && <FilePicker label="Escolha a tag das páginas" files={asFiles(tags)} recent={[]} onPick={(tag) => setSource({ tag })} onClose={() => setOpen(null)} />}
     </div>

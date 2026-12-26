@@ -10,6 +10,7 @@ export const NewFolderIcon = icon('M2 12V4a1 1 0 0 1 1-1h3l1.5 2H13a1 1 0 0 1 1 
 export const NewCanvasIcon = icon('M2.5 3h5v4h-5zM9.5 9h4v4h-4zM5 7v4h4.5')
 export const NewTimelineIcon = icon('M2 13 6 3M14 13 10 3M8 4v1.5M8 7.5v2M8 11.5v2')
 export const NewBaseIcon = icon('M3 3h10a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM2 6.3h12M2 9.7h12M6.5 6.3V13')
+export const CardsIcon = icon('M3 2.5h3.5v5H3zM9.5 2.5H13v5H9.5zM3 10.5h3.5v3H3zM9.5 10.5H13v3H9.5z')
 export const EyeIcon = icon('M1.8 8S4 3.8 8 3.8 14.2 8 14.2 8 12 12.2 8 12.2 1.8 8 1.8 8zM8 6.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z')
 export const FilterIcon = icon('M2.5 4h11M4.5 8h7M6.5 12h3')
 export const FolderIcon = icon('M2 12V4a1 1 0 0 1 1-1h3l1.5 2H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z')

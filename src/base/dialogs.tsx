@@ -22,7 +22,7 @@ interface Known {
 
 const JOINS: Record<Join, string> = { and: 'Todas as condições', or: 'Qualquer uma das condições', not: 'Nenhuma das condições' }
 
-const Choice = <T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange(value: T): void }) => (
+export const Choice = <T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange(value: T): void }) => (
   <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value as T)}>
     {options.map(([value, text]) => (
       <option key={value} value={value}>
@@ -146,9 +146,9 @@ function GroupEditor({ group, known, onChange }: { group: Group; known: Known; o
 }
 
 interface FilterProps extends Known {
-  /** Os filtros desta tabela. */
+  /** Os filtros desta visualização. */
   own: Group
-  /** Os que valem para todas as tabelas da base, sem contar a origem. */
+  /** Os que valem para todas as visualizações da base, sem contar a origem. */
   shared: Group
   onOwn(group: Group): void
   onShared(group: Group): void
@@ -161,7 +161,7 @@ export function FilterDialog({ own, shared, onOwn, onShared, onClose, ...known }
   return (
     <Dialog title="Filtrar" onClose={onClose}>
       <div className="base-dialog">
-        {both && <h3>Só nesta tabela</h3>}
+        {both && <h3>Só nesta visualização</h3>}
         <GroupEditor group={own} known={known} onChange={onOwn} />
         {both && (
           <>
@@ -210,18 +210,19 @@ interface ShowProps {
   shown: string[]
   /** As que esta base usa ou já usou. */
   columns: Column[]
+  /** Uma tabela sem colunas não teria o que mostrar. Um card sempre tem o nome. */
+  required: boolean
   onToggle(id: string, show: boolean): void
   onClose(): void
 }
 
 /** Mostra e oculta colunas. Nenhum valor é apagado. */
-export const ShowDialog = ({ shown, columns, onToggle, onClose }: ShowProps) => (
+export const ShowDialog = ({ shown, columns, required, onToggle, onClose }: ShowProps) => (
   <Dialog title="Exibir" onClose={onClose}>
     <div className="base-dialog">
       {columns.map(({ id, label, type }) => (
         <label key={id} className="base-choice">
-          {/* Uma tabela sem colunas não teria o que mostrar. */}
-          <input type="checkbox" checked={shown.includes(id)} disabled={shown.length === 1 && shown[0] === id} onChange={(event) => onToggle(id, event.target.checked)} />
+          <input type="checkbox" checked={shown.includes(id)} disabled={required && shown.length === 1 && shown[0] === id} onChange={(event) => onToggle(id, event.target.checked)} />
           <PropertyIcon name={id.slice(id.indexOf('.') + 1)} type={type} />
           <span className="ellipsis">{label}</span>
           {id.startsWith('formula.') && <small className="muted">fórmula</small>}

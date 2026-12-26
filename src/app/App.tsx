@@ -1,6 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CanvasOrError } from '../canvas/Canvas'
-import { BaseOrError } from '../base/Base'
+import { BaseOrError, type BaseProps } from '../base/Base'
+import { parseBase } from '../base/base-doc'
+import { EmbeddedBase } from '../base/EmbeddedBase'
 import { ImageView } from '../image/ImageView'
 import { TimelineOrError } from '../timeline/Timeline'
 import type { Suggestions } from '../editor/complete'
@@ -522,6 +524,8 @@ export function App() {
       const path = target.trim() ? links.resolve(target) : null
       if (target.trim() && !path) return []
       const text = path && path !== shown.current?.path ? toEditor((await platform.readFile(path)).text) : (editor.current?.text() ?? '')
+      // Numa base, no lugar dos títulos vêm as visualizações.
+      if (path && isBase(path)) return parseBase(text).views.map(({ name }) => name)
       return outline(text).map((heading) => heading.text)
     },
     tags: async () => (await platform.tags()).sort((a, b) => b.count - a.count).map(({ tag }) => tag)
@@ -547,6 +551,23 @@ export function App() {
     const known = links.resolve(name)
     const link = !known || known === path ? name : path
     return /\.(png|jpe?g|gif|webp|svg)$/i.test(name) ? `![[${link}]]` : `[[${link}]]`
+  }
+
+  /** O que uma base usa do app, numa aba ou dentro de uma página. */
+  const baseTools: Omit<BaseProps, 'file'> = {
+    folders,
+    newNotes: settings.newNotesFolder,
+    resolve: resolveLink,
+    imageUrl: preview.imageUrl,
+    openLink: preview.openLink,
+    loadTags: suggest.tags,
+    // A página pode ser a que está na tela, com a base dentro dela.
+    editNote: (path, change) => (editor.current?.file.path === path ? editor.current.edit(change) : editNote(path, change)),
+    openFile: openPath,
+    onRename: (path, name) => rename({ path, folder: false }, name),
+    onTrash: (path) => trash({ path, folder: false }),
+    showMenu: setMenu,
+    onError: showError
   }
 
   /** Abre outro cofre. Com o que está aberto gravado antes. */
@@ -764,21 +785,7 @@ export function App() {
               onError={showError}
             />
           ) : isBase(file.path) ? (
-            <BaseOrError
-              key={fileKey(file)}
-              file={file}
-              folders={folders}
-              newNotes={settings.newNotesFolder}
-              resolve={resolveLink}
-              openLink={preview.openLink}
-              loadTags={suggest.tags}
-              editNote={editNote}
-              openFile={openPath}
-              onRename={(path, name) => rename({ path, folder: false }, name)}
-              onTrash={(path) => trash({ path, folder: false })}
-              showMenu={setMenu}
-              onError={showError}
-            />
+            <BaseOrError key={fileKey(file)} file={file} {...baseTools} />
           ) : isImage(file.path) ? (
             <ImageView key={fileKey(file)} src={platform.assetUrl(file.path, file.version)} name={titleOf(file.path)} />
           ) : isPdf(file.path) ? (
@@ -799,6 +806,7 @@ export function App() {
               preview={preview}
               suggest={suggest}
               attach={attach}
+              embed={(target, onReady) => <EmbeddedBase target={target} page={file.path} borrow={borrow} giveBack={giveBack} onReady={onReady} {...baseTools} />}
               onReady={(handle) => (editor.current = handle)}
               onEdit={onEdit}
             />

@@ -2,6 +2,7 @@ import { syntaxTree } from '@codemirror/language'
 import { type EditorState, type Range, StateEffect } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from '@codemirror/view'
 import type { SyntaxNodeRef } from '@lezer/common'
+import { isBase } from '../vault/names'
 import { cleanUrl } from './links'
 import { RowWidget, type TableOptions, typingTable } from './table'
 import { cellsOf } from './table-text'
@@ -16,6 +17,38 @@ export interface PreviewOptions {
   openLink(target: string, newTab: boolean): void
   /** O endereço de um [texto](nota.md) na forma que as funções acima usam. Sem source, vale o arquivo na tela. */
   fromMarkdown(url: string, source?: string): string
+  /** Sem ele, uma base dentro do texto aparece como um link. */
+  embeds?: Embeds
+}
+
+/** As bases dentro do texto. O editor cuida do lugar, e o React desenha. */
+export interface Embeds {
+  add(box: HTMLElement, target: string, view: EditorView): void
+  remove(box: HTMLElement): void
+}
+
+class EmbedWidget extends WidgetType {
+  constructor(
+    readonly target: string,
+    readonly embeds: Embeds
+  ) {
+    super()
+  }
+  eq(other: EmbedWidget) {
+    return other.target === this.target
+  }
+  toDOM(view: EditorView) {
+    const box = document.createElement('div')
+    box.className = 'lp-embed'
+    this.embeds.add(box, this.target, view)
+    return box
+  }
+  destroy(box: HTMLElement) {
+    this.embeds.remove(box)
+  }
+  ignoreEvent() {
+    return true
+  }
 }
 
 class ImageWidget extends WidgetType {
@@ -198,6 +231,8 @@ function build(view: EditorView, options: TableOptions): { shown: DecorationSet;
         if (embed || bar < 0) atomic.push(whole.range(from, to))
         if (embed && /\.(png|jpe?g|gif|webp|svg)$/i.test(target)) {
           out.push(Decoration.replace({ widget: new ImageWidget(options.imageUrl(target), target) }).range(from, to))
+        } else if (embed && options.embeds && isBase(target.split('#')[0].trim())) {
+          out.push(Decoration.replace({ widget: new EmbedWidget(target, options.embeds) }).range(from, to))
         } else {
           const start = from + open + (bar < 0 ? 0 : bar + 1)
           if (start >= to - 2) return false
