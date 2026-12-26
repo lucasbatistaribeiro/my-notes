@@ -25,6 +25,13 @@ export interface FileContent {
   hash: string
 }
 
+/** Um trecho de um arquivo que não é texto. */
+export interface FilePart {
+  data: Uint8Array<ArrayBuffer>
+  /** O tamanho do arquivo inteiro. */
+  size: number
+}
+
 export type WriteResult = { ok: true; hash: string } | { ok: false; reason: 'changed' }
 
 export interface SearchHit {
@@ -95,6 +102,8 @@ export interface Platform {
   /** Tira da lista. Não apaga nada. */
   forgetVault(path: string): Promise<RecentVault[]>
   readFile(path: string): Promise<FileContent>
+  /** Lê um PDF por partes, para um arquivo grande não ir inteiro para a memória. O fim não entra e pode passar do tamanho. */
+  readPart(path: string, begin: number, end: number): Promise<FilePart>
   /** Só grava se o arquivo ainda tiver o hash esperado. */
   writeFile(path: string, text: string, expectedHash: string): Promise<WriteResult>
   /** Cria uma nota, um canvas, uma timeline ou uma base. Se o nome estiver em uso, ganha um número. Devolve o caminho criado. */

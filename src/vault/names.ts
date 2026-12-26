@@ -37,8 +37,11 @@ export const isBoard = (path = '') => /\.(canvas|timeline)$/i.test(path)
 export const kindOf = (path: string) => (opensInApp(path) && !isNote(path) ? path.slice(path.lastIndexOf('.') + 1).toUpperCase() : null)
 export const isNote = (path = '') => /\.md$/i.test(path)
 export const isImage = (path = '') => /\.(png|jpe?g|gif|webp|svg)$/i.test(path)
-/** O que tem uma aba: o que o app edita e as imagens, que são só para ver. */
-export const canOpen = (path = '') => opensInApp(path) || isImage(path)
+export const isPdf = (path = '') => /\.pdf$/i.test(path)
+/** O que o app só mostra. O nome aparece com a extensão. */
+export const viewOnly = (path = '') => isImage(path) || isPdf(path)
+/** O que tem uma aba: o que o app edita e o que ele só mostra. */
+export const canOpen = (path = '') => opensInApp(path) || viewOnly(path)
 /** O caminho depois que from virou to, também para o que está dentro de uma pasta movida. */
 export const movedPath = (path: string, from: string, to: string) =>
   path === from ? to : path.startsWith(`${from}/`) ? to + path.slice(from.length) : path

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CanvasOrError } from '../canvas/Canvas'
 import { BaseOrError } from '../base/Base'
 import { ImageView } from '../image/ImageView'
@@ -7,7 +7,7 @@ import type { Suggestions } from '../editor/complete'
 import { Editor, type EditorHandle } from '../editor/Editor'
 import { type FileEntry, platform, type UpdateState } from '../platform'
 import { LinkResolver } from '../vault/links'
-import { baseOf, canOpen, folderOf, isBase, isImage, joinPath, kindOf, movedPath, opensInApp, plain, plural, titleOf } from '../vault/names'
+import { baseOf, canOpen, folderOf, isBase, isImage, isPdf, joinPath, kindOf, movedPath, opensInApp, plain, plural, titleOf, viewOnly } from '../vault/names'
 import { toEditor } from '../vault/text'
 import type { OpenFile } from '../vault/open-file'
 import { DEFAULTS, FONTS, type VaultSettings, WIDTHS } from '../vault/vault-settings'
@@ -48,6 +48,9 @@ function shortcutOf(event: KeyboardEvent) {
 }
 
 const SYNC_TEXT = { syncing: 'Sincronizando…', synced: 'Sincronizado', offline: 'Sem internet', error: 'Erro ao sincronizar' }
+
+/** O leitor de PDF é grande, então só é carregado quando um PDF é aberto. */
+const PdfView = lazy(() => import('../pdf/PdfView').then(({ PdfView }) => ({ default: PdfView })))
 
 export function App() {
   const [vault, setVault] = useState<string | null>(null)
@@ -490,7 +493,7 @@ export function App() {
         }
         else {
           const note = name.trim().replace(/\.md$/i, '')
-          if (isImage(note) || /\.pdf$/i.test(note) || kindOf(note)) setError(`${note} não está no cofre.`)
+          if (viewOnly(note) || kindOf(note)) setError(`${note} não está no cofre.`)
           else if (note) void create(joinPath(note.includes('/') ? '' : (settings.newNotesFolder ?? ''), `${note}.md`), false, newTab)
         }
       }
@@ -770,6 +773,10 @@ export function App() {
             />
           ) : isImage(file.path) ? (
             <ImageView key={fileKey(file)} src={platform.assetUrl(file.path, file.version)} name={titleOf(file.path)} />
+          ) : isPdf(file.path) ? (
+            <Suspense>
+              <PdfView key={fileKey(file)} file={file} name={titleOf(file.path)} />
+            </Suspense>
           ) : (
             <Editor
               file={file}

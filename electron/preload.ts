@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('mynotion', {
   openVault: (path: string) => ipcRenderer.invoke('vault:open', path),
   forgetVault: (path: string) => ipcRenderer.invoke('vault:forget', path),
   readFile: (path: string) => ipcRenderer.invoke('file:read', path),
+  readPart: (path: string, begin: number, end: number) => ipcRenderer.invoke('file:read-part', path, begin, end),
   writeFile: (path: string, text: string, expectedHash: string) =>
     ipcRenderer.invoke('file:write', path, text, expectedHash),
   createFile: (path: string) => ipcRenderer.invoke('file:create', path),
