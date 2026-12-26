@@ -3,7 +3,7 @@ import { createContext, useContext, useMemo } from 'react'
 import type { Attach } from '../editor/attachments'
 import type { Suggestions } from '../editor/complete'
 import type { PreviewOptions } from '../editor/live-preview'
-import { coverOf, splitNote } from '../vault/cover'
+import { cardImageOf, coverOf, splitNote } from '../vault/cover'
 import { plain, titleOf } from '../vault/names'
 import type { Property } from '../vault/properties'
 import { PropertyIcon } from './PropertyInput'
@@ -32,22 +32,24 @@ function PropertyValue({ item: { key, type, value } }: { item: Property }) {
   return <span>{type === 'date' ? String(value).split('-').reverse().join('/') : withoutLinks(String(value))}</span>
 }
 
-/** A nota como no Obsidian: capa, nome, propriedades e texto. */
+/** A nota como no Obsidian: a Imagem do Card, o nome, propriedades e texto. */
 export function Note({ path, text }: { path: string; text: string }) {
   const { preview } = useContext(ToolsContext)!
   const name = titleOf(path)
-  const { items, cover, html } = useMemo(() => {
+  const { shown, image, html } = useMemo(() => {
     const { items, body } = splitNote(text)
     // Um título igual ao nome da nota apareceria duas vezes.
     const heading = /^\s*# +(.+?)[ \t]*(?:\r?\n|$)/.exec(body)
     const rest = heading && plain(heading[1]) === plain(name) ? body.slice(heading[0].length) : body
-    return { items: items ?? [], cover: coverOf(items ?? []), html: renderMarkdown(rest) }
+    const image = cardImageOf(items ?? [])
+    // A capa é só da página, então ela também não aparece como propriedade.
+    const hidden = [image?.key, coverOf(items ?? [])?.key]
+    return { shown: (items ?? []).filter((item) => !hidden.includes(item.key)), image, html: renderMarkdown(rest) }
   }, [text, name])
-  const url = cover && preview.imageUrl(cover.target)
-  const shown = items.filter((item) => item.key !== cover?.key)
+  const url = image && preview.imageUrl(image.target)
   return (
     <div className="card-body">
-      {url && <img className="card-cover" src={url} alt="" draggable={false} />}
+      {url && <img className="card-picture" src={url} alt="" draggable={false} />}
       <h1 className="card-title" title="Dois cliques abrem a nota em outra aba">
         {name}
       </h1>

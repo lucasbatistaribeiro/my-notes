@@ -1,8 +1,10 @@
 import { Annotation, EditorState, Facet, type Extension, StateEffect, StateField, Transaction } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view'
 import { createRoot, type Root } from 'react-dom/client'
-import { type Cover, coverOf, setCover } from '../vault/cover'
-import { type Property, readProperties } from '../vault/properties'
+import { openMenu } from '../ui/open-menu'
+import { PAPERS } from '../vault/colors'
+import { cardImageOf, colorName, type Cover, coverOf, type NoteImage, setCardImage, setCover } from '../vault/cover'
+import { type Property, readProperties, removeProperty } from '../vault/properties'
 import { type Attach, pickFiles } from './attachments'
 import { frontmatterEnd } from './live-preview'
 import type { PageHead } from './PageTitle'
@@ -45,16 +47,17 @@ class PanelWidget extends WidgetType {
     readonly yaml: string,
     readonly items: Property[] | null,
     readonly adding: boolean,
-    readonly cover: (Cover & { url: string | null }) | null
+    readonly cover: (Cover & { url: string | null }) | null,
+    readonly image: (NoteImage & { url: string | null }) | null
   ) {
     super()
   }
   eq(other: PanelWidget) {
     const [page, old] = [this.page, other.page]
-    return page?.name === old?.name && page?.editing === old?.editing && page?.coversHidden === old?.coversHidden && !other.items === !this.items && other.yaml === this.yaml && other.adding === this.adding && other.cover?.url === this.cover?.url
+    return page?.name === old?.name && page?.editing === old?.editing && page?.coversHidden === old?.coversHidden && !other.items === !this.items && other.yaml === this.yaml && other.adding === this.adding && other.cover?.url === this.cover?.url && other.image?.url === this.image?.url
   }
   get estimatedHeight() {
-    return (this.page ? 140 : 40) + (this.items?.length ?? 0) * 38 + (this.cover && !this.page?.coversHidden ? 220 : 0)
+    return (this.page ? 140 : 40) + (this.items?.length ?? 0) * 38 + ((this.page ? this.cover && !this.page.coversHidden : this.image) ? 220 : 0)
   }
   toDOM(view: EditorView) {
     const box = document.createElement('div')
@@ -72,7 +75,9 @@ class PanelWidget extends WidgetType {
         items={this.items}
         adding={this.adding}
         cover={this.cover}
-        chooseCover={() => chooseCover(view)}
+        image={this.image}
+        chooseCover={(button) => chooseCover(view, button)}
+        chooseImage={() => chooseCardImage(view)}
         edit={(change) => editYaml(view, change)}
         stopAdding={() => {
           view.dispatch({ effects: setAdding.of(false) })
@@ -150,13 +155,21 @@ const decorate = (value: Omit<Panel, 'decorations'>, state: EditorState): Panel 
     const { end, items, raw, adding, yaml, page } = value
     let decorations = Decoration.none
     if (items && !raw && (end || adding || page)) {
-      const cover = coverOf(items)
-      const widget = new PanelWidget(page, yaml, items, adding, cover && { ...cover, url: state.facet(options).imageUrl(cover.target) })
+      const { imageUrl } = state.facet(options)
+      const [cover, image] = [coverOf(items), cardImageOf(items)]
+      const widget = new PanelWidget(
+        page,
+        yaml,
+        items,
+        adding,
+        cover && { ...cover, url: cover.target ? imageUrl(cover.target) : null },
+        image && { ...image, url: imageUrl(image.target) }
+      )
       decorations = Decoration.set(end ? Decoration.replace({ widget, block: true }).range(0, end) : Decoration.widget({ widget, block: true, side: -1 }).range(0))
     } else {
       const above = (widget: WidgetType, side: number) => Decoration.widget({ widget, block: true, side }).range(0)
       decorations = Decoration.set([
-        ...(page ? [above(new PanelWidget(page, '', null, false, null), -2)] : []),
+        ...(page ? [above(new PanelWidget(page, '', null, false, null, null), -2)] : []),
         ...(end && !items && !raw ? [above(new WarningWidget(), -1)] : [])
       ])
     }
@@ -230,20 +243,57 @@ const guard = EditorState.transactionFilter.of((tr: Transaction) => {
 
 export const propertiesPanel = (given: Options): Extension => [options.of(given), panel, guard]
 
-/** Escolhe uma imagem do computador, que é copiada para os anexos e vira a capa. */
-export function chooseCover(view: EditorView) {
-  if (!view.state.field(panel).items) return
+/** Escolhe uma imagem do computador, que é copiada para os anexos. */
+function pickImage(view: EditorView, done: (link: string) => void) {
   pickFiles(async ([file]) => {
     if (!file || !/\.(png|jpe?g|gif|webp|svg)$/i.test(file.name)) return
     const link = await view.state.facet(options).attach(file)
     // A nota pode ter sido fechada enquanto isso. A imagem continua na pasta de anexos.
-    if (!link || !view.dom.isConnected) return
-    editYaml(view, (yaml) => setCover(yaml, link.replace(/^!/, '')))
+    if (link && view.dom.isConnected) done(link.replace(/^!/, ''))
+  }, true)
+}
+
+/** A imagem que representa a página no canvas, na timeline e nas bases. */
+export function chooseCardImage(view: EditorView) {
+  if (view.state.field(panel).items) pickImage(view, (link) => editYaml(view, (yaml) => setCardImage(yaml, link)))
+}
+
+/** Abre as cores e as opções da capa, embaixo do botão ou no topo da página. */
+export function chooseCover(view: EditorView, button?: HTMLElement) {
+  const { items } = view.state.field(panel)
+  if (!items) return
+  const cover = coverOf(items)
+  const set = (value: string) => {
+    editYaml(view, (yaml) => setCover(yaml, value))
     // Quem acabou de escolher uma capa quer vê-la.
     const page = view.state.facet(options).page?.()
     if (page?.coversHidden) page.hideCovers(false)
     view.scrollDOM.scrollTop = 0
-  }, true)
+  }
+  const open = () => {
+    if (!view.dom.isConnected) return
+    if (!button) view.scrollDOM.scrollTop = 0
+    const { left, top, bottom } = (button ?? view.dom.querySelector('.page-title') ?? view.dom).getBoundingClientRect()
+    openMenu({
+      x: left,
+      y: button ? bottom + 4 : top,
+      items: [
+        {
+          label: 'Cor da capa',
+          colors: PAPERS,
+          required: true,
+          current: PAPERS.find(({ css }) => css === cover?.color)?.value ?? null,
+          choose: (color) => set(colorName(color!))
+        },
+        'line',
+        { label: 'Escolher imagem…', run: () => pickImage(view, set) },
+        ...(cover ? [{ label: 'Remover capa', run: () => void editYaml(view, (yaml) => removeProperty(yaml, cover.key)) }] : [])
+      ]
+    })
+  }
+  if (button) open()
+  // Quem chamou pode ser outro menu, que ainda vai devolver o foco.
+  else setTimeout(open)
 }
 
 /** Uma nota que termina no --- precisa de uma linha para escrever. Ela só vai para o arquivo com a primeira edição. */

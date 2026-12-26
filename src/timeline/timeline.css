@@ -15,8 +15,8 @@
 .mirrored .time-face { -webkit-box-reflect: below 24px linear-gradient(transparent 62%, #0000004d); }
 .time-face::after { content: ''; position: absolute; top: 100%; left: 50%; border: solid transparent; border-width: 12px 14px 0; border-top-color: var(--card); translate: -50% 0; }
 .time-card .card { height: auto; max-height: 420px; box-shadow: 0 2px 14px var(--shadow); }
-/* Com capa, o cartão é mais alto, para caberem as mesmas propriedades. */
-.time-card .card:has(.card-cover) { max-height: 546px; }
+/* Com imagem, o cartão é mais alto, para caberem as mesmas propriedades. */
+.time-card .card:has(.card-picture) { max-height: 546px; }
 .time-card .card-body { min-height: 0; overflow: hidden; pointer-events: none; }
 .time-card.selected .card { outline: 3px solid var(--accent); }
 .time-date { flex: none; padding: 7px 16px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--on-accent); background: var(--accent); }

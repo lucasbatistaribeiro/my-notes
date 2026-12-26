@@ -84,7 +84,7 @@ async function main(test) {
   const editing = (yes = true) => waitFor(`${yes ? '' : '!'}document.querySelector('.card-editor .cm-content')`, yes ? 'editor no cartão' : 'editor fechado')
   const view = () => run(`document.querySelector('.react-flow__viewport').style.transform`)
   await t.ready()
-  // Isto vale só para as páginas: os cartões continuam com a capa.
+  // Isto vale só para as páginas: os cartões continuam com a imagem deles.
   await t.hideCovers()
   await test({ t, run, key, type, waitFor, click, page, frame, mouse, down, up, tap, doubleTap, drag, boxOf, node, at, handle, canvas, menu, undo, file, find, editing, view })
   check('sem erros no console', t.errors.length === 0, t.errors.join(' | '))

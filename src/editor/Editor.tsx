@@ -7,6 +7,7 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { EditorState, type Extension, Prec, type StateEffect } from '@codemirror/state'
 import { drawSelection, EditorView, keymap, tooltips } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
+import { splitNote } from '../vault/cover'
 import type { Editable } from '../vault/open-file'
 import { addBlock } from './add-block'
 import { type Attach, attachments, chooseFiles } from './attachments'
@@ -16,7 +17,7 @@ import { links } from './links'
 import { type Embeds, livePreview, type PreviewOptions, refresh } from './live-preview'
 import { marks } from './marks'
 import type { PageHead } from './PageTitle'
-import { chooseCover, editText, propertiesPanel, refreshPage, startAdding, withBody } from './properties-panel'
+import { chooseCardImage, chooseCover, editText, propertiesPanel, refreshPage, startAdding, withBody } from './properties-panel'
 import { tables } from './table'
 import { wikiLink } from './wiki-link'
 
@@ -36,8 +37,10 @@ export interface EditorHandle {
   /** Leva o cursor para uma posição e a põe no alto da tela. */
   goTo(pos: number): void
   addProperty(): void
-  /** Escolhe a imagem da capa. */
+  /** Escolhe a cor ou a imagem da capa. */
   addCover(): void
+  /** Escolhe a imagem que aparece nos cards. */
+  addCardImage(): void
 }
 
 interface Memory {
@@ -52,7 +55,9 @@ function restoreState(file: Editable, extensions: Extension): EditorState {
   if (!memory) return EditorState.create({ doc: text, extensions })
   if (file.dirty || memory.state.doc === text) return EditorState.fromJSON(memory.state, { extensions }, { history: historyField })
   const { main, ranges } = memory.state.selection
-  return EditorState.create({ doc: text, extensions, selection: { anchor: Math.min(ranges[main].head, text.length) } })
+  // Fora das propriedades, que podem ter crescido e apareceriam como texto.
+  const body = text.length - splitNote(text).body.length
+  return EditorState.create({ doc: text, extensions, selection: { anchor: Math.min(Math.max(ranges[main].head, body), text.length) } })
 }
 
 /** Um giro da roda do mouse passa disto. Os movimentos menores do touchpad se somam. */
@@ -202,7 +207,7 @@ export function Editor({ file, page, zoom = 100, onZoom, preview, suggest, attac
       // Antes dos atalhos padrão, que usam Tab e Ctrl+I para outras coisas.
       suggestions(
         suggest,
-        { attach: (view) => chooseFiles(view, attachFile), addProperty: startAdding, addCover: chooseCover }
+        { attach: (view) => chooseFiles(view, attachFile), addProperty: startAdding, addCover: onLeave ? undefined : chooseCover, addCardImage: chooseCardImage }
       ),
       tables,
       writing,
@@ -240,7 +245,8 @@ export function Editor({ file, page, zoom = 100, onZoom, preview, suggest, attac
         view.focus()
       },
       addProperty: () => startAdding(view),
-      addCover: () => chooseCover(view)
+      addCover: () => chooseCover(view),
+      addCardImage: () => chooseCardImage(view)
     })
     // Numa nota nova, o título é escrito primeiro.
     if (!latest.current.page?.editing && !document.activeElement?.closest('.name-input')) view.focus()

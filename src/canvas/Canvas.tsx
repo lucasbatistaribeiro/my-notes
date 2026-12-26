@@ -45,7 +45,8 @@ import {
   textSize,
 } from './cards'
 import { GroupBar } from './GroupBar'
-import { type BackgroundStyle, BACKGROUND_STYLES, backgroundStyleOf, type CanvasData, type CanvasEdge, type CanvasNode, COLORS, colorOf, isAutoWidth, lookOf, PAPERS, parseCanvas, type Side, type TextStyle, withLook, withTextStyle } from './json-canvas'
+import { type BackgroundStyle, BACKGROUND_STYLES, backgroundStyleOf, type CanvasData, type CanvasEdge, type CanvasNode, COLORS, colorOf, isAutoWidth, lookOf, parseCanvas, type Side, type TextStyle, withLook, withTextStyle } from './json-canvas'
+import { PAPERS } from '../vault/colors'
 import {
   addItems,
   align,

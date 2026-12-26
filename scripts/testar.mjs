@@ -185,7 +185,7 @@ const timeFiles = {
   'Quadro.canvas': '{"nodes":[],"edges":[]}',
   'Barra.md': '---\ndata: 07/1901\n---\n',
   'Dia.md': '---\nnascimento: 1902-05-21\nmorte: 1981-07-01\n---\n',
-  'Ano.md': '---\nano: 1900\n---\ntexto\n',
+  'Ano.md': '---\nano: 1900\ncapa da página: azul\n---\ntexto\n',
   'Romano.md': '---\ndata: 44 a.C.\ncapa: "[[Ponto.png]]"\n---\n',
   'Inválida.md': '---\ndata: 1999-02-31\n---\n',
   'Solta.md': 'sem propriedades\n',
@@ -275,7 +275,7 @@ const configFiles = {
   'Pasta/Alvo.md': 'alvo\n',
   'Alvo.md': 'outro com o mesmo nome\n',
   'Quadro.canvas': interfaceFiles['Quadro.canvas'],
-  'Capa.md': '---\ncapa: "[[Ponto.png]]"\n---\ntexto\n',
+  'Capa.md': '---\ncapa da página: "[[Ponto.png]]"\n---\ntexto\n',
   '.mynotion/settings.json': '{"doFuturo": {"x": 1}, "font": "não existe"}'
 }
 for (const [name, content] of Object.entries(configFiles)) writeFileSync(join(configVault, name), content)

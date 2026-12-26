@@ -383,12 +383,13 @@ export function App() {
     'line',
     { label: 'Excluir', run: () => trash(item), danger: true }
   ]
-  /** Vale para todas as páginas abertas. Os cartões do canvas e da timeline continuam com a capa. */
+  /** Vale para todas as páginas. A Imagem do Card continua nos cartões. */
   const coversLabel = coversHidden ? 'Mostrar capas em todas as páginas' : 'Ocultar capas em todas as páginas'
   /** Só no menu da nota aberta. */
   const pageMenu: MenuState['items'] = /\.md$/i.test(path ?? '')
     ? [
         { label: 'Adicionar ou trocar a capa', run: () => editor.current?.addCover() },
+        { label: 'Adicionar ou trocar a Imagem do Card', run: () => editor.current?.addCardImage() },
         { label: coversLabel, run: () => setCoversHidden(!coversHidden) },
         { label: 'Adicionar propriedade', run: () => editor.current?.addProperty() },
         'line'
@@ -455,7 +456,8 @@ export function App() {
           ...(/\.md$/i.test(openItem.path)
             ? [
                 { label: 'Adicionar propriedade', shortcut: 'Ctrl+;', run: () => editor.current?.addProperty() },
-                { label: 'Adicionar ou trocar a capa', run: () => editor.current?.addCover() }
+                { label: 'Adicionar ou trocar a capa', run: () => editor.current?.addCover() },
+                { label: 'Adicionar ou trocar a Imagem do Card', run: () => editor.current?.addCardImage() }
               ]
             : []),
           { label: 'Mostrar na árvore', run: () => showInTree(openItem.path) },

@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { IconButton } from '../ui/IconButton'
-import { CloseIcon, ImageIcon, PlusIcon } from '../ui/icons'
+import { CloseIcon, CoverIcon, ImageIcon, PlusIcon } from '../ui/icons'
 import { Problem } from '../ui/messages'
 import { NewProperty, onEnter, PropertyIcon, PropertyInput } from '../ui/PropertyInput'
 import { useSetting } from '../ui/settings'
-import type { Cover } from '../vault/cover'
+import type { Cover, NoteImage } from '../vault/cover'
+import { titleOf } from '../vault/names'
 import {
   addProperty,
   convert,
@@ -24,9 +25,12 @@ export interface PanelProps {
   items: Property[] | null
   /** Já abre com o campo da propriedade nova. */
   adding: boolean
-  /** Sem endereço, a imagem não está no cofre. */
+  /** Só no topo de uma página. Sem endereço, a imagem não está no cofre. */
   cover: (Cover & { url: string | null }) | null
-  chooseCover(): void
+  /** A Imagem do Card. Numa página, é uma das propriedades. Num cartão, fica no topo. */
+  image: (NoteImage & { url: string | null }) | null
+  chooseCover(button: HTMLElement): void
+  chooseImage(): void
   /** Aplica uma mudança ao YAML atual. Falso se ela não é possível. */
   edit(change: (yaml: string) => string | null): boolean
   stopAdding(): void
@@ -38,7 +42,7 @@ export interface PanelProps {
   loadTags(): Promise<string[]>
 }
 
-export function Properties({ page, items: given, adding, cover, chooseCover, edit, stopAdding, leaveTitle, editAsText, onLayout, loadTags }: PanelProps) {
+export function Properties({ page, items: given, adding, cover, image, chooseCover, chooseImage, edit, stopAdding, leaveTitle, editAsText, onLayout, loadTags }: PanelProps) {
   const [open, setOpen] = useSetting<boolean>('propriedades-abertas', true)
   const [form, setForm] = useState(false)
   // Um número apagado continua sendo um número enquanto a nota está aberta.
@@ -46,8 +50,8 @@ export function Properties({ page, items: given, adding, cover, chooseCover, edi
   const [problem, setProblem] = useState('')
   const showForm = adding || form
   const items = given ?? []
-  // A capa já aparece no topo.
-  const listed = items.filter((item) => item.key !== cover?.key)
+  // O que já aparece no topo não se repete. Num cartão, a capa da página não aparece.
+  const listed = items.filter((item) => item.key !== cover?.key && (page || item.key !== image?.key))
   useLayoutEffect(onLayout)
 
   const change = (change: (yaml: string) => string | null) => {
@@ -63,30 +67,42 @@ export function Properties({ page, items: given, adding, cover, chooseCover, edi
 
   return (
     <>
-      {cover && !page?.coversHidden && (
+      {!page && image && (
         <div className="cover">
-          {cover.url ? <img src={cover.url} alt="Capa da página" draggable={false} /> : <span>Imagem não encontrada: {cover.target}</span>}
+          {image.url ? <img src={image.url} alt="Imagem do Card" draggable={false} /> : <span>Imagem não encontrada: {image.target}</span>}
           <div className="cover-actions">
-            {page && (
-              <button title="Esconde a capa de todas as páginas" onClick={() => page.hideCovers(true)}>
-                Ocultar capas
-              </button>
-            )}
-            <button onClick={chooseCover}>Trocar capa</button>
+            <button onClick={chooseImage}>Trocar imagem</button>
+            <button onClick={() => change((yaml) => removeProperty(yaml, image.key))}>Remover imagem</button>
+          </div>
+        </div>
+      )}
+      {page && cover && !page.coversHidden && (
+        <div className="cover" style={{ background: cover.color }}>
+          {cover.url ? <img src={cover.url} alt="Capa da página" draggable={false} /> : cover.target && <span>Imagem não encontrada: {cover.target}</span>}
+          <div className="cover-actions">
+            <button title="Esconde a capa de todas as páginas" onClick={() => page.hideCovers(true)}>
+              Ocultar capas
+            </button>
+            <button onClick={(event) => chooseCover(event.currentTarget)}>Trocar capa</button>
             <button onClick={() => change((yaml) => removeProperty(yaml, cover.key))}>Remover capa</button>
           </div>
         </div>
       )}
       {given && (
         <div className="page-actions">
-          {!cover && (
-            <button onClick={chooseCover}>
-              <ImageIcon /> Adicionar capa
+          {page && !cover && (
+            <button onClick={(event) => chooseCover(event.currentTarget)}>
+              <CoverIcon /> Adicionar capa
+            </button>
+          )}
+          {!image && (
+            <button title="Aparece no canvas, na timeline e nas bases" onClick={chooseImage}>
+              <ImageIcon /> Adicionar Imagem do Card
             </button>
           )}
           {cover && page?.coversHidden && (
             <button title="Mostra a capa em todas as páginas" onClick={() => page.hideCovers(false)}>
-              <ImageIcon /> Mostrar capas
+              <CoverIcon /> Mostrar capas
             </button>
           )}
           {!listed.length && !showForm && (
@@ -113,6 +129,23 @@ export function Properties({ page, items: given, adding, cover, chooseCover, edi
           {(open || showForm) && (
             <>
               {listed.map((item) => {
+                if (item.key === image?.key) {
+                  return (
+                    <div className="prop" key={item.key}>
+                      <span className="prop-type">
+                        <ImageIcon />
+                      </span>
+                      <span className="prop-name">Imagem do Card</span>
+                      <button className="prop-value prop-image" title="Trocar a imagem que aparece no canvas, na timeline e nas bases" onClick={chooseImage}>
+                        {image.url && <img src={image.url} alt="" draggable={false} />}
+                        <span className="ellipsis">{image.url ? titleOf(image.target) : `Imagem não encontrada: ${image.target}`}</span>
+                      </button>
+                      <IconButton label="Remover a Imagem do Card" onClick={() => change((yaml) => removeProperty(yaml, item.key))}>
+                        <CloseIcon />
+                      </IconButton>
+                    </div>
+                  )
+                }
                 const type = typeOf(item)
                 return (
                   <div className="prop" key={item.key}>
