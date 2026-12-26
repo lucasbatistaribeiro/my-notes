@@ -21,6 +21,7 @@
 | UI | Tailwind CSS, shadcn/ui, lucide-react | Componentes e ícones |
 | Editor | CodeMirror 6 | Edição de Markdown com formatação ao vivo |
 | Canvas | React Flow (`@xyflow/react`) | Zoom, cartões, setas e seleção |
+| PDF | pdf.js (`pdfjs-dist`) | Desenha as páginas, o texto selecionável e a busca |
 | Propriedades | `yaml` | Lê e grava o bloco YAML no topo da nota |
 | Índice e busca | SQLite com FTS5 | Nomes, texto, links, tags e propriedades. `better-sqlite3` no Windows e `@capacitor-community/sqlite` no Android |
 | Estado de UI | React, sem biblioteca | Abas, painéis e seleção |
@@ -33,6 +34,7 @@
 - **Desempenho:** o Tauri usaria menos memória e leria arquivos mais rápido. Mas, no Windows, os dois desenham a tela com o motor do Chromium, então digitar e mover o canvas tende a ser igual. Se a indexação ficar lenta, só essa parte pode ser escrita em Rust e usada dentro do Electron.
 - **SQLite e não um índice em memória:** o índice fica em disco, então o app não precisa carregar o texto do cofre inteiro para abrir ou buscar.
 - **CodeMirror 6 e não BlockNote ou Milkdown:** o CodeMirror edita o próprio texto Markdown, então o arquivo só muda onde você digitou. Editores de blocos convertem a nota para um formato interno e de volta. Nessa conversão, podem perder ou reformatar partes que não conhecem, o que seria ruim para um cofre também usado em outro editor.
+- **pdf.js e não o visualizador do Chromium:** o do Chromium exige ligar os plugins na janela, executa os scripts do PDF e tem uma barra própria, que não segue o tema nem os botões do app. O pdf.js roda na mesma janela isolada, sem mudar as regras de segurança, e funciona sem internet, porque as fontes e as tabelas de letras vão no app. O custo é um instalador uns 1,5 MB maior.
 - **JSON Canvas:** é um formato aberto (MIT), simples e já usado pelo Obsidian.
 - **CouchDB numa VPS:** sincroniza nos dois sentidos e aceita aparelhos que ficam sem internet. A hospedagem compartilhada da Hostinger não aceita conexões WebSocket de entrada e corta requisições em 120 segundos; a VPS não tem essas limitações.
 
@@ -76,6 +78,8 @@ O front-end não chama Electron nem Capacitor diretamente. Ele usa uma interface
 | Senhas | `safeStorage`, protegido pela conta do Windows | Keystore |
 
 No Electron, a interface roda isolada: `contextIsolation` e `sandbox` ligados, `nodeIntegration` desligado e só as funções necessárias expostas pelo `preload`. O HTML dentro das notas é limpo antes de aparecer, para uma nota copiada da internet não executar código.
+
+Um PDF também não é confiável. Ele é lido num processo à parte da tela (um Web Worker por aba), que é encerrado ao sair, e nenhum script dele é executado. O front-end pede o arquivo ao processo principal por partes, e só de arquivos `.pdf` do cofre. Assim, um PDF grande não vai inteiro para a memória, e só as páginas próximas da tela são desenhadas. Os links passam pelo mesmo caminho dos outros: só `http` e `https` abrem, no navegador.
 
 ## Estrutura de um cofre
 
@@ -327,6 +331,7 @@ mynotion/
 │   ├── timeline/            # a estrada e os arquivos .timeline
 │   ├── base/                # a tabela, os filtros e os arquivos .base
 │   ├── image/               # a imagem aberta numa aba
+│   ├── pdf/                 # o PDF aberto numa aba, com o pdf.js
 │   ├── platform/            # interface comum para Electron e Capacitor
 │   ├── sync/                # cliente do CouchDB e junção de versões
 │   ├── ui/                  # componentes compartilhados: botões, menus, barras, avisos, diálogos, cartão de página e ícones

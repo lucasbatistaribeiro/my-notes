@@ -4,6 +4,7 @@ import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import electron from 'electron'
+import { pdfFiles } from './pdf-de-teste.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const base = resolve(here, '../.tmp', `teste-${process.pid}-${Date.now()}`)
@@ -246,6 +247,12 @@ const imageFiles = {
 for (const [name, content] of Object.entries(imageFiles)) writeFileSync(join(imageVault, name), content)
 copyFileSync(join(canvasVault, 'Ponto.png'), join(imageVault, 'Ponto.png'))
 
+// Cofre dos testes de PDF.
+const pdfVault = join(base, 'cofre-pdf')
+mkdirSync(pdfVault)
+for (const [name, content] of Object.entries(pdfFiles())) writeFileSync(join(pdfVault, name), content)
+writeFileSync(join(pdfVault, 'Nota.md'), 'primeira linha\n\nveja [[Livro.pdf]]\n')
+
 // Cofre dos testes de configurações.
 const configVault = join(base, 'cofre-config')
 for (const folder of ['Pasta/Entrada', 'Vazia', '.mynotion']) mkdirSync(join(configVault, folder), { recursive: true })
@@ -279,6 +286,7 @@ const suites = {
   regras: () => play('testar-base-regras.mjs', {}, process.execPath),
   base: () => play('testar-base.cjs', { MYNOTION_COFRE: baseVault, MYNOTION_DADOS: data('base') }),
   imagem: () => play('testar-imagem.cjs', { MYNOTION_COFRE: imageVault, MYNOTION_DADOS: data('imagem') }),
+  pdf: () => play('testar-pdf.cjs', { MYNOTION_COFRE: pdfVault, MYNOTION_DADOS: data('pdf') }),
   timeline: () => play('testar-timeline.cjs', { MYNOTION_COFRE: timeVault, MYNOTION_DADOS: data('timeline') }),
   async config() {
     const env = { MYNOTION_COFRE: configVault, MYNOTION_DADOS: data('config') }
