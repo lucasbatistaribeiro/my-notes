@@ -11,7 +11,7 @@ import { FilePicker } from '../ui/Picker'
 import { PropertyIcon } from '../ui/PropertyInput'
 import { VirtualList } from '../ui/VirtualList'
 import { changeNote } from '../vault/cover'
-import { baseOf, folderOf, isNote, joinPath, movedPath, plural, titleOf } from '../vault/names'
+import { baseOf, folderOf, isNote, joinPath, movedPath, plain, plural, titleOf } from '../vault/names'
 import type { OpenFile } from '../vault/open-file'
 import { type Property, type PropertyType, type PropertyValue, putProperty, removeProperty, TYPES } from '../vault/properties'
 import { BaseDoc, parseBase } from './base-doc'
@@ -42,13 +42,19 @@ export interface BaseProps {
   onTrash(path: string): void
   showMenu(menu: MenuState): void
   onError(error: unknown): void
+  /** Quando a base aparece dentro de uma página. */
+  embed?: {
+    page: string
+    /** A visualização pedida no link. */
+    view: string | null
+  }
 }
 
 interface Memory {
   doc: BaseDoc
   pages: Pages | null
 }
-/** A última visualização de cada base, para voltar a ela depois de abrir uma página. */
+/** A última visualização de cada base, também dentro de cada página, para voltar a ela depois de abrir uma página. */
 const lastViews = new Map<string, string>()
 interface Place {
   path: string
@@ -75,7 +81,7 @@ export function BaseOrError(props: BaseProps) {
   return problem ? <Empty>{problem} O arquivo não foi alterado.</Empty> : <Base {...props} />
 }
 
-function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, editNote, openFile, onRename, onTrash, showMenu, onError }: BaseProps) {
+function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, editNote, openFile, onRename, onTrash, showMenu, onError, embed }: BaseProps) {
   const [memory] = useState<Memory>(() => {
     const before = file.memory.view as Memory | undefined
     const now = { doc: BaseDoc.of(file, before?.doc), pages: before?.pages ?? null }
@@ -86,22 +92,27 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   const [data, setData] = useState(doc.data)
   const [, redraw] = useState(0)
   useEffect(() => {
-    doc.onChange = () => {
+    const stop = doc.subscribe(() => {
       setData(doc.data)
       // Desfazer pode ter mudado só uma página.
       redraw((count) => count + 1)
-    }
+    })
     return () => {
-      doc.onChange = () => {}
+      stop()
       void file.flush()
     }
   }, [doc, file])
   doc.onError = onError
 
-  const [viewAt, setViewAt] = useState(() => Math.max(0, data.views.findIndex(({ name }) => name === lastViews.get(file.path))))
+  const place = embed ? `${embed.page}\n${file.path}#${embed.view ?? ''}` : file.path
+  const wanted = embed?.view ? data.views.findIndex(({ name }) => plain(name) === plain(embed.view!)) : 0
+  const [viewAt, setViewAt] = useState(() => {
+    const last = data.views.findIndex(({ name }) => name === lastViews.get(place))
+    return last < 0 ? Math.max(0, wanted) : last
+  })
   const at = Math.min(viewAt, data.views.length - 1)
   const view = data.views[at]
-  useEffect(() => void lastViews.set(file.path, view.name))
+  useEffect(() => void lastViews.set(place, view.name))
   const cards = view.type === 'cards'
 
   /** Páginas criadas agora ficam na tabela mesmo que os filtros não as deixem passar. */
@@ -121,9 +132,10 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
 
   // Linhas
   const scopeOf = useMemo(() => {
-    const self = pages?.get(file.path) ?? null
+    // Dentro de uma página, this é a página.
+    const self = pages?.get(embed?.page ?? file.path) ?? null
     return (page: PageInfo): Scope => ({ page, self, formulas: data.formulas, resolve, pageAt: (path) => pages?.get(path) })
-  }, [pages, data, resolve, file])
+  }, [pages, data, resolve, file, embed?.page])
   const { rows, inBase, problems } = useMemo(() => {
     const problems = new Map<string, string>()
     const scopes = [...(pages?.values() ?? [])].map(scopeOf)
@@ -269,7 +281,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
     const listen = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement
       if (document.querySelector('dialog[open], .menu') || target instanceof HTMLInputElement) return
-      if (target === document.body || root.current!.contains(target)) listener.current(event)
+      if ((target === document.body && !embed) || root.current!.contains(target)) listener.current(event)
     }
     window.addEventListener('keydown', listen)
     return () => window.removeEventListener('keydown', listen)
@@ -435,8 +447,22 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   const nothing = pages && !rows.length && <Hint>{inBase.length ? 'Nenhuma página passa nos filtros.' : 'Ainda não há páginas aqui.'}</Hint>
 
   return (
-    <div ref={root} className="base">
-      <ViewBar doc={doc} at={at} onPick={pickView} showMenu={showMenu} />
+    <div ref={root} className={embed ? 'base embedded' : 'base'}>
+      <ViewBar
+        doc={doc}
+        at={at}
+        onPick={pickView}
+        showMenu={showMenu}
+        link={
+          embed && {
+            name: titleOf(file.path),
+            open(newTab) {
+              lastViews.set(file.path, view.name)
+              openFile(file.path, newTab)
+            }
+          }
+        }
+      />
       <div className="base-bar" role="toolbar" aria-label="Base">
         <MenuButton className="labeled" showMenu={showMenu} items={sourceMenu}>
           {source.tags.length && !source.folders.length ? <TagIcon /> : <FolderIcon />}
@@ -468,6 +494,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
           Nova página
         </button>
       </div>
+      {wanted < 0 && <Hint>O link desta página pede a visualização “{embed!.view}”, que não existe nesta base.</Hint>}
       {view.missing.length > 0 && <Hint>Esta visualização também usa {view.missing.join(' e ')}. O app ainda não mostra isso, mas nada foi tirado do arquivo.</Hint>}
       {[...problems].slice(0, 3).map(([text, message]) => (
         <Notice key={text} text={`O filtro ${text} não valeu: ${message}.`}>

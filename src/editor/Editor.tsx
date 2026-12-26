@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { currentCompletions } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyField, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
@@ -12,10 +13,10 @@ import { type Attach, attachments, chooseFiles } from './attachments'
 import { type Suggestions, suggestions } from './complete'
 import { formatBar } from './format-bar'
 import { links } from './links'
-import { livePreview, type PreviewOptions, refresh } from './live-preview'
+import { type Embeds, livePreview, type PreviewOptions, refresh } from './live-preview'
 import { marks } from './marks'
 import type { PageHead } from './PageTitle'
-import { chooseCover, propertiesPanel, refreshPage, startAdding, withBody } from './properties-panel'
+import { chooseCover, editText, propertiesPanel, refreshPage, startAdding, withBody } from './properties-panel'
 import { tables } from './table'
 import { wikiLink } from './wiki-link'
 
@@ -30,6 +31,8 @@ const style = HighlightStyle.define([
 export interface EditorHandle {
   file: Editable
   text(): string
+  /** Muda o texto que está na tela e grava. Devolve o texto novo, ou null se a mudança não é possível. */
+  edit(change: (text: string) => string | null): Promise<string | null>
   /** Leva o cursor para uma posição e a põe no alto da tela. */
   goTo(pos: number): void
   addProperty(): void
@@ -52,6 +55,17 @@ function restoreState(file: Editable, extensions: Extension): EditorState {
   return EditorState.create({ doc: text, extensions, selection: { anchor: Math.min(ranges[main].head, text.length) } })
 }
 
+/** Uma base dentro da nota. */
+interface Embed {
+  key: number
+  box: HTMLElement
+  target: string
+  onReady(): void
+}
+let embedKeys = 0
+/** A última altura de cada uma. Ela guarda o lugar enquanto a base carrega, para o texto não pular. */
+const embedHeights = new Map<string, number>()
+
 interface Props {
   file: Editable
   /** O nome no topo da página. */
@@ -59,15 +73,18 @@ interface Props {
   preview: PreviewOptions
   suggest: Suggestions
   attach: Attach
+  /** Desenha uma base dentro da nota. onReady: ela já tem o tamanho certo. */
+  embed?(target: string, onReady: () => void): ReactNode
   onReady?(handle: EditorHandle | null): void
   onEdit?(): void
   /** Dentro de um cartão: Esc sai, e as sugestões não são cortadas pela borda. */
   onLeave?(): void
 }
 
-export function Editor({ file, page, preview, suggest, attach, onReady, onEdit, onLeave }: Props) {
+export function Editor({ file, page, preview, suggest, attach, embed, onReady, onEdit, onLeave }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const current = useRef<EditorView | null>(null)
+  const [embedded, setEmbedded] = useState<Embed[]>([])
   const latest = useRef({ ...preview, page, suggest, attach, onReady, onEdit, onLeave })
   latest.current = { ...preview, page, suggest, attach, onReady, onEdit, onLeave }
 
@@ -84,6 +101,29 @@ export function Editor({ file, page, preview, suggest, attach, onReady, onEdit, 
       imageUrl: (target) => latest.current.imageUrl(target),
       linkExists: (target) => latest.current.linkExists(target),
       openLink: (target, newTab) => latest.current.openLink(target, newTab)
+    }
+    const watchers = new Map<HTMLElement, ResizeObserver>()
+    const embeds: Embeds = {
+      add(box, target, view) {
+        let ready = false
+        box.style.minHeight = `${embedHeights.get(target) ?? 200}px`
+        const watcher = new ResizeObserver(() => {
+          if (ready && box.offsetHeight) embedHeights.set(target, box.offsetHeight)
+          view.requestMeasure()
+        })
+        watcher.observe(box)
+        watchers.set(box, watcher)
+        const onReady = () => {
+          ready = true
+          box.style.minHeight = ''
+        }
+        setEmbedded((list) => [...list, { key: embedKeys++, box, target, onReady }])
+      },
+      remove(box) {
+        watchers.get(box)?.disconnect()
+        watchers.delete(box)
+        setEmbedded((list) => list.filter((item) => item.box !== box))
+      }
     }
     /** O que vale para a nota e para cada célula de tabela. */
     const writing: Extension = [marks, formatBar, links(preview), syntaxHighlighting(style), attachments(attachFile)]
@@ -126,7 +166,7 @@ export function Editor({ file, page, preview, suggest, attach, onReady, onEdit, 
         page: page && (() => latest.current.page!),
         tags: () => latest.current.suggest.tags(), imageUrl: (target) => latest.current.imageUrl(target), attach: attachFile
       }),
-      livePreview({ ...preview, cell }),
+      livePreview({ ...preview, cell, embeds: embed && embeds }),
       EditorView.updateListener.of((update) => {
         if (!update.docChanged) return
         file.edit(() => update.view.state.doc.toString())
@@ -143,6 +183,11 @@ export function Editor({ file, page, preview, suggest, attach, onReady, onEdit, 
     latest.current.onReady?.({
       file,
       text: () => view.state.doc.toString(),
+      async edit(change) {
+        const text = editText(view, change)
+        await file.flush()
+        return text
+      },
       goTo(pos) {
         const anchor = Math.min(pos, view.state.doc.length)
         view.dispatch({ selection: { anchor }, effects: EditorView.scrollIntoView(anchor, { y: 'start' }) })
@@ -158,11 +203,17 @@ export function Editor({ file, page, preview, suggest, attach, onReady, onEdit, 
       file.memory.view = { state: view.state.toJSON({ history: historyField }), scroll: view.scrollSnapshot() } satisfies Memory
       void file.flush()
       view.destroy()
+      for (const box of [...watchers.keys()]) embeds.remove(box)
       current.current = null
     }
   }, [file])
   useEffect(() => current.current?.dispatch({ effects: refresh.of(null) }), [preview])
   useEffect(() => current.current?.dispatch({ effects: refreshPage.of(null) }), [page?.name, page?.editing, page?.coversHidden])
 
-  return <div className={page ? 'editor page' : 'editor'} ref={host} />
+  return (
+    <>
+      <div className={page ? 'editor page' : 'editor'} ref={host} />
+      {embed && embedded.map(({ key, box, target, onReady }) => createPortal(embed(target, onReady), box, key))}
+    </>
+  )
 }

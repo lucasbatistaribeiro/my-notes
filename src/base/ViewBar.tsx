@@ -1,6 +1,6 @@
 /** As visualizações da base, uma ao lado da outra. Um clique troca, e outro abre o menu. */
 import { useState } from 'react'
-import { CardsIcon, NewBaseIcon, PlusIcon } from '../ui/icons'
+import { ArrowIcon, CardsIcon, NewBaseIcon, PlusIcon } from '../ui/icons'
 import type { MenuItem, MenuState } from '../ui/Menu'
 import { MenuButton } from '../ui/MenuButton'
 import { NameInput } from '../ui/NameInput'
@@ -13,9 +13,11 @@ interface Props {
   at: number
   onPick(at: number): void
   showMenu(menu: MenuState): void
+  /** Dentro de uma página: o nome da base, que a abre. */
+  link?: { name: string; open(newTab: boolean): void }
 }
 
-export function ViewBar({ doc, at, onPick, showMenu }: Props) {
+export function ViewBar({ doc, at, onPick, showMenu, link }: Props) {
   const { views } = doc.data
   const [naming, setNaming] = useState<number | null>(null)
   const nameProblem = (name: string, i: number) =>
@@ -86,6 +88,12 @@ export function ViewBar({ doc, at, onPick, showMenu }: Props) {
       <MenuButton label="Nova visualização" showMenu={showMenu} items={() => layouts.map((type) => ({ label: LAYOUTS[type], run: () => start(doc.addView(type, views[at].columns)) }))}>
         <PlusIcon />
       </MenuButton>
+      {link && (
+        <button className="base-open labeled" title="Abrir a base" onClick={(event) => link.open(event.ctrlKey)}>
+          <span className="ellipsis">{link.name}</span>
+          <ArrowIcon />
+        </button>
+      )}
     </div>
   )
 }

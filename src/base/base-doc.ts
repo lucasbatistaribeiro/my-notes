@@ -137,8 +137,9 @@ const STEPS = 200
 /** A base aberta: conteúdo, desfazer e gravação. Continua na memória do arquivo ao trocar de aba. */
 export class BaseDoc {
   data: BaseData
-  onChange: () => void = () => {}
   onError: (error: unknown) => void = () => {}
+  /** A mesma base pode aparecer mais de uma vez numa página. */
+  private listeners = new Set<() => void>()
   private text: string
   private past: Step[] = []
   private future: Step[] = []
@@ -158,6 +159,15 @@ export class BaseDoc {
     return known
   }
 
+  /** Avisa a cada mudança. Devolve como parar. */
+  subscribe(listener: () => void) {
+    this.listeners.add(listener)
+    return () => void this.listeners.delete(listener)
+  }
+  private changed() {
+    for (const listener of this.listeners) listener()
+  }
+
   get canUndo() {
     return this.past.length > 0
   }
@@ -169,14 +179,14 @@ export class BaseDoc {
     this.data = parseBase(text)
     this.text = text
     this.file.edit(() => this.text)
-    this.onChange()
+    this.changed()
   }
 
   private record(step: Step) {
     this.past = [...this.past, step].slice(-STEPS)
     this.future = []
     this.last = null
-    this.onChange()
+    this.changed()
   }
 
   /** key: mudanças seguidas com a mesma chave contam como uma. */
@@ -216,7 +226,7 @@ export class BaseDoc {
         await run(step)
         this[to].push(step)
       } finally {
-        this.onChange()
+        this.changed()
       }
     })
   undo = () => this.move('past', 'future', (step) => step.undo())

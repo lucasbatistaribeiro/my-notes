@@ -91,6 +91,19 @@ const editorFiles = {
 }
 for (const [name, text] of Object.entries(editorFiles)) writeFileSync(join(editorVault, name), text)
 
+// Cofre dos testes de uma base dentro de uma página.
+const embedVault = join(base, 'cofre-pagina')
+mkdirSync(join(embedVault, 'Itens'), { recursive: true })
+const embedFiles = {
+  'Lista.base':
+    'filters:\n  and:\n    - file.inFolder("Itens")\nviews:\n  - type: table\n    name: Todos\n    order:\n      - file.name\n      - nota\n  - type: cards\n    name: Fichas\n  - type: table\n    name: Daqui\n    filters: file.name == this.file.name\n    order:\n      - file.name\n',
+  'Itens/Um.md': '---\nnota: 1\n---\n',
+  'Itens/Dois.md': '---\nnota: 2\n---\n',
+  'Itens/Com base.md': '---\nnota: 3\n---\nantes\n\n![[Lista.base]]\n\nmeio\n\n![[Lista.base#daqui]]\n\nfim\n',
+  'Itens/Sem destino.md': '![[Sumida.base]]\n\n![[Lista.base#Nada]]\n\n'
+}
+for (const [name, text] of Object.entries(embedFiles)) writeFileSync(join(embedVault, name), text)
+
 // Cofre dos testes de escrita.
 const writeVault = join(base, 'cofre-escrita')
 mkdirSync(writeVault)
@@ -272,7 +285,13 @@ const data = (name) => join(base, `dados-${name}`)
 const suites = {
   app: () => play('testar-app.cjs', { MYNOTION_COFRE: vault, MYNOTION_DADOS: data('app') }),
   arquivos: () => play('testar-arquivos.cjs', { MYNOTION_COFRE: organize, MYNOTION_DADOS: data('arquivos') }),
-  editor: () => play('testar-editor.cjs', { MYNOTION_COFRE: editorVault, MYNOTION_DADOS: data('editor') }),
+  async editor() {
+    const parts = await Promise.all([
+      play('testar-editor.cjs', { MYNOTION_COFRE: editorVault, MYNOTION_DADOS: data('editor') }),
+      play('testar-base-pagina.cjs', { MYNOTION_COFRE: embedVault, MYNOTION_DADOS: data('pagina') })
+    ])
+    return { text: parts.map(({ text }) => text).join('\n'), ok: parts.every(({ ok }) => ok) }
+  },
   escrita: () => play('testar-escrita.cjs', { MYNOTION_COFRE: writeVault, MYNOTION_DADOS: data('escrita') }),
   tabela: () => play('testar-tabela.cjs', { MYNOTION_COFRE: tableVault, MYNOTION_DADOS: data('tabela') }),
   canvas: () => play('testar-canvas.cjs', { MYNOTION_COFRE: canvasVault, MYNOTION_DADOS: data('canvas') }),
