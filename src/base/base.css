@@ -79,6 +79,15 @@
 .base-rules select, .base-rules input { height: 34px; font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-m); padding: 0 10px; }
 .base-rules option { background: var(--pop); }
 .base-rules .base-code { font: 13px var(--mono); }
+.base-formula > input { width: 100%; }
+.base-formula textarea { width: 100%; field-sizing: content; min-height: 78px; max-height: 40vh; resize: none; font: 13px/1.6 var(--mono); color: inherit; background: var(--field); border: 0; border-radius: var(--radius-m); padding: 8px 12px; }
+.base-formula .base-rule > select { flex: 1; min-width: 0; }
+.base-trial { width: 100%; min-height: 24px; }
+.base-trial p { margin: 0; overflow-wrap: anywhere; }
+.base-trial .ellipsis { white-space: normal; }
+.base-trial .chip { margin-right: 4px; }
+.base-formula .primary { align-self: flex-end; }
+.base-formula .primary:disabled { opacity: 0.4; cursor: default; }
 .base-dialog .prop { align-items: center; }
 .base-dialog .prop > svg { flex: none; margin: 0 4px 0 8px; }
 .base-dialog .prop input.prop-name { flex: 1; color: inherit; }

@@ -17,10 +17,11 @@ import { type Property, type PropertyType, type PropertyValue, putProperty, remo
 import { BaseDoc, parseBase } from './base-doc'
 import { Cards } from './Cards'
 import { CellEditor, CellValue, type Step } from './Cell'
-import { FILE_FIELDS, GENERAL, keyOf, kindOfColumn, labelOf, NAME, sorted, typesOf, valueAt } from './columns'
+import { FILE_FIELDS, GENERAL, keyOf, kindOfColumn, labelOf, NAME, sorted, tryColumn, typesOf, valueAt } from './columns'
 import { type Column, FilterDialog, NewPropertyDialog, ShowDialog, SortDialog } from './dialogs'
-import { isEmpty, type Scope, toText } from './expression'
+import { isEmpty, type Node, parseExpression, type Scope, toText } from './expression'
 import { demands, type Group, passes, sourceOf, withSource } from './filters'
+import { FormulaDialog } from './FormulaDialog'
 import { type Pages, usePages } from './use-pages'
 import { ViewBar } from './ViewBar'
 
@@ -343,12 +344,46 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   ]
   /** O tipo da propriedade que está sendo criada. */
   const [adding, setAdding] = useState<PropertyType | null>(null)
-  const typeMenu = (): MenuItem[] => (Object.keys(TYPES) as PropertyType[]).map((type) => ({ label: TYPES[type], run: () => setAdding(type) }))
+  /** A fórmula aberta na janela. Sem nome, uma nova. */
+  const [formula, setFormula] = useState<{ name: string | null } | null>(null)
+  const typeMenu = (): MenuItem[] => [
+    ...(Object.keys(TYPES) as PropertyType[]).map((type) => ({ label: TYPES[type], run: () => setAdding(type) })),
+    'line',
+    { label: 'Fórmula', run: () => setFormula({ name: null }) }
+  ]
+  /** A coluna nova é a última, e pode estar fora da tela. */
+  const showLast = () => requestAnimationFrame(() => box.current?.querySelector('.list')?.scrollBy({ left: 1e6 }))
   const addProperty = (key: string, type: PropertyType) => {
     doc.addColumn(at, `note.${key}`, type)
-    // A coluna nova é a última, e pode estar fora da tela.
-    requestAnimationFrame(() => box.current?.querySelector('.list')?.scrollBy({ left: 1e6 }))
+    showLast()
   }
+  const formulaOf = (id: string) => (id.startsWith('formula.') && data.formulas.has(id.slice(8)) ? id.slice(8) : null)
+  const formulaMenu = (id: string): MenuItem[] => {
+    const name = formulaOf(id)
+    return name === null ? [] : [{ label: 'Editar fórmula', run: () => setFormula({ name }) }]
+  }
+  const tryFormula = (name: string, text: string) => {
+    let node: Node | Error
+    try {
+      node = parseExpression(text)
+    } catch (error) {
+      node = error as Error
+    }
+    const formulas = new Map(data.formulas).set(name, node)
+    return tryColumn(`formula.${name}`, inBase.map((scope) => ({ ...scope, formulas })))
+  }
+  /** As fórmulas à vista que não dão certo em nenhuma página. */
+  const broken = useMemo(
+    () =>
+      view.columns.flatMap((id) => {
+        const node = data.formulas.get(id.slice(8))
+        if (!id.startsWith('formula.') || !node) return []
+        const { result, error } = tryColumn(id, inBase)
+        const message = node instanceof Error ? node.message : result ? undefined : error?.message
+        return message ? [{ id, message }] : []
+      }),
+    [view, data, inBase]
+  )
   const hide = (id: string) => doc.hideColumn(at, id, columnOf(id).type)
   const headMenu = (id: string): MenuItem[] => {
     const place = view.columns.indexOf(id)
@@ -362,11 +397,13 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
       { label: 'Ordem decrescente', checked: now?.down === true, run: () => doc.setSort(at, [{ id, down: true }]) },
       ...(view.sort.some((item) => item.id === id) ? [{ label: 'Tirar a ordem', run: () => doc.setSort(at, view.sort.filter((item) => item.id !== id)) }] : []),
       'line',
+      ...formulaMenu(id),
       { label: 'Mudar o nome', run: () => setLabeling(id) },
       ...(place > 0 ? [{ label: 'Mover para a esquerda', run: () => shift(-1) }] : []),
       ...(place < view.columns.length - 1 ? [{ label: 'Mover para a direita', run: () => shift(1) }] : []),
       ...(view.columns.length > 1 ? [{ label: 'Ocultar coluna', run: () => hide(id) }] : []),
-      ...(keyOf(id) !== null && !GENERAL.includes(id) ? [{ label: 'Tirar da base', run: () => doc.dropColumn(id) }] : [])
+      ...(keyOf(id) !== null && !GENERAL.includes(id) ? [{ label: 'Tirar da base', run: () => doc.dropColumn(id) }] : []),
+      ...(formulaOf(id) !== null ? [{ label: 'Excluir fórmula', danger: true, run: () => doc.removeFormula(formulaOf(id)!) }] : [])
     ]
   }
   const rowMenu = (event: React.MouseEvent, path: string, id: string) => {
@@ -379,6 +416,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
         { label: 'Abrir', run: () => openFile(path) },
         { label: 'Abrir em outra aba', run: () => openFile(path, true) },
         ...(cards || view.columns.includes(NAME) ? [{ label: 'Renomear', shortcut: cards ? undefined : 'F2', run: () => setNaming(path) }] : []),
+        ...formulaMenu(id),
         'line',
         { label: 'Excluir', danger: true, run: () => onTrash(path) }
       ]
@@ -499,6 +537,11 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
       {[...problems].slice(0, 3).map(([text, message]) => (
         <Notice key={text} text={`O filtro ${text} não valeu: ${message}.`}>
           <button onClick={() => setOpen('filter')}>Ver filtros</button>
+        </Notice>
+      ))}
+      {broken.slice(0, 3).map(({ id, message }) => (
+        <Notice key={id} text={`A fórmula “${labelOf(id, data)}” não dá certo. ${message}.`}>
+          <button onClick={() => setFormula({ name: id.slice(8) })}>Editar fórmula</button>
         </Notice>
       ))}
       {cards ? (
@@ -629,6 +672,20 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
         />
       )}
       {adding && <NewPropertyDialog type={adding} shown={view.columns} columns={columns} onAdd={addProperty} onClose={() => setAdding(null)} />}
+      {formula && (
+        <FormulaDialog
+          name={formula.name}
+          text={(formula.name !== null && data.formulaTexts.get(formula.name)) || ''}
+          taken={[...data.formulas.keys()]}
+          columns={listed.filter(({ id }) => id !== `formula.${formula.name}`)}
+          test={tryFormula}
+          onSave={(name, text) => {
+            doc.setFormula(at, name, text)
+            if (formula.name === null) showLast()
+          }}
+          onClose={() => setFormula(null)}
+        />
+      )}
       {open === 'folder' && <FilePicker label="Escolha a pasta das páginas" files={asFiles(folders)} recent={[]} onPick={(folder) => setSource({ folder })} onClose={() => setOpen(null)} />}
       {open === 'tag' && <FilePicker label="Escolha a tag das páginas" files={asFiles(tags)} recent={[]} onPick={(tag) => setSource({ tag })} onClose={() => setOpen(null)} />}
     </div>

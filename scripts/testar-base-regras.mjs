@@ -17,13 +17,13 @@ const bundle = await rolldown({
       resolveId: (id) => (id === entry ? id : null),
       load: (id) =>
         id === entry
-          ? `export * from ${src('base/expression.ts')}; export * from ${src('base/filters.ts')}; export * from ${src('base/base-doc.ts')}; export * from ${src('vault/links.ts')}; export * from ${src('vault/cover.ts')}; export * from ${src('vault/properties.ts')}`
+          ? `export * from ${src('base/expression.ts')}; export * from ${src('base/filters.ts')}; export * from ${src('base/base-doc.ts')}; export * from ${src('base/columns.ts')}; export * from ${src('vault/links.ts')}; export * from ${src('vault/cover.ts')}; export * from ${src('vault/properties.ts')}`
           : null
     }
   ]
 })
 await bundle.write({ file: join(out, 'regras.mjs'), format: 'esm' })
-const { parseExpression, evaluate, toText, passes, readFilter, readCondition, writeCondition, sourceOf, withSource, demands, BaseDoc, parseBase, LinkUpdater, changeNote, imageIn, putProperty } = await import(
+const { parseExpression, evaluate, toText, passes, readFilter, readCondition, writeCondition, sourceOf, withSource, demands, BaseDoc, parseBase, tryColumn, LinkUpdater, changeNote, imageIn, putProperty } = await import(
   pathToFileURL(join(out, 'regras.mjs')).href
 )
 rmSync(out, { recursive: true, force: true })
@@ -204,6 +204,29 @@ while (book.canUndo) await book.undo()
 check('e tudo pode ser desfeito', many === original, many)
 new BaseDoc({ text: '', edit: (get) => (many = get()) }).addView('table', ['file.name'])
 check('num arquivo vazio, a visualização que aparece também é gravada', parseBase(many).views.map(({ name }) => name).join() === 'Tabela,Tabela 2', many)
+
+// Fórmulas
+const withFormulas = original.replace('dobro: nota * 2', 'dobro: nota * 2 # vezes\n  "a: b": |-\n    if(nota > 5,\n      1)').replace('    novidade: 1', '      formula.dobro: 70\n    novidade: 1').replace('        direction: DESC\n', '        direction: DESC\n      - property: formula.dobro\n        direction: ASC\n').replace('properties:', 'properties:\n  formula.dobro:\n    displayName: Vezes')
+let math = withFormulas
+const mathDoc = new BaseDoc({ text: withFormulas, edit: (get) => (math = get()) })
+check('o texto das fórmulas é o do arquivo', mathDoc.data.formulaTexts.get('dobro') === 'nota * 2' && mathDoc.data.formulaTexts.get('a: b') === 'if(nota > 5,\n  1)', [...mathDoc.data.formulaTexts])
+mathDoc.setFormula(0, 'dobro', 'nota * 3')
+check('mudar uma fórmula não mexe no resto', math === withFormulas.replace('nota * 2', 'nota * 3'), math)
+mathDoc.setFormula(1, 'a: b', 'if(x, "é: #1",\n  2)')
+check('uma fórmula com sinais e linhas volta igual', parseBase(math).formulaTexts.get('a: b') === 'if(x, "é: #1",\n  2)' && !(parseBase(math).formulas.get('a: b') instanceof Error), math)
+mathDoc.setFormula(1, 'nova conta', 'nota + 1')
+check('uma nova vira coluna só na visualização aberta', math.includes('  nova conta: nota + 1\n') && mathDoc.data.views[1].columns.join() === 'file.name,formula.nova conta' && mathDoc.data.views[0].columns.length === 3, math)
+mathDoc.removeFormula('nova conta')
+mathDoc.removeFormula('a: b')
+mathDoc.removeFormula('dobro')
+check('excluir tira a fórmula e tudo o que era dela', !/formula|dobro|Vezes|nova conta/.test(math) && ['# minha base', 'novidade: 1', 'groupBy:', 'note.nota: 90', 'property: nota', 'displayName: Nota'].every((text) => math.includes(text)), math)
+while (mathDoc.canUndo) await mathDoc.undo()
+check('e tudo pode ser desfeito', math === withFormulas, math)
+new BaseDoc({ text: '', edit: (get) => (math = get()) }).setFormula(0, 'x', '1 + 1')
+check('num arquivo vazio, a fórmula e a visualização são gravadas', parseBase(math).formulaTexts.get('x') === '1 + 1' && parseBase(math).views[0].columns.join() === 'file.name,formula.x', math)
+const tried = (id) => tryColumn(id, [{ ...scope, page: frank }, scope])
+check('testar uma fórmula acha o primeiro resultado', tried('formula.dobro').result?.path === duna.path && tried('formula.dobro').result.value === 18, tried('formula.dobro'))
+check('e o erro, quando ela não dá certo', tried('formula.laço').error?.message.includes('depende dela mesma') && !tried('formula.laço').result && !!tried('formula.errada').error, tried('formula.laço'))
 
 // Cards
 const gallery = 'views:\n  - type: cards\n    name: Filmes\n    image: note.cartaz\n    imageFit: contain\n    imageAspectRatio: 1.5\n    cardSize: 180\n    order: [file.name]\n  - type: cards\n    name: Simples\n  - type: map\n    name: Mapa\n    coordinates: note.local\n'

@@ -43,6 +43,8 @@ export interface View {
 export interface BaseData {
   filter: Group
   formulas: ReadonlyMap<string, Node | Error>
+  /** As mesmas fórmulas, como estão no arquivo. */
+  formulaTexts: ReadonlyMap<string, string>
   /** Os nomes que aparecem no alto das colunas. */
   labels: ReadonlyMap<string, string>
   /** O tipo das propriedades criadas pela base, enquanto nenhuma página tem um valor. */
@@ -100,17 +102,19 @@ export function parseBase(text: string): BaseData {
   if (data.views !== undefined && data.views !== null && !Array.isArray(data.views)) throw new Error('As visualizações desta base não puderam ser lidas.')
   const properties = Object.entries(isObject(data.properties) ? data.properties : {}).flatMap(([id, item]) => (isObject(item) ? [[fullId(id), item] as const] : []))
   const views = list(data.views).map(readView)
+  const formulas = Object.entries(isObject(data.formulas) ? data.formulas : {}).map(([name, text]) => [name, String(text ?? '')] as const)
   return {
     filter: readFilter(data.filters),
     formulas: new Map(
-      Object.entries(isObject(data.formulas) ? data.formulas : {}).map(([name, text]): [string, Node | Error] => {
+      formulas.map(([name, text]): [string, Node | Error] => {
         try {
-          return [name, parseExpression(String(text))]
+          return [name, parseExpression(text)]
         } catch (error) {
           return [name, error as Error]
         }
       })
     ),
+    formulaTexts: new Map(formulas),
     labels: new Map(properties.flatMap(([id, item]) => (typeof item.displayName === 'string' && item.displayName ? [[id, item.displayName]] : []))),
     types: new Map(properties.flatMap(([id, item]) => (typeof item.type === 'string' && Object.hasOwn(TYPES, item.type) ? [[id, item.type as PropertyType]] : []))),
     views: views.length ? views : [readView({ order: [NAME] })]
@@ -292,15 +296,49 @@ export class BaseDoc {
     })
   }
 
+  private forget(doc: Document, id: string) {
+    this.data.views.forEach((view, at) => {
+      const left = view.columns.filter((other) => other !== id)
+      if (left.length < view.columns.length) doc.setIn(['views', at, 'order'], doc.createNode((left.length ? left : [NAME]).map(shortId)))
+    })
+    this.setOption(doc, id, 'type', null)
+    this.setOption(doc, id, 'displayName', null)
+  }
+
   /** A base esquece a propriedade. Nas páginas, ela continua. */
   dropColumn(id: string) {
+    this.apply((doc) => this.forget(doc, id))
+  }
+
+  /** Muda uma fórmula. Uma nova também vira coluna desta visualização. */
+  setFormula(at: number, name: string, text: string) {
+    this.inView(at, (doc, path) => {
+      const isNew = !this.data.formulas.has(name)
+      if (!isMap(doc.get('formulas'))) doc.set('formulas', doc.createNode({}))
+      doc.setIn(['formulas', name], text)
+      if (isNew) doc.setIn([...path, 'order'], doc.createNode([...this.data.views[at].columns, `formula.${name}`].map(shortId)))
+    })
+  }
+
+  /** Apaga a fórmula, com as colunas, as larguras e as ordens dela em todas as visualizações. */
+  removeFormula(name: string) {
+    const id = `formula.${name}`
     this.apply((doc) => {
+      doc.deleteIn(['formulas', name])
+      const left = doc.get('formulas')
+      if (isMap(left) && !left.items.length) doc.delete('formulas')
+      this.forget(doc, id)
       this.data.views.forEach((view, at) => {
-        const left = view.columns.filter((other) => other !== id)
-        if (left.length < view.columns.length) doc.setIn(['views', at, 'order'], doc.createNode((left.length ? left : [NAME]).map(shortId)))
+        const sort = doc.getIn(['views', at, 'sort'])
+        if (isSeq(sort) && view.sort.some((item) => item.id === id)) {
+          sort.items = sort.items.filter((item) => !isMap(item) || item.get('property') !== id)
+          if (!sort.items.length) doc.deleteIn(['views', at, 'sort'])
+        }
+        if (view.widths.has(id)) {
+          doc.deleteIn(['views', at, 'columnSize', id])
+          if (view.widths.size === 1) doc.deleteIn(['views', at, 'columnSize'])
+        }
       })
-      this.setOption(doc, id, 'type', null)
-      this.setOption(doc, id, 'displayName', null)
     })
   }
 

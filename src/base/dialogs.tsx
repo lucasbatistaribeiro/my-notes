@@ -22,7 +22,7 @@ interface Known {
 
 const JOINS: Record<Join, string> = { and: 'Todas as condições', or: 'Qualquer uma das condições', not: 'Nenhuma das condições' }
 
-const Choice = <T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange(value: T): void }) => (
+export const Choice = <T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange(value: T): void }) => (
   <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value as T)}>
     {options.map(([value, text]) => (
       <option key={value} value={value}>
