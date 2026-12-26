@@ -145,6 +145,7 @@ export class SyncEngine {
     const instance = await this.couch.instance()
     // Banco novo ou recriado: o que se sabia não vale. Os arquivos são comparados de novo, sem apagar nada.
     if (this.state.get('instance') !== instance) this.state.reset(instance)
+    await this.recover()
 
     for (let attempt = 0; attempt < 8; attempt++) {
       await this.scan() // antes de receber, para reconhecer o que foi renomeado aqui
@@ -157,6 +158,20 @@ export class SyncEngine {
       if (await this.push(gone, dirty)) return this.report
     }
     throw new SyncError('server', 'Alguns arquivos continuam mudando. A sincronização tenta de novo em seguida')
+  }
+
+  /**
+   * Termina o registro das gravações que uma queda interrompeu. Sem isso, a versão que veio do servidor pareceria
+   * uma edição feita aqui e viraria uma cópia de conflito quando chegasse outra.
+   */
+  private async recover() {
+    for (const { row, disk } of this.state.unfinishedWrites()) {
+      const local = await this.read(row.path)
+      const occupant = this.state.byPath(row.path)
+      // Só vale se o arquivo é exatamente o que ia ser gravado. Senão, ele não chegou a mudar ou foi editado depois.
+      if (local?.hash === disk && (!occupant || occupant.id === row.id)) this.state.save(row)
+      else this.state.forgetWrite(row.id)
+    }
   }
 
   // Pasta
@@ -320,13 +335,14 @@ export class SyncEngine {
 
     // O envio anterior chegou ao servidor, mas a resposta se perdeu.
     if (row.sentHash && row.sentHash === doc.hash) {
-      Object.assign(row, { hash: row.sentHash, base: row.sentBase, size: -1 })
+      Object.assign(row, { hash: row.sentHash, base: row.sentBase, size: doc.size, ctime: 0 })
     }
     const kind = kindOf(doc.path)
     const local = await this.read(row.path)
     const moved = doc.path !== row.remotePath
     let target = moved ? doc.path : row.path
     const next: Row = { ...row, rev: doc._rev!, remotePath: doc.path, sentHash: '', sentBase: null }
+    let disk = local?.hash ?? ''
 
     if (!local) {
       if (doc.hash === row.hash) return this.state.save(next) // apagado aqui e só movido lá: continua apagado
@@ -343,10 +359,15 @@ export class SyncEngine {
         result = await this.merge(doc, row, local, data)
       }
       // Grava com a revisão antiga. Se o app cair antes de mover, esta versão é recebida de novo.
-      const half: Row = { ...row, hash: doc.hash, base: kind === 'binary' ? null : data, sentHash: '', sentBase: null }
-      if (result !== local.data) await this.replace(local.path, result, local.hash)
-      this.state.save({ ...half, size: -1 })
-      Object.assign(next, half, { rev: next.rev, remotePath: next.remotePath, size: -1 })
+      const synced = { hash: doc.hash, base: kind === 'binary' ? null : data, size: data.length, ctime: 0 }
+      const half: Row = { ...row, ...synced, sentHash: '', sentBase: null }
+      if (result !== local.data) {
+        disk = sha(result)
+        this.state.willWrite(half, disk)
+        await this.replace(local.path, result, local.hash)
+      }
+      this.state.save(half)
+      Object.assign(next, synced)
       this.report.received++
     }
 
@@ -354,8 +375,10 @@ export class SyncEngine {
       if (keyOf(target) !== keyOf(row.path)) target = await this.claim(target, doc, visiting)
       // Liberar o caminho pode ter tirado este arquivo do lugar, quando dois trocam de nome.
       if (this.state.byId(row.id)?.path !== row.path) throw new Changed()
-      await this.moveFile(row.path, target)
       next.path = target
+      // Se só mudam maiúsculas ou acentos, os dois nomes levam ao mesmo arquivo, e a conferência da pasta já percebe.
+      if (keyOf(target) !== keyOf(row.path)) this.state.willWrite(next, disk)
+      await this.moveFile(row.path, target)
       this.report.received++
     }
     this.state.save(next)
@@ -493,12 +516,15 @@ export class SyncEngine {
   }
 
   private async write(path: string, data: Buffer, expected: string | null, row: Row, kind: FileKind) {
+    const hash = sha(data)
+    const written: Row = {
+      ...{ ...row, path, hash, base: kind === 'binary' ? null : data },
+      ...{ size: data.length, ctime: 0, sentHash: '', sentBase: null }
+    }
+    this.state.willWrite(written, hash)
     await this.replace(path, data, expected)
     const info = await stat(join(this.root, path))
-    this.state.save({
-      ...{ ...row, path, hash: sha(data), base: kind === 'binary' ? null : data },
-      ...{ size: info.size, ctime: info.size === data.length ? info.ctimeMs : 0, sentHash: '', sentBase: null }
-    })
+    this.state.save({ ...written, size: info.size, ctime: info.size === data.length ? info.ctimeMs : 0 })
     this.report.received++
   }
 
