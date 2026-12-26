@@ -138,6 +138,8 @@ O app para Android fica para depois do MVP. Este é o plano.
 | `Ctrl+Shift+T` | Reabrir aba fechada |
 | `Alt+←` / `Alt+→` | Voltar / avançar |
 | `Ctrl+Z` / `Ctrl+Y` | Desfazer / refazer |
+| `Ctrl` com `+`, `-` ou `0` | Zoom da página; fora de uma página, do app inteiro |
+| `Ctrl+Alt` com `+`, `-` ou `0` | Zoom do app inteiro |
 | `Shift+1` / `Shift+2` no canvas | Ver tudo / ver só os escolhidos |
 | `Ctrl+G` / `Ctrl+D` no canvas | Agrupar / duplicar |
 | `Delete` no canvas | Remover do canvas, sem apagar o arquivo |

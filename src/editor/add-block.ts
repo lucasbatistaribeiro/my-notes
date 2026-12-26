@@ -147,8 +147,9 @@ const button = ViewPlugin.fromClass(
       const scroller = view.scrollDOM.getBoundingClientRect()
       const content = view.contentDOM
       return {
-        top: (at.top + at.bottom) / 2 - scroller.top + view.scrollDOM.scrollTop,
-        left: content.getBoundingClientRect().left + parseFloat(getComputedStyle(content).paddingLeft) - scroller.left
+        // As medidas são da tela, e os botões ficam dentro da página, que tem o próprio zoom.
+        top: ((at.top + at.bottom) / 2 - scroller.top) / view.scaleY + view.scrollDOM.scrollTop,
+        left: (content.getBoundingClientRect().left - scroller.left) / view.scaleX + parseFloat(getComputedStyle(content).paddingLeft)
       }
     }
     private show(at: { top: number; left: number } | null) {

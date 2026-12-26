@@ -281,6 +281,19 @@ const configFiles = {
 for (const [name, content] of Object.entries(configFiles)) writeFileSync(join(configVault, name), content)
 copyFileSync(join(canvasVault, 'Ponto.png'), join(configVault, 'Ponto.png'))
 
+// Cofre dos testes do zoom das páginas.
+const zoomVault = join(base, 'cofre-zoom')
+mkdirSync(zoomVault)
+const zoomFiles = {
+  'Texto.md': 'primeira\nsegunda\nterceira\n\n![[Larga.svg|300]]\n\nfim\n',
+  'Longa.md': Array.from({ length: 400 }, (_, i) => `linha ${i + 1}\n`).join(''),
+  'Com base.md': '![[Lista.base]]\n\nfim\n',
+  'Lista.base': 'views:\n  - type: table\n    name: Todos\n    order:\n      - file.name\n      - nota\n',
+  'Larga.svg': imageFiles['Larga.svg'],
+  'Quadro.canvas': interfaceFiles['Quadro.canvas']
+}
+for (const [name, content] of Object.entries(zoomFiles)) writeFileSync(join(zoomVault, name), content)
+
 /** Roda um teste no app e devolve o que ele escreveu. */
 const play = (script, env, program = electron) =>
   new Promise((done) => {
@@ -302,6 +315,7 @@ const suites = {
     return { text: parts.map(({ text }) => text).join('\n'), ok: parts.every(({ ok }) => ok) }
   },
   escrita: () => play('testar-escrita.cjs', { MYNOTION_COFRE: writeVault, MYNOTION_DADOS: data('escrita') }),
+  zoom: () => play('testar-zoom.cjs', { MYNOTION_COFRE: zoomVault, MYNOTION_DADOS: data('zoom') }),
   tabela: () => play('testar-tabela.cjs', { MYNOTION_COFRE: tableVault, MYNOTION_DADOS: data('tabela') }),
   canvas: () => play('testar-canvas.cjs', { MYNOTION_COFRE: canvasVault, MYNOTION_DADOS: data('canvas') }),
   grupo: () => play('testar-grupo.cjs', { MYNOTION_COFRE: groupVault, MYNOTION_DADOS: data('grupo') }),

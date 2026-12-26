@@ -251,7 +251,7 @@ async function main() {
   await body()
   await chooseImage('praia.png', () => slash('/capa'))
   await fileIs('a capa vira uma propriedade da nota', 'Capa.md', '---\ncapa: "[[praia.png]]"\n---\ntexto\n')
-  check('e aparece no topo, na largura toda', await cover(`c?.querySelector('img')?.naturalWidth === 1 && Math.abs(c.getBoundingClientRect().width - document.querySelector('.cm-scroller').clientWidth) < 2 && document.querySelector('.cm-scroller').scrollWidth <= document.querySelector('.cm-scroller').clientWidth`))
+  check('e aparece no topo, na largura toda', await cover(`c?.querySelector('img')?.naturalWidth === 1 && Math.abs(c.offsetWidth - document.querySelector('.cm-scroller').clientWidth) < 2 && document.querySelector('.cm-scroller').scrollWidth <= document.querySelector('.cm-scroller').clientWidth`))
   await chooseImage('serra.png', () => click('Trocar capa'))
   await fileIs('dá para trocar', 'Capa.md', '---\ncapa: "[[serra.png]]"\n---\ntexto\n')
   await run(`window.mynotion.move('Anexos/serra.png', 'Anexos/monte.png')`)

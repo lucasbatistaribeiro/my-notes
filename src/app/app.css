@@ -89,3 +89,8 @@ footer button { padding: 0 6px; margin: 0 -6px; color: inherit; }
 .vault-item small { color: var(--muted); }
 .vault-item > button:not(.vault-open) { color: var(--muted); font-size: 12px; }
 .size { margin-left: auto; }
+/* Os botões são os da barra do canvas, deitados: menos, porcentagem e mais. */
+.page-zoom { display: flex; flex-direction: row-reverse; align-items: center; margin: -3px -8px -3px 0; }
+.page-zoom button { margin: 0; }
+.page-zoom .icon { width: 24px; height: 24px; }
+.page-zoom .zoom { min-width: 44px; height: 24px; padding: 0 4px; text-align: center; font-variant-numeric: tabular-nums; }

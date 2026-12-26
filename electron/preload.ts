@@ -29,6 +29,7 @@ contextBridge.exposeInMainWorld('mynotion', {
   vaultSettings: () => ipcRenderer.invoke('settings:read'),
   saveVaultSettings: (changes: Partial<VaultSettings>) => ipcRenderer.invoke('settings:save', changes),
   showVault: () => ipcRenderer.invoke('vault:show'),
+  zoomApp: (direction: 1 | -1 | 0) => ipcRenderer.invoke('app:zoom', direction),
   theme: () => ipcRenderer.invoke('theme:read'),
   setTheme: (theme: Theme) => ipcRenderer.invoke('theme:save', theme),
   version: () => ipcRenderer.invoke('app:version'),

@@ -604,7 +604,8 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
                         onPointerMove={(event) => {
                           if (!sizing) return
                           const { left } = event.currentTarget.parentElement!.getBoundingClientRect()
-                          setSizing({ id, width: Math.max(MIN_WIDTH, Math.round(event.clientX - left)) })
+                          // Dentro de uma página, a base acompanha o zoom dela.
+                          setSizing({ id, width: Math.max(MIN_WIDTH, Math.round((event.clientX - left) / event.currentTarget.currentCSSZoom)) })
                         }}
                         onLostPointerCapture={() => {
                           if (sizing && sizing.width !== (view.widths.get(id) ?? (id === NAME ? NAME_WIDTH : WIDTH))) doc.setWidth(at, id, sizing.width)

@@ -9,13 +9,14 @@ interface Props {
   onOut(): void
   /** Volta a 100%. */
   onReset(): void
-  onFit(): void
-  fitLabel: string
+  /** Sem isto, não há o botão de ajustar. */
+  onFit?(): void
+  fitLabel?: string
   fitShortcut?: string
 }
 
-/** Os botões de zoom de uma barra, iguais no canvas e nas imagens. */
-export const ZoomButtons = ({ children, onIn, onOut, onReset, onFit, fitLabel, fitShortcut }: Props) => (
+/** Os botões de zoom, iguais no canvas, nas imagens, nos PDFs e nas páginas. */
+export const ZoomButtons = ({ children, onIn, onOut, onReset, onFit, fitLabel = 'Ajustar', fitShortcut }: Props) => (
   <>
     <IconButton label="Aproximar" onClick={onIn}>
       <PlusIcon />
@@ -26,8 +27,10 @@ export const ZoomButtons = ({ children, onIn, onOut, onReset, onFit, fitLabel, f
     <IconButton label="Afastar" onClick={onOut}>
       <MinusIcon />
     </IconButton>
-    <IconButton label={fitLabel} shortcut={fitShortcut} onClick={onFit}>
-      <FitIcon />
-    </IconButton>
+    {onFit && (
+      <IconButton label={fitLabel} shortcut={fitShortcut} onClick={onFit}>
+        <FitIcon />
+      </IconButton>
+    )}
   </>
 )

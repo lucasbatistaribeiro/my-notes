@@ -67,7 +67,7 @@ export function startDrag(view: EditorView, down: PointerEvent, grip: HTMLElemen
       const { after, indents } = gapAt(state, block, below ? slot.last : slot.first - 1)
       // Como no Notion, levar o mouse para a direita põe o item dentro do de cima.
       const content = view.contentDOM.getBoundingClientRect()
-      const padding = parseFloat(getComputedStyle(view.contentDOM).paddingLeft)
+      const padding = parseFloat(getComputedStyle(view.contentDOM).paddingLeft) * view.scaleX
       const lefts = indents.map(({ pos }) => (pos < 0 ? null : view.coordsAtPos(pos, 1)?.left) ?? content.left + padding)
       let level = 0
       lefts.forEach((left, i) => left <= x && (level = i))
@@ -75,15 +75,15 @@ export function startDrag(view: EditorView, down: PointerEvent, grip: HTMLElemen
       if (moveBlock(state, block, { after, indent })) target = { after, indent }
       const left = Math.max(lefts[level], content.left + padding)
       Object.assign(mark.style, {
-        top: `${view.documentTop + (below ? bottom : top) - box.top + scroller.scrollTop}px`,
-        left: `${left - box.left}px`,
-        width: `${content.right - padding - left}px`
+        top: `${(view.documentTop + (below ? bottom : top) - box.top) / view.scaleY + scroller.scrollTop}px`,
+        left: `${(left - box.left) / view.scaleX}px`,
+        width: `${(content.right - padding - left) / view.scaleX}px`
       })
     }
     mark.hidden = !target
   }
   const follow = () => {
-    ghost!.style.transform = `translate(${x + 12}px, ${y - 12}px)`
+    ghost!.style.transform = `translate(${(x + 12) / view.scaleX}px, ${(y - 12) / view.scaleY}px)`
     aim()
   }
   const roll = () => {

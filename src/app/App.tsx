@@ -45,10 +45,14 @@ const RECENT = 50
 
 /** 'Ctrl+Shift+T', como aparece na paleta. */
 function shortcutOf(event: KeyboardEvent) {
-  const names: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→' }
+  const names: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→', '=': '+' }
   const key = names[event.key] ?? (event.key.length === 1 ? event.key.toUpperCase() : event.key)
-  return [event.ctrlKey && 'Ctrl', event.altKey && 'Alt', event.shiftKey && 'Shift', key].filter(Boolean).join('+')
+  // O + fica em cima do =, então pode vir com ou sem Shift.
+  return [event.ctrlKey && 'Ctrl', event.altKey && 'Alt', event.shiftKey && key !== '+' && 'Shift', key].filter(Boolean).join('+')
 }
+
+/** O zoom das páginas, em porcentagem. */
+const ZOOM = { min: 50, max: 200, step: 10 }
 
 const SYNC_TEXT = { syncing: 'Sincronizando…', synced: 'Sincronizado', offline: 'Sem internet', error: 'Erro ao sincronizar' }
 
@@ -70,6 +74,9 @@ export function App() {
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null)
   const [panel, setPanel] = useState<'files' | 'search'>('files')
   const [query, setQuery] = useState('')
+  /** Vale para todas as páginas, e só neste computador: depende da tela. */
+  const [savedZoom, setPageZoom] = useSetting<number>('zoom-paginas', 100)
+  const pageZoom = Math.min(ZOOM.max, Math.max(ZOOM.min, savedZoom))
   const [leftOpen, setLeftOpen] = useSetting<boolean>('painel-esquerdo', true)
   const [leftWidth, setLeftWidth] = useSetting<number>('largura-esquerda', 280)
   const [rightOpen, setRightOpen] = useSetting<boolean>('painel-direito', false)
@@ -96,6 +103,7 @@ export function App() {
   const editingTitle = file !== null && titleOfFile === file
   /** O nome de uma página é escrito no topo dela. */
   const isPage = /\.md$/i.test(file?.path ?? '')
+  const zoomPage = (direction: 1 | -1 | 0) => setPageZoom(direction ? Math.min(ZOOM.max, Math.max(ZOOM.min, pageZoom + direction * ZOOM.step)) : 100)
   const editTitle = useCallback(() => setTitleOfFile(shown.current), [shown])
   const editor = useRef<EditorHandle | null>(null)
 
@@ -456,6 +464,16 @@ export function App() {
         ]
       : []),
     { label: coversLabel, run: () => setCoversHidden(!coversHidden) },
+    ...(isPage
+      ? [
+          { label: 'Aumentar o zoom da página', shortcut: 'Ctrl++', run: () => zoomPage(1) },
+          { label: 'Diminuir o zoom da página', shortcut: 'Ctrl+-', run: () => zoomPage(-1) },
+          { label: 'Voltar a página a 100%', shortcut: 'Ctrl+0', run: () => zoomPage(0) }
+        ]
+      : []),
+    { label: 'Aumentar o zoom do app', shortcut: isPage ? 'Ctrl+Alt++' : 'Ctrl++', run: () => void platform.zoomApp(1) },
+    { label: 'Diminuir o zoom do app', shortcut: isPage ? 'Ctrl+Alt+-' : 'Ctrl+-', run: () => void platform.zoomApp(-1) },
+    { label: 'Voltar o app a 100%', shortcut: isPage ? 'Ctrl+Alt+0' : 'Ctrl+0', run: () => void platform.zoomApp(0) },
     { label: 'Mostrar ou esconder o painel esquerdo', run: () => setLeftOpen(!leftOpen) },
     { label: 'Mostrar ou esconder o painel direito', run: () => setRightOpen(!rightOpen) },
     { label: 'Mostrar links inversos', run: () => showRight('links') },
@@ -468,8 +486,18 @@ export function App() {
 
   const onShortcut = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement
-    if (target.closest('dialog, .name-input, .menu')) return
     const shortcut = shortcutOf(event)
+    const zoom = /^Ctrl\+(Alt\+)?([+\-0])$/.exec(shortcut)
+    if (zoom) {
+      // Vale em qualquer lugar, até num diálogo. Numa página, só com Alt ele muda o app inteiro.
+      event.preventDefault()
+      event.stopPropagation()
+      const direction = zoom[2] === '+' ? 1 : zoom[2] === '-' ? -1 : 0
+      if (isPage && !zoom[1] && !target.closest('dialog')) zoomPage(direction)
+      else void platform.zoomApp(direction)
+      return
+    }
+    if (!vault || target.closest('dialog, .name-input, .menu')) return
     // Na árvore e numa base, F2 renomeia o item em foco.
     if (shortcut === 'F2' && target.closest('.row, [role=gridcell]')) return
     const command = commands.find((command) => command.shortcut === shortcut)
@@ -481,7 +509,6 @@ export function App() {
   const listeners = useRef({ onShortcut, navigate })
   listeners.current = { onShortcut, navigate }
   useEffect(() => {
-    if (!vault) return
     const key = (event: KeyboardEvent) => listeners.current.onShortcut(event)
     // Os botões laterais do mouse.
     const mouse = (event: MouseEvent) => {
@@ -495,7 +522,7 @@ export function App() {
       window.removeEventListener('keydown', key, true)
       window.removeEventListener('mouseup', mouse)
     }
-  }, [vault])
+  }, [])
 
   const links = useMemo(() => new LinkResolver(files.map((file) => file.path)), [files])
   const resolveLink = useCallback((target: string) => links.resolve(target.split('#')[0]), [links])
@@ -815,6 +842,8 @@ export function App() {
                 coversHidden,
                 hideCovers: setCoversHidden
               }}
+              zoom={pageZoom}
+              onZoom={zoomPage}
               preview={preview}
               suggest={suggest}
               attach={attach}
@@ -832,6 +861,8 @@ export function App() {
           size={file && size}
           links={file && backlinks.length}
           onLinks={() => showRight('links')}
+          zoom={isPage ? pageZoom : null}
+          onZoom={zoomPage}
         />
       </main>
       {rightOpen && (

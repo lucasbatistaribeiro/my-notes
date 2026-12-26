@@ -134,6 +134,8 @@ export interface Platform {
   saveVaultSettings(changes: Partial<VaultSettings>): Promise<VaultSettings>
   /** Abre a pasta do cofre no Explorador de Arquivos. */
   showVault(): Promise<void>
+  /** O tamanho de tudo na janela: 1 aumenta, -1 diminui, 0 volta ao normal. */
+  zoomApp(direction: 1 | -1 | 0): Promise<void>
   theme(): Promise<Theme>
   /** Vale na hora e fica guardado no cofre aberto. */
   setTheme(theme: Theme): Promise<Theme>

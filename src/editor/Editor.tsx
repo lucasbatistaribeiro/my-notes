@@ -55,6 +55,21 @@ function restoreState(file: Editable, extensions: Extension): EditorState {
   return EditorState.create({ doc: text, extensions, selection: { anchor: Math.min(ranges[main].head, text.length) } })
 }
 
+/** Um giro da roda do mouse passa disto. Os movimentos menores do touchpad se somam. */
+const WHEEL = 40
+
+/** Muda o zoom sem tirar do lugar o texto que está na altura y da tela. */
+function zoomAt(view: EditorView, box: HTMLElement, zoom: number, y: number | null) {
+  const scroller = view.scrollDOM
+  const { top } = scroller.getBoundingClientRect()
+  const { left, right } = view.contentDOM.getBoundingClientRect()
+  const pos = scroller.scrollTop ? view.posAtCoords({ x: (left + right) / 2, y: y ?? top }, false) : null
+  const line = pos === null ? null : view.coordsAtPos(pos)
+  box.style.zoom = `${zoom}%`
+  if (pos !== null && line) view.dispatch({ effects: EditorView.scrollIntoView(pos, { y: 'start', yMargin: line.top - top }) })
+  else view.requestMeasure()
+}
+
 /** Uma base dentro da nota. */
 interface Embed {
   key: number
@@ -70,6 +85,10 @@ interface Props {
   file: Editable
   /** O nome no topo da página. */
   page?: PageHead
+  /** Em porcentagem. O texto, o topo e as imagens mudam juntos; os menus, não. */
+  zoom?: number
+  /** Ctrl e rolar: 1 aumenta, -1 diminui. */
+  onZoom?(direction: 1 | -1): void
   preview: PreviewOptions
   suggest: Suggestions
   attach: Attach
@@ -77,16 +96,41 @@ interface Props {
   embed?(target: string, onReady: () => void): ReactNode
   onReady?(handle: EditorHandle | null): void
   onEdit?(): void
-  /** Dentro de um cartão: Esc sai, e as sugestões não são cortadas pela borda. */
+  /** Dentro de um cartão: Esc sai. */
   onLeave?(): void
 }
 
-export function Editor({ file, page, preview, suggest, attach, embed, onReady, onEdit, onLeave }: Props) {
+export function Editor({ file, page, zoom = 100, onZoom, preview, suggest, attach, embed, onReady, onEdit, onLeave }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const current = useRef<EditorView | null>(null)
   const [embedded, setEmbedded] = useState<Embed[]>([])
-  const latest = useRef({ ...preview, page, suggest, attach, onReady, onEdit, onLeave })
-  latest.current = { ...preview, page, suggest, attach, onReady, onEdit, onLeave }
+  const latest = useRef({ ...preview, page, onZoom, suggest, attach, onReady, onEdit, onLeave })
+  latest.current = { ...preview, page, onZoom, suggest, attach, onReady, onEdit, onLeave }
+  /** A altura do mouse, quando é a roda que muda o zoom. */
+  const wheelAt = useRef<number | null>(null)
+
+  // Antes de o editor existir, para ele já medir a tela no tamanho certo.
+  useLayoutEffect(() => {
+    if (current.current) zoomAt(current.current, host.current!, zoom, wheelAt.current)
+    else host.current!.style.zoom = `${zoom}%`
+    wheelAt.current = null
+  }, [zoom])
+  useEffect(() => {
+    const box = host.current!
+    let sum = 0
+    const wheel = (event: WheelEvent) => {
+      if (!event.ctrlKey || !latest.current.onZoom) return
+      event.preventDefault()
+      sum += event.deltaY
+      if (Math.abs(sum) < WHEEL) return
+      wheelAt.current = event.clientY
+      latest.current.onZoom(sum < 0 ? 1 : -1)
+      sum = 0
+    }
+    // O React não deixa impedir a rolagem neste evento.
+    box.addEventListener('wheel', wheel, { passive: false })
+    return () => box.removeEventListener('wheel', wheel)
+  }, [])
 
   // Antes de a tela mudar, enquanto a rolagem ainda pode ser lida.
   useLayoutEffect(() => {
@@ -136,9 +180,10 @@ export function Editor({ file, page, preview, suggest, attach, embed, onReady, o
       EditorView.lineWrapping,
       // Só vale se a verificação estiver ligada nas configurações.
       EditorView.contentAttributes.of({ spellcheck: 'true', 'aria-label': 'Texto da nota' }),
+      // Fora do editor, os menus não são cortados pela borda de um cartão nem mudam com o zoom.
+      tooltips({ parent: document.body }),
       onLeave
         ? [
-            tooltips({ parent: document.body }),
             // Vem antes das sugestões, que também usam Esc, mas deixa para elas quando estão na tela.
             Prec.highest(
               keymap.of([

@@ -312,6 +312,9 @@ function registerHandlers() {
     if (vault) await change((root) => saveSettings(root, { theme }))
     return theme
   })
+  ipcMain.handle('app:zoom', ({ sender }, direction: unknown) => {
+    sender.setZoomLevel(direction === 1 || direction === -1 ? Math.min(6, Math.max(-6, sender.getZoomLevel() + direction * 0.5)) : 0)
+  })
   ipcMain.handle('app:version', () => app.getVersion())
   ipcMain.handle('update:state', () => updateState())
   ipcMain.handle('update:check', () => checkUpdates())
@@ -374,22 +377,9 @@ function createWindow() {
   else void win.loadFile(join(__dirname, '../renderer/index.html'))
 }
 
-/** O menu padrão do Electron fecha a janela com Ctrl+W e recarrega com Ctrl+R. Este só tem o zoom. */
+/** O menu padrão do Electron fecha a janela com Ctrl+W e recarrega com Ctrl+R. Os atalhos do app, zoom incluído, ficam na tela. */
 function createMenu() {
-  Menu.setApplicationMenu(
-    Menu.buildFromTemplate([
-      {
-        label: 'Exibir',
-        submenu: [
-          { role: 'zoomIn', label: 'Aumentar' },
-          { role: 'zoomIn', accelerator: 'CommandOrControl+=', visible: false },
-          { role: 'zoomOut', label: 'Diminuir' },
-          { role: 'resetZoom', label: 'Tamanho normal' },
-          ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' as const }])
-        ]
-      }
-    ])
-  )
+  Menu.setApplicationMenu(app.isPackaged ? null : Menu.buildFromTemplate([{ label: 'Exibir', submenu: [{ role: 'toggleDevTools' }] }]))
 }
 
 // Duas janelas gravariam no mesmo cofre e no mesmo índice. A segunda só traz a primeira para a frente.
