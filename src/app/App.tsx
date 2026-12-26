@@ -12,6 +12,7 @@ import { toEditor } from '../vault/text'
 import type { OpenFile } from '../vault/open-file'
 import { DEFAULTS, FONTS, type VaultSettings, WIDTHS } from '../vault/vault-settings'
 import { findPaths, toEntries } from '../vault/find'
+import { withFolder } from '../vault/search'
 import { countWords, type Heading, outline } from '../vault/outline'
 import { MoveDialog, TrashDialog } from './dialogs'
 import { FileTree, type Sort, SORTS, type TreeItem } from './FileTree'
@@ -295,6 +296,10 @@ export function App() {
     setLeftOpen(true)
     setPanel(view)
   }
+  const searchIn = (folder: string) => {
+    setQuery(withFolder('', folder))
+    showLeft('search')
+  }
   const createFolder = (folder: string) =>
     void run(async () => {
       const created = await platform.createFolder(folder)
@@ -342,7 +347,8 @@ export function App() {
           { label: 'Nova timeline', run: () => createTimeline(item.path) },
           { label: 'Nova base', run: () => createBase(item.path) },
           { label: 'Nova pasta', run: () => createFolder(item.path) },
-          'line'
+          'line',
+          { label: 'Buscar nesta pasta', run: () => searchIn(item.path) }
         ] as const)
       : []),
     { label: 'Renomear', run: renameIt },
@@ -655,7 +661,7 @@ export function App() {
               />
             </>
           ) : (
-            <SearchPanel query={query} onQuery={setQuery} indexing={index.busy} onOpen={openPath} />
+            <SearchPanel query={query} folders={folders} onQuery={setQuery} indexing={index.busy} onOpen={openPath} />
           )}
         </Sidebar>
       )}

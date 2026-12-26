@@ -17,13 +17,13 @@ const bundle = await rolldown({
       resolveId: (id) => (id === entry ? id : null),
       load: (id) =>
         id === entry
-          ? `export * from ${src('base/expression.ts')}; export * from ${src('base/filters.ts')}; export * from ${src('base/base-doc.ts')}; export * from ${src('vault/links.ts')}; export * from ${src('vault/cover.ts')}; export * from ${src('vault/properties.ts')}`
+          ? `export * from ${src('base/expression.ts')}; export * from ${src('base/filters.ts')}; export * from ${src('base/base-doc.ts')}; export * from ${src('vault/links.ts')}; export * from ${src('vault/cover.ts')}; export * from ${src('vault/properties.ts')}; export * from ${src('vault/search.ts')}`
           : null
     }
   ]
 })
 await bundle.write({ file: join(out, 'regras.mjs'), format: 'esm' })
-const { parseExpression, evaluate, toText, passes, readFilter, readCondition, writeCondition, sourceOf, withSource, demands, BaseDoc, parseBase, LinkResolver, LinkUpdater, changeNote, putProperty } = await import(
+const { parseExpression, evaluate, toText, passes, readFilter, readCondition, writeCondition, sourceOf, withSource, demands, BaseDoc, parseBase, LinkResolver, LinkUpdater, changeNote, putProperty, readSearch, folderIn, withFolder } = await import(
   pathToFileURL(join(out, 'regras.mjs')).href
 )
 rmSync(out, { recursive: true, force: true })
@@ -238,6 +238,27 @@ check('a primeira propriedade cria o topo', put('texto\n', 'nota', 3, 'number') 
 check('mudar uma não mexe nas outras', put('---\na:   1 # x\nb: 2\n---\nt', 'b', 5, 'number') === '---\na:   1 # x\nb: 5\n---\nt')
 check('uma página com erro no topo não é mudada', put('---\na: [1\n---\nt', 'b', 5, 'number') === null)
 check('sem propriedades, o topo sai', changeNote('---\na: 1\n---\nt', () => '') === 't')
+
+// O texto da busca
+const reads = (text, words, tags, paths) => {
+  const got = readSearch(text)
+  return check(`busca: ${text}`, JSON.stringify([got.words, got.tags, got.paths]) === JSON.stringify([words, tags, paths]), got)
+}
+reads('casa #Projeto/Um path:Projetos azul', ['casa', 'azul'], ['projeto/um'], ['Projetos'])
+reads('path:"Pasta com espaço" casa', ['casa'], [], ['Pasta com espaço'])
+reads('path:"Lista #1 100%_D\'Ávila"', [], [], ["Lista #1 100%_D'Ávila"])
+reads('PATH:a path:"b c"', [], [], ['a', 'b c'])
+reads('path:"ainda sem fechar', [], [], ['ainda sem fechar'])
+reads('path:"com \\"aspas\\" dentro" x', ['x'], [], ['com "aspas" dentro'])
+reads('path:Projetos\\Casa', [], [], ['Projetos/Casa'])
+reads('casa path:', ['casa'], [], [])
+reads('path:""', [], [], [])
+reads('xpath:casa', ['xpath', 'casa'], [], [])
+check('o controle escreve a pasta e mantém as palavras', withFolder('casa path:Outra #tag path:"mais uma"', 'Pasta com espaço') === 'path:"/Pasta com espaço/" casa #tag')
+check('e a limpa', withFolder('path:"/Pasta com espaço/" casa #tag', null) === 'casa #tag' && withFolder('path:"/A/" ', null) === '')
+const odd = ['Projeto', "100%_D'Ávila/Sub #2", 'com "aspas"']
+check('a pasta escrita é a pasta lida', odd.every((folder) => folderIn(readSearch(withFolder('casa', folder)).paths[0]) === folder), odd.map((folder) => withFolder('casa', folder)))
+check('um pedaço do caminho não é uma pasta escolhida', ['Projeto', 'Projeto/', '/Projeto', '/'].every((path) => folderIn(path) === null))
 
 console.log(failed ? `${failed} falha(s)` : 'Tudo certo')
 process.exit(failed ? 1 : 0)
