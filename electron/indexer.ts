@@ -35,7 +35,7 @@ interface Found {
   ctime: number
 }
 
-const SCHEMA_VERSION = 4
+const SCHEMA_VERSION = 5
 const BATCH = 200
 
 let root = ''
@@ -58,7 +58,7 @@ function openDatabase(file: string) {
       CREATE TABLE folders (path TEXT PRIMARY KEY);
       CREATE TABLE files (id INTEGER PRIMARY KEY, path TEXT UNIQUE NOT NULL, size INTEGER, mtime REAL, ctime REAL, data TEXT);
       CREATE VIRTUAL TABLE notes USING fts5(name, body, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');
-      CREATE TABLE links (file INTEGER NOT NULL, target TEXT NOT NULL, link TEXT NOT NULL);
+      CREATE TABLE links (file INTEGER NOT NULL, target TEXT NOT NULL, link TEXT NOT NULL, markdown INTEGER NOT NULL);
       CREATE INDEX links_target ON links (target);
       CREATE INDEX links_file ON links (file);
       CREATE TABLE tags (file INTEGER NOT NULL, tag TEXT NOT NULL);
@@ -115,7 +115,7 @@ async function indexFiles(files: Found[], onProgress?: (done: number) => void) {
   const findId = db.prepare('SELECT id FROM files WHERE path = ?').pluck()
   const addFile = db.prepare('INSERT INTO files (path, size, mtime, ctime, data) VALUES (?, ?, ?, ?, ?)')
   const addNote = db.prepare('INSERT INTO notes (rowid, name, body) VALUES (?, ?, ?)')
-  const addLink = db.prepare('INSERT INTO links VALUES (?, ?, ?)')
+  const addLink = db.prepare('INSERT INTO links VALUES (?, ?, ?, ?)')
   const addTag = db.prepare('INSERT INTO tags VALUES (?, ?)')
   const addProp = db.prepare('INSERT INTO props VALUES (?, ?, ?)')
 
@@ -134,7 +134,8 @@ async function indexFiles(files: Found[], onProgress?: (done: number) => void) {
         const note = isNote(file.path) ? parseNote(text) : isBoard(file.path) ? parseCanvasFile(text) : null
         addNote.run(id, baseOf(file.path).replace(/\.md$/i, ''), note?.body ?? '')
         if (!note) return
-        for (const link of note.links) addLink.run(id, linkName(link), link)
+        for (const link of note.links) addLink.run(id, linkName(link), link, 0)
+        for (const path of note.addresses) addLink.run(id, linkName(path), path, 1)
         for (const tag of note.tags) addTag.run(id, tag)
         for (const [key, value] of note.props) addProp.run(id, key, value)
       })
@@ -244,9 +245,12 @@ function linking(from: string, to: string): Linking {
     if (moved !== path) names.add(linkName(path)).add(linkName(moved))
   }
   const find = db.prepare('SELECT DISTINCT f.path FROM links l JOIN files f ON f.id = l.file WHERE l.target = ?').pluck()
+  // Uma nota que mudou de pasta leva junto os links relativos dela.
+  const own = (db.prepare('SELECT DISTINCT f.path FROM links l JOIN files f ON f.id = l.file WHERE l.markdown = 1').pluck().all() as string[])
+    .filter((path) => movedPath(path, from, to) !== path)
   // Uma base cita pastas nos filtros. São poucas, então todas são conferidas.
   const bases = paths.filter(isBase)
-  return { paths, sources: [...new Set([...[...names].flatMap((name) => find.all(name) as string[]), ...bases])] }
+  return { paths, sources: [...new Set([...[...names].flatMap((name) => find.all(name) as string[]), ...own, ...bases])] }
 }
 
 function search(query: string): SearchResult {
@@ -279,15 +283,18 @@ function search(query: string): SearchResult {
   return { hits, ms: performance.now() - start }
 }
 
+/** O arquivo de um link, a partir da nota onde ele está. */
+function resolveLink(link: string, markdown: number, source: string) {
+  resolver ??= new LinkResolver(db.prepare('SELECT path FROM files').pluck().all() as string[])
+  return markdown ? resolver.markdown(link, source) : resolver.resolve(link)
+}
+
 function backlinks(path: string): string[] {
   const rows = db
-    .prepare('SELECT f.path AS path, l.link AS link FROM links l JOIN files f ON f.id = l.file WHERE l.target = ? ORDER BY f.path')
-    .all(linkName(path)) as { path: string; link: string }[]
-  if (!rows.length) return []
+    .prepare('SELECT f.path AS path, l.link AS link, l.markdown AS markdown FROM links l JOIN files f ON f.id = l.file WHERE l.target = ? ORDER BY f.path')
+    .all(linkName(path)) as { path: string; link: string; markdown: number }[]
   // Com nomes repetidos, só contam os links que levam a este arquivo.
-  resolver ??= new LinkResolver(db.prepare('SELECT path FROM files').pluck().all() as string[])
-  const links = resolver
-  return [...new Set(rows.filter((row) => links.resolve(row.link) === path).map((row) => row.path))]
+  return [...new Set(rows.filter((row) => resolveLink(row.link, row.markdown, row.path) === path).map((row) => row.path))]
 }
 
 type Row = { id: number; path: string; size: number; mtime: number; ctime: number; data: string }
@@ -297,10 +304,15 @@ function pages(paths?: string[]): PageInfo[] {
   const find = db.prepare(`${fields} WHERE path = ?`)
   const rows = (paths ? paths.flatMap((path) => find.all(path)) : db.prepare(fields).all()) as Row[]
   const lists = { tags: new Map<number, string[]>(), links: new Map<number, string[]>() }
-  for (const [name, column] of [['tags', 'tag'], ['links', 'link']] as const) {
-    const all = paths ? db.prepare(`SELECT file, ${column} AS text FROM ${name} WHERE file = ?`) : null
-    const found = (all ? rows.flatMap(({ id }) => all.all(id)) : db.prepare(`SELECT file, ${column} AS text FROM ${name}`).all()) as { file: number; text: string }[]
-    for (const { file, text } of found) lists[name].get(file)?.push(text) ?? lists[name].set(file, [text])
+  const pathOf = new Map(rows.map(({ id, path }) => [id, path]))
+  for (const [name, columns] of [['tags', 'tag AS text, 0 AS markdown'], ['links', 'link AS text, markdown']] as const) {
+    const all = paths ? db.prepare(`SELECT file, ${columns} FROM ${name} WHERE file = ?`) : null
+    const found = (all ? rows.flatMap(({ id }) => all.all(id)) : db.prepare(`SELECT file, ${columns} FROM ${name}`).all()) as { file: number; text: string; markdown: number }[]
+    for (const { file, text: written, markdown } of found) {
+      // Fora da nota, um caminho relativo não diz nada: vai o caminho no cofre.
+      const text = markdown ? (resolveLink(written, 1, pathOf.get(file)!) ?? written) : written
+      lists[name].get(file)?.push(text) ?? lists[name].set(file, [text])
+    }
   }
   return rows.map(({ id, data, ...file }) => ({ ...file, tags: lists.tags.get(id) ?? [], links: lists.links.get(id) ?? [], props: JSON.parse(data) }))
 }

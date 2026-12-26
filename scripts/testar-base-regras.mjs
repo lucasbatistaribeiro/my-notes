@@ -1,4 +1,4 @@
-// As regras das bases, sem abrir o app: expressões, filtros e o que é gravado no arquivo.
+// As regras das bases e dos links, sem abrir o app: expressões, filtros e o que é gravado no arquivo.
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -23,7 +23,7 @@ const bundle = await rolldown({
   ]
 })
 await bundle.write({ file: join(out, 'regras.mjs'), format: 'esm' })
-const { parseExpression, evaluate, toText, passes, readFilter, readCondition, writeCondition, sourceOf, withSource, demands, BaseDoc, parseBase, LinkUpdater, changeNote, putProperty } = await import(
+const { parseExpression, evaluate, toText, passes, readFilter, readCondition, writeCondition, sourceOf, withSource, demands, BaseDoc, parseBase, LinkResolver, LinkUpdater, changeNote, putProperty } = await import(
   pathToFileURL(join(out, 'regras.mjs')).href
 )
 rmSync(out, { recursive: true, force: true })
@@ -198,6 +198,39 @@ check('um arquivo errado dá erro', errors.every(Boolean), errors)
 // Renomear uma pasta
 const updater = new LinkUpdater(['Livros/A.md', 'Outra/B.md'], 'Livros', 'Estante')
 check('renomear a pasta corrige o filtro', updater.base('- file.inFolder("Livros")\n- file.inFolder(\'Livros/Bons\')\n- "file.inFolder(\\"Livros\\")"\n- file.inFolder("Livrosx")\n') ===  '- file.inFolder("Estante")\n- file.inFolder(\'Estante/Bons\')\n- "file.inFolder(\\"Estante\\")"\n- file.inFolder("Livrosx")\n')
+
+// Links [texto](nota.md) ao renomear e mover
+const vaultFiles = ['Alvo.md', 'A.md', 'Foto.png', 'Pasta/A.md', 'Pasta/Nota.md', 'Pasta/Minha nota.md', 'Pasta/Água.md', 'Pasta/Sub/Funda.md', 'Outra/B.md', 'Outra/Só aqui.md', 'Rep/x.md', 'Outra/x.md']
+/** Move from para to e confere o texto de source, com o caminho de antes. */
+const moves = (name, from, to, source, text, wanted) => {
+  const result = new LinkUpdater(vaultFiles, from, to).note(text, source)
+  check(`link Markdown: ${name}`, result === wanted, `\n${JSON.stringify(result)}\n${JSON.stringify(wanted)}`)
+}
+const stays = (name, from, to, source, text) => moves(name, from, to, source, text, text)
+moves('renomear troca só o endereço', 'Pasta/Nota.md', 'Pasta/Novo.md', 'Pasta/A.md', '[Nota.md](Nota.md) [b](./Nota.md) [c](../Pasta/Nota.md) [d](Pasta/Nota.md) [e](Nota) ![f](Nota.md)', '[Nota.md](Novo.md) [b](./Novo.md) [c](../Pasta/Novo.md) [d](Pasta/Novo.md) [e](Novo) ![f](Novo.md)')
+moves('# e título continuam', 'Pasta/Nota.md', 'Pasta/Novo.md', 'Pasta/A.md', `[a](Nota.md#Parte%20um "Nota.md") [b]( Nota.md 'x (y)' ) [c](<Nota.md#x y> (z))`, `[a](Novo.md#Parte%20um "Nota.md") [b]( Novo.md 'x (y)' ) [c](<Novo.md#x y> (z))`)
+moves('espaço vira código, menos entre < >', 'Pasta/Nota.md', 'Pasta/É a (1) 50%.md', 'Pasta/A.md', '[a](Nota.md) [b](<Nota.md>)', '[a](É%20a%20%281%29%2050%25.md) [b](<É a (1) 50%25.md>)')
+moves('o jeito de codificar continua', 'Pasta/Água.md', 'Pasta/Água é.md', 'A.md', '[a](Pasta/%C3%81gua.md) [b](Pasta/Água.md) [c](<Pasta/Água.md>)', '[a](Pasta/%C3%81gua%20%C3%A9.md) [b](Pasta/Água%20é.md) [c](<Pasta/Água é.md>)')
+moves('nome com espaço', 'Pasta/Minha nota.md', 'Pasta/Sua nota.md', 'Pasta/A.md', '[a](Minha%20nota.md) [b](<Minha nota.md>) [c](Minha nota.md)', '[a](Sua%20nota.md) [b](<Sua nota.md>) [c](Minha nota.md)')
+moves('mover a nota corrige os links dela', 'Pasta/A.md', 'Outra/Nova/A.md', 'Pasta/A.md', '[a](Nota.md) [b](../Alvo.md) [c](Sub/Funda.md) ![d](../Foto.png) [e](Pasta/Nota.md) [f](A.md) [g](#x) [h](Minha%20nota.md)', '[a](../../Pasta/Nota.md) [b](../../Alvo.md) [c](../../Pasta/Sub/Funda.md) ![d](../../Foto.png) [e](Pasta/Nota.md) [f](A.md) [g](#x) [h](../../Pasta/Minha%20nota.md)')
+moves('da raiz para uma pasta', 'A.md', 'Outra/A2.md', 'A.md', '[a](Alvo.md) [b](Pasta/Nota.md) [c](Outra/B.md) [d](./A.md)', '[a](../Alvo.md) [b](../Pasta/Nota.md) [c](B.md) [d](./A2.md)')
+moves('mover uma pasta corrige os de dentro para fora', 'Pasta', 'Outra/Pasta', 'Pasta/A.md', '[a](Nota.md) [b](../Alvo.md) [c](Sub/Funda.md) [d](Pasta/Nota.md)', '[a](Nota.md) [b](../../Alvo.md) [c](Sub/Funda.md) [d](Outra/Pasta/Nota.md)')
+moves('e os de fora para dentro', 'Pasta', 'Pasta nova', 'Outra/B.md', '[a](../Pasta/Nota.md) [b](Pasta/Minha%20nota.md) [c](<../Pasta/Sub/Funda.md>) [d](../Alvo.md)', '[a](../Pasta%20nova/Nota.md) [b](Pasta%20nova/Minha%20nota.md) [c](<../Pasta nova/Sub/Funda.md>) [d](../Alvo.md)')
+stays('renomear a pasta não mexe nos links entre irmãos', 'Pasta', 'Pasta nova', 'Pasta/A.md', '[a](Nota.md) [b](./Sub/Funda.md) [c](../Alvo.md)')
+moves('só pelo nome', 'Outra/Só aqui.md', 'Outra/Mudou.md', 'Pasta/A.md', '[a](Só%20aqui.md)', '[a](Mudou.md)')
+stays('só pelo nome, ao mudar de pasta', 'Outra/Só aqui.md', 'Rep/Só aqui.md', 'Pasta/A.md', '[a](Só%20aqui.md)')
+moves('só pelo nome, que passa a se repetir', 'Outra/Só aqui.md', 'Outra/Alvo.md', 'Pasta/A.md', '[a](Só%20aqui.md)', '[a](Outra/Alvo.md)')
+moves('uma nota nova na frente não rouba o link', 'Outra/B.md', 'Pasta/Alvo.md', 'Pasta/A.md', '[a](Alvo.md) [b](../Alvo.md)', '[a](../Alvo.md) [b](../Alvo.md)')
+moves('entre os de mesmo nome, vale o da pasta da nota', 'Outra/x.md', 'Outra/y.md', 'Outra/B.md', '[a](x.md) [b](../Rep/x.md)', '[a](y.md) [b](../Rep/x.md)')
+stays('endereços de fora, links sem arquivo e nomes parecidos', 'Pasta/Nota.md', 'Pasta/Novo.md', 'Pasta/A.md', '[a](https://x.com/Nota.md) [b](mailto:Nota.md) [c](Outra.md) [d](../../Nota.md) [e](../Nota.md) [f](/Nota.md) [g]() [h](#Nota.md) <Nota.md> [i](Nota.md.md) [j](%zzNota.md)')
+stays('código, HTML e propriedades', 'Pasta/Nota.md', 'Pasta/Novo.md', 'Pasta/A.md', '---\na: "[x](Nota.md)"\n---\n`[a](Nota.md)` ``[b](Nota.md) ` ``\n\n```md\n[c](Nota.md)\n```\n\n~~~~\n[d](Nota.md)\n~~~\n[e](Nota.md)\n~~~~\n\n    [f](Nota.md)\n\n- x\n\n  ```\n  [g](Nota.md)\n  ```\n\n<!-- [h](Nota.md) -->\n\n\\[i](Nota.md)\n\n```\n[j](Nota.md)\n')
+moves('imagem dentro de link, tabela, citação e lista', 'Pasta/Nota.md', 'Pasta/Novo.md', 'Pasta/A.md', '[![x](../Foto.png)](Nota.md) [![y](Nota.md)](Nota.md)\n\n| a | b |\n|---|---|\n| [a](Nota.md) | `[a](Nota.md)` |\n\n> - [a](Nota.md) [[Nota]] [[x]](Nota.md)\n', '[![x](../Foto.png)](Novo.md) [![y](Novo.md)](Novo.md)\n\n| a | b |\n|---|---|\n| [a](Novo.md) | `[a](Nota.md)` |\n\n> - [a](Novo.md) [[Novo]] [[x]](Nota.md)\n')
+moves('BOM e quebras de linha misturadas', 'Pasta/Nota.md', 'Pasta/Novo.md', 'Pasta/A.md', '\uFEFF---\r\na: 1\r\n---\r\n[a](Nota.md)  \r\n```\r\n[b](Nota.md)\r\n```\r\n[c](Nota.md)\n[d](Nota.md\r\n"t")\rfim [e](Nota.md)\r\n\r\n', '\uFEFF---\r\na: 1\r\n---\r\n[a](Novo.md)  \r\n```\r\n[b](Nota.md)\r\n```\r\n[c](Novo.md)\n[d](Novo.md\r\n"t")\rfim [e](Novo.md)\r\n\r\n')
+moves('BOM sem propriedades', 'Pasta/Nota.md', 'Pasta/Novo.md', 'Pasta/A.md', '\uFEFF[a](Nota.md)', '\uFEFF[a](Novo.md)')
+const board = (link) => `{"nodes":[\n {"id":"1","type":"text","text":"${link}\\n\\"x\\""}], "file" : "A.md"}`
+check('link Markdown: cartão de texto, a partir da pasta do canvas', new LinkUpdater([...vaultFiles, 'Pasta/Q.canvas'], 'Pasta/Q.canvas', 'Q.canvas').canvas(board('[a](Nota.md)'), 'Pasta/Q.canvas') === board('[a](Pasta/Nota.md)'))
+const resolver = new LinkResolver(vaultFiles)
+check('link Markdown: abrir usa a mesma regra', ['../Pasta/Minha%20nota.md#Parte%20um', 'Nota', 'Pasta/Nota.md', 'https://x.com/a%20b', 'Falta%20uma.md', '#x'].map((url) => resolver.target(url, 'Pasta/A.md')).join('|') === 'Pasta/Minha nota.md#Parte um|Pasta/Nota.md|Pasta/Nota.md|https://x.com/a%20b|Falta uma.md|#x')
 
 // A página
 const put = (text, ...change) => changeNote(text, (yaml) => putProperty(yaml, ...change))

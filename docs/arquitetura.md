@@ -300,7 +300,7 @@ Sincronização não substitui backup: uma exclusão também sincroniza. A lixei
 
 - **Salvar:** 800 ms depois da última tecla, e na hora ao trocar de aba, trocar de cofre ou sair. A gravação usa um arquivo temporário e depois troca, para não corromper a nota.
 - **Arquivo mudou fora do app:** sem edição pendente, a tela atualiza. Com edição pendente, valem as regras de conflito.
-- **Renomear ou mover:** atualiza os links `[[ ]]` e os cartões de canvas que apontam para o arquivo.
+- **Renomear ou mover:** atualiza os links `[[ ]]` e `[texto](nota.md)` e os cartões de canvas que apontam para o arquivo.
 - **Nomes repetidos:** `[[Nota]]` leva à nota mais perto da raiz do cofre e, se empatar, à primeira em ordem alfabética. Ao atualizar um link, o app usa o caminho completo quando o nome sozinho levaria a outra nota.
 - **Excluir:** move para `.mynotion/trash/<id>/`, com o caminho de origem e a data em `<id>.json`. Restaurar nunca passa por cima de outro arquivo. Links para a nota ficam sem destino, mas não são apagados.
 - **Nomes inválidos:** o app bloqueia caracteres e nomes que o Windows não aceita, também no Android, para o cofre funcionar nos dois.

@@ -120,6 +120,50 @@ async function main() {
   check('cada arquivo abriu uma vez só', await run(`new Set([...document.querySelectorAll('[role=tab]')].map((t) => t.textContent)).size === document.querySelectorAll('[role=tab]').length`))
   for (const name of ['Dc página novo.md', 'Dc canvas novo.canvas', 'Dc tempo novo.timeline', 'Dc base novo.base', 'Dc pasta novo']) rmSync(at(name), { recursive: true })
   await soon(async () => !(await rows()).includes('Dc '))
+
+  // Links no formato [texto](nota.md)
+  for (const folder of ['Md/Sub', 'Md/Outra']) mkdirSync(at(folder), { recursive: true })
+  const mdText = '\uFEFF---\r\na: 1\r\n---\r\n[texto](Md%20alvo.md "título") `[x](Md%20alvo.md)`  \r\n![foto](<Sub/Md foto.png>)\n[raiz](Md/Md%20alvo.md#Parte) [fora](https://a.b/Md%20alvo.md) [falta](Nada.md)\r\n\r\n'
+  const mdFiles = { 'Md/Md alvo.md': '# Parte\n[volta](./Md%20origem.md)\n', 'Md/Md origem.md': mdText, 'Md/Sub/Md foto.png': readFileSync(join(vault, '../cofre-canvas/Ponto.png')), 'Md fora.md': '[a](Md/Md%20alvo.md)\r\n[b](Alvo.md)\n', 'Md quadro.canvas': '{"nodes":[{"id":"1","type":"text","text":"[a](Md/Md%20alvo.md)","x":0,"y":0,"width":200,"height":100}],\n "edges":[]}' }
+  for (const [name, content] of Object.entries(mdFiles)) writeFileSync(at(name), content)
+  const inverse = async (path) => [await call('backlinks', path)].flat().join()
+  check('links inversos contam os links Markdown', await soon(async () => (await inverse('Md/Md alvo.md')) === 'Md fora.md,Md quadro.canvas,Md/Md origem.md'), await inverse('Md/Md alvo.md'))
+  check('e as imagens', (await inverse('Md/Sub/Md foto.png')) === 'Md/Md origem.md', await inverse('Md/Sub/Md foto.png'))
+  await waitFor(`[...document.querySelectorAll('.row')].some((r) => r.textContent === '▸Md')`, 'pasta Md')
+  await click('Md')
+  await open('Md origem')
+  check('a imagem relativa aparece', await soon(() => run(`document.querySelector('.lp-image')?.src.includes('Sub/Md%20foto.png') ?? false`)))
+  await run(`document.querySelector('.cm-content').focus()`)
+  key('End', ['control'])
+  await type('ainda não salvo')
+  const unsaved = read('Md/Md origem.md') === mdText
+  await menuOf('Md alvo')
+  await click('Renomear')
+  await fill('Água (1)')
+  check('renomear corrige os links Markdown', await seen('Links atualizados em 3 arquivos.'))
+  const mdNew = mdText.replace('(Md%20alvo.md "', '(Água%20%281%29.md "').replace('(Md/Md%20alvo.md#', '(Md/Água%20%281%29.md#') + 'ainda não salvo'
+  check('a nota aberta não perde o texto que ainda não estava salvo', unsaved && read('Md/Md origem.md') === mdNew, `${unsaved} ${JSON.stringify(read('Md/Md origem.md'))}`)
+  check('e os outros arquivos só mudam no endereço', read('Md fora.md') === '[a](Md/Água%20%281%29.md)\r\n[b](Alvo.md)\n' && read('Md quadro.canvas') === mdFiles['Md quadro.canvas'].replace('Md%20alvo', 'Água%20%281%29'), read('Md quadro.canvas'))
+  await run(`document.querySelector('.cm-editor').dataset.antigo = '1'`)
+  const mdMoved = await call('move', 'Md/Md origem.md', 'Md/Outra/Md origem.md')
+  const mdThere = mdNew.replace('(Água%20', '(../Água%20').replace('<Sub/', '<../Sub/')
+  check('mover a nota corrige os links relativos dela', read('Md/Outra/Md origem.md') === mdThere && read('Md/Água (1).md') === '# Parte\n[volta](./Outra/Md%20origem.md)\n' && mdMoved.updated === 2, `${JSON.stringify(mdMoved)} ${JSON.stringify(read('Md/Outra/Md origem.md'))}`)
+  // A nota aberta é lida de novo, com os links novos.
+  await waitFor(`document.querySelector('.cm-editor:not([data-antigo]) .cm-content')`, 'nota relida')
+  await run(`document.querySelector('.cm-content').focus()`)
+  key('End', ['control'])
+  await type('!')
+  check('a nota movida continua gravando, sem conflito', await soon(() => read('Md/Outra/Md origem.md') === `${mdThere}!`), JSON.stringify(read('Md/Outra/Md origem.md')))
+  const mdFolder = await call('move', 'Md', 'Projeto é/Md')
+  check('mover a pasta só muda os links que deixariam de funcionar', read('Projeto é/Md/Água (1).md') === '# Parte\n[volta](./Outra/Md%20origem.md)\n' && read('Projeto é/Md/Outra/Md origem.md') === `${mdThere}!`.replace('(Md/Água', '(Projeto%20é/Md/Água') && read('Md fora.md') === '[a](Projeto%20é/Md/Água%20%281%29.md)\r\n[b](Alvo.md)\n' && mdFolder.updated === 3, `${JSON.stringify(mdFolder)} ${JSON.stringify(read('Projeto é/Md/Outra/Md origem.md'))}`)
+  check('os links inversos acompanham a pasta', await soon(async () => (await inverse('Projeto é/Md/Água (1).md')) === 'Md fora.md,Md quadro.canvas,Projeto é/Md/Outra/Md origem.md'), await inverse('Projeto é/Md/Água (1).md'))
+  const mdLink = `document.querySelector('[data-target="Projeto é/Md/Água (1).md"]')`
+  await waitFor(mdLink, 'link relativo na tela')
+  await run(`${mdLink}.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }))`)
+  check('clicar num link relativo abre a nota certa', await soon(async () => (await title()) === 'Água (1)'), await title())
+  await open('links')
+  for (const name of ['Projeto é', 'Md fora.md', 'Md quadro.canvas']) rmSync(at(name), { recursive: true })
+  await soon(async () => !/Projeto|Md /.test(await rows()))
   await open('links')
 
   // Arrastar

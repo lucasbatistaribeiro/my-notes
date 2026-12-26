@@ -26,7 +26,10 @@ A meta é usar o app no dia a dia, só com cofres locais. Cada parte entra num P
 - Se o nome passar a existir em dois lugares, o link recebe o caminho completo.
 - Apelidos, títulos (`#`), propriedades e textos de cartões são mantidos. Trechos de código não mudam.
 - Nos canvas, só o caminho do cartão muda. A formatação do arquivo continua igual.
-- **Links no formato `[texto](nota.md)` ainda não são atualizados.**
+- Links no formato `[texto](nota.md)` e `![texto](imagem.png)` também são atualizados e contam nos links inversos. Só o endereço muda: o texto, o título entre aspas e o resto do arquivo ficam iguais.
+- O endereço pode ser relativo à nota, a partir da raiz do cofre ou só o nome, nessa ordem. O link continua do jeito que foi escrito, com `%20` ou entre `<` e `>`. Abrir o link segue a mesma regra.
+- Mover uma nota corrige os links relativos dela. Numa nota na raiz, os dois jeitos são iguais, então o link conta como relativo.
+- Endereços da internet, links que já não levavam a um arquivo e links no formato `[texto][referência]` não mudam.
 
 ### Tempos
 
