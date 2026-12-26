@@ -759,6 +759,7 @@ export function App() {
               folders={folders}
               newNotes={settings.newNotesFolder}
               resolve={resolveLink}
+              imageUrl={preview.imageUrl}
               openLink={preview.openLink}
               loadTags={suggest.tags}
               editNote={editNote}

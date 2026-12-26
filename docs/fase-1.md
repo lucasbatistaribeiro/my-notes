@@ -129,9 +129,10 @@ O arquivo é um JSON com a lista `nodes`, como num canvas, sem posições. Renom
 
 ## Bases
 
-Um arquivo `.base` mostra páginas do cofre numa tabela: cada linha é uma página, e cada coluna é uma propriedade dela. O formato é o mesmo do Obsidian. Crie pela barra da esquerda, pelos menus ou pela paleta de comandos.
+Um arquivo `.base` mostra páginas do cofre numa tabela ou em cards. Na tabela, cada linha é uma página, e cada coluna é uma propriedade dela. O formato é o mesmo do Obsidian. Crie pela barra da esquerda, pelos menus ou pela paleta de comandos.
 
-- **Visualizações:** uma base pode ter várias, cada uma com seus filtros, sua ordem e suas colunas. Elas ficam no alto: um clique troca, o duplo clique renomeia e o `+` cria. Outro clique na que está aberta, ou o botão direito, abre o menu, que também duplica e exclui. `Ctrl+Z` desfaz.
+- **Visualizações:** uma base pode ter várias, cada uma com seus filtros, sua ordem e suas colunas. Elas ficam no alto: um clique troca, o duplo clique renomeia e o `+` cria. Outro clique na que está aberta, ou o botão direito, abre o menu, que também troca o formato, duplica e exclui. `Ctrl+Z` desfaz.
+- **Cards:** cada página é um card com a capa, o nome e as propriedades visíveis que têm valor. Um clique abre a página. Os valores são mudados na página ou numa tabela.
 - **De onde vêm as páginas:** o cofre todo, uma pasta com tudo dentro dela, ou uma tag.
 - **Editar:** clique na célula. O valor é gravado na própria página. `Enter` grava e desce, `Tab` grava e vai para o lado, `Esc` desiste, `Delete` esvazia. As setas andam pela tabela, e `Ctrl+Z` desfaz.
 - **Abrir:** um clique no nome. Com `Ctrl`, abre em outra aba. O botão direito também renomeia (`F2`) e exclui.
@@ -146,7 +147,8 @@ O que ainda não dá para fazer no app:
 | No arquivo | Como aparece |
 |---|---|
 | Fórmulas | São calculadas, mas só mudam no arquivo |
-| Cartões, listas e mapas | Aparecem como tabela, com um aviso |
+| Listas, quadros e mapas | Aparecem como tabela, com um aviso |
+| Imagem, corte, altura e tamanho dos cards | Valem como estão no arquivo, mas só mudam nele. Sem a opção `image`, vale a capa da página. Imagens da internet não aparecem |
 | Agrupamento e resumos | Um aviso. Nada sai do arquivo |
 | Condições com funções que o app não conhece | Um aviso, e a condição não esconde nenhuma página |
 | Base dentro de uma página | Ainda não |

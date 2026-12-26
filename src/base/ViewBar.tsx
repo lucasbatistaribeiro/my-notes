@@ -1,10 +1,12 @@
 /** As visualizações da base, uma ao lado da outra. Um clique troca, e outro abre o menu. */
 import { useState } from 'react'
-import { IconButton } from '../ui/IconButton'
-import { NewBaseIcon, PlusIcon } from '../ui/icons'
+import { CardsIcon, NewBaseIcon, PlusIcon } from '../ui/icons'
 import type { MenuItem, MenuState } from '../ui/Menu'
+import { MenuButton } from '../ui/MenuButton'
 import { NameInput } from '../ui/NameInput'
-import type { BaseDoc } from './base-doc'
+import { type BaseDoc, type Layout, LAYOUTS } from './base-doc'
+
+const layouts = Object.keys(LAYOUTS) as Layout[]
 
 interface Props {
   doc: BaseDoc
@@ -34,6 +36,8 @@ export function ViewBar({ doc, at, onPick, showMenu }: Props) {
     onPick(i < at || at === doc.data.views.length ? at - 1 : at)
   }
   const menuOf = (i: number): MenuItem[] => [
+    ...layouts.map((type) => ({ label: LAYOUTS[type], checked: views[i].type === type, run: () => doc.setLayout(i, type) })),
+    'line',
     { label: 'Renomear', run: () => setNaming(i) },
     { label: 'Duplicar', run: () => start(doc.duplicateView(i)) },
     ...(views.length > 1 ? (['line', { label: 'Excluir', danger: true, run: () => remove(i) }] as const) : [])
@@ -44,7 +48,7 @@ export function ViewBar({ doc, at, onPick, showMenu }: Props) {
   }
   return (
     <div className="base-views" role="group" aria-label="Visualizações">
-      {views.map(({ name }, i) =>
+      {views.map(({ name, type }, i) =>
         naming === i ? (
           <NameInput
             key={i}
@@ -74,14 +78,14 @@ export function ViewBar({ doc, at, onPick, showMenu }: Props) {
               openMenu(event.currentTarget, i)
             }}
           >
-            <NewBaseIcon />
+            {type === 'cards' ? <CardsIcon /> : <NewBaseIcon />}
             <span className="ellipsis">{name}</span>
           </button>
         )
       )}
-      <IconButton label="Nova visualização" onClick={() => start(doc.addView('Tabela', views[at].columns))}>
+      <MenuButton label="Nova visualização" showMenu={showMenu} items={() => layouts.map((type) => ({ label: LAYOUTS[type], run: () => start(doc.addView(type, views[at].columns)) }))}>
         <PlusIcon />
-      </IconButton>
+      </MenuButton>
     </div>
   )
 }

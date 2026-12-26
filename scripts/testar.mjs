@@ -231,6 +231,7 @@ views:
   'Outros/Fora.md': '---\nnota: 10\ntags: [livro]\n---\n'
 }
 for (const [name, content] of Object.entries(baseFiles)) writeFileSync(join(baseVault, name), content)
+copyFileSync(join(canvasVault, 'Ponto.png'), join(baseVault, 'Ponto.png'))
 
 // Cofre dos testes de imagens.
 const imageVault = join(base, 'cofre-imagem')

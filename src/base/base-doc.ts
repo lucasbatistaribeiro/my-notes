@@ -12,6 +12,21 @@ export interface Sort {
   id: string
   down: boolean
 }
+/** Como as páginas de uma visualização aparecem. */
+export const LAYOUTS = { table: 'Tabela', cards: 'Cards' }
+export type Layout = keyof typeof LAYOUTS
+
+/** Só mudam no arquivo. */
+export interface CardOptions {
+  /** A coluna que dá a imagem. Sem ela, vale a capa da página. */
+  image: string | null
+  /** A imagem aparece inteira, sem cortes. */
+  contain: boolean
+  /** A altura da imagem, dividida pela largura. */
+  ratio: number
+  /** A menor largura de um card. */
+  size: number
+}
 export interface View {
   name: string
   type: string
@@ -21,6 +36,7 @@ export interface View {
   filter: Group
   widths: ReadonlyMap<string, number>
   limit: number | null
+  cards: CardOptions
   /** O que o arquivo pede e o app ainda não mostra. */
   missing: string[]
 }
@@ -44,12 +60,13 @@ const shortId = (id: string) => (id.startsWith('note.') && !/^(file|note|formula
 
 const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
 const list = (value: unknown) => (Array.isArray(value) ? value : [])
+const positive = (value: unknown) => (typeof value === 'number' && value > 0 ? value : null)
 
 function readView(data: unknown): View {
   if (!isObject(data)) throw new Error('Uma das visualizações desta base não pôde ser lida.')
   const columns = [...new Set(list(data.order).filter((id) => typeof id === 'string').map(fullId))]
   const missing = [
-    data.type !== undefined && data.type !== 'table' && 'o formato que não é tabela',
+    typeof data.type === 'string' && !Object.hasOwn(LAYOUTS, data.type) && `o formato "${data.type}"`,
     data.groupBy !== undefined && data.groupBy !== null && 'o agrupamento',
     isObject(data.summaries) && Object.keys(data.summaries).length > 0 && 'os resumos no fim das colunas'
   ].filter((text) => typeof text === 'string')
@@ -60,7 +77,14 @@ function readView(data: unknown): View {
     sort: list(data.sort).flatMap((item) => (isObject(item) && typeof item.property === 'string' ? [{ id: fullId(item.property), down: item.direction === 'DESC' }] : [])),
     filter: readFilter(data.filters),
     widths: new Map(Object.entries(isObject(data.columnSize) ? data.columnSize : {}).flatMap(([id, size]) => (typeof size === 'number' && size > 0 ? [[fullId(id), size]] : []))),
-    limit: typeof data.limit === 'number' && data.limit > 0 ? data.limit : null,
+    limit: positive(data.limit),
+    cards: {
+      image: typeof data.image === 'string' && data.image ? fullId(data.image) : null,
+      contain: data.imageFit === 'contain',
+      // No Obsidian, a imagem é quadrada. A capa daqui é uma faixa larga.
+      ratio: positive(data.imageAspectRatio) ?? (data.image ? 1 : 0.6),
+      size: Math.max(120, positive(data.cardSize) ?? 220)
+    },
     missing
   }
 }
@@ -217,9 +241,13 @@ export class BaseDoc {
   private freeName = (name: string) => freeName(name, this.data.views.map((view) => view.name))
 
   /** Uma visualização nova, no fim. Devolve o lugar dela. */
-  addView(name: string, columns: string[]) {
-    this.apply((doc) => this.viewsIn(doc).add(doc.createNode({ type: 'table', name: this.freeName(name), order: columns.map(shortId) })))
+  addView(type: Layout, columns: string[]) {
+    this.apply((doc) => this.viewsIn(doc).add(doc.createNode({ type, name: this.freeName(LAYOUTS[type]), order: columns.map(shortId) })))
     return this.data.views.length - 1
+  }
+
+  setLayout(at: number, type: Layout) {
+    this.inView(at, (doc, path) => doc.setIn([...path, 'type'], type))
   }
 
   renameView(at: number, name: string) {

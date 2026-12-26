@@ -12,13 +12,18 @@ export interface Cover {
   target: string
 }
 
+/** A imagem do cofre que um texto indica, com ou sem [[ ]]. */
+export function imageIn(value: string): string | null {
+  const text = value.trim()
+  const target = /^!?\[\[([^\]|#]+)[^\]]*\]\]$/.exec(text)?.[1].trim() ?? text
+  // Imagens da internet não são carregadas.
+  return IMAGE.test(target) && !/^[a-z]+:/i.test(target) ? target : null
+}
+
 export function coverOf(items: Property[]): Cover | null {
   for (const { key, value } of items) {
-    if (!isKey(key) || typeof value !== 'string') continue
-    const text = value.trim()
-    const target = /^!?\[\[([^\]|#]+)[^\]]*\]\]$/.exec(text)?.[1].trim() ?? text
-    // Imagens da internet não são carregadas.
-    if (IMAGE.test(target) && !/^[a-z]+:/i.test(target)) return { key, target }
+    const target = isKey(key) && typeof value === 'string' ? imageIn(value) : null
+    if (target) return { key, target }
   }
   return null
 }

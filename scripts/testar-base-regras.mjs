@@ -23,7 +23,7 @@ const bundle = await rolldown({
   ]
 })
 await bundle.write({ file: join(out, 'regras.mjs'), format: 'esm' })
-const { parseExpression, evaluate, toText, passes, readFilter, readCondition, writeCondition, sourceOf, withSource, demands, BaseDoc, parseBase, LinkUpdater, changeNote, putProperty } = await import(
+const { parseExpression, evaluate, toText, passes, readFilter, readCondition, writeCondition, sourceOf, withSource, demands, BaseDoc, parseBase, LinkUpdater, changeNote, imageIn, putProperty } = await import(
   pathToFileURL(join(out, 'regras.mjs')).href
 )
 rmSync(out, { recursive: true, force: true })
@@ -164,7 +164,7 @@ views:
 let written = original
 const doc = new BaseDoc({ text: original, edit: (get) => (written = get()) })
 const view = () => doc.data.views[0]
-check('lê a base do Obsidian', view().columns.join() === 'file.name,note.nota,formula.dobro' && view().sort[0].down && view().widths.get('note.nota') === 90 && doc.data.labels.get('note.nota') === 'Nota' && doc.data.views.length === 2 && view().missing.length === 1 && doc.data.views[1].missing.length === 1, doc.data)
+check('lê a base do Obsidian', view().columns.join() === 'file.name,note.nota,formula.dobro' && view().sort[0].down && view().widths.get('note.nota') === 90 && doc.data.labels.get('note.nota') === 'Nota' && doc.data.views.length === 2 && view().missing.length === 1 && !doc.data.views[1].missing.length, doc.data)
 doc.setSort(0, [{ id: 'note.nota', down: false }])
 check('uma mudança mexe só no trecho dela', written === original.replace('direction: DESC', 'direction: ASC'), written)
 await doc.undo()
@@ -197,13 +197,25 @@ book.removeView(1)
 check('excluir as cópias devolve o texto original', many === original, many)
 book.renameView(1, 'Capas: todas')
 check('renomear mexe só no nome', many === original.replace('name: Capas', 'name: "Capas: todas"'), many)
-check('uma nova fica no fim, com as colunas pedidas', book.addView('Tabela', ['file.name', 'note.nota']) === 2 && many.endsWith('  - type: table\n    name: Tabela\n    order:\n      - file.name\n      - nota\n'), many)
+check('uma nova fica no fim, com as colunas pedidas', book.addView('table', ['file.name', 'note.nota']) === 2 && many.endsWith('  - type: table\n    name: Tabela\n    order:\n      - file.name\n      - nota\n'), many)
 for (let i = 0; i < 3; i++) book.removeView(0)
 check('a última não pode ser excluída', book.data.views.length === 1 && viewNames() === 'Tabela', many)
 while (book.canUndo) await book.undo()
 check('e tudo pode ser desfeito', many === original, many)
-new BaseDoc({ text: '', edit: (get) => (many = get()) }).addView('Tabela', ['file.name'])
+new BaseDoc({ text: '', edit: (get) => (many = get()) }).addView('table', ['file.name'])
 check('num arquivo vazio, a visualização que aparece também é gravada', parseBase(many).views.map(({ name }) => name).join() === 'Tabela,Tabela 2', many)
+
+// Cards
+const gallery = 'views:\n  - type: cards\n    name: Filmes\n    image: note.cartaz\n    imageFit: contain\n    imageAspectRatio: 1.5\n    cardSize: 180\n    order: [file.name]\n  - type: cards\n    name: Simples\n  - type: map\n    name: Mapa\n    coordinates: note.local\n'
+const [films, simple, map] = parseBase(gallery).views
+check('lê as opções dos cards do Obsidian', JSON.stringify(films.cards) === '{"image":"note.cartaz","contain":true,"ratio":1.5,"size":180}' && !films.missing.length && simple.cards.image === null, films)
+check('um formato desconhecido avisa', map.missing.join() === 'o formato "map"', map.missing)
+let galleryText = gallery
+const galleryDoc = new BaseDoc({ text: gallery, edit: (get) => (galleryText = get()) })
+galleryDoc.setLayout(2, 'cards')
+galleryDoc.setLayout(0, 'table')
+check('trocar o formato não tira as outras opções', galleryText === gallery.replace('type: map', 'type: X').replace('type: cards', 'type: table').replace('type: X', 'type: cards').replace('[file.name]', '[ file.name ]'), galleryText)
+check('a imagem de um valor, só se for do cofre', imageIn('![[A/x.png|100]]') === 'A/x.png' && imageIn(' x.JPG ') === 'x.JPG' && imageIn('https://a.b/x.png') === null && imageIn('[[Nota]]') === null)
 
 const empty = new BaseDoc({ text: '', edit: (get) => (written = get()) })
 check('um arquivo vazio é uma base com o nome das páginas', empty.data.views[0].columns.join() === 'file.name')

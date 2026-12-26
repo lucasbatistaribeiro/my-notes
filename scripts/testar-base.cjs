@@ -5,7 +5,7 @@ const { testCanvas, vault, read, q, check, soon, sleep } = require('./canvas-dri
 testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, undo, frame }) => {
   const row = (title) => waitFor(`(() => { const r = [...document.querySelectorAll('.row')].find((r) => r.title === ${q(title)}); r?.click(); return !!r })()`, title)
   const heads = () => run(`[...document.querySelectorAll('.base-head [role=columnheader] .ellipsis')].map((h) => h.textContent).join(' | ')`)
-  const names = () => run(`[...document.querySelectorAll('.base-row:not(.base-head)')].map((r) => (r.querySelector('.base-name') ?? r.querySelector('input'))?.textContent || r.querySelector('input')?.value).join(' | ')`)
+  const names = () => run(`[...document.querySelectorAll('.base-row:not(.base-head), .base-card')].map((r) => (r.querySelector('.base-name') ?? r.querySelector('input'))?.textContent || r.querySelector('input')?.value).join(' | ')`)
   const namesAre = (wanted) => soon(async () => (await names()) === wanted)
   const cell = (name, column) =>
     `(() => { const at = [...document.querySelectorAll('.base-head [role=columnheader] .ellipsis')].findIndex((h) => h.textContent === ${q(column)}); return [...document.querySelectorAll('.base-row:not(.base-head)')].find((r) => r.querySelector('.base-name')?.textContent === ${q(name)})?.children[at] })()`
@@ -304,8 +304,13 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   }
   const namingView = () => waitFor(`document.activeElement?.closest('.base-views .name-input')`, 'nome da visualização')
   await viewsAre('as visualizações do arquivo aparecem', '*Todos | Bons')
-  await t.press('Nova visualização')
-  await namingView()
+  const newView = async (type) => {
+    await t.press('Nova visualização')
+    await waitFor(`document.querySelector('.menu')`, 'formatos')
+    await run(`[...document.querySelectorAll('.menu button')].find((b) => b.textContent === ${q(type)}).click()`)
+    await namingView()
+  }
+  await newView('Tabela')
   await t.fill('Bons', false)
   key('Return')
   check('um nome repetido é recusado', await soon(() => run(`document.querySelector('.base-views .problem')?.textContent.includes('Já existe')`)))
@@ -320,7 +325,7 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   await pick('Por nota')
   await soon(async () => !(await heads()).includes('lido'))
   await tap(await middle(tab('Por nota')))
-  check('um clique na que está aberta mostra o menu', await soon(() => run(`document.querySelector('.menu')?.innerText.replace(/\\s+/g, ' ') === 'Renomear Duplicar Excluir'`)), await run(`document.querySelector('.menu')?.innerText`))
+  check('um clique na que está aberta mostra o menu', await soon(() => run(`document.querySelector('.menu')?.innerText.replace(/\\s+/g, ' ') === 'Tabela Cards Renomear Duplicar Excluir'`)), await run(`document.querySelector('.menu')?.innerText`))
   key('Escape')
   await soon(() => run(`!document.querySelector('.menu')`))
   await doubleTap(await middle(tab('Por nota')))
@@ -352,6 +357,49 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   await waitFor(`document.activeElement?.closest('header .name-input')`, 'nome da base')
   await t.fill('Tudo')
   check('criar uma base mostra o cofre todo', (await soon(async () => (await names()).split(' | ').length === 6)) && (await soon(() => existsSync(join(vault, 'Tudo.base')))), await names())
+
+  // Cards
+  const card = (name) => `[...document.querySelectorAll('.base-card')].find((c) => c.querySelector('.base-name')?.textContent === ${q(name)})`
+  await newView('Cards')
+  await t.fill('Galeria')
+  await viewsAre('criar uma visualização em cards', 'Tabela | *Galeria')
+  check('com uma página em cada um', (await soon(async () => (await run(`document.querySelectorAll('.base-card').length`)) === 6)) && (await has('Tudo.base', '- type: cards\n    name: Galeria')), await names())
+  check('sem capas, não sobra espaço para elas', await run(`!document.querySelector('.base-card-image')`))
+  writeFileSync(join(vault, 'Outros/Fora.md'), '---\ncapa: "[[Ponto.png]]"\nnota: 10\nautor: "[[Frank Herbert]]"\n---\n')
+  check('a capa da página aparece', await soon(() => run(`${card('Fora')}?.querySelector('img')?.naturalWidth > 0`)))
+  check('só nos que têm uma', await run(`document.querySelectorAll('.base-card img').length === 1 && document.querySelectorAll('.base-card-image').length === 6`))
+  await byType('Número', 'nota')
+  await byType('Texto', 'autor')
+  check('as propriedades visíveis aparecem no card', await soon(async () => (await run(`${card('Fora')}?.querySelector('dl').innerText.replace(/\\s+/g, ' ')`)) === 'nota 10 autor Frank Herbert'), await run(`${card('Fora')}?.querySelector('dl').innerText`))
+  check('e as vazias não', await run(`${card('Quebrada')}.querySelectorAll('dl > div').length === 0`))
+  check('as alturas de Cards.tsx são as do CSS', await run(`[...document.querySelectorAll('.base-card')].every((c) => { const dl = c.querySelector('dl'); return c.scrollHeight <= c.clientHeight && dl.getBoundingClientRect().bottom <= c.getBoundingClientRect().bottom - 8 })`))
+  await t.click('Exibir')
+  await waitFor(`document.querySelector('dialog')`)
+  check('o nome não pode ser ocultado num card', !(await choices()).includes('Nome') && (await choices()).startsWith('autor | nota'), await choices())
+  await close()
+  const inCard = async (name, part = '') => {
+    const { x, y, width, height } = await boxOf(`${card(name)}${part}`)
+    return { x: x + width / 2, y: y + height / 2 }
+  }
+  await tap(await inCard('Fora', `.querySelector('dd')`))
+  check('um clique em qualquer lugar abre a página', await soon(async () => (await run(`document.querySelector('.page-title textarea')?.value`)) === 'Fora' || (await run(`document.querySelector('header .title')?.textContent`)) === 'Fora'))
+  await row('Tudo.base')
+  await viewsAre('ao voltar, a visualização é a mesma', 'Tabela | *Galeria')
+  await waitFor(card('Fora'))
+  await tap(await inCard('Fora', `.querySelector('.base-link')`))
+  check('um link dentro do card leva para a página dele', await soon(async () => (await run(`document.querySelector('header .title')?.textContent`)) === 'Frank Herbert'))
+  await row('Tudo.base')
+  await waitFor(card('Fora'))
+  await menu(await inCard('Fora'), 'Renomear')
+  await waitFor(`document.activeElement?.closest('.base-card .name-input')`, 'nome no card')
+  await t.fill('Dentro')
+  check('renomear pelo card', (await soon(() => existsSync(join(vault, 'Outros/Dentro.md')))) && (await soon(() => run(`!!${card('Dentro')}`))), await names())
+  await t.click('Nova página')
+  await waitFor(`document.activeElement?.closest('.base-card .name-input')`, 'nome da página nova')
+  await t.fill('Outra página')
+  check('uma página nova vira um card', await soon(() => run(`!!${card('Outra página')}`)), await names())
+  await viewMenu('Galeria', 'Tabela')
+  check('os cards podem virar tabela', (await soon(async () => (await heads()) === 'Nome | nota | autor')) && (await soon(() => !read('Tudo.base').includes('cards'))), read('Tudo.base'))
   await row('Errada.base')
   check('uma base com erro avisa e não muda', (await soon(() => run(`document.querySelector('.content .empty')?.textContent.includes('O arquivo não foi alterado')`))) && read('Errada.base') === 'views: 3\n')
 })

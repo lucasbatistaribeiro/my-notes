@@ -1,4 +1,4 @@
-/* A tabela de uma base. */
+/* Uma base: a tabela, os cards e as janelas dela. */
 .base { display: flex; flex-direction: column; height: 100%; }
 .base-views { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px 12px 0; }
 .base-views > .labeled { flex: none; max-width: 220px; color: var(--muted); }
@@ -9,9 +9,9 @@
 .base-count { flex: 1; min-width: 0; margin-left: 6px; font-size: 12px; white-space: nowrap; }
 .base-new, .base-new:hover { margin-left: 6px; padding: 6px 12px 6px 8px; font-weight: 600; background: var(--accent); color: var(--on-accent); }
 .base > .hint { margin: 0 20px 8px; }
-.base-table { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; border-top: 1px solid var(--line); }
+:is(.base-table, .base-cards) { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; border-top: 1px solid var(--line); }
 .base-table .list { padding: 0; overflow: auto; scroll-padding: 36px 36px 0 var(--pinned); }
-.base-table > .hint { position: absolute; top: 48px; left: 0; right: 0; text-align: center; }
+:is(.base-table, .base-cards) > .hint { position: absolute; top: 48px; left: 0; right: 0; text-align: center; }
 .base-row { display: grid; grid-template-columns: var(--columns); width: max-content; min-width: 100%; height: 36px; border-bottom: 1px solid var(--line); }
 .base-row > div { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; padding: 0 10px; border-right: 1px solid var(--line); outline: none; }
 .base-row > [role='gridcell'] { overflow: hidden; }
@@ -32,8 +32,25 @@
 .base-plus { position: sticky; right: 0; z-index: 5; display: grid; place-content: center; width: 36px; background: var(--bg); }
 .base-grip { position: absolute; z-index: 1; top: 0; bottom: 0; right: -3px; width: 6px; cursor: col-resize; touch-action: none; }
 .base-grip:hover, .base-grip:active { background: var(--select); }
-.base-table input[type='checkbox'] { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); pointer-events: none; }
-.base-table .chip { flex: none; }
+:is(.base-table, .base-cards) input[type='checkbox'] { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); pointer-events: none; }
+:is(.base-table, .base-cards) .chip { flex: none; }
+/* As alturas são as de Cards.tsx. */
+.base-cards .list { padding: 16px 20px 0; }
+.base-cards-row { display: grid; gap: 16px; padding-bottom: 16px; }
+.base-card { min-width: 0; border-width: 1px; border-color: var(--line); cursor: pointer; }
+.base-card:hover { border-color: var(--group); }
+/* O campo do nome, com o aviso dele, pode ser maior que o card. */
+.base-card:has(.name-input) { overflow: visible; }
+.base-card-image { flex: none; background: var(--faint); }
+.base-card-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.base-card-image .whole { object-fit: contain; }
+.base-card-name { flex: none; display: flex; align-items: center; height: 40px; padding: 4px 12px 0; }
+.base-card dl { margin: 0; padding: 0 12px; font-size: 13px; }
+.base-card dl > div { display: flex; align-items: center; gap: 8px; height: 26px; }
+.base-card dt { flex: 0 0 38%; min-width: 0; display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.base-card dt svg { flex: none; width: 14px; height: 14px; }
+.base-card dd { flex: 1; min-width: 0; display: flex; gap: 4px; margin: 0; overflow: hidden; }
+.base-card .chip { font-size: 13px; }
 .base-name, .base-link { min-width: 0; padding: 0; border-radius: 0; text-align: left; }
 .base-name { font-weight: 500; }
 .base-name:hover, .base-link, .base-link:hover { background: none; text-decoration: underline; text-decoration-color: var(--group); text-underline-offset: 3px; }
