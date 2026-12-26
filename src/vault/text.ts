@@ -2,6 +2,9 @@
 
 const BOM = '\uFEFF'
 
+/** O tamanho do bloco de propriedades no topo da nota. */
+export const frontLength = (text: string) => /^\uFEFF?---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/.exec(text)?.[0].length ?? 0
+
 function split(raw: string) {
   const lines: string[] = []
   const breaks: string[] = []

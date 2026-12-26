@@ -83,7 +83,8 @@ export function Editor({ file, page, preview, suggest, attach, onReady, onEdit, 
     const preview: PreviewOptions = {
       imageUrl: (target) => latest.current.imageUrl(target),
       linkExists: (target) => latest.current.linkExists(target),
-      openLink: (target, newTab) => latest.current.openLink(target, newTab)
+      openLink: (target, newTab) => latest.current.openLink(target, newTab),
+      fromMarkdown: (url) => latest.current.fromMarkdown(url, file.path)
     }
     /** O que vale para a nota e para cada célula de tabela. */
     const writing: Extension = [marks, formatBar, links(preview), syntaxHighlighting(style), attachments(attachFile)]

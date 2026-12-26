@@ -1,9 +1,12 @@
 import { parse } from 'yaml'
 import { wikiLinks } from '../src/vault/links'
+import { markdownLinks } from '../src/vault/markdown-links'
 
 export interface ParsedNote {
   body: string
   links: Set<string>
+  /** Os caminhos dos links [texto](nota.md), que podem ser relativos à nota. */
+  addresses: Set<string>
   tags: Set<string>
   props: [string, string][]
 }
@@ -36,12 +39,13 @@ export function parseNote(raw: string): ParsedNote {
 
   const prose = body.replace(/^(```|~~~)[\s\S]*?^\1/gm, '').replace(/`[^`\n]*`/g, '')
   for (const m of prose.matchAll(/(?:^|\s)#([\p{L}\p{N}_/-]*[\p{L}_/-][\p{L}\p{N}_/-]*)/gu)) tags.add(m[1].toLowerCase())
-  return { body, links: wikiLinks(text), tags, props }
+  return { body, links: wikiLinks(text), addresses: markdownLinks(text), tags, props }
 }
 
 /** Um canvas liga às notas dos cartões e às citadas nos textos. */
 export function parseCanvasFile(raw: string): ParsedNote {
   const links = new Set<string>()
+  const addresses = new Set<string>()
   const texts: string[] = []
   try {
     for (const node of JSON.parse(raw).nodes ?? []) {
@@ -49,9 +53,10 @@ export function parseCanvasFile(raw: string): ParsedNote {
       if (typeof node?.text !== 'string') continue
       texts.push(node.text)
       for (const link of wikiLinks(node.text)) links.add(link)
+      for (const path of markdownLinks(node.text)) addresses.add(path)
     }
   } catch {
     // Um canvas com erro entra no índice só pelo nome.
   }
-  return { body: texts.join('\n\n'), links, tags: new Set(), props: [] }
+  return { body: texts.join('\n\n'), links, addresses, tags: new Set(), props: [] }
 }

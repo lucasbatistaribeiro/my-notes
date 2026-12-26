@@ -479,6 +479,8 @@ export function App() {
         const path = links.resolve(target)
         return path && platform.assetUrl(path)
       },
+      // Um cartão de texto não tem caminho próprio: vale o do canvas.
+      fromMarkdown: (url: string, source?: string) => links.target(url, source || shown.current?.path || ''),
       linkExists: (target: string) => target.trim().startsWith('#') || links.resolve(target) !== null,
       openLink: (target: string, newTab: boolean) => {
         if (/^https?:\/\//i.test(target)) return void window.open(target)
