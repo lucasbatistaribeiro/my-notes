@@ -368,7 +368,8 @@ async function main() {
   point('mouseDown', foot, { button: 'left', clickCount: 1 })
   point('mouseUp', foot, { button: 'left', clickCount: 1 })
   check('Fechar menu fecha a lista', await soon(async () => (await options()) === ''), await options())
-  await sleep(900)
+  // A linha que o + criou precisa chegar ao disco. Antes disso, não parece haver nada a desfazer.
+  await soon(() => read('Blocos.md') !== blocks)
   await run(`document.querySelector('.cm-content').focus()`)
   for (let n = 0; n < 6 && read('Blocos.md') !== blocks; n++) {
     key('z', ['control'])
