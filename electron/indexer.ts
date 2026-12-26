@@ -4,7 +4,8 @@ import { join, relative, sep } from 'node:path'
 import Database from 'better-sqlite3'
 import { LinkResolver } from '../src/vault/links'
 import { splitNote } from '../src/vault/cover'
-import { baseOf, isBase, isBoard, isNote, movedPath } from '../src/vault/names'
+import { baseOf, isBase, isBoard, isNote, movedPath, plain } from '../src/vault/names'
+import { readSearch } from '../src/vault/search'
 import { parseCanvasFile, parseNote } from './parse-note'
 import type { FileEntry, PageInfo, SearchResult, TagCount, VaultEvent } from '../src/platform/types'
 
@@ -50,6 +51,7 @@ function openDatabase(file: string) {
   db = new Database(file)
   db.pragma('journal_mode = WAL')
   db.pragma('synchronous = NORMAL')
+  db.function('plain', { deterministic: true }, (text) => plain(String(text)))
   if (db.pragma('user_version', { simple: true }) !== SCHEMA_VERSION) {
     db.exec(`
       DROP TABLE IF EXISTS files; DROP TABLE IF EXISTS notes;
@@ -251,31 +253,36 @@ function linking(from: string, to: string): Linking {
 
 function search(query: string): SearchResult {
   const start = performance.now()
-  const tags: string[] = []
-  const words = query.replace(/(^|\s)#([\p{L}\p{N}_/-]+)/gu, (_, space, tag) => {
-    tags.push(tag.toLowerCase())
-    return space
-  })
-  const terms = words.match(/[\p{L}\p{N}]+/gu) ?? []
-  if (!terms.length && !tags.length) return { hits: [], ms: 0 }
-  // #projeto também acha #projeto/casa.
-  const tagged = tags.map(() => "f.id IN (SELECT file FROM tags WHERE tag = ? OR substr(tag, 1, length(?) + 1) = ? || '/')").join(' AND ')
-  const tagValues = tags.flatMap((tag) => [tag, tag, tag])
-  if (!terms.length) {
+  const { words, tags, paths } = readSearch(query)
+  if (!words.length && !tags.length && !paths.length) return { hits: [], ms: 0 }
+  const filters = [
+    // #projeto também acha #projeto/casa.
+    ...tags.map((tag) => ({ sql: "f.id IN (SELECT file FROM tags WHERE tag = ? OR substr(tag, 1, length(?) + 1) = ? || '/')", values: [tag, tag, tag] })),
+    // A partir da raiz, o nome é exato. Sem a barra, serve qualquer parte do caminho.
+    ...paths.map((path) =>
+      path.startsWith('/')
+        ? { sql: 'substr(f.path, 1, length(?)) = ?', values: [path.slice(1), path.slice(1)] }
+        : { sql: 'instr(plain(f.path), ?) > 0', values: [plain(path)] }
+    )
+  ]
+  const where = filters.map(({ sql }) => sql).join(' AND ')
+  const values = filters.flatMap((filter) => filter.values)
+  if (!words.length) {
+    // Numa pasta também há anexos. As notas vêm antes.
     const hits = db
-      .prepare(`SELECT f.path AS path, '' AS snippet FROM files f WHERE ${tagged} ORDER BY f.mtime DESC LIMIT 50`)
-      .all(...tagValues) as SearchResult['hits']
+      .prepare(`SELECT f.path AS path, '' AS snippet FROM files f WHERE ${where} ORDER BY ${tags.length ? '' : "f.path LIKE '%.md' DESC, "}f.mtime DESC LIMIT 50`)
+      .all(...values) as SearchResult['hits']
     return { hits, ms: performance.now() - start }
   }
-  const match = terms.map((term) => `"${term}"*`).join(' ')
+  const match = words.map((term) => `"${term}"*`).join(' ')
   // O nome da nota pesa mais. O trecho só é montado para as 50 melhores.
   const hits = db
     .prepare(
       `SELECT f.path AS path, snippet(notes, 1, char(1), char(2), '…', 14) AS snippet
        FROM notes JOIN files f ON f.id = notes.rowid
-       WHERE notes MATCH ? AND rank MATCH 'bm25(10.0, 1.0)' ${tagged && `AND ${tagged}`} ORDER BY rank LIMIT 50`
+       WHERE notes MATCH ? AND rank MATCH 'bm25(10.0, 1.0)' ${where && `AND ${where}`} ORDER BY rank LIMIT 50`
     )
-    .all(match, ...tagValues) as SearchResult['hits']
+    .all(match, ...values) as SearchResult['hits']
   return { hits, ms: performance.now() - start }
 }
 

@@ -9,7 +9,11 @@ aside nav { display: flex; gap: 4px; padding: 8px; }
 .row.current { background: var(--strong); }
 .chevron { width: 14px; flex: none; color: var(--muted); }
 .search { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 8px; }
-.search input { font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-m); padding: 7px 12px; }
+.search > input { font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-m); padding: 7px 12px; }
+.search-folder { display: flex; align-items: center; margin-top: 4px; }
+.search-folder > .labeled { min-width: 0; color: var(--muted); }
+.search-folder > .labeled[aria-pressed='true'] { color: var(--text); }
+.search-folder svg { flex: none; }
 .results { overflow-y: auto; }
 .result { display: block; width: 100%; text-align: left; margin-bottom: 4px; }
 .snippet { display: block; color: var(--muted); font-size: 12px; }
