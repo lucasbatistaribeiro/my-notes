@@ -2,7 +2,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { app, type BrowserWindow, nativeTheme, type Rectangle, screen } from 'electron'
-import type { Theme } from '../src/platform/types'
+import { type Theme, THEMES } from '../src/vault/vault-settings'
 
 interface Preferences {
   theme?: Theme
@@ -10,7 +10,7 @@ interface Preferences {
   window?: Rectangle & { maximized: boolean }
 }
 
-const THEMES: readonly unknown[] = ['system', 'light', 'dark'] satisfies Theme[]
+const isTheme = (value: unknown): value is Theme => typeof value === 'string' && Object.hasOwn(THEMES, value)
 const file = () => join(app.getPath('userData'), 'preferencias.json')
 
 function read(): Preferences {
@@ -36,14 +36,14 @@ export const windowButtons = () => ({ color: '#00000000', symbolColor: nativeThe
 
 export function loadTheme() {
   const { theme } = read()
-  nativeTheme.themeSource = THEMES.includes(theme) ? theme! : 'dark'
+  nativeTheme.themeSource = isTheme(theme) ? theme : 'dark'
 }
 
 export function setTheme(theme: unknown): Theme {
-  if (!THEMES.includes(theme)) throw new Error('Tema inválido')
-  nativeTheme.themeSource = theme as Theme
-  save({ theme: theme as Theme })
-  return theme as Theme
+  if (!isTheme(theme)) throw new Error('Tema inválido')
+  nativeTheme.themeSource = theme
+  save({ theme })
+  return theme
 }
 
 export const autoUpdate = () => read().autoUpdate !== false

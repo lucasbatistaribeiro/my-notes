@@ -70,7 +70,9 @@ Para criar um cofre, por enquanto, crie uma pasta vazia na janela de "Abrir past
 - **Tags:** `#` e uma letra sugerem as tags do cofre.
 - **Botão `+`:** aparece à esquerda da linha com o mouse ou o cursor. Clique para adicionar um bloco abaixo, ou `Alt`+clique para adicionar acima. Abre a mesma lista do menu `/`. Se você desistir com `Esc`, sobra só a linha vazia. Tabelas, códigos, citações e itens de lista não são cortados ao meio. Nos cartões do canvas, use o `/`.
 - **Arrastar blocos:** a alça ao lado do `+` leva a linha para outro lugar. Uma linha mostra onde ela vai ficar, e `Esc` cancela. Tabelas, códigos e citações vão inteiros, e um item de lista leva os filhos. Levar o mouse para a direita põe o item dentro do de cima. Listas numeradas são renumeradas. Com um trecho selecionado, ele vai junto. Um clique na alça seleciona o bloco. Pelo teclado, `Alt+↑` e `Alt+↓` movem a linha.
-- **Capa da página:** adicione pelo menu `⋮` da nota, pelo menu `/` ou ao passar o mouse no título. A imagem vai para a pasta de anexos e o link fica na propriedade `capa`. Notas que já usam `cover` ou `banner` também funcionam. Imagens da internet não são carregadas. "Ocultar capas", na própria capa, no menu `⋮` ou na paleta de comandos, esconde a capa de todas as páginas abertas, sem mudar os arquivos. Os cartões do canvas e da timeline continuam com ela.
+- **Zoom da página:** de 50% a 200%, de 10 em 10. Muda na barra de baixo, com `Ctrl` `+` e `Ctrl` `-`, ou com `Ctrl` + rolar. `Ctrl` `0`, ou clicar na porcentagem, volta a 100%. Texto, título, imagens, tabelas e bases mudam juntos; os menus, não. Vale para todas as páginas e fica guardado neste computador, porque depende da tela. Os cartões do canvas e da timeline não mudam.
+- **Capa da página:** uma cor sólida ou uma imagem, só no topo da página. Adicione pelo menu `⋮` da nota, pelo menu `/` ou ao passar o mouse no título. São doze cores, as mesmas dos post-its, mais apagadas no tema escuro. Fica na propriedade `capa da página`, com o nome da cor, como `azul`, ou o link da imagem, que vai para a pasta de anexos. Um código como `"#336699"`, escrito como texto, também vale. "Ocultar capas", na própria capa, no menu `⋮` ou na paleta de comandos, esconde a capa de todas as páginas, sem mudar os arquivos.
+- **Imagem do Card:** a imagem que representa a página no canvas, na timeline e nos cards das bases. É outra propriedade, `imagem do card`, e na página aparece na lista, com o nome do arquivo. Um clique nela troca a imagem. As notas que já usam `capa`, `cover` ou `banner` continuam como estão: essa imagem vale como Imagem do Card. Imagens da internet não são carregadas.
 - **Imagens e arquivos:** cole, arraste ou escolha pelo menu `/`. Uma cópia vai para a pasta de anexos e o link entra no texto. Nomes repetidos ganham um número. O limite é de 200 MB por arquivo.
 - **Texto sem códigos:** as marcas do Markdown, como `**` e o endereço dos links, ficam escondidas também ao editar. O arquivo continua em Markdown, e digitar as marcas ainda funciona. Só as pontas de um bloco de código aparecem, com o cursor na linha delas.
 - **Tabelas:** clique numa célula para escrever nela, com a mesma formatação e os mesmos links do texto. `Tab` e as setas andam entre as células, `Enter` desce, `Shift+Enter` quebra a linha e `Esc` volta ao texto. `Tab` ou `Enter` no fim cria uma linha. O botão `⋮` da célula, ou o clique direito, insere, move e apaga linhas e colunas. Com o mouse na tabela, há um `+` à direita para colunas e um embaixo para linhas.
@@ -89,7 +91,7 @@ A pasta de anexos começa como `Anexos/` e muda nas [configurações](#configura
 
 ## Canvas
 
-- **Cartões de nota:** mostram a capa, o nome, as propriedades e o começo do texto. O nome também fica acima do cartão.
+- **Cartões de nota:** mostram a Imagem do Card, o nome, as propriedades e o começo do texto. O nome também fica acima do cartão.
 - **Configurações do canvas:** pela barra da direita. Cada canvas tem as suas, guardadas no campo `mynotion` do próprio arquivo. **Editar páginas nos cartões** começa desligada. Ligada, `Enter` ou Editar no botão direito editam a nota ali mesmo, e dois cliques continuam abrindo a página. **Barra de status** também começa desligada, e nas páginas de texto ela sempre aparece.
 - **Barra de ferramentas:** embaixo, no jeito do Figma. Grupo (`F`), texto livre (`T`), post-it (`S`), seta (`L`), página (`P`) e imagem ou arquivo (`I`). Grupo, texto e post-it aceitam um clique ou o desenho do tamanho. O texto livre fica sem fundo, com o tamanho do que foi escrito. Puxar a lateral fixa a largura, e o botão direito a devolve ao texto. Ele some se ficar vazio. Ao escrever ou escolher um deles, uma barra acima muda cor, fonte, tamanho e peso. O post-it tem doze cores, mais apagadas no tema escuro, e cresce se o texto não couber. No arquivo, os dois são cartões de texto com o campo `mynotion`, e em outros programas aparecem como cartões comuns. A seta vai de um cartão a outro, ou ao vazio, onde cria um cartão já ligado. Depois de usar, a ferramenta é solta. `Esc`, ou clicar nela de novo, também solta.
 - **Cartões de texto:** dois cliques no quadro. Dois cliques no cartão, ou `Enter`, editam o texto, que usa o mesmo editor das notas, com menu `/` e sugestões.
@@ -138,7 +140,7 @@ O arquivo é um JSON com a lista `nodes`, como num canvas, sem posições. Renom
 Um arquivo `.base` mostra páginas do cofre numa tabela ou em cards. Na tabela, cada linha é uma página, e cada coluna é uma propriedade dela. O formato é o mesmo do Obsidian. Crie pela barra da esquerda, pelos menus ou pela paleta de comandos.
 
 - **Visualizações:** uma base pode ter várias, cada uma com seus filtros, sua ordem e suas colunas. Elas ficam no alto: um clique troca, o duplo clique renomeia e o `+` cria. Outro clique na que está aberta, ou o botão direito, abre o menu, que também troca o formato, duplica e exclui. `Ctrl+Z` desfaz.
-- **Cards:** cada página é um card com a capa, o nome e as propriedades visíveis que têm valor. Um clique abre a página. Os valores são mudados na página ou numa tabela.
+- **Cards:** cada página é um card com a Imagem do Card, o nome e as propriedades visíveis que têm valor. Um clique abre a página. Os valores são mudados na página ou numa tabela.
 - **De onde vêm as páginas:** o cofre todo, uma pasta com tudo dentro dela, ou uma tag.
 - **Editar:** clique na célula. O valor é gravado na própria página. `Enter` grava e desce, `Tab` grava e vai para o lado, `Esc` desiste, `Delete` esvazia. As setas andam pela tabela, e `Ctrl+Z` desfaz.
 - **Abrir:** um clique no nome. Com `Ctrl`, abre em outra aba. O botão direito também renomeia (`F2`) e exclui.
@@ -156,7 +158,7 @@ O que ainda não dá para fazer no app:
 |---|---|
 | Mudar o nome de uma fórmula | Muda só o título da coluna. O nome usado nas outras fórmulas continua o mesmo |
 | Listas, quadros e mapas | Aparecem como tabela, com um aviso |
-| Imagem, corte, altura e tamanho dos cards | Valem como estão no arquivo, mas só mudam nele. Sem a opção `image`, vale a capa da página. Imagens da internet não aparecem |
+| Imagem, corte, altura e tamanho dos cards | Valem como estão no arquivo, mas só mudam nele. Sem a opção `image`, vale a Imagem do Card. Imagens da internet não aparecem |
 | Agrupamento e resumos | Um aviso. Nada sai do arquivo |
 | Condições com funções que o app não conhece | Um aviso, e a condição não esconde nenhuma página |
 | Base dentro de um cartão de canvas, ou num bloco de código `base` | Aparece só o texto |
@@ -172,8 +174,8 @@ Abrem com `Ctrl+,`, pelo rodapé do painel esquerdo ou pela paleta. Tudo vale na
 
 | Configuração | Opções | Onde fica |
 |---|---|---|
-| **Tema** | Escuro, claro ou igual ao Windows | Neste computador |
 | **Atualizar o app sozinho** | Ligado ou desligado | Neste computador |
+| **Tema** | Escuro, claro ou igual ao Windows | No cofre |
 | **Fonte das notas** | Padrão, com serifa ou monoespaçada | No cofre |
 | **Largura do texto** | Estreita, normal, larga ou toda a janela | No cofre |
 | **Pasta de anexos** | Qualquer pasta do cofre | No cofre |
@@ -182,9 +184,12 @@ Abrem com `Ctrl+,`, pelo rodapé do painel esquerdo ou pela paleta. Tudo vale na
 | **Verificar a ortografia** | Desligada, português, inglês ou os dois | No cofre |
 
 - As do cofre ficam em `.mynotion/settings.json`. Se esse arquivo tiver um erro, valem os valores padrão e o app não grava por cima.
+- **Tema, capas ocultas e ordem da lista** também acompanham o cofre. Abrir um cofre não grava nada nele: enquanto você não muda uma dessas opções ali, vale a última escolha do computador.
+- Uma configuração mudada em outro computador, por exemplo com o cofre no OneDrive, vale assim que o arquivo chega, sem reabrir o cofre.
+- Painéis, abas abertas, páginas recentes, zoom das páginas e posição da janela ficam em cada computador.
 - Se a pasta de anexos ou a de notas novas for renomeada no app, a configuração acompanha.
 - **Ortografia:** o botão direito na palavra mostra as sugestões. O dicionário pode ser baixado da internet, do servidor do Chromium. Com os dois idiomas ligados, as sugestões vêm só em inglês.
-- **Tamanho do texto:** muda com o zoom do app, `Ctrl` `+` e `Ctrl` `-`.
+- **Tamanho de tudo:** `Ctrl` `+`, `Ctrl` `-` e `Ctrl` `0` mudam o zoom do app inteiro. Com uma página aberta, eles mudam só a página, e o zoom do app fica em `Ctrl` `Alt` `+`, `-` e `0`.
 
 A janela não tem a barra do Windows. Minimizar, maximizar e fechar ficam na linha das abas, e a parte vazia dessa linha arrasta a janela. O app também lembra o tamanho e a posição dela. Abrir o app de novo traz a janela que já existe, para dois programas não gravarem no mesmo cofre.
 

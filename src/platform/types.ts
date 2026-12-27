@@ -1,5 +1,5 @@
 import type { Property } from '../vault/properties'
-import type { VaultSettings } from '../vault/vault-settings'
+import type { Theme, VaultSettings } from '../vault/vault-settings'
 
 /** Interface única entre o front-end e o aparelho. O Android terá outra implementação. */
 export interface FileEntry {
@@ -63,6 +63,8 @@ export type VaultEvent =
   | { type: 'progress'; done: number; total: number }
   | { type: 'ready'; indexed: number; removed: number; total: number; ms: number }
   | { type: 'changed'; paths: string[] }
+  /** As configurações do cofre mudaram, aqui ou em outro computador. */
+  | { type: 'settings'; settings: VaultSettings }
   | { type: 'sync'; state: 'syncing' | 'synced' | 'offline' | 'error'; message?: string; copies?: string[] }
   | { type: 'error'; message: string }
 
@@ -82,7 +84,7 @@ export interface TrashItem {
   deletedAt: number
 }
 
-export type Theme = 'system' | 'light' | 'dark'
+export type { Theme }
 
 export type UpdateState =
   /** off: o app não está instalado. current: já é a versão mais nova. */
@@ -132,7 +134,10 @@ export interface Platform {
   saveVaultSettings(changes: Partial<VaultSettings>): Promise<VaultSettings>
   /** Abre a pasta do cofre no Explorador de Arquivos. */
   showVault(): Promise<void>
+  /** O tamanho de tudo na janela: 1 aumenta, -1 diminui, 0 volta ao normal. */
+  zoomApp(direction: 1 | -1 | 0): Promise<void>
   theme(): Promise<Theme>
+  /** Vale na hora e fica guardado no cofre aberto. */
   setTheme(theme: Theme): Promise<Theme>
   version(): Promise<string>
   updateState(): Promise<UpdateState>

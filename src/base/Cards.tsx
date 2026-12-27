@@ -1,8 +1,8 @@
-/** As páginas em cards: a capa, o nome e as propriedades visíveis. Um clique abre a página. */
+/** As páginas em cards: a Imagem do Card, o nome e as propriedades visíveis. Um clique abre a página. */
 import { type ReactNode, type RefObject, useLayoutEffect, useMemo, useState } from 'react'
 import { PropertyIcon } from '../ui/PropertyInput'
 import { VirtualList } from '../ui/VirtualList'
-import { coverOf, imageIn } from '../vault/cover'
+import { cardImageOf, imageIn } from '../vault/cover'
 import type { CardOptions } from './base-doc'
 import { CellValue } from './Cell'
 import { valueAt } from './columns'
@@ -33,7 +33,7 @@ function coverFor(scope: Scope, image: string | null): Cover | null {
     const target = imageIn(text)
     if (target) return { id: image, target }
   }
-  const cover = coverOf(scope.page.props ?? [])
+  const cover = cardImageOf(scope.page.props ?? [])
   return cover && { id: `note.${cover.key}`, target: cover.target }
 }
 
@@ -67,7 +67,7 @@ export function Cards({ ref, label, rows, options, columns, show, imageUrl, open
   const room = Math.max(options.size, width - SIDES)
   const across = Math.max(1, Math.floor((room + GAP) / (options.size + GAP)))
   const lines = useMemo(() => Array.from({ length: Math.ceil(rows.length / across) }, (_, i) => rows.slice(i * across, (i + 1) * across)), [rows, across])
-  // Todos têm a mesma altura. Se nenhuma página tem capa, o espaço dela não aparece.
+  // Todos têm a mesma altura. Se nenhuma página tem imagem, o espaço dela não aparece.
   const covers = useMemo(() => rows.some((scope) => coverFor(scope, options.image)), [rows, options.image])
   const image = covers ? Math.round(((room + GAP) / across - GAP) * options.ratio) : 0
   const height = image + NAME + columns.length * PROPERTY + END + BORDER

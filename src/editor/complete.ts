@@ -18,7 +18,9 @@ export interface Suggestions {
 export interface SlashActions {
   attach(view: EditorView): void
   addProperty(view: EditorView): void
-  addCover(view: EditorView): void
+  /** Num cartão, não há capa. */
+  addCover?(view: EditorView): void
+  addCardImage(view: EditorView): void
 }
 
 const inCode = (state: EditorState, pos: number) => {
@@ -189,14 +191,28 @@ const slashItems = (actions: SlashActions): Item[] => [
       actions.addProperty(view)
     }
   },
+  ...(actions.addCover
+    ? [
+        {
+          label: 'Capa da página',
+          words: 'cor banner',
+          section: PAGE,
+          icon: 'cover' as const,
+          run: (view: EditorView, from: number, to: number) => {
+            text('')(view, from, to)
+            actions.addCover!(view)
+          }
+        }
+      ]
+    : []),
   {
-    label: 'Capa da página',
-    words: 'imagem banner',
+    label: 'Imagem do Card',
+    words: 'cartao miniatura capa',
     section: PAGE,
-    icon: 'cover',
+    icon: 'image',
     run: (view, from, to) => {
       text('')(view, from, to)
-      actions.addCover(view)
+      actions.addCardImage(view)
     }
   }
 ]

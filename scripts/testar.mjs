@@ -185,7 +185,7 @@ const timeFiles = {
   'Quadro.canvas': '{"nodes":[],"edges":[]}',
   'Barra.md': '---\ndata: 07/1901\n---\n',
   'Dia.md': '---\nnascimento: 1902-05-21\nmorte: 1981-07-01\n---\n',
-  'Ano.md': '---\nano: 1900\n---\ntexto\n',
+  'Ano.md': '---\nano: 1900\ncapa da página: azul\n---\ntexto\n',
   'Romano.md': '---\ndata: 44 a.C.\ncapa: "[[Ponto.png]]"\n---\n',
   'Inválida.md': '---\ndata: 1999-02-31\n---\n',
   'Solta.md': 'sem propriedades\n',
@@ -275,9 +275,24 @@ const configFiles = {
   'Pasta/Alvo.md': 'alvo\n',
   'Alvo.md': 'outro com o mesmo nome\n',
   'Quadro.canvas': interfaceFiles['Quadro.canvas'],
+  'Capa.md': '---\ncapa da página: "[[Ponto.png]]"\n---\ntexto\n',
   '.mynotion/settings.json': '{"doFuturo": {"x": 1}, "font": "não existe"}'
 }
 for (const [name, content] of Object.entries(configFiles)) writeFileSync(join(configVault, name), content)
+copyFileSync(join(canvasVault, 'Ponto.png'), join(configVault, 'Ponto.png'))
+
+// Cofre dos testes do zoom das páginas.
+const zoomVault = join(base, 'cofre-zoom')
+mkdirSync(zoomVault)
+const zoomFiles = {
+  'Texto.md': 'primeira\nsegunda\nterceira\n\n![[Larga.svg|300]]\n\nfim\n',
+  'Longa.md': Array.from({ length: 400 }, (_, i) => `linha ${i + 1}\n`).join(''),
+  'Com base.md': '![[Lista.base]]\n\nfim\n',
+  'Lista.base': 'views:\n  - type: table\n    name: Todos\n    order:\n      - file.name\n      - nota\n',
+  'Larga.svg': imageFiles['Larga.svg'],
+  'Quadro.canvas': interfaceFiles['Quadro.canvas']
+}
+for (const [name, content] of Object.entries(zoomFiles)) writeFileSync(join(zoomVault, name), content)
 
 /** Roda um teste no app e devolve o que ele escreveu. */
 const play = (script, env, program = electron) =>
@@ -300,6 +315,7 @@ const suites = {
     return { text: parts.map(({ text }) => text).join('\n'), ok: parts.every(({ ok }) => ok) }
   },
   escrita: () => play('testar-escrita.cjs', { MYNOTION_COFRE: writeVault, MYNOTION_DADOS: data('escrita') }),
+  zoom: () => play('testar-zoom.cjs', { MYNOTION_COFRE: zoomVault, MYNOTION_DADOS: data('zoom') }),
   tabela: () => play('testar-tabela.cjs', { MYNOTION_COFRE: tableVault, MYNOTION_DADOS: data('tabela') }),
   canvas: () => play('testar-canvas.cjs', { MYNOTION_COFRE: canvasVault, MYNOTION_DADOS: data('canvas') }),
   grupo: () => play('testar-grupo.cjs', { MYNOTION_COFRE: groupVault, MYNOTION_DADOS: data('grupo') }),
@@ -313,7 +329,10 @@ const suites = {
     const first = await play('testar-config.cjs', env)
     if (!first.ok) return first
     const second = await play('testar-config.cjs', { ...env, MYNOTION_ETAPA: '2' })
-    return { text: first.text + second.text, ok: second.ok }
+    if (!second.ok) return { text: first.text + second.text, ok: false }
+    // O mesmo cofre em outro computador, que nunca abriu o app.
+    const third = await play('testar-config.cjs', { MYNOTION_COFRE: configVault, MYNOTION_DADOS: data('config-outro'), MYNOTION_ETAPA: '3' })
+    return { text: first.text + second.text + third.text, ok: third.ok }
   },
   async interface() {
     const env = { MYNOTION_OUTRO: otherVault, MYNOTION_DADOS: data('interface') }

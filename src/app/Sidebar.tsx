@@ -4,7 +4,7 @@ import { CollapseIcon, NewCanvasIcon, NewFolderIcon, NewNoteIcon, SettingsIcon, 
 import type { MenuState } from '../ui/Menu'
 import { MenuButton } from '../ui/MenuButton'
 import { Splitter } from '../ui/Splitter'
-import { type Sort, SORTS } from './FileTree'
+import { type Sort, SORTS } from '../vault/vault-settings'
 import { vaultName } from './VaultList'
 
 export type LeftView = 'files' | 'search'

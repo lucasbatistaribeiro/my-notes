@@ -18,7 +18,7 @@ export type Layout = keyof typeof LAYOUTS
 
 /** Só mudam no arquivo. */
 export interface CardOptions {
-  /** A coluna que dá a imagem. Sem ela, vale a capa da página. */
+  /** A coluna que dá a imagem. Sem ela, vale a Imagem do Card. */
   image: string | null
   /** A imagem aparece inteira, sem cortes. */
   contain: boolean
@@ -83,7 +83,7 @@ function readView(data: unknown): View {
     cards: {
       image: typeof data.image === 'string' && data.image ? fullId(data.image) : null,
       contain: data.imageFit === 'contain',
-      // No Obsidian, a imagem é quadrada. A capa daqui é uma faixa larga.
+      // No Obsidian, a imagem é quadrada. A daqui é uma faixa larga.
       ratio: positive(data.imageAspectRatio) ?? (data.image ? 1 : 0.6),
       size: Math.max(120, positive(data.cardSize) ?? 220)
     },

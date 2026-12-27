@@ -28,6 +28,15 @@ async function start() {
   page.on('console-message', (event) => event.level === 'error' && errors.push(event.message))
   if (page.isLoading()) await new Promise((done) => page.once('did-finish-load', done))
   const run = (code) => page.executeJavaScript(code)
+  // Roda qualquer teste com as páginas em outro zoom: MYNOTION_ZOOM=150.
+  if (process.env.MYNOTION_ZOOM) {
+    // Mais alta, para caber na tela o que os testes procuram.
+    win.setBounds({ width: 1500, height: 1400 })
+    await run(`localStorage.setItem('zoom-paginas', ${Number(process.env.MYNOTION_ZOOM)})`)
+    const loaded = new Promise((done) => page.once('did-finish-load', done))
+    page.reload()
+    await loaded
+  }
   const text = (selector) => run(`document.querySelector(${JSON.stringify(selector)})?.textContent ?? ''`)
   const waitFor = (code, what, timeout) => until(() => run(`!!(${code})`), what ?? code, timeout)
   const click = (label) =>

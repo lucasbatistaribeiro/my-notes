@@ -12,12 +12,12 @@ import { LinkResolver } from '../vault/links'
 import { baseOf, canOpen, folderOf, isBase, isImage, isPdf, joinPath, kindOf, movedPath, opensInApp, plain, plural, titleOf, viewOnly } from '../vault/names'
 import { toEditor } from '../vault/text'
 import type { OpenFile } from '../vault/open-file'
-import { DEFAULTS, FONTS, type VaultSettings, WIDTHS } from '../vault/vault-settings'
+import { DEFAULTS, FONTS, type Sort, SORTS, type VaultSettings, WIDTHS } from '../vault/vault-settings'
 import { findPaths, toEntries } from '../vault/find'
 import { withFolder } from '../vault/search'
 import { countWords, type Heading, outline } from '../vault/outline'
 import { MoveDialog, TrashDialog } from './dialogs'
-import { FileTree, type Sort, SORTS, type TreeItem } from './FileTree'
+import { FileTree, type TreeItem } from './FileTree'
 import { RightPanelIcon } from '../ui/icons'
 import { Dialog } from '../ui/Dialog'
 import { IconButton } from '../ui/IconButton'
@@ -45,10 +45,14 @@ const RECENT = 50
 
 /** 'Ctrl+Shift+T', como aparece na paleta. */
 function shortcutOf(event: KeyboardEvent) {
-  const names: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→' }
+  const names: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→', '=': '+' }
   const key = names[event.key] ?? (event.key.length === 1 ? event.key.toUpperCase() : event.key)
-  return [event.ctrlKey && 'Ctrl', event.altKey && 'Alt', event.shiftKey && 'Shift', key].filter(Boolean).join('+')
+  // O + fica em cima do =, então pode vir com ou sem Shift.
+  return [event.ctrlKey && 'Ctrl', event.altKey && 'Alt', event.shiftKey && key !== '+' && 'Shift', key].filter(Boolean).join('+')
 }
+
+/** O zoom das páginas, em porcentagem. */
+const ZOOM = { min: 50, max: 200, step: 10 }
 
 const SYNC_TEXT = { syncing: 'Sincronizando…', synced: 'Sincronizado', offline: 'Sem internet', error: 'Erro ao sincronizar' }
 
@@ -64,17 +68,15 @@ export function App() {
   const [selected, setSelected] = useState<TreeItem | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [titleOfFile, setTitleOfFile] = useState<OpenFile | null>(null)
-  const [sort, setSort] = useState<Sort>(() => {
-    const saved = localStorage.getItem('ordem')
-    return saved && saved in SORTS ? (saved as Sort) : 'name'
-  })
   const [menu, setMenu] = useState<MenuState | null>(null)
   const [moving, setMoving] = useState<TreeItem | null>(null)
   const [showTrash, setShowTrash] = useState(false)
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null)
   const [panel, setPanel] = useState<'files' | 'search'>('files')
   const [query, setQuery] = useState('')
-  const [coversHidden, setCoversHidden] = useSetting<boolean>('capas-ocultas', false)
+  /** Vale para todas as páginas, e só neste computador: depende da tela. */
+  const [savedZoom, setPageZoom] = useSetting<number>('zoom-paginas', 100)
+  const pageZoom = Math.min(ZOOM.max, Math.max(ZOOM.min, savedZoom))
   const [leftOpen, setLeftOpen] = useSetting<boolean>('painel-esquerdo', true)
   const [leftWidth, setLeftWidth] = useSetting<number>('largura-esquerda', 280)
   const [rightOpen, setRightOpen] = useSetting<boolean>('painel-direito', false)
@@ -84,6 +86,11 @@ export function App() {
   const [picker, setPicker] = useState<'quick' | 'commands' | 'vaults' | 'settings' | null>(null)
   const [update, setUpdate] = useState<UpdateState>({ step: 'idle' })
   const [settings, setSettings] = useState<VaultSettings>(DEFAULTS)
+  // Acompanham o cofre. A cópia deste computador vale nos cofres em que nada foi escolhido.
+  const [localCovers, setLocalCovers] = useSetting<boolean>('capas-ocultas', false)
+  const [localSort, setLocalSort] = useState(() => localStorage.getItem('ordem'))
+  const coversHidden = settings.hideCovers ?? localCovers
+  const sort: Sort = settings.sort ?? (localSort && Object.hasOwn(SORTS, localSort) ? (localSort as Sort) : 'name')
   const [recent, setRecent] = useState<string[]>([])
   const [headings, setHeadings] = useState<Heading[]>([])
   const [size, setSize] = useState<{ words: number; characters: number } | null>(null)
@@ -96,6 +103,7 @@ export function App() {
   const editingTitle = file !== null && titleOfFile === file
   /** O nome de uma página é escrito no topo dela. */
   const isPage = /\.md$/i.test(file?.path ?? '')
+  const zoomPage = (direction: 1 | -1 | 0) => setPageZoom(direction ? Math.min(ZOOM.max, Math.max(ZOOM.min, pageZoom + direction * ZOOM.step)) : 100)
   const editTitle = useCallback(() => setTitleOfFile(shown.current), [shown])
   const editor = useRef<EditorHandle | null>(null)
 
@@ -109,6 +117,20 @@ export function App() {
     [go]
   )
   const showError = useCallback((error: unknown) => setError(messageOf(error)), [])
+  /** Vale na hora, antes de ser gravado no cofre. */
+  const changeSettings = (changes: Partial<VaultSettings>) => {
+    setSettings((settings) => ({ ...settings, ...changes }))
+    platform.saveVaultSettings(changes).catch(showError)
+  }
+  const setCoversHidden = (hideCovers: boolean) => {
+    setLocalCovers(hideCovers)
+    changeSettings({ hideCovers })
+  }
+  const setSort = (sort: Sort) => {
+    localStorage.setItem('ordem', sort)
+    setLocalSort(sort)
+    changeSettings({ sort })
+  }
   const navigate = (change: (ws: tabs.Workspace) => tabs.Workspace) => {
     setError('')
     void go(change)
@@ -157,6 +179,7 @@ export function App() {
         setSelected((item) => item && { ...item, path: movedPath(item.path, from, to) })
         platform.vaultSettings().then(setSettings, () => {})
       }
+      else if (event.type === 'settings') setSettings(event.settings)
       else if (event.type === 'progress') setIndex({ busy: true, text: `Indexando ${event.done} de ${event.total}` })
       else if (event.type === 'ready')
         setIndex({ busy: false, text: `${event.total} arquivos, ${event.indexed} lidos em ${event.ms} ms` })
@@ -360,12 +383,13 @@ export function App() {
     'line',
     { label: 'Excluir', run: () => trash(item), danger: true }
   ]
-  /** Vale para todas as páginas abertas. Os cartões do canvas e da timeline continuam com a capa. */
+  /** Vale para todas as páginas. A Imagem do Card continua nos cartões. */
   const coversLabel = coversHidden ? 'Mostrar capas em todas as páginas' : 'Ocultar capas em todas as páginas'
   /** Só no menu da nota aberta. */
   const pageMenu: MenuState['items'] = /\.md$/i.test(path ?? '')
     ? [
         { label: 'Adicionar ou trocar a capa', run: () => editor.current?.addCover() },
+        { label: 'Adicionar ou trocar a Imagem do Card', run: () => editor.current?.addCardImage() },
         { label: coversLabel, run: () => setCoversHidden(!coversHidden) },
         { label: 'Adicionar propriedade', run: () => editor.current?.addProperty() },
         'line'
@@ -432,7 +456,8 @@ export function App() {
           ...(/\.md$/i.test(openItem.path)
             ? [
                 { label: 'Adicionar propriedade', shortcut: 'Ctrl+;', run: () => editor.current?.addProperty() },
-                { label: 'Adicionar ou trocar a capa', run: () => editor.current?.addCover() }
+                { label: 'Adicionar ou trocar a capa', run: () => editor.current?.addCover() },
+                { label: 'Adicionar ou trocar a Imagem do Card', run: () => editor.current?.addCardImage() }
               ]
             : []),
           { label: 'Mostrar na árvore', run: () => showInTree(openItem.path) },
@@ -441,6 +466,16 @@ export function App() {
         ]
       : []),
     { label: coversLabel, run: () => setCoversHidden(!coversHidden) },
+    ...(isPage
+      ? [
+          { label: 'Aumentar o zoom da página', shortcut: 'Ctrl++', run: () => zoomPage(1) },
+          { label: 'Diminuir o zoom da página', shortcut: 'Ctrl+-', run: () => zoomPage(-1) },
+          { label: 'Voltar a página a 100%', shortcut: 'Ctrl+0', run: () => zoomPage(0) }
+        ]
+      : []),
+    { label: 'Aumentar o zoom do app', shortcut: isPage ? 'Ctrl+Alt++' : 'Ctrl++', run: () => void platform.zoomApp(1) },
+    { label: 'Diminuir o zoom do app', shortcut: isPage ? 'Ctrl+Alt+-' : 'Ctrl+-', run: () => void platform.zoomApp(-1) },
+    { label: 'Voltar o app a 100%', shortcut: isPage ? 'Ctrl+Alt+0' : 'Ctrl+0', run: () => void platform.zoomApp(0) },
     { label: 'Mostrar ou esconder o painel esquerdo', run: () => setLeftOpen(!leftOpen) },
     { label: 'Mostrar ou esconder o painel direito', run: () => setRightOpen(!rightOpen) },
     { label: 'Mostrar links inversos', run: () => showRight('links') },
@@ -453,8 +488,18 @@ export function App() {
 
   const onShortcut = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement
-    if (target.closest('dialog, .name-input, .menu')) return
     const shortcut = shortcutOf(event)
+    const zoom = /^Ctrl\+(Alt\+)?([+\-0])$/.exec(shortcut)
+    if (zoom) {
+      // Vale em qualquer lugar, até num diálogo. Numa página, só com Alt ele muda o app inteiro.
+      event.preventDefault()
+      event.stopPropagation()
+      const direction = zoom[2] === '+' ? 1 : zoom[2] === '-' ? -1 : 0
+      if (isPage && !zoom[1] && !target.closest('dialog')) zoomPage(direction)
+      else void platform.zoomApp(direction)
+      return
+    }
+    if (!vault || target.closest('dialog, .name-input, .menu')) return
     // Na árvore e numa base, F2 renomeia o item em foco.
     if (shortcut === 'F2' && target.closest('.row, [role=gridcell]')) return
     const command = commands.find((command) => command.shortcut === shortcut)
@@ -466,7 +511,6 @@ export function App() {
   const listeners = useRef({ onShortcut, navigate })
   listeners.current = { onShortcut, navigate }
   useEffect(() => {
-    if (!vault) return
     const key = (event: KeyboardEvent) => listeners.current.onShortcut(event)
     // Os botões laterais do mouse.
     const mouse = (event: MouseEvent) => {
@@ -480,7 +524,7 @@ export function App() {
       window.removeEventListener('keydown', key, true)
       window.removeEventListener('mouseup', mouse)
     }
-  }, [vault])
+  }, [])
 
   const links = useMemo(() => new LinkResolver(files.map((file) => file.path)), [files])
   const resolveLink = useCallback((target: string) => links.resolve(target.split('#')[0]), [links])
@@ -647,10 +691,7 @@ export function App() {
             <>
               <FileToolbar
                 sort={sort}
-                onSort={(key) => {
-                  localStorage.setItem('ordem', key)
-                  setSort(key)
-                }}
+                onSort={setSort}
                 onNote={() => createNote(newNotes)}
                 onCanvas={() => createCanvas(folderHere)}
                 onFolder={() => createFolder(folderHere)}
@@ -803,6 +844,8 @@ export function App() {
                 coversHidden,
                 hideCovers: setCoversHidden
               }}
+              zoom={pageZoom}
+              onZoom={zoomPage}
               preview={preview}
               suggest={suggest}
               attach={attach}
@@ -820,6 +863,8 @@ export function App() {
           size={file && size}
           links={file && backlinks.length}
           onLinks={() => showRight('links')}
+          zoom={isPage ? pageZoom : null}
+          onZoom={zoomPage}
         />
       </main>
       {rightOpen && (

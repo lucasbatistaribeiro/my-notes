@@ -1,4 +1,5 @@
 import type { UpdateState } from '../platform'
+import { ZoomButtons } from '../ui/ZoomButtons'
 import { plural } from '../vault/names'
 
 interface Props {
@@ -11,10 +12,13 @@ interface Props {
   /** Quantas notas têm link para o arquivo aberto. null: a aba está vazia. */
   links: number | null
   onLinks(): void
+  /** Em porcentagem. null: não há uma página aberta. */
+  zoom: number | null
+  onZoom(direction: 1 | -1 | 0): void
 }
 
 /** A barra de baixo, igual em todo tipo de arquivo. */
-export const StatusBar = ({ index, sync, update, onInstall, size, links, onLinks }: Props) => (
+export const StatusBar = ({ index, sync, update, onInstall, size, links, onLinks, zoom, onZoom }: Props) => (
   <footer>
     <span className="index-status">{index}</span>
     {sync && (
@@ -33,5 +37,12 @@ export const StatusBar = ({ index, sync, update, onInstall, size, links, onLinks
       </span>
     )}
     {links !== null && <button onClick={onLinks}>{plural(links, 'link inverso', 'links inversos')}</button>}
+    {zoom !== null && (
+      <span className="page-zoom" role="group" aria-label="Zoom da página">
+        <ZoomButtons onIn={() => onZoom(1)} onOut={() => onZoom(-1)} onReset={() => onZoom(0)}>
+          {zoom}%
+        </ZoomButtons>
+      </span>
+    )}
   </footer>
 )

@@ -33,6 +33,29 @@ async function main() {
     return
   }
 
+  /** Os nomes das páginas da raiz, na ordem da lista. */
+  const listed = () => run(`[...document.querySelectorAll('.row')].map((r) => r.textContent.replace(/^[▸▾]/, '')).filter((n) => ['Capa', 'Nota'].includes(n)).join()`)
+  const hasCover = () => run(`!!document.querySelector('.cm-editor img[src*="Ponto.png"]')`)
+
+  if (process.env.MYNOTION_ETAPA === '3') {
+    check('em outro computador, o tema vem do cofre', (await color('html')) === FRAME && win.getBackgroundColor().toLowerCase() === '#ebebeb', win.getBackgroundColor())
+    check('e a ordem da lista também', await soon(async () => (await listed()) === 'Nota,Capa'), await listed())
+    await open('Capa')
+    await sleep(300)
+    check('e as capas continuam ocultas', !(await hasCover()) && (await run(`localStorage.getItem('capas-ocultas')`)) === null)
+    // O OneDrive traz o arquivo de outro computador com o app aberto.
+    const before = saved()
+    writeFileSync(at('.mynotion/settings.json'), '{"theme": "da')
+    await sleep(500)
+    check('um arquivo pela metade não muda nada', (await color('html')) === FRAME && (await listed()) === 'Nota,Capa')
+    writeFileSync(at('.mynotion/settings.json'), JSON.stringify({ ...before, theme: 'dark', hideCovers: false, sort: 'name', font: 'mono' }))
+    check('o tema mudado fora do app vale na hora', await soon(async () => (await color('html')) === 'rgb(22, 22, 22)'))
+    check('a ordem, as capas e a fonte também', await soon(async () => (await listed()) === 'Capa,Nota' && (await hasCover()) && !(await color('.cm-scroller', 'fontFamily')).startsWith('Georgia')), q([await listed(), await hasCover()]))
+    check('sem gravar por cima', saved().theme === 'dark' && saved().sort === 'name' && saved().font === 'mono')
+    check('sem erros no console', !errors.length, errors.join(' | '))
+    return
+  }
+
   const show = async () => {
     key(',', ['control'])
     await waitFor(`document.querySelector('dialog[aria-label="Configurações"] select')`, 'configurações')
@@ -51,6 +74,7 @@ async function main() {
   const attach = (name) => run(`window.mynotion.attach(${q(name)}, new ArrayBuffer(3))`)
 
   // Tema
+  check('abrir um cofre não grava nada nele', !('theme' in saved()) && !('sort' in saved()) && !('hideCovers' in saved()))
   check('começa no tema escuro', (await color('html')) === 'rgb(22, 22, 22)')
   await open('Quadro')
   await waitFor(`document.querySelector('.card')`, 'canvas')
@@ -61,6 +85,7 @@ async function main() {
   check('o botão de tema fica à esquerda do painel direito', await run(`document.querySelector('.tab-row [aria-label="Painel direito"]').previousElementSibling?.getAttribute('aria-label') === 'Usar o tema claro'`))
   await press('Usar o tema claro')
   check('o botão muda para o tema claro', (await soon(async () => (await color('html')) === FRAME && (await themeButton()) === 'Usar o tema escuro')) && (await run('window.mynotion.theme()')) === 'light')
+  check('o tema fica guardado no cofre', await soon(() => saved().theme === 'light' && saved().doFuturo?.x === 1), read('.mynotion/settings.json'))
   await show()
   check('as configurações acompanham o botão', await soon(() => run(`${control('Tema')}?.value === 'light'`)))
   await hide()
@@ -88,6 +113,18 @@ async function main() {
   check('os textos têm contraste no tema escuro', !weakDark.length, q(weakDark))
   await choose('Tema', 'light')
   await soon(async () => (await color('html')) === FRAME)
+
+  // Ordem da lista e capas
+  await hide()
+  check('a lista começa em ordem alfabética', (await listed()) === 'Capa,Nota', await listed())
+  await press('Ordenar')
+  await click('Nome (Z a A)')
+  check('a ordem muda e fica no cofre', await soon(async () => (await listed()) === 'Nota,Capa' && saved().sort === 'nameDown'), await listed())
+  await open('Capa')
+  check('a capa aparece', await soon(hasCover))
+  await click('Ocultar capas')
+  check('ocultar as capas também fica no cofre', await soon(async () => !(await hasCover()) && saved().hideCovers === true))
+  await show()
 
   // Configurações do cofre
   await choose('Fonte das notas', 'serifa')
@@ -133,7 +170,7 @@ async function main() {
 
   // Valores e arquivos errados
   const kept = read('.mynotion/settings.json')
-  await run(`window.mynotion.saveVaultSettings({ attachmentsFolder: '../fora', font: 'x', newNotesFolder: '.git', lineWidth: 'constructor', inventado: 1 })`)
+  await run(`window.mynotion.saveVaultSettings({ attachmentsFolder: '../fora', font: 'x', newNotesFolder: '.git', lineWidth: 'constructor', theme: 'rosa', sort: 'toString', hideCovers: 'sim', inventado: 1 })`)
   check('valores inválidos são ignorados', q(saved()) === q(JSON.parse(kept)), read('.mynotion/settings.json'))
   writeFileSync(at('.mynotion/settings.json'), '{"font": "mono",')
   const broken = await run(`Promise.all([window.mynotion.vaultSettings().then((s) => s.attachmentsFolder), window.mynotion.saveVaultSettings({ font: 'mono' }).then(() => 'gravou', (e) => e.message)])`)

@@ -1,4 +1,5 @@
 /** Formato JSON Canvas 1.0 (https://jsoncanvas.org). Campos desconhecidos são mantidos. */
+import { PAPERS } from '../vault/colors'
 import { FONTS } from '../vault/vault-settings'
 
 export type Side = 'top' | 'right' | 'bottom' | 'left'
@@ -139,25 +140,6 @@ export const COLORS = [
   { value: '6', label: 'Roxo', css: '#8e6cd9' }
 ]
 
-/**
- * As cores dos post-its: a do tema claro e a do escuro, mais apagada. O texto é sempre escuro.
- * As que existem no formato guardam o número dele, e as outras, a cor clara.
- */
-const paper = (value: string, label: string, light: string, dark: string) => ({ value, label, css: `light-dark(${light}, ${dark})` })
-export const PAPERS = [
-  paper('3', 'Amarelo', '#ffe08a', '#d6c07e'),
-  paper('2', 'Laranja', '#ffc68f', '#d3a985'),
-  paper('1', 'Coral', '#ffb3a6', '#cb978d'),
-  paper('#ffbad9', 'Rosa', '#ffbad9', '#caa0b3'),
-  paper('6', 'Lilás', '#dcc6ff', '#b1a4c9'),
-  paper('#b9d4ff', 'Azul', '#b9d4ff', '#9aaec9'),
-  paper('5', 'Ciano', '#b0e6ee', '#95b9bf'),
-  paper('4', 'Verde', '#b5e6b8', '#9aba9c'),
-  paper('#dbeca2', 'Lima', '#dbeca2', '#b7c191'),
-  paper('#ebdfca', 'Areia', '#ebdfca', '#beb5a4'),
-  paper('#dcdcdc', 'Cinza', '#dcdcdc', '#a6a6a6'),
-  paper('#ffffff', 'Branco', '#ffffff', '#d9d9d9')
-]
 /** Uma cor escolhida em outro programa também é suavizada. */
 export function paperOf(color?: string) {
   const known = PAPERS.find(({ value }) => value === (color ?? '#ffffff').toLowerCase())

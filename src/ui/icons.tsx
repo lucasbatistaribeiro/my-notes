@@ -27,6 +27,8 @@ export const LeftPanelIcon = icon('M3 3h10a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0
 export const RightPanelIcon = icon('M3 3h10a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM10 3v10')
 export const QuickIcon = icon('M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10zM10.6 10.6 14 14')
 export const CommandIcon = icon('M3 4l4 4-4 4M8.5 12.5H13')
+/** Uma faixa em cima do texto. */
+export const CoverIcon = icon('M3 2.5h10a1 1 0 0 1 1 1V7H2V3.5a1 1 0 0 1 1-1zM2.5 10.5h8M2.5 13.5h5')
 export const ImageIcon = icon('M3 3h10a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM2.5 11.5 6 8l2.5 2.5L10.5 9l3 2.5M10.5 6v.01')
 export const MinusIcon = icon('M3.5 8h9')
 export const FitIcon = icon('M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10')

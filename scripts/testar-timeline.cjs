@@ -37,7 +37,8 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   check('começa na mais antiga', await isAt('44 a.C. 1 de 4'), await now())
   check('uma data que não existe conta como sem data', await run(`[...document.querySelectorAll('.time-bar button')].some((b) => b.textContent.includes('1 sem data'))`))
   check('o cartão é o da página, com a data em cima', await run(`(() => { const c = ${card('Romano')}; return c.querySelector('.time-date').textContent === '44 a.C.' && c.textContent.includes('Propriedades') })()`))
-  check('com a capa, mesmo oculta nas páginas', await soon(() => run(`${card('Romano')}.querySelector('.card-cover')?.naturalWidth === 1`)))
+  check('com a Imagem do Card, no nome antigo e com as capas ocultas', await soon(() => run(`${card('Romano')}.querySelector('.card-picture')?.naturalWidth === 1`)))
+  check('a capa da página não aparece no cartão', await run(`(() => { const c = ${card('Ano')}; return !c.querySelector('.card-picture') && !/capa/.test(c.textContent) })()`))
   await sleep(1000)
   check('abrir não altera o arquivo', read('Linha.timeline') === original)
 
@@ -91,7 +92,7 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   key('Return')
   check('a data escrita à mão vale mais', await order('Romano, 44 a.C. | Barra, 07/1901 | Dia, 21/05/1902 – 01/07/1981 | Ano, 10/03/1903 – 1950'), await marks())
   check('e a página vai para o novo lugar, na frente', await isAt('1903 4 de 4'), await now())
-  check('ela fica só na timeline', (await line((d) => d.nodes[2].date === '10/03/1903' && d.nodes[2].end === '1950' && d.nodes[0].guardado === 1 && d.outro === 'x')) && read('Ano.md') === '---\nano: 1900\n---\ntexto\n', read('Linha.timeline'))
+  check('ela fica só na timeline', (await line((d) => d.nodes[2].date === '10/03/1903' && d.nodes[2].end === '1950' && d.nodes[0].guardado === 1 && d.outro === 'x')) && read('Ano.md') === '---\nano: 1900\ncapa da página: azul\n---\ntexto\n', read('Linha.timeline'))
   undo()
   check('desfazer volta a data', (await order(first)) && (await line((d) => !('date' in d.nodes[2]))), await marks())
   await fromBar('Adicionar', 'Página do cofre')
