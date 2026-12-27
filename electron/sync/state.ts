@@ -22,7 +22,7 @@ export interface Row {
   sentBase: Buffer | null
 }
 
-/** Windows e Android tratam maiúsculas e acentos de formas diferentes. A comparação ignora isso. */
+/** Cada sistema trata maiúsculas e acentos de um jeito. A comparação ignora isso. */
 export const keyOf = (path: string) => path.normalize('NFC').toLowerCase()
 
 const COLUMNS = 'id, path, remotePath, rev, hash, base, size, ctime, sentHash, sentBase'

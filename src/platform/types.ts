@@ -1,7 +1,7 @@
 import type { Property } from '../vault/properties'
 import type { Theme, VaultSettings } from '../vault/vault-settings'
 
-/** Interface única entre o front-end e o aparelho. O Android terá outra implementação. */
+/** Interface única entre o front-end e o aparelho. */
 export interface FileEntry {
   path: string
   size: number
