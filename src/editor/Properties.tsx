@@ -136,9 +136,8 @@ export function Properties({ page, items: given, adding, cover, image, chooseCov
                         <ImageIcon />
                       </span>
                       <span className="prop-name">Imagem do Card</span>
-                      <button className="prop-value prop-image" title="Trocar a imagem que aparece no canvas, na timeline e nas bases" onClick={chooseImage}>
-                        {image.url && <img src={image.url} alt="" draggable={false} />}
-                        <span className="ellipsis">{image.url ? titleOf(image.target) : `Imagem não encontrada: ${image.target}`}</span>
+                      <button className="prop-value prop-image ellipsis" title="Trocar a imagem que aparece no canvas, na timeline e nas bases" onClick={chooseImage}>
+                        {image.url ? titleOf(image.target) : `Imagem não encontrada: ${image.target}`}
                       </button>
                       <IconButton label="Remover a Imagem do Card" onClick={() => change((yaml) => removeProperty(yaml, item.key))}>
                         <CloseIcon />

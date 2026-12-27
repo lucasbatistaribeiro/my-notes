@@ -282,10 +282,10 @@ async function main() {
   await fileIs('também pelo menu da nota', 'Capa.md', '---\ncapa da página: "[[lago.png]]"\n---\ntexto\n')
 
   // Imagem do Card
-  const cardImage = () => run(`(() => { const b = document.querySelector('.prop-image'); return b && { name: b.textContent, shown: b.querySelector('img')?.naturalWidth === 1, label: b.previousElementSibling.textContent } })()`)
+  const cardImage = () => run(`(() => { const b = document.querySelector('.prop-image'); return b && { name: b.textContent, plain: !b.querySelector('img'), label: b.previousElementSibling.textContent } })()`)
   await chooseImage('retrato.png', () => click('Adicionar Imagem do Card'))
   await fileIs('a Imagem do Card é outra propriedade', 'Capa.md', '---\ncapa da página: "[[lago.png]]"\nimagem do card: "[[retrato.png]]"\n---\ntexto\n')
-  check('aparece na lista, com a miniatura', await soon(async () => { const i = await cardImage(); return i?.shown && i.label === 'Imagem do Card' && i.name.startsWith('retrato') }), q(await cardImage()))
+  check('aparece na lista, só com o nome do arquivo', await soon(async () => { const i = await cardImage(); return i?.plain && i.label === 'Imagem do Card' && i.name === 'retrato.png' }), q(await cardImage()))
   check('e não muda a capa', await cover(`c?.querySelector('img')?.src.endsWith('lago.png')`))
   await chooseImage('perfil.png', () => run(`document.querySelector('.prop-image').click()`))
   await fileIs('um clique nela troca', 'Capa.md', '---\ncapa da página: "[[lago.png]]"\nimagem do card: "[[perfil.png]]"\n---\ntexto\n')
@@ -297,7 +297,7 @@ async function main() {
   await more()
   await chooseImage('rio.png', () => click('Adicionar ou trocar a Imagem do Card'))
   check('uma nota com banner continua com o nome dele', await soon(() => read('Capa antiga.md').includes('Banner: "[[rio.png]]"') && read('Capa antiga.md').includes('ano: 2020 # nota')), q(read('Capa antiga.md')))
-  check('e a imagem é só do card', (await cover(`!c`)) && (await soon(async () => (await cardImage())?.shown)))
+  check('e a imagem é só do card', (await cover(`!c`)) && (await soon(async () => (await cardImage())?.name === 'rio.png')))
   await click('Adicionar capa')
   await inMenu('Verde')
   check('a capa entra em outra propriedade', await soon(() => read('Capa antiga.md').includes('capa da página: verde') && read('Capa antiga.md').includes('Banner: "[[rio.png]]"')), q(read('Capa antiga.md')))
