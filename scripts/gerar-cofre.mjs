@@ -1,4 +1,4 @@
-// Gera um cofre fictício para os testes da fase 0. Uso: node scripts/gerar-cofre.mjs [pasta] [notas]
+// Gera um cofre fictício para as medições. Uso: node scripts/gerar-cofre.mjs [pasta] [notas]
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'

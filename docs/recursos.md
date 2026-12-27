@@ -1,14 +1,16 @@
-# Fase 1: cofre local no Windows
+# Recursos
 
-A meta é usar o app no dia a dia, só com cofres locais. Cada parte entra num PR.
+O que o mynotion faz hoje e como usar cada parte.
 
-| Parte | Itens | Situação |
-|---|---|---|
-| 1. Arquivos | Criar, renomear, mover, duplicar, excluir, lixeira e links atualizados | Pronta |
-| 2. Interface | Abas, painel direito, busca rápida, paleta de comandos e cofres recentes | Pronta |
-| 3. Editor | Propriedades, menu `/`, sugestões ao digitar `[[` e colar imagens | Pronta |
-| 4. Canvas | Criar cartões, setas e grupos, desfazer e refazer | Pronta |
-| 5. Acabamento | Tema claro, configurações e instalador | Pronta |
+- [Arquivos](#arquivos)
+- [Interface](#interface)
+- [Editor](#editor)
+- [Canvas](#canvas)
+- [Timeline](#timeline)
+- [Bases](#bases)
+- [Configurações](#configurações)
+- [Atualização](#atualização)
+- [Atalhos](#atalhos)
 
 ## Arquivos
 
@@ -17,7 +19,7 @@ A meta é usar o app no dia a dia, só com cofres locais. Cada parte entra num P
 - **Mover:** arrastando ou em "Mover para…".
 - **Excluir:** com `Delete` ou pelo menu. O aviso traz "Desfazer", e a lixeira fica ao lado do nome do cofre.
 - **Imagens:** PNG, JPG, GIF, WebP e SVG abrem numa aba, só para ver. A imagem aparece inteira. Dois cliques ou `1` mostram o tamanho real, e `0` volta. `Ctrl` + rolar muda o zoom, e arrastar move.
-- **PDF:** abre numa aba, só para ler. Dá para rolar, escrever o número da página, selecionar e copiar o texto e buscar com `Ctrl+F`, que não liga para acentos. `Ctrl` + rolar muda o zoom, `1` mostra o tamanho real e `0` ajusta à janela. Enquanto a aba existir, o app volta à página em que você parou. Sites abrem no navegador, e os scripts do PDF não são executados. Um PDF com senha ou com defeito mostra um aviso. As páginas têm sempre as cores do documento, também no tema escuro. **Ainda não dá para anotar, nem buscar o texto de um PDF pela busca do cofre.**
+- **PDF:** abre numa aba, só para ler. Dá para rolar, escrever o número da página, selecionar e copiar o texto e buscar com `Ctrl+F`, que não liga para acentos. `Ctrl` + rolar muda o zoom, `1` mostra o tamanho real e `0` ajusta à janela. Enquanto a aba existir, o app volta à página em que você parou. Sites abrem no navegador, e os scripts do PDF não são executados. Um PDF com senha ou com defeito mostra um aviso. As páginas têm sempre as cores do documento, também no tema escuro. Não dá para anotar, nem procurar o texto de um PDF pela busca do cofre.
 - **Pastas vazias** aparecem na árvore.
 
 ### Como os links são atualizados
@@ -30,17 +32,6 @@ A meta é usar o app no dia a dia, só com cofres locais. Cada parte entra num P
 - O endereço pode ser relativo à nota, a partir da raiz do cofre ou só o nome, nessa ordem. O link continua do jeito que foi escrito, com `%20` ou entre `<` e `>`. Abrir o link segue a mesma regra.
 - Mover uma nota corrige os links relativos dela. Numa nota na raiz, os dois jeitos são iguais, então o link conta como relativo.
 - Endereços da internet, links que já não levavam a um arquivo e links no formato `[texto][referência]` não mudam.
-
-### Tempos
-
-Com o cofre de 10 mil notas:
-
-| Ação | Medido |
-|---|---|
-| Renomear uma nota citada em 6 outras | 0,1 a 0,9 s |
-| Renomear uma pasta com mais de mil notas | 0,5 a 1,7 s |
-
-O tempo maior aparece quando o índice ainda está ocupado com a mudança anterior.
 
 ## Interface
 
@@ -56,9 +47,9 @@ O tempo maior aparece quando o índice ainda está ocupado com a mudança anteri
 - **Filtro por pasta:** o botão abaixo do texto escolhe a pasta, e o `x` ao lado volta ao cofre todo. "Buscar nesta pasta", no botão direito da lista de arquivos, faz o mesmo. As subpastas entram, e dá para somar palavras e `#tag`. Só com a pasta, aparecem as notas dela, das mais novas para as mais antigas, e depois os anexos.
 - **`path:` na busca:** o botão e o texto são o mesmo filtro. Escolher uma pasta escreve `path:"/Projetos/"`, e escrever um `path:` muda o botão. Com `/` no começo, o caminho conta a partir da raiz do cofre e o nome é exato. Sem ela, como em `path:Projetos` ou `path:"Pasta com espaço"`, vale qualquer parte do caminho, sem acentos nem maiúsculas, então também acha `Projetos 2026` e arquivos com esse nome. Com mais de um `path:`, valem todos juntos.
 - **Cofres recentes:** o app abre no último cofre, com as abas de antes. Clicar no nome do cofre troca para outro. Tirar um cofre da lista não apaga nada.
-- **Links inversos** agora distinguem notas com o mesmo nome em pastas diferentes.
+- **Links inversos** distinguem notas com o mesmo nome em pastas diferentes.
 
-Para criar um cofre, por enquanto, crie uma pasta vazia na janela de "Abrir pasta".
+Para criar um cofre, crie uma pasta vazia na janela de "Abrir pasta".
 
 ## Editor
 
@@ -102,7 +93,7 @@ A pasta de anexos começa como `Anexos/` e muda nas [configurações](#configura
 - **Vários de uma vez:** arraste no vazio ou use `Shift`+clique. Dá para alinhar, colorir, duplicar, copiar e colar, também entre canvas.
 - **Transformar em nota:** cria a nota na pasta do canvas, com a primeira linha como nome.
 - **Arquivo que não existe mais:** o cartão mostra o caminho e deixa escolher outro.
-- **Mover o quadro:** roda do mouse, botão do meio ou `Espaço`+arrastar. Arrastar com o botão esquerdo agora seleciona, como no Obsidian.
+- **Mover o quadro:** roda do mouse, botão do meio ou `Espaço`+arrastar. Arrastar com o botão esquerdo seleciona.
 - O botão `?` lista todos os gestos e atalhos.
 
 ### Desfazer no canvas
@@ -110,15 +101,6 @@ A pasta de anexos começa como `Anexos/` e muda nas [configurações](#configura
 - `Ctrl+Z` e `Ctrl+Y` valem para os últimos 200 passos, enquanto o canvas estiver aberto numa aba. O texto de um cartão vira um passo só.
 - O texto de uma nota tem o histórico do próprio editor.
 - Se o arquivo do canvas mudar por fora, o histórico recomeça, para desfazer não apagar essa mudança. Renomear uma nota que está no canvas também muda o arquivo.
-
-### Tempos
-
-Com 500 cartões:
-
-| Ação | Medido |
-|---|---|
-| Mover o quadro, mudar o zoom ou arrastar um grupo | 60 quadros por segundo |
-| Digitar num cartão | 7 ms por tecla; pior caso, 38 ms |
 
 Um cartão de link mostra só o endereço.
 
@@ -152,7 +134,7 @@ Um arquivo `.base` mostra páginas do cofre numa tabela ou em cards. Na tabela, 
 - **Dentro de uma página:** `![[Nome.base]]` mostra a base ali mesmo, na primeira visualização, e `![[Nome.base#Visualização]]` mostra a pedida. As sugestões depois do `#` são as visualizações. Tudo funciona como na aba da base. Trocar a visualização vale só para aquele lugar, e o nome da base, no canto, a abre. Nos filtros, `this` é a página onde a base está.
 - **Filtrar e ordenar:** condições em campos, conforme o tipo da propriedade, e uma ordem com várias colunas.
 
-O que ainda não dá para fazer no app:
+Limites:
 
 | No arquivo | Como aparece |
 |---|---|
@@ -165,8 +147,6 @@ O que ainda não dá para fazer no app:
 | Links para uma visualização, depois de mudar o nome dela | Não são corrigidos. A base mostra a primeira, com um aviso |
 
 Renomear uma pasta corrige os filtros que a citam. Uma página com erro nas propriedades aparece na tabela, mas não é editada. Os filtros são lidos pelo app, e nunca executados como código.
-
-Com 10.000 páginas: abrir leva 0,3 s, e mudar uma célula, 0,1 s.
 
 ## Configurações
 
@@ -193,23 +173,30 @@ Abrem com `Ctrl+,`, pelo rodapé do painel esquerdo ou pela paleta. Tudo vale na
 
 A janela não tem a barra do Windows. Minimizar, maximizar e fechar ficam na linha das abas, e a parte vazia dessa linha arrasta a janela. O app também lembra o tamanho e a posição dela. Abrir o app de novo traz a janela que já existe, para dois programas não gravarem no mesmo cofre.
 
-## Instalador
-
-`npm run instalador` cria `dist/mynotion-<versão>-instalador.exe`, com cerca de 115 MB.
-
-- Instala só para o seu usuário do Windows, sem pedir senha de administrador, e cria os atalhos.
-- **Aviso do Windows:** o instalador não tem assinatura digital, que é paga. Por isso o SmartScreen pode avisar na primeira vez. Clique em "Mais informações" e em "Executar assim mesmo".
-- **Desinstalar:** não apaga os cofres nem as preferências.
-
-`node scripts/testar-pacote.mjs` confere o programa empacotado.
-
 ## Atualização
 
-A partir da versão 0.2.0, o app se atualiza sozinho.
+O app instalado se atualiza sozinho.
 
 - Ele procura versões ao abrir e a cada 4 horas, nas [releases do GitHub](https://github.com/lucasbatistaribeiro/mynotion/releases). Nenhuma nota é enviada.
 - A versão nova é baixada em segundo plano e entra quando o app fecha. O rodapé também mostra um botão para reiniciar na hora. Antes de reiniciar, o app grava o que estiver aberto.
-- O arquivo baixado só é instalado se a soma SHA-512 bater com a publicada. Como não há assinatura digital, a segurança depende da conta do GitHub: mantenha a verificação em duas etapas ligada.
+- O arquivo baixado só é instalado se a soma SHA-512 bater com a publicada.
 - Nas configurações, dá para desligar a atualização ou procurar na hora.
 
-`node scripts/testar-atualizacao.mjs` atualiza de verdade uma cópia chamada `mynotion-teste`, sem tocar no app instalado. Leva cerca de 2 minutos.
+## Atalhos
+
+| Atalho | Ação |
+|---|---|
+| `Ctrl+O` | Busca rápida |
+| `Ctrl+P` | Paleta de comandos |
+| `Ctrl+Shift+F` | Busca no cofre |
+| `Ctrl+,` | Configurações |
+| `Ctrl+N` | Nova nota |
+| `Ctrl+T` / `Ctrl+W` | Nova aba / fechar aba |
+| `Ctrl+Shift+T` | Reabrir aba fechada |
+| `Alt+←` / `Alt+→` | Voltar / avançar |
+| `Ctrl+Z` / `Ctrl+Y` | Desfazer / refazer |
+| `Ctrl` com `+`, `-` ou `0` | Zoom da página; fora de uma página, do app inteiro |
+| `Ctrl+Alt` com `+`, `-` ou `0` | Zoom do app inteiro |
+| `Shift+1` / `Shift+2` no canvas | Ver tudo / ver só os escolhidos |
+| `Ctrl+G` / `Ctrl+D` no canvas | Agrupar / duplicar |
+| `Delete` no canvas | Remover do canvas, sem apagar o arquivo |

@@ -1,0 +1,108 @@
+# Desenvolvimento
+
+## Começar
+
+É preciso ter Windows e o Node.js 22 ou mais novo.
+
+```bash
+npm install
+npm run dev
+```
+
+A primeira execução baixa o Electron, então demora um pouco mais. O `.npmrc` do projeto impede o npm de compilar o SQLite, que já vem pronto, e por isso não é preciso ter o Visual Studio.
+
+O app pede a pasta de um cofre. Use uma pasta de teste, não as suas notas.
+
+## Comandos
+
+| Comando | O que faz |
+|---|---|
+| `npm run dev` | Abre o app e recarrega a tela a cada mudança |
+| `npm run typecheck` | Confere os tipos |
+| `npm test` | Compila e roda todas as baterias num cofre temporário |
+| `node scripts/testar.mjs editor` | Roda só uma bateria, depois de `npm run build` |
+| `npm run test:sync` | Testa a sincronização experimental ([preparar o CouchDB](#preparar-o-couchdb-de-teste)) |
+| `npm run gerar-cofre` | Cria um cofre fictício de 10 mil notas em `.tmp/cofre-teste` |
+| `npm run medir` | Compila e mede o app com esse cofre |
+| `npm run medir:sync` | Mede a sincronização com o cofre fictício |
+| `npm run instalador` | Cria o [instalador](#instalador) em `dist/` |
+
+## Testes
+
+As baterias são `regras`, `app`, `arquivos`, `editor`, `escrita`, `zoom`, `tabela`, `canvas`, `grupo`, `base`, `imagem`, `pdf`, `timeline`, `config` e `interface`. Elas controlam o app de verdade, por teclado e mouse simulados.
+
+- A janela fica oculta e não tira o foco do que você está fazendo. Para ver o teste, use `MYNOTION_OCULTA=0`.
+- `MYNOTION_ZOOM=150` roda uma bateria com as páginas nesse zoom.
+- Cada bateria usa um cofre e uma pasta de dados temporários, em `.tmp/`.
+
+Entre outras coisas, elas conferem:
+
+- abrir uma nota ou um canvas não altera o arquivo;
+- editar muda só o trecho editado, mantendo BOM, quebras de linha e o resto do Markdown;
+- uma mudança feita fora do app nunca é sobrescrita sem perguntar;
+- fechar o app logo depois de digitar não perde texto;
+- a busca ignora acentos e encontra arquivos criados fora do app;
+- campos desconhecidos do canvas são mantidos;
+- a interface não lê arquivos fora do cofre, e o HTML de uma nota não executa código.
+
+## Antes de enviar uma mudança
+
+- Rode `npm run typecheck` e as baterias da área que você mudou.
+- Acrescente um teste para o que mudou.
+- Atualize [Recursos](recursos.md) se algo mudou para quem usa.
+- O que aparece em mais de uma área fica em `src/ui`, e as cores vêm de `src/theme.css`. Veja a [estrutura de pastas](arquitetura.md#estrutura-de-pastas).
+- O app nunca pode mudar um arquivo que a pessoa só abriu, nem gravar por cima de uma mudança feita fora dele.
+
+## Instalador
+
+`npm run instalador` cria `dist/mynotion-<versão>-instalador.exe`, com cerca de 115 MB.
+
+- Instala só para o seu usuário do Windows, sem pedir senha de administrador, e cria os atalhos.
+- **Aviso do Windows:** o instalador não tem assinatura digital, que é paga. Por isso o SmartScreen pode avisar na primeira vez. Clique em "Mais informações" e em "Executar assim mesmo".
+- **Desinstalar:** não apaga os cofres nem as preferências.
+
+`node scripts/testar-pacote.mjs` confere o programa empacotado.
+
+`node scripts/testar-atualizacao.mjs` atualiza de verdade uma cópia chamada `mynotion-teste`, sem tocar no app instalado. Leva cerca de 2 minutos.
+
+O passo a passo para publicar está em [Releases](releases.md).
+
+## Medições
+
+Feitas em dezembro de 2026 num AMD Ryzen 5 5600 com 32 GB de RAM e Windows 11, com um cofre fictício de 10 mil notas, uma nota de 5 MB e um canvas de 500 cartões. Um computador mais simples terá números piores.
+
+| Ação | Meta | Medido |
+|---|---|---|
+| Abrir um cofre já indexado | Até 2 s | 0,5 s desde o início do app |
+| Primeira abertura | Sem meta | Árvore em 0,5 s. Índice completo em 11 s, em segundo plano |
+| Buscar no texto | Até 200 ms | Até 20 ms |
+| Abrir a nota de 5 MB | Sem meta | 41 ms |
+| Digitar na nota de 5 MB | Sem atraso perceptível | 9 a 12 ms por tecla; pior caso, 18 ms |
+| Ir ao fim da nota de 5 MB | Sem meta | 30 ms. A formatação aparece 1,2 s depois |
+| Mover o canvas de 500 cartões | Sem travar | 60 quadros por segundo; pior quadro, 33 ms |
+| Mudar o zoom do canvas | Sem travar | 60 quadros por segundo; pior quadro, 50 ms |
+
+| Memória e disco | Medido |
+|---|---|
+| Memória com o cofre aberto | Cerca de 300 MB |
+| Memória depois da nota de 5 MB e do canvas | Cerca de 700 MB |
+| Índice SQLite | 66 MB |
+
+No canvas, os cartões mostram só o título abaixo de 30% de zoom. O resultado com os 500 cartões na tela já conta com isso.
+
+| Outras ações | Medido |
+|---|---|
+| Renomear uma nota citada em 6 outras | 0,1 a 0,9 s |
+| Renomear uma pasta com mais de mil notas | 0,5 a 1,7 s |
+| Digitar num cartão, com 500 no canvas | 7 ms por tecla; pior caso, 38 ms |
+| Abrir uma base com 10 mil páginas | 0,3 s |
+
+## Preparar o CouchDB de teste
+
+O teste não precisa de Docker nem instala nada no Windows. Só é preciso fazer uma vez:
+
+1. Baixe o instalador para Windows em [couchdb.apache.org](https://couchdb.apache.org/#download) e confira a soma SHA-256.
+2. Extraia sem instalar: `msiexec /a "C:\caminho\apache-couchdb.msi" /qn TARGETDIR="C:\caminho\extraido"`.
+3. Mova a pasta `Apache CouchDB`, que fica em `Program Files` dentro da pasta extraída, para `.tmp/couchdb/servidor`.
+
+Cada teste inicia um servidor com senha aleatória, acessível só neste computador, e apaga os dados no fim.

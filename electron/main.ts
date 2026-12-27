@@ -31,7 +31,7 @@ const testVault = app.isPackaged ? undefined : process.env.MYNOTION_COFRE
 // Nos testes a janela não aparece, para não atrapalhar quem está usando o computador.
 // No app instalado, quem diz é um arquivo na pasta de dados do teste, que continua valendo quando a atualização reabre o app.
 const hidden = app.isPackaged ? existsSync(join(app.getPath('userData'), 'janela-oculta')) : process.env.MYNOTION_OCULTA === '1'
-// Cofre na nuvem do protótipo: {"url", "user", "password"}. As telas de conexão são da fase 2.
+// Sincronização experimental, só nos testes: {"url", "user", "password"}.
 const testSync = app.isPackaged ? undefined : process.env.MYNOTION_SYNC
 if (!app.isPackaged && process.env.MYNOTION_DADOS) app.setPath('userData', process.env.MYNOTION_DADOS)
 

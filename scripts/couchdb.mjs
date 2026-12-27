@@ -1,5 +1,5 @@
 // Inicia um CouchDB só para os testes, acessível apenas neste computador.
-// Espera os arquivos do instalador oficial extraídos em .tmp/couchdb/servidor (veja docs/fase-0.md).
+// Espera os arquivos do instalador oficial extraídos em .tmp/couchdb/servidor (veja docs/desenvolvimento.md).
 import { spawn, spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -22,7 +22,7 @@ const freePort = () =>
 
 export async function startCouch() {
   if (!existsSync(join(server, 'releases/start_erl.data'))) {
-    throw new Error(`CouchDB não encontrado em ${server}. Veja como preparar em docs/fase-0.md.`)
+    throw new Error(`CouchDB não encontrado em ${server}. Veja como preparar em docs/desenvolvimento.md.`)
   }
   const port = await freePort()
   const run = join(base, `execucao-${process.pid}`)
@@ -104,7 +104,7 @@ ${admin.user} = ${admin.password}
       if (Date.now() > end) throw new Error(`O CouchDB não respondeu:\n${log}`)
       await new Promise((done) => setTimeout(done, 100))
     }
-    // Como na VPS: o app usa um usuário que não é administrador.
+    // Como num servidor de verdade: o app usa um usuário que não é administrador.
     const app = { user: 'mynotion-app', password: randomUUID() }
     await request('PUT', `/_users/org.couchdb.user:${app.user}`, { name: app.user, password: app.password, roles: [], type: 'user' })
     const createVault = async () => {
