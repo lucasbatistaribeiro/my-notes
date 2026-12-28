@@ -16,8 +16,11 @@ aside nav { display: flex; gap: 4px; padding: 8px; }
 .row { display: flex; align-items: center; gap: 4px; width: 100%; height: 28px; padding: 0 8px; text-align: left; }
 .row.current { background: var(--strong); }
 .chevron { width: 14px; flex: none; color: var(--muted); }
-.search { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 8px; }
-.search > input { font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-m); padding: 7px 12px; }
+.search { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.search > :not(.search-top) { margin-inline: 8px; }
+.search-top { flex: none; display: flex; align-items: center; gap: 4px; padding: 8px 8px 0; }
+.search-top > .icon { flex: none; }
+.search-top > input { flex: 1; min-width: 0; font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-m); padding: 7px 12px; }
 .search-folder { display: flex; align-items: center; margin-top: 4px; }
 .search-folder > .labeled { min-width: 0; color: var(--muted); }
 .search-folder > .labeled[aria-pressed='true'] { color: var(--text); }
@@ -30,7 +33,8 @@ header, footer { display: flex; color: var(--muted); }
 header { align-items: center; gap: 4px; min-height: 40px; padding: 6px 16px 6px 10px; font-size: 13px; }
 footer { justify-content: space-between; gap: 16px; padding: 6px 16px; font-size: 12px; }
 .content { flex: 1; min-height: 0; position: relative; }
-.toolbar { display: flex; gap: 2px; padding: 0 8px 6px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 2px; padding: 12px 8px 6px; }
+.toolbar-search { margin-left: auto; }
 .tree { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .row.selected:not(.current) { background: var(--faint); }
 .drop { background: var(--select) !important; }
@@ -70,8 +74,8 @@ aside.right .hint { margin: 6px 16px; }
 .ribbon-vault:focus-visible { outline: none; }
 .ribbon-vault:focus-visible .vault-square, .ribbon-vault[aria-current] .vault-square { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ribbon-vault[data-missing] .vault-square { opacity: 0.35; }
-.ribbon-vaults + .ribbon-square { margin-top: 8px; }
-.ribbon-actions { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: auto; padding-top: 8px; }
+.ribbon-vaults + .ribbon-square { margin-block: 8px; }
+.ribbon-settings { flex: none; margin-top: auto; }
 .vault-square { flex: none; display: block; width: 32px; height: 32px; padding: 0; border-radius: var(--radius-s); box-shadow: inset 0 0 0 1px light-dark(#0000001a, #ffffff1f); transition: transform 0.12s; }
 :is(.ribbon-vault, .look-grid button):hover .vault-square, .look-grid .vault-square:hover { transform: scale(1.06); }
 .look { overflow-y: auto; margin: 0 -4px; padding: 4px; }
@@ -88,8 +92,8 @@ aside.right .hint { margin: 6px 16px; }
 /* A janela não tem a barra do Windows: arrasta-se por aqui, e os botões dela ficam à direita.
    Com o zoom diminuído, a linha acompanha a altura dos botões, que não mudam. */
 :root { --bar: max(40px, env(titlebar-area-height, 39px) + 1px); --window-buttons: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)); }
-.tab-row, .window-bar, aside:not(.right) > nav { -webkit-app-region: drag; }
-.tab, .tab-row button, aside > nav > button, .splitter { -webkit-app-region: no-drag; }
+.tab-row, .window-bar, :is(.toolbar, .search-top) { -webkit-app-region: drag; }
+.tab, .tab-row button, aside > nav > button, .toolbar > button, .search-top > *, .splitter { -webkit-app-region: no-drag; }
 /* O clique na área de arrastar não chega à página, e é ele que fecha um menu. */
 body:has(.menu, dialog[open], select:open) * { -webkit-app-region: no-drag; }
 .window-bar { flex: none; height: var(--bar); }

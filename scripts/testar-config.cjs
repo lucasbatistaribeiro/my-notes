@@ -205,7 +205,7 @@ async function main() {
   await waitFor(`document.querySelector('.settings')`, 'voltar')
   await hide()
   await press('Configurações')
-  check('o botão do rodapé abre as configurações', await waitFor(`document.querySelector('.settings')`, 'botão').catch(() => false))
+  check('o botão da barra abre as configurações', await waitFor(`document.querySelector('.settings')`, 'botão').catch(() => false))
   await hide()
 
   // Janela sem a barra do Windows. Os botões dela ficam sobre a interface e não podem cobrir nada.

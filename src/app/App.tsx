@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { CanvasOrError } from '../canvas/Canvas'
 import { BaseOrError, type BaseProps } from '../base/Base'
 import { parseBase } from '../base/base-doc'
@@ -330,6 +331,11 @@ export function App() {
     setLeftOpen(true)
     setPanel(view)
   }
+  /** A última busca volta selecionada, para escrever por cima. */
+  const openSearch = () => {
+    flushSync(() => showLeft('search'))
+    document.querySelector<HTMLInputElement>('.search input')?.select()
+  }
   const searchIn = (folder: string) => {
     setQuery(withFolder('', folder))
     showLeft('search')
@@ -444,10 +450,7 @@ export function App() {
     {
       label: 'Buscar no cofre',
       shortcut: 'Ctrl+Shift+F',
-      run: () => {
-        showLeft('search')
-        document.querySelector<HTMLInputElement>('.search input')?.select()
-      }
+      run: openSearch
     },
     { label: 'Nova aba', shortcut: 'Ctrl+T', run: () => navigate((ws) => tabs.openTab(ws)) },
     { label: 'Fechar aba', shortcut: 'Ctrl+W', run: () => navigate((ws) => tabs.closeTabs(ws, (tab) => tab.id === ws.active)) },
@@ -738,22 +741,15 @@ export function App() {
           onVaultMenu={vaultMenu}
           onNewVault={() => setNewVault(true)}
           onToggle={() => setLeftOpen(!leftOpen)}
-          onOpen={() => setPicker('quick')}
-          onCanvas={() => createCanvas(folderHere)}
-          onTimeline={() => createTimeline(folderHere)}
-          onBase={() => createBase(folderHere)}
-          onCommands={() => setPicker('commands')}
+          onSettings={() => setPicker('settings')}
         />
         <Reveal open={leftOpen} width={leftWidth}>
           <Sidebar
             width={leftWidth}
             onWidth={setLeftWidth}
-            panel={panel}
-            onPanel={setPanel}
             vault={vault}
             onVaults={() => setPicker('vaults')}
             onTrash={() => setShowTrash(true)}
-            onSettings={() => setPicker('settings')}
           >
             {panel === 'files' ? (
               <>
@@ -762,8 +758,11 @@ export function App() {
                   onSort={setSort}
                   onNote={() => createNote(newNotes)}
                   onCanvas={() => createCanvas(folderHere)}
+                  onTimeline={() => createTimeline(folderHere)}
+                  onBase={() => createBase(folderHere)}
                   onFolder={() => createFolder(folderHere)}
                   onCollapse={() => setOpenFolders(new Set())}
+                  onSearch={openSearch}
                   showMenu={setMenu}
                 />
                 <FileTree
@@ -791,7 +790,7 @@ export function App() {
                 />
               </>
             ) : (
-              <SearchPanel query={query} folders={folders} onQuery={setQuery} indexing={index.busy} onOpen={openPath} />
+              <SearchPanel query={query} folders={folders} onQuery={setQuery} indexing={index.busy} onOpen={openPath} onClose={() => setPanel('files')} />
             )}
           </Sidebar>
         </Reveal>

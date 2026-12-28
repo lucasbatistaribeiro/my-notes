@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { platform, type SearchResult } from '../platform'
 import { IconButton } from '../ui/IconButton'
-import { CloseIcon, FolderIcon } from '../ui/icons'
+import { BackIcon, CloseIcon, FolderIcon } from '../ui/icons'
 import { Hint } from '../ui/messages'
 import { FilePicker } from '../ui/Picker'
 import { folderIn, readSearch, withFolder } from '../vault/search'
@@ -55,9 +55,11 @@ interface Props {
   onQuery(query: string): void
   indexing: boolean
   onOpen(path: string, newTab: boolean): void
+  /** Volta para os arquivos. */
+  onClose(): void
 }
 
-export function SearchPanel({ query, folders, onQuery, indexing, onOpen }: Props) {
+export function SearchPanel({ query, folders, onQuery, indexing, onOpen, onClose }: Props) {
   const input = useRef<HTMLInputElement>(null)
   const [result, setResult] = useState<SearchResult | null>(null)
 
@@ -77,15 +79,26 @@ export function SearchPanel({ query, folders, onQuery, indexing, onOpen }: Props
 
   return (
     <div className="search">
-      <input
-        ref={input}
-        autoFocus
-        type="search"
-        placeholder="Buscar texto ou #tag"
-        aria-label="Buscar no cofre"
-        value={query}
-        onChange={(event) => onQuery(event.target.value)}
-      />
+      <div className="search-top">
+        <IconButton label="Voltar aos arquivos" shortcut="Esc" onClick={onClose}>
+          <BackIcon />
+        </IconButton>
+        <input
+          ref={input}
+          autoFocus
+          type="search"
+          placeholder="Buscar texto ou #tag"
+          aria-label="Buscar no cofre"
+          value={query}
+          onChange={(event) => onQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape') return
+            // Sem isto, o Esc também apagaria o texto.
+            event.preventDefault()
+            onClose()
+          }}
+        />
+      </div>
       <FolderFilter
         query={query}
         folders={folders}

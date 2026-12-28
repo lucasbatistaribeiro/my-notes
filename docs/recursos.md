@@ -43,7 +43,7 @@ O que o mynotion faz hoje e como usar cada parte.
 - **Painel direito:** links inversos, sumário e tags. Clicar numa tag busca as notas dela.
 - **Busca rápida** (`Ctrl+O`): procura pelo nome, sem acentos nem maiúsculas. Sem texto, mostra as últimas notas abertas. Se nada tiver o nome digitado, oferece criar a nota.
 - **Paleta de comandos** (`Ctrl+P`): todas as ações do app, com os atalhos.
-- **Busca no cofre** (`Ctrl+Shift+F`): aceita palavras e `#tag`. `#projeto` também acha `#projeto/casa`. Mostra os 50 melhores resultados.
+- **Busca no cofre** (`Ctrl+Shift+F`, ou a lupa no alto do painel esquerdo): a busca ocupa o painel, e a seta ou `Esc` volta para os arquivos. Aceita palavras e `#tag`. `#projeto` também acha `#projeto/casa`. Mostra os 50 melhores resultados.
 - **Filtro por pasta:** o botão abaixo do texto escolhe a pasta, e o `x` ao lado volta ao cofre todo. "Buscar nesta pasta", no botão direito da lista de arquivos, faz o mesmo. As subpastas entram, e dá para somar palavras e `#tag`. Só com a pasta, aparecem as notas dela, das mais novas para as mais antigas, e depois os anexos.
 - **`path:` na busca:** o botão e o texto são o mesmo filtro. Escolher uma pasta escreve `path:"/Projetos/"`, e escrever um `path:` muda o botão. Com `/` no começo, o caminho conta a partir da raiz do cofre e o nome é exato. Sem ela, como em `path:Projetos` ou `path:"Pasta com espaço"`, vale qualquer parte do caminho, sem acentos nem maiúsculas, então também acha `Projetos 2026` e arquivos com esse nome. Com mais de um `path:`, valem todos juntos.
 - **Cofres recentes:** o app abre no último cofre, com as abas de antes. Clicar no nome do cofre mostra a lista. Tirar um cofre da lista não apaga nada.
@@ -108,7 +108,7 @@ Um cartão de link mostra só o endereço.
 
 ## Timeline
 
-Um arquivo `.timeline` põe páginas do cofre em ordem de data, numa pista em perspectiva. Crie pela barra da esquerda, pelos menus ou pela paleta de comandos.
+Um arquivo `.timeline` põe páginas do cofre em ordem de data, numa pista em perspectiva. Crie pelo alto do painel esquerdo, pelos menus ou pela paleta de comandos.
 
 - **Andar no tempo:** a roda do mouse para cima avança e para baixo volta. As setas, `Home` e `End` também. A faixa de baixo mostra todas as páginas, e clicar ou arrastar nela leva até o ponto.
 - **Espaço:** as páginas ficam à mesma distância umas das outras, e o ano aparece ao lado. Séculos vazios não ocupam a tela.
@@ -121,7 +121,7 @@ O arquivo é um JSON com a lista `nodes`, como num canvas, sem posições. Renom
 
 ## Bases
 
-Um arquivo `.base` mostra páginas do cofre numa tabela ou em cards. Na tabela, cada linha é uma página, e cada coluna é uma propriedade dela. Crie pela barra da esquerda, pelos menus ou pela paleta de comandos.
+Um arquivo `.base` mostra páginas do cofre numa tabela ou em cards. Na tabela, cada linha é uma página, e cada coluna é uma propriedade dela. Crie pelo alto do painel esquerdo, pelos menus ou pela paleta de comandos.
 
 - **Visualizações:** uma base pode ter várias, cada uma com seus filtros, sua ordem e suas colunas. Elas ficam no alto: um clique troca, o duplo clique renomeia e o `+` cria. Outro clique na que está aberta, ou o botão direito, abre o menu, que também troca o formato, duplica e exclui. `Ctrl+Z` desfaz.
 - **Cards:** cada página é um card com a Imagem do Card, o nome e as propriedades visíveis que têm valor. Um clique abre a página. Os valores são mudados na página ou numa tabela.
@@ -155,7 +155,7 @@ Renomear uma pasta corrige os filtros que a citam. Uma página com erro nas prop
 
 ## Configurações
 
-Abrem com `Ctrl+,`, pelo rodapé do painel esquerdo ou pela paleta. Tudo vale na hora.
+Abrem com `Ctrl+,`, pelo pé da barra dos cofres ou pela paleta. Tudo vale na hora.
 
 | Configuração | Opções | Onde fica |
 |---|---|---|

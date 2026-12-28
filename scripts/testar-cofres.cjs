@@ -92,10 +92,16 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   await menu('sumiu', 'Tirar da lista')
   check('tirar da lista tira da barra', await soon(async () => (await names()) === '*Estudos,Casa,Trabalho'), await names())
 
-  // Janela baixa
+  // Janela baixa, com muitos cofres
+  const more = ['Um', 'Dois', 'Três', 'Quatro', 'Cinco', 'Seis'].map((name) => join(casa, '..', name))
+  for (const path of more) mkdirSync(path)
+  const listed = join(process.env.MYNOTION_DADOS, 'cofres.json')
+  writeFileSync(listed, JSON.stringify([...JSON.parse(readFileSync(listed, 'utf8')), ...more]))
+  await run(`dispatchEvent(new Event('focus'))`)
+  await waitFor(`document.querySelectorAll('.ribbon-vault').length === 9`, 'muitos cofres')
   t.win.setContentSize(900, 360)
   await sleep(400)
-  check('numa janela baixa, as ações continuam na tela', await run(`document.querySelector('.ribbon-actions').getBoundingClientRect().bottom <= innerHeight && document.querySelector('.ribbon-vaults').scrollHeight > document.querySelector('.ribbon-vaults').clientHeight`))
+  check('numa janela baixa, a configuração continua na tela', await run(`document.querySelector('.ribbon-settings').getBoundingClientRect().bottom <= innerHeight && document.querySelector('.ribbon-vaults').scrollHeight > document.querySelector('.ribbon-vaults').clientHeight`))
   const list = `document.querySelector('.ribbon-vaults')`
   check('a lista de cofres não mostra barra de rolagem', await run(`${list}.offsetWidth === ${list}.clientWidth`))
   await run(`${list}.scrollTop = 0`)
@@ -103,9 +109,9 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   check('a roda do mouse rola os cofres', await soon(() => run(`${list}.scrollTop > 0`)), await run(`${list}.scrollTop`))
   await sleep(300)
   await run(`${list}.scrollTop = 0`)
-  await run(`${vault('Trabalho')}.click()`)
+  await run(`${vault('Seis')}.click()`)
   const inside = `(() => { const a = ${list}.getBoundingClientRect(), b = document.querySelector('.ribbon-vault[aria-current]').getBoundingClientRect(); return b.top >= a.top - 1 && b.bottom <= a.bottom + 1 })()`
-  check('o cofre aberto fica à vista', await soon(async () => (await names()).includes('*Trabalho') && (await run(inside)) && (await run(`${list}.scrollTop > 0`))), await names())
+  check('o cofre aberto fica à vista', await soon(async () => (await names()).includes('*Seis') && (await run(inside)) && (await run(`${list}.scrollTop > 0`))), await names())
   await photo('baixa')
 
   // Criar um cofre. A janela do Windows que escolhe a pasta é trocada por uma resposta pronta.
