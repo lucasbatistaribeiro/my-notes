@@ -1,6 +1,7 @@
 /** As páginas do cofre numa tabela ou em cards. Na tabela, cada linha é uma página, e cada coluna é uma propriedade dela. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type FileEntry, type PageInfo, platform } from '../platform'
+import { Dialog } from '../ui/Dialog'
 import { HistoryButtons } from '../ui/HistoryButtons'
 import { EyeIcon, FilterIcon, FolderIcon, PlusIcon, SortIcon, TagIcon } from '../ui/icons'
 import type { MenuItem, MenuState } from '../ui/Menu'
@@ -18,10 +19,12 @@ import { BaseDoc, parseBase } from './base-doc'
 import { Cards } from './Cards'
 import { CellEditor, CellValue, type Step } from './Cell'
 import { FILE_FIELDS, GENERAL, keyOf, kindOfColumn, labelOf, NAME, sorted, tryColumn, typesOf, valueAt } from './columns'
+import { applyChanges, type Change, compare, type Comparison, revertChanges } from './differences'
 import { type Column, FilterDialog, NewPropertyDialog, ShowDialog, SortDialog } from './dialogs'
 import { isEmpty, type Node, parseExpression, type Scope, toText } from './expression'
-import { demands, type Group, passes, sourceOf, withSource } from './filters'
+import { type Chosen, demands, type Group, passes, sourceOf, withSource } from './filters'
 import { FormulaDialog } from './FormulaDialog'
+import { ConflictsDialog, PagesDialog } from './ImportDialogs'
 import { type Pages, usePages } from './use-pages'
 import { ViewBar } from './ViewBar'
 
@@ -187,6 +190,36 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
     queue.current = result.catch(() => {})
     return result
   }
+  /** Muda várias páginas e só então lê todas de novo. As que falham ficam como estavam. */
+  const changePages = (paths: Iterable<string>, change: (yaml: string, path: string) => string | null) => {
+    const result = queue.current.then(async () => {
+      const [done, failed]: [string[], string[]] = [[], []]
+      for (const path of paths) {
+        const text = await editNote(path, (text) => changeNote(text, (yaml) => change(yaml, path))).catch(() => null)
+        ;(text === null ? failed : done).push(path)
+      }
+      await load(done)
+      if (failed.length) onError(new Error(`Não deu para mudar ${plural(failed.length, 'página', 'páginas')}: ${failed.slice(0, 5).map(titleOf).join(', ')}${failed.length > 5 ? '…' : ''}`))
+    })
+    queue.current = result.catch(() => {})
+    return result
+  }
+  /** Cria e apaga propriedades nas páginas, num passo só. */
+  const equalize = ({ differences }: Comparison, changes: Change[]) => {
+    const paths = new Set(changes.flatMap(({ key, decision }) => differences.find((item) => item.key === key)![decision === 'add' ? 'missing' : 'having']))
+    const written = new Map<string, { before: string; after: string }>()
+    return doc.perform({
+      redo: () => {
+        written.clear()
+        return changePages(paths, (before, path) => {
+          const after = applyChanges(before, changes)
+          if (after !== null) written.set(path, { before, after })
+          return after
+        })
+      },
+      undo: () => changePages([...written.keys()], (yaml, path) => revertChanges(yaml, written.get(path)!.before, written.get(path)!.after, changes))
+    })
+  }
   const itemOf = (page: PageInfo, key: string) => page.props?.find((item) => item.key === key)
   /** A propriedade como ela é editada nesta página, ou null se aqui não dá. */
   const editable = (page: PageInfo, id: string): Property | null => {
@@ -295,7 +328,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
     busy.current = true
     try {
       const wanted = demands(data.filter, view.filter)
-      const folder = wanted.find(({ op }) => op === 'in')?.value.replace(/^\/+|\/+$/g, '')
+      const folder = (wanted.find(({ op }) => op === 'in')?.value ?? source.chosen?.folders[0])?.replace(/^\/+|\/+$/g, '')
       const path = await platform.createFile(joinPath(folder ?? newNotes ?? folderOf(file.path), 'Sem título.md'))
       const values = new Map<string, { type: PropertyType; value: PropertyValue }>()
       for (const { id, op, value } of wanted) {
@@ -307,6 +340,8 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
         values.set(key, { type: op === 'on' ? 'check' : type, value: next })
       }
       if (values.size) await changePage(path, (yaml) => [...values].reduce<string | null>((yaml, [key, { type, value }]) => (yaml === null ? null : putProperty(yaml, key, value, type)), yaml))
+      // Numa base de páginas escolhidas, a nova também é uma delas.
+      if (source.chosen && !source.chosen.folders.length) doc.setFilter(null, withSource(data.filter, { chosen: { ...source.chosen, pages: [...source.chosen.pages, path] } }))
       await load([path])
       setCreated((list) => [...list, path])
       select({ path, id: view.columns.includes(NAME) ? NAME : view.columns[0] })
@@ -323,15 +358,39 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   }, [naming])
 
   // Janelas e menus
-  const [open, setOpen] = useState<'filter' | 'sort' | 'show' | 'folder' | 'tag' | null>(null)
+  const [open, setOpen] = useState<'filter' | 'sort' | 'show' | 'folder' | 'pages' | 'tag' | null>(null)
   const [tags, setTags] = useState<string[]>([])
   /** A coluna que está mudando de nome. */
   const [labeling, setLabeling] = useState<string | null>(null)
   const asFiles = (paths: string[]): FileEntry[] => paths.map((path) => ({ path, size: 0, mtime: 0 }))
-  const setSource = (from: { folder?: string; tag?: string }) => {
+  const setSource = (from: { folder?: string; tag?: string; chosen?: Chosen }) => {
     // A base vazia dá lugar à tabela, e a janela abriria de novo nela.
     setOpen(null)
     doc.setFilter(null, withSource(data.filter, from))
+  }
+  /** As propriedades diferentes à espera de uma escolha. Sem chosen, as de uma base que já existe. */
+  const [conflicts, setConflicts] = useState<{ pages: PageInfo[]; comparison: Comparison; chosen?: Chosen } | null>(null)
+  /** Começa a base com estas páginas. Se as propriedades delas são diferentes, pergunta antes. */
+  const importPages = (chosen: Chosen) => {
+    setOpen(null)
+    const filter = withSource(data.filter, { chosen })
+    const pages = [...(memory.pages?.values() ?? [])].filter((page) => passes(filter, scopeOf(page), new Map()))
+    const comparison = compare(pages)
+    if (comparison.differences.length) setConflicts({ pages, comparison, chosen })
+    else doc.begin(filter, [NAME, ...comparison.keys.map((key) => `note.${key}`)])
+  }
+  const settle = (changes: Change[]) => {
+    const { comparison, chosen } = conflicts!
+    setConflicts(null)
+    const idsOf = (decision: Change['decision']) => changes.flatMap((item) => (item.decision === decision ? [`note.${item.key}`] : []))
+    const dropped = idsOf('drop')
+    if (chosen) doc.begin(withSource(data.filter, { chosen }), [NAME, ...comparison.keys.map((key) => `note.${key}`).filter((id) => !dropped.includes(id))])
+    else {
+      for (const id of dropped) doc.dropColumn(id)
+      const added = idsOf('add').filter((id) => !doc.data.views[at].columns.includes(id))
+      if (added.length) doc.setColumns(at, [...doc.data.views[at].columns, ...added])
+    }
+    if (changes.length) void equalize(comparison, changes)
   }
   const pickTag = () =>
     void loadTags().then((tags) => {
@@ -339,9 +398,18 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
       setOpen('tag')
     }, onError)
   const sourceMenu = (): MenuItem[] => [
-    { label: 'Todo o cofre', checked: !source.folders.length && !source.tags.length, run: () => setSource({}) },
+    { label: 'Todo o cofre', checked: !source.folders.length && !source.tags.length && !source.chosen, run: () => setSource({}) },
     { label: 'Escolher uma pasta…', checked: source.folders.length > 0, run: () => setOpen('folder') },
-    { label: 'Escolher uma tag…', checked: source.tags.length > 0, run: pickTag }
+    { label: 'Escolher páginas…', checked: !!source.chosen, run: () => setOpen('pages') },
+    { label: 'Escolher uma tag…', checked: source.tags.length > 0, run: pickTag },
+    'line',
+    {
+      label: 'Comparar propriedades…',
+      run: () => {
+        const pages = inBase.map(({ page }) => page).filter(({ path }) => isNote(path))
+        setConflicts({ pages, comparison: compare(pages) })
+      }
+    }
   ]
   /** O tipo da propriedade que está sendo criada. */
   const [adding, setAdding] = useState<PropertyType | null>(null)
@@ -446,7 +514,11 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
     const kept = data.filter.join === 'and' ? data.filter.items.filter((item) => !source.rest.includes(item)) : []
     doc.setFilter(null, group.join === 'and' ? { join: 'and', items: [...kept, ...group.items] } : kept.length ? { join: 'and', items: [...kept, ...(group.items.length ? [group] : [])] } : group, 'filtro da base')
   }
-  const from = [...source.folders.map((folder) => baseOf(folder) || 'Todo o cofre'), ...source.tags.map((tag) => `#${tag.replace(/^#/, '')}`)]
+  const from = [
+    ...(source.chosen ? [[source.chosen.folders.map(baseOf).join(', '), source.chosen.pages.length && plural(source.chosen.pages.length, 'página escolhida', 'páginas escolhidas')].filter(Boolean).join(' e ')] : []),
+    ...source.folders.map((folder) => baseOf(folder) || 'Todo o cofre'), 
+    ...source.tags.map((tag) => `#${tag.replace(/^#/, '')}`)
+  ]
   const filters = view.filter.items.length + source.rest.length
 
   const cell = (scope: Scope, id: string) => {
@@ -487,8 +559,26 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
 
   const sourcePickers = (
     <>
-      {open === 'folder' && <FilePicker label="Escolha a pasta das páginas" files={asFiles(folders)} recent={[]} onPick={(folder) => setSource({ folder })} onClose={() => setOpen(null)} />}
+      {open === 'folder' && <FilePicker label="Escolha a pasta das páginas" files={asFiles(folders)} recent={[]} onPick={(folder) => (doc.blank && folder ? importPages({ folders: [folder], pages: [] }) : setSource({ folder }))} onClose={() => setOpen(null)} />}
       {open === 'tag' && <FilePicker label="Escolha a tag das páginas" files={asFiles(tags)} recent={[]} onPick={(tag) => setSource({ tag })} onClose={() => setOpen(null)} />}
+      {open === 'pages' && (
+        <PagesDialog
+          paths={[...(pages?.keys() ?? [])].filter(isNote)}
+          folders={folders}
+          chosen={source.chosen ?? { folders: source.folders, pages: [] }}
+          action={doc.blank ? 'Importar' : 'Usar estas'}
+          onDone={(chosen) => (doc.blank ? importPages(chosen) : setSource({ chosen }))}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {conflicts &&
+        (conflicts.comparison.differences.length ? (
+          <ConflictsDialog {...conflicts} action={conflicts.chosen ? 'Importar' : 'Aplicar'} onDone={settle} onClose={() => setConflicts(null)} />
+        ) : (
+          <Dialog title="Propriedades diferentes" onClose={() => setConflicts(null)}>
+            <Hint>Todas as páginas desta base têm as mesmas propriedades.</Hint>
+          </Dialog>
+        ))}
     </>
   )
 
@@ -497,7 +587,12 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
       <div ref={root} className={embed ? 'base embedded' : 'base'}>
         <Empty>
           <p>Esta base está vazia. De onde vêm as páginas dela?</p>
-          <button onClick={() => setOpen('folder')}>Escolher uma pasta…</button>
+          <button disabled={!pages} onClick={() => setOpen('folder')}>
+            Importar uma pasta…
+          </button>
+          <button disabled={!pages} onClick={() => setOpen('pages')}>
+            Escolher páginas do cofre…
+          </button>
           <button onClick={pickTag}>Escolher uma tag…</button>
           <button onClick={() => setSource({})}>Todo o cofre</button>
         </Empty>

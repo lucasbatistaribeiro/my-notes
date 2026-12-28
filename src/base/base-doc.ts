@@ -385,6 +385,15 @@ export class BaseDoc {
     else this.inView(at, change, key)
   }
 
+  /** Uma base nova, com de onde vêm as páginas e as colunas da primeira tabela. */
+  begin(filter: Group, columns: string[]) {
+    this.apply((doc) => {
+      doc.set('filters', doc.createNode(writeFilter(filter)))
+      this.viewsIn(doc)
+      doc.setIn(['views', 0, 'order'], doc.createNode(columns.map(shortId)))
+    })
+  }
+
   /** O nome no alto da coluna. A propriedade das páginas continua com o nome dela. */
   setLabel(id: string, label: string | null) {
     this.apply((doc) => this.setOption(doc, id, 'displayName', label))

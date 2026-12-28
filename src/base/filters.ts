@@ -45,6 +45,26 @@ export function read(text: string): Node | Error {
   return node
 }
 
+/** As pastas e as páginas escolhidas uma a uma. */
+export interface Chosen {
+  folders: string[]
+  pages: string[]
+}
+const chosen = new WeakMap<Group, Chosen | null>()
+/** O que foi escolhido, se o grupo é só isso: qualquer uma destas pastas ou páginas. */
+function chosenIn(group: Group): Chosen | null {
+  let result = chosen.get(group)
+  if (result === undefined) {
+    const items = group.join === 'or' && group.items.length ? group.items.map((item) => (typeof item === 'string' && /^file\.(path|inFolder)\b/.test(item) ? readCondition(item) : null)) : [null]
+    const valuesOf = (id: string, op: Operator) => items.flatMap((item) => (item?.id === id && item.op === op ? [item.value] : []))
+    const found = { folders: valuesOf('file.folder', 'in'), pages: valuesOf('file.path', 'is') }
+    result = found.folders.length + found.pages.length === items.length ? found : null
+    chosen.set(group, result)
+  }
+  return result
+}
+const pageSets = new WeakMap<Chosen, Set<string>>()
+
 /** Verdadeiro se a página passa. Uma condição com erro não esconde nada, e o motivo vai para problems. */
 export function passes(filter: Filter, scope: Scope, problems: Map<string, string>): boolean {
   const test = (filter: Filter): boolean | null => {
@@ -57,6 +77,13 @@ export function passes(filter: Filter, scope: Scope, problems: Map<string, strin
         problems.set(filter, (error as Error).message)
         return null
       }
+    }
+    // Com centenas de páginas escolhidas, avaliar uma condição por vez seria lento.
+    const picked = chosenIn(filter)
+    if (picked) {
+      const pages = pageSets.get(picked) ?? new Set(picked.pages)
+      pageSets.set(picked, pages)
+      return pages.has(scope.page.path) || picked.folders.some((folder) => test(inFolder(folder)))
     }
     const results = filter.items.map(test).filter((result) => result !== null)
     if (!results.length) return filter.items.length ? null : true
@@ -168,12 +195,15 @@ export function readCondition(text: string): Condition | null {
 
 // De onde vêm as páginas: a parte dos filtros da base que escolhe uma pasta ou uma tag
 
+const inFolder = (folder: string) => `file.inFolder(${JSON.stringify(folder)})`
 export const ONLY_PAGES = 'file.ext == "md"'
 const isPages = (filter: Filter) => typeof filter === 'string' && /^file\.ext\s*==\s*(["'])md\1$/.test(filter.trim())
 
 export interface Source {
   folders: string[]
   tags: string[]
+  /** Quando há mais de uma pasta, ou páginas escolhidas uma a uma. */
+  chosen?: Chosen
   /** Falso se imagens e outros arquivos também entram. */
   onlyPages: boolean
   /** Os outros filtros, que valem para a base toda. */
@@ -185,7 +215,9 @@ export function sourceOf(filter: Group): Source {
   if (filter.join !== 'and') return { ...source, rest: filter.items.length ? [filter] : [] }
   for (const item of filter.items) {
     const condition = typeof item === 'string' ? readCondition(item) : null
-    if (isPages(item)) source.onlyPages = true
+    const picked = typeof item === 'string' || source.chosen ? null : chosenIn(item)
+    if (picked) source.chosen = picked
+    else if (isPages(item)) source.onlyPages = true
     else if (condition?.op === 'in') source.folders.push(condition.value)
     else if (condition?.id === 'file.tags' && condition.op === 'has') source.tags.push(condition.value)
     else source.rest.push(item)
@@ -193,11 +225,16 @@ export function sourceOf(filter: Group): Source {
   return source
 }
 
-export const withSource = (filter: Group, from: { folder?: string; tag?: string }): Group => ({
+/** Uma pasta só continua sendo o filtro simples de sempre. */
+const chosenFilter = ({ folders, pages }: Chosen): Filter =>
+  folders.length === 1 && !pages.length ? inFolder(folders[0]) : { join: 'or', items: [...folders.map(inFolder), ...pages.map((path) => `file.path == ${JSON.stringify(path)}`)] }
+
+export const withSource = (filter: Group, from: { folder?: string; tag?: string; chosen?: Chosen }): Group => ({
   join: 'and',
   items: [
     ONLY_PAGES,
-    ...(from.folder ? [`file.inFolder(${JSON.stringify(from.folder)})`] : []),
+    ...(from.folder ? [inFolder(from.folder)] : []),
+    ...(from.chosen ? [chosenFilter(from.chosen)] : []),
     ...(from.tag ? [`file.hasTag(${JSON.stringify(from.tag)})`] : []),
     ...sourceOf(filter).rest
   ]
