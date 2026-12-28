@@ -686,7 +686,7 @@ export function App() {
       spellCheck={false}
       style={
         {
-          gridTemplateColumns: `64px ${leftOpen ? `${leftWidth}px` : ''} minmax(0, 1fr) ${rightOpen ? `${rightWidth}px` : ''}`,
+          gridTemplateColumns: `56px ${leftOpen ? `${leftWidth}px` : ''} minmax(0, 1fr) ${rightOpen ? `${rightWidth}px` : ''}`,
           '--note-font': FONTS[settings.font].css,
           '--note-width': WIDTHS[settings.lineWidth].css
         } as React.CSSProperties
