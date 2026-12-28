@@ -9,7 +9,7 @@ import { isBase, isBoard, isPdf, movedPath, opensInApp, viewOnly } from '../src/
 import { readPart, readStamp, readText, resolveInVault, writeText } from './files'
 import type { IndexerMessage, IndexerRequest, Linking } from './indexer'
 import type { SyncMessage, SyncRequest } from './sync'
-import { forgetVault, isFolder, knownVaults, listVaults, rememberVault } from './vaults'
+import { forgetVault, isFolder, knownVaults, listVaults, LOOK, rememberVault, saveLook } from './vaults'
 import { autoUpdate, currentTheme, loadTheme, rememberWindow, setAutoUpdate, setTheme, windowButtons, windowColor, windowPlace } from './preferences'
 import { setSpelling, textMenu } from './spelling'
 import { checkUpdates, installUpdate, startUpdates, updateState } from './updates'
@@ -101,6 +101,7 @@ async function openVault(root: string) {
       }, 150)
       return
     }
+    if (path === LOOK) return emit({ type: 'look' })
     if (path?.split('/').some((part) => part.startsWith('.'))) return
     if (path) changed.add(path)
     else missed = true
@@ -248,6 +249,15 @@ function registerHandlers() {
   })
   ipcMain.handle('vault:forget', async (_, path: unknown) => {
     await forgetVault(String(path))
+    return listVaults()
+  })
+  ipcMain.handle('vault:look', async (_, path: unknown, look: unknown) => {
+    const known = (await knownVaults()).find((other) => other === path)
+    if (!known) throw new Error('Esse cofre não está na lista')
+    const done = saveLook(known, look)
+    const settled = done.catch(() => {}).finally(() => writes.delete(settled))
+    writes.add(settled)
+    await done
     return listVaults()
   })
   ipcMain.handle('vault:pick', async () => {

@@ -246,7 +246,7 @@ async function main() {
   await open('Do outro')
   await run(`document.querySelector('.vault').click()`)
   await waitFor(`document.querySelectorAll('.vault-item').length === 3`, 'lista de cofres')
-  await run(`document.querySelectorAll('.vault-open')[1].click()`)
+  await run(`document.querySelectorAll('.vault-open')[0].click()`)
   await tabsAre('as abas voltam com o cofre', before)
   writeFileSync(join(process.env.MYNOTION_DADOS, 'abas-esperadas.txt'), before)
 

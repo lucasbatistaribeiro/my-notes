@@ -74,6 +74,7 @@ Design/
 ├── Início.md
 └── .mynotion/
     ├── settings.json       # tema, fonte, pasta de anexos e outras preferências
+    ├── aparencia.json      # o quadrado do cofre na barra: degradê, cor ou uma cópia pequena da imagem
     └── trash/              # lixeira do cofre
 ```
 

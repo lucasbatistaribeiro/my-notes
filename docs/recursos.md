@@ -46,7 +46,9 @@ O que o mynotion faz hoje e como usar cada parte.
 - **Busca no cofre** (`Ctrl+Shift+F`): aceita palavras e `#tag`. `#projeto` também acha `#projeto/casa`. Mostra os 50 melhores resultados.
 - **Filtro por pasta:** o botão abaixo do texto escolhe a pasta, e o `x` ao lado volta ao cofre todo. "Buscar nesta pasta", no botão direito da lista de arquivos, faz o mesmo. As subpastas entram, e dá para somar palavras e `#tag`. Só com a pasta, aparecem as notas dela, das mais novas para as mais antigas, e depois os anexos.
 - **`path:` na busca:** o botão e o texto são o mesmo filtro. Escolher uma pasta escreve `path:"/Projetos/"`, e escrever um `path:` muda o botão. Com `/` no começo, o caminho conta a partir da raiz do cofre e o nome é exato. Sem ela, como em `path:Projetos` ou `path:"Pasta com espaço"`, vale qualquer parte do caminho, sem acentos nem maiúsculas, então também acha `Projetos 2026` e arquivos com esse nome. Com mais de um `path:`, valem todos juntos.
-- **Cofres recentes:** o app abre no último cofre, com as abas de antes. Clicar no nome do cofre troca para outro. Tirar um cofre da lista não apaga nada.
+- **Cofres recentes:** o app abre no último cofre, com as abas de antes. Clicar no nome do cofre mostra a lista. Tirar um cofre da lista não apaga nada.
+- **Barra dos cofres:** na ponta esquerda, cada quadrado é um cofre, e um clique troca para ele. O `+` abre outra pasta. O botão direito muda a ordem, que fica guardada neste computador, ou tira o cofre da lista.
+- **Aparência do cofre:** clique no quadrado do cofre aberto, ou use o botão direito em qualquer um. Dá para gerar degradês, escolher uma cor da paleta ou uma imagem, que é cortada num quadrado. Fica guardada no cofre e aparece igual em outro computador. Sem escolha, o degradê vem do nome do cofre.
 - **Links inversos** distinguem notas com o mesmo nome em pastas diferentes.
 
 Para criar um cofre, crie uma pasta vazia na janela de "Abrir pasta".

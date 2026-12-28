@@ -48,3 +48,5 @@ export const movedPath = (path: string, from: string, to: string) =>
 
 /** '1 arquivo', '2 arquivos'. */
 export const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
+/** O nome da pasta de um cofre, a partir do caminho no computador. */
+export const vaultName = (path: string) => path.replace(/[\\/]+$/, '').replace(/^.*[\\/]/, '') || path

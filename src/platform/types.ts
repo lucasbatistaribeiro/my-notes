@@ -1,4 +1,5 @@
 import type { Property } from '../vault/properties'
+import type { VaultLook } from '../vault/vault-look'
 import type { Theme, VaultSettings } from '../vault/vault-settings'
 
 /** Interface única entre o front-end e o aparelho. */
@@ -49,6 +50,8 @@ export interface RecentVault {
   path: string
   /** Falso se a pasta sumiu. */
   available: boolean
+  /** null se nada foi escolhido. */
+  look: VaultLook | null
 }
 
 export interface SearchResult {
@@ -65,6 +68,8 @@ export type VaultEvent =
   | { type: 'changed'; paths: string[] }
   /** As configurações do cofre mudaram, aqui ou em outro computador. */
   | { type: 'settings'; settings: VaultSettings }
+  /** O quadrado do cofre aberto mudou, aqui ou em outro computador. */
+  | { type: 'look' }
   | { type: 'sync'; state: 'syncing' | 'synced' | 'offline' | 'error'; message?: string; copies?: string[] }
   | { type: 'error'; message: string }
 
@@ -103,6 +108,8 @@ export interface Platform {
   openVault(path: string): Promise<string>
   /** Tira da lista. Não apaga nada. */
   forgetVault(path: string): Promise<RecentVault[]>
+  /** Muda o quadrado de um cofre da lista. Fica guardado no próprio cofre. */
+  setVaultLook(path: string, look: VaultLook): Promise<RecentVault[]>
   readFile(path: string): Promise<FileContent>
   /** Lê um PDF por partes, para um arquivo grande não ir inteiro para a memória. O fim não entra e pode passar do tamanho. */
   readPart(path: string, begin: number, end: number): Promise<FilePart>

@@ -17,13 +17,13 @@ const bundle = await rolldown({
       resolveId: (id) => (id === entry ? id : null),
       load: (id) =>
         id === entry
-          ? `export * from ${src('base/expression.ts')}; export * from ${src('base/filters.ts')}; export * from ${src('base/base-doc.ts')}; export * from ${src('base/columns.ts')}; export * from ${src('base/differences.ts')}; export * from ${src('base/number-format.ts')}; export * from ${src('vault/links.ts')}; export * from ${src('vault/cover.ts')}; export * from ${src('vault/properties.ts')}; export * from ${src('vault/search.ts')}`
+          ? `export * from ${src('base/expression.ts')}; export * from ${src('base/filters.ts')}; export * from ${src('base/base-doc.ts')}; export * from ${src('base/columns.ts')}; export * from ${src('base/differences.ts')}; export * from ${src('base/number-format.ts')}; export * from ${src('vault/vault-look.ts')}; export * from ${src('vault/links.ts')}; export * from ${src('vault/cover.ts')}; export * from ${src('vault/properties.ts')}; export * from ${src('vault/search.ts')}`
           : null
     }
   ]
 })
 await bundle.write({ file: join(out, 'regras.mjs'), format: 'esm' })
-const { parseExpression, evaluate, toText, passes, readFilter, readCondition, writeCondition, sourceOf, withSource, demands, BaseDoc, parseBase, LinkResolver, LinkUpdater, changeNote, putProperty, readSearch, folderIn, withFolder, tryColumn, imageIn, compare, applyChanges, revertChanges, formatNumber, toPercent, fromPercent } = await import(
+const { parseExpression, evaluate, toText, passes, readFilter, readCondition, writeCondition, sourceOf, withSource, demands, BaseDoc, parseBase, LinkResolver, LinkUpdater, changeNote, putProperty, readSearch, folderIn, withFolder, tryColumn, imageIn, compare, applyChanges, revertChanges, formatNumber, toPercent, fromPercent, validLook, makeGradient, lookOf, lookCss } = await import(
   pathToFileURL(join(out, 'regras.mjs')).href
 )
 rmSync(out, { recursive: true, force: true })
@@ -303,6 +303,15 @@ check('voltar ao comum limpa o arquivo', moneyText.endsWith('preço:\n    type: 
 money.dropColumn('note.preço')
 check('tirar da base tira o formato', !moneyText.includes('BRL'), moneyText)
 check('um formato desconhecido não quebra', !parseBase('properties:\n  a:\n    format: XYZ\n    decimals: 99\n').formats.size)
+
+// A aparência dos cofres
+const made = Array.from({ length: 300 }, () => makeGradient())
+check('todo degradê gerado pode ser guardado', made.every((look) => JSON.stringify(validLook(JSON.parse(JSON.stringify(look)))) === JSON.stringify(look)))
+check('e eles são diferentes', new Set(made.map(lookCss)).size > 290)
+const bornAt = (path) => lookCss(lookOf({ path, look: null }))
+check('o degradê do nome é o mesmo em qualquer pasta', bornAt('C:\\a\\Notas') === bornAt('D:\\Notas\\') && bornAt('C:\\Notas') !== bornAt('C:\\Livros'))
+const strange = [null, 1, [], {}, { type: 'color', color: 'red' }, { type: 'image', data: 'https://a.com/a.png' }, { type: 'image', data: 'data:image/svg+xml;base64,AAAA' }, { type: 'image', data: 'data:image/png;base64,AA"),url("http://a' }, { type: 'gradient', base: '#ffffff', spots: [] }, { type: 'gradient', base: '#ffffff', spots: [null] }, { type: 'gradient', base: 'url(x)', spots: [{ color: '#ffffff', x: 1, y: 1, size: 1 }] }]
+check('uma aparência estranha é recusada', strange.every((look) => validLook(look) === null), strange.map(validLook))
 
 // Links [texto](nota.md) ao renomear e mover
 const vaultFiles = ['Alvo.md', 'A.md', 'Foto.png', 'Pasta/A.md', 'Pasta/Nota.md', 'Pasta/Minha nota.md', 'Pasta/Água.md', 'Pasta/Sub/Funda.md', 'Outra/B.md', 'Outra/Só aqui.md', 'Rep/x.md', 'Outra/x.md']
