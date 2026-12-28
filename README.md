@@ -14,7 +14,7 @@ Um app de notas livre e gratuito para **Windows**. Suas notas são arquivos Mark
 - **Suas notas são suas.** Cada página é um arquivo `.md` que abre em qualquer editor. Se um dia você parar de usar o app, nada fica preso nele.
 - **Sem conta e sem internet.** Não há login, e suas notas não são enviadas a ninguém.
 - **Escrita sem códigos.** O arquivo é Markdown, mas você vê o texto já formatado.
-- **Abre cofres do Obsidian.** Notas, canvas e bases usam os mesmos formatos. O mynotion não mexe na pasta `.obsidian`.
+- **Abre as pastas que você já tem.** Qualquer pasta com arquivos `.md` pode ser um cofre.
 - **Livre de verdade.** O código está em domínio público: use, mude e distribua como quiser.
 
 ## O que dá para fazer
@@ -67,8 +67,8 @@ Tudo fica no seu computador. O app só usa a internet para:
 **Posso usar com o OneDrive, o Google Drive ou o Dropbox?**
 Sim, se a pasta do cofre ficar guardada no computador. Quem sincroniza os arquivos é o serviço, não o mynotion. Evite editar a mesma página em dois computadores ao mesmo tempo.
 
-**Posso usar o mesmo cofre no Obsidian?**
-Sim. As linhas do tempo (`.timeline`) são só do mynotion, e os post-its aparecem no Obsidian como cartões comuns.
+**Posso abrir os arquivos em outro programa?**
+As páginas, sim: são Markdown e abrem em qualquer editor de texto. Canvas, linhas do tempo e bases são feitos para o mynotion, e o formato deles pode mudar sem seguir o de outros apps.
 
 **O que acontece com minhas notas se eu desinstalar?**
 Nada. Os cofres são pastas suas, e o desinstalador não toca neles.
