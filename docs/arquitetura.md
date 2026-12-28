@@ -31,7 +31,7 @@ Como o mynotion funciona por dentro. Para rodar e testar, veja [Desenvolvimento]
 - **SQLite e não um índice em memória:** o índice fica em disco, então o app não precisa carregar o texto do cofre inteiro para abrir ou buscar.
 - **CodeMirror 6 e não BlockNote ou Milkdown:** o CodeMirror edita o próprio texto Markdown, então o arquivo só muda onde você digitou. Editores de blocos convertem a nota para um formato interno e de volta. Nessa conversão, podem perder ou reformatar partes que não conhecem, o que seria ruim para um cofre também usado em outro editor.
 - **pdf.js e não o visualizador do Chromium:** o do Chromium exige ligar os plugins na janela, executa os scripts do PDF e tem uma barra própria, que não segue o tema nem os botões do app. O pdf.js roda na mesma janela isolada, sem mudar as regras de segurança, e funciona sem internet, porque as fontes e as tabelas de letras vão no app. O custo é um instalador uns 1,5 MB maior.
-- **JSON Canvas:** é um formato aberto (MIT), simples e já usado pelo Obsidian.
+- **JSON Canvas:** é um formato aberto (MIT) e simples, usado como ponto de partida. Seguir os formatos de outros apps não é um requisito: canvas e bases podem ganhar campos próprios, desde que os arquivos já criados no mynotion continuem abrindo.
 
 ## Visão de componentes
 

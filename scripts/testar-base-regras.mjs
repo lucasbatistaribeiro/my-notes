@@ -17,13 +17,13 @@ const bundle = await rolldown({
       resolveId: (id) => (id === entry ? id : null),
       load: (id) =>
         id === entry
-          ? `export * from ${src('base/expression.ts')}; export * from ${src('base/filters.ts')}; export * from ${src('base/base-doc.ts')}; export * from ${src('base/columns.ts')}; export * from ${src('vault/links.ts')}; export * from ${src('vault/cover.ts')}; export * from ${src('vault/properties.ts')}; export * from ${src('vault/search.ts')}`
+          ? `export * from ${src('base/expression.ts')}; export * from ${src('base/filters.ts')}; export * from ${src('base/base-doc.ts')}; export * from ${src('base/columns.ts')}; export * from ${src('base/differences.ts')}; export * from ${src('vault/links.ts')}; export * from ${src('vault/cover.ts')}; export * from ${src('vault/properties.ts')}; export * from ${src('vault/search.ts')}`
           : null
     }
   ]
 })
 await bundle.write({ file: join(out, 'regras.mjs'), format: 'esm' })
-const { parseExpression, evaluate, toText, passes, readFilter, readCondition, writeCondition, sourceOf, withSource, demands, BaseDoc, parseBase, LinkResolver, LinkUpdater, changeNote, putProperty, readSearch, folderIn, withFolder, tryColumn, imageIn } = await import(
+const { parseExpression, evaluate, toText, passes, readFilter, readCondition, writeCondition, sourceOf, withSource, demands, BaseDoc, parseBase, LinkResolver, LinkUpdater, changeNote, putProperty, readSearch, folderIn, withFolder, tryColumn, imageIn, compare, applyChanges, revertChanges } = await import(
   pathToFileURL(join(out, 'regras.mjs')).href
 )
 rmSync(out, { recursive: true, force: true })
@@ -257,6 +257,33 @@ check('um arquivo errado dá erro', errors.every(Boolean), errors)
 // Renomear uma pasta
 const updater = new LinkUpdater(['Livros/A.md', 'Outra/B.md'], 'Livros', 'Estante')
 check('renomear a pasta corrige o filtro', updater.base('- file.inFolder("Livros")\n- file.inFolder(\'Livros/Bons\')\n- "file.inFolder(\\"Livros\\")"\n- file.inFolder("Livrosx")\n') ===  '- file.inFolder("Estante")\n- file.inFolder(\'Estante/Bons\')\n- "file.inFolder(\\"Estante\\")"\n- file.inFolder("Livrosx")\n')
+
+// Páginas escolhidas uma a uma
+const picks = { folders: ['Pessoas'], pages: ['Livros/Ficção/Duna.md'] }
+const byPick = withSource(readFilter({ and: ['nota > 1'] }), { chosen: picks })
+check('as páginas escolhidas ficam num grupo', JSON.stringify(byPick.items[1]) === '{"join":"or","items":["file.inFolder(\\"Pessoas\\")","file.path == \\"Livros/Ficção/Duna.md\\""]}', byPick)
+check('que é lido de volta, sem perder os outros filtros', JSON.stringify(sourceOf(byPick).chosen) === JSON.stringify(picks) && sourceOf(byPick).rest.join() === 'nota > 1', sourceOf(byPick))
+check('trocar a origem tira o grupo', JSON.stringify(withSource(byPick, { folder: 'X' }).items) === '["file.ext == \\"md\\"","file.inFolder(\\"X\\")","nota > 1"]')
+check('uma pasta só é o filtro simples', withSource(readFilter(null), { chosen: { folders: ['A'], pages: [] } }).items[1] === 'file.inFolder("A")')
+const onlyPicks = (chosen) => ({ join: 'and', items: [withSource(readFilter(null), { chosen }).items[1]] })
+const lets = (chosen, item) => passes(onlyPicks(chosen), { ...scope, page: item }, new Map())
+check('passam as escolhidas e as das pastas', lets(picks, duna) && lets(picks, frank) && !lets({ folders: [], pages: ['Outra.md', 'E.md'] }, duna) && !lets({ folders: ['Livro', 'Outros'], pages: [] }, duna))
+const paged = new LinkUpdater(['Livros/A.md'], 'Livros/A.md', "Livros/D'Arc.md")
+check('renomear uma página corrige a escolha', paged.base(`- file.path == "Livros/A.md"\n- 'file.path == "Livros/A.md"'\n- file.path == "Livros/AB.md"\n`) === `- file.path == "Livros/D'Arc.md"\n- 'file.path == "Livros/D''Arc.md"'\n- file.path == "Livros/AB.md"\n`, paged.base(`- file.path == "Livros/A.md"\n- 'file.path == "Livros/A.md"'\n`))
+check('renomear a pasta também', updater.base('- file.path == "Livros/A.md"\n') === '- file.path == "Estante/A.md"\n')
+
+// Propriedades diferentes
+const compared = compare([page('a.md', [prop('nome', 'text', 'x'), prop('data', 'date', '2020-01-01'), prop('capa', 'text', 'x.png')]), page('b.md', [prop('data', 'text', 'ontem'), prop('nome', 'text', null)]), page('c.md', [prop('nome', 'text', 'z')]), page('d.md', null)])
+check('acha o que só algumas páginas têm', JSON.stringify(compared) === '{"keys":["nome","data"],"differences":[{"key":"data","type":"date","types":["date","text"],"having":["a.md","b.md"],"missing":["c.md"]}],"broken":["d.md"]}', compared)
+check('páginas iguais não têm diferenças', !compare([duna, { ...duna, path: 'x.md' }]).differences.length && !compare([]).differences.length)
+const changes = [{ key: 'data', type: 'date', decision: 'drop' }, { key: 'nota', type: 'number', decision: 'add' }, { key: 'b', type: 'text', decision: 'keep' }]
+const yamlBefore = 'a: 1 # um\ndata: {x: [1, 2]} # objeto\nb: "2"\n'
+const yamlAfter = applyChanges(yamlBefore, changes)
+check('apaga e cria, sem mexer no resto', yamlAfter === 'a: 1 # um\nb: "2"\nnota:\n', yamlAfter)
+check('quem já tem não muda', applyChanges('nota: 5\n', changes) === 'nota: 5\n' && applyChanges('', changes) === 'nota:\n')
+check('um YAML com erro não é mudado', applyChanges('a: [1\n', changes) === null)
+check('desfazer volta ao que era', revertChanges(yamlAfter, yamlBefore, yamlAfter, changes) === yamlBefore)
+check('e guarda o que mudou depois', revertChanges('a: 2\nnota: 7\n', yamlBefore, yamlAfter, changes) === 'a: 2\nnota: 7\ndata: {x: [1, 2]} # objeto\n' && revertChanges('a: 2\nnota:\n', yamlBefore, yamlAfter, changes) === 'a: 2\ndata: {x: [1, 2]} # objeto\n')
 
 // Links [texto](nota.md) ao renomear e mover
 const vaultFiles = ['Alvo.md', 'A.md', 'Foto.png', 'Pasta/A.md', 'Pasta/Nota.md', 'Pasta/Minha nota.md', 'Pasta/Água.md', 'Pasta/Sub/Funda.md', 'Outra/B.md', 'Outra/Só aqui.md', 'Rep/x.md', 'Outra/x.md']

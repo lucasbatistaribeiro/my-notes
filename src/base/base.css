@@ -95,3 +95,24 @@
 .base-choice:hover { background: var(--hover); }
 .base-choice .ellipsis { flex: 1; }
 .base-choice input { width: 16px; height: 16px; accent-color: var(--accent); }
+.base-find { flex: none; height: 34px; font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-m); padding: 0 12px; }
+.base-pick { display: flex; flex-direction: column; height: 44vh; min-height: 0; }
+.base-pick .list { padding: 0; }
+.base-pick .base-choice { height: 32px; }
+.base-pick svg { flex: none; }
+.base-pick small { max-width: 45%; }
+.base-pick .hint { order: -1; }
+.base-foot { flex: none; display: flex; align-items: center; gap: 12px; font-size: 13px; }
+.base-foot > [role='status'] { flex: 1; }
+.base-foot button { flex: none; }
+.base-foot button:disabled { opacity: 0.4; cursor: default; }
+.base-conflict { flex: none; display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border-radius: var(--radius-s); }
+.base-conflict > span, .base-conflict > details { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.base-conflict > span { align-self: center; }
+.base-conflict > svg { flex: none; margin-top: 8px; }
+.base-conflict > select { flex: none; width: 160px; height: 32px; font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-m); padding: 0 10px; }
+.base-conflict option { background: var(--pop); color: var(--text); }
+.base-conflict[data-drop] > select { color: var(--danger); }
+.base-conflict summary { min-height: 32px; padding: 5px 0; cursor: pointer; }
+.base-conflict summary small { margin-left: 8px; }
+.base-conflict details p { margin: 0 0 6px; font-size: 12px; color: var(--muted); }

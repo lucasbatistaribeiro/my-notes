@@ -136,6 +136,15 @@ export function removeProperty(yaml: string, key: string): string | null {
   return old ? splice(yaml, old.start, old.end, '') : null
 }
 
+/** A propriedade como está escrita, ou null se a nota não a tem. */
+export function blockOf(yaml: string, key: string): string | null {
+  const old = find(yaml)?.find((item) => item.key === key)
+  return old ? yaml.slice(old.start, old.end) : null
+}
+
+/** Põe de volta, no fim, uma propriedade tirada com blockOf. */
+export const appendBlock = (yaml: string, block: string) => checked((yaml && !yaml.endsWith('\n') ? `${yaml}\n` : yaml) + block)
+
 /** O valor em outro tipo, ou undefined se ele se perderia. */
 export function convert(value: PropertyValue, type: PropertyType): PropertyValue | undefined {
   const text = Array.isArray(value) ? value.join(', ') : value === null ? '' : String(value)

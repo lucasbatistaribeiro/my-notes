@@ -134,14 +134,21 @@ export class LinkUpdater {
     return mapMarkdownLinks(mapWikiLinks(text, this.target), (url, angle) => this.address(url, angle, source))
   }
 
-  /** As pastas citadas nos filtros de uma base, e os links. */
+  /** As pastas e as páginas citadas nos filtros de uma base, e os links. */
   base(text: string) {
     const moved = text.replace(/(inFolder\(\s*)(\\?["'])(.*?)(\2\s*\))/g, (all: string, start: string, quote: string, folder: string, end: string) => {
       const next = movedPath(folder, this.from, this.to)
       // Uma aspa no nome novo poderia fechar o texto antes da hora.
       return next === folder || /["']/.test(next) ? all : start + quote + next + end
     })
-    return mapWikiLinks(moved, this.target)
+    const both = moved.replace(/(file\.path\s*==\s*)(\\?["'])(.*?)(\2)/g, (all: string, start: string, quote: string, path: string, end: string, offset: number) => {
+      // Numa condição entre aspas simples, o YAML escreve ' como ''.
+      const quoted = moved[offset - 1] === "'"
+      const old = quoted ? path.replaceAll("''", "'") : path
+      const next = movedPath(old, this.from, this.to)
+      return next === old || (quote === "'" && next.includes("'")) ? all : start + quote + (quoted ? next.replaceAll("'", "''") : next) + end
+    })
+    return mapWikiLinks(both, this.target)
   }
 
   /** Muda só os trechos necessários, para manter a formatação do arquivo. */

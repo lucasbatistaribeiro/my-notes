@@ -172,6 +172,10 @@ export class BaseDoc {
     for (const listener of this.listeners) listener()
   }
 
+  /** Um arquivo sem nada: ainda não se escolheu de onde vêm as páginas. */
+  get blank() {
+    return !this.text.trim()
+  }
   get canUndo() {
     return this.past.length > 0
   }
@@ -372,8 +376,22 @@ export class BaseDoc {
       if (filter.items.length) doc.setIn([...path, 'filters'], doc.createNode(writeFilter(filter)))
       else doc.deleteIn([...path, 'filters'])
     }
-    if (at === null) this.apply((doc) => change(doc, []), key)
+    if (at === null)
+      this.apply((doc) => {
+        change(doc, [])
+        // Numa base nova, o arquivo já fica completo.
+        if (this.blank) this.viewsIn(doc)
+      }, key)
     else this.inView(at, change, key)
+  }
+
+  /** Uma base nova, com de onde vêm as páginas e as colunas da primeira tabela. */
+  begin(filter: Group, columns: string[]) {
+    this.apply((doc) => {
+      doc.set('filters', doc.createNode(writeFilter(filter)))
+      this.viewsIn(doc)
+      doc.setIn(['views', 0, 'order'], doc.createNode(columns.map(shortId)))
+    })
   }
 
   /** O nome no alto da coluna. A propriedade das páginas continua com o nome dela. */
