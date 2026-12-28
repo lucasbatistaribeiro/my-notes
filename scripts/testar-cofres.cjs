@@ -92,8 +92,18 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   check('tirar da lista tira da barra', await soon(async () => (await names()) === '*Estudos,Casa,Trabalho'), await names())
 
   // Janela baixa
-  t.win.setContentSize(900, 420)
+  t.win.setContentSize(900, 360)
   await sleep(400)
   check('numa janela baixa, as ações continuam na tela', await run(`document.querySelector('.ribbon-actions').getBoundingClientRect().bottom <= innerHeight && document.querySelector('.ribbon-vaults').scrollHeight > document.querySelector('.ribbon-vaults').clientHeight`))
+  const list = `document.querySelector('.ribbon-vaults')`
+  check('a lista de cofres não mostra barra de rolagem', await run(`${list}.offsetWidth === ${list}.clientWidth`))
+  await run(`${list}.scrollTop = 0`)
+  page.sendInputEvent({ type: 'mouseWheel', ...(await middle(list)), deltaX: 0, deltaY: -120, canScroll: true })
+  check('a roda do mouse rola os cofres', await soon(() => run(`${list}.scrollTop > 0`)), await run(`${list}.scrollTop`))
+  await sleep(300)
+  await run(`${list}.scrollTop = 0`)
+  await run(`${vault('Trabalho')}.click()`)
+  const inside = `(() => { const a = ${list}.getBoundingClientRect(), b = document.querySelector('.ribbon-vault[aria-current]').getBoundingClientRect(); return b.top >= a.top - 1 && b.bottom <= a.bottom + 1 })()`
+  check('o cofre aberto fica à vista', await soon(async () => (await names()).includes('*Trabalho') && (await run(inside)) && (await run(`${list}.scrollTop > 0`))), await names())
   await photo('baixa')
 })
