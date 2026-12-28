@@ -402,7 +402,17 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   await t.press('Criar base')
   await waitFor(`document.activeElement?.closest('header .name-input')`, 'nome da base')
   await t.fill('Tudo')
-  check('criar uma base mostra o cofre todo', (await soon(async () => (await names()).split(' | ').length === 6)) && (await soon(() => existsSync(join(vault, 'Tudo.base')))), await names())
+  const blank = () => soon(() => run(`document.querySelector('.base .empty')?.textContent.includes('Esta base está vazia') && !document.querySelector('.base-row')`))
+  check('uma base nova começa vazia', (await blank()) && (await soon(() => existsSync(join(vault, 'Tudo.base')))) && read('Tudo.base') === '')
+  await t.click('Escolher uma pasta…')
+  await waitFor(`document.querySelector('dialog input')`, 'lista de pastas')
+  await t.fill('Estante')
+  check('escolher a pasta mostra as páginas dela', (await has('Tudo.base', 'file.inFolder("Estante")')) && (await soon(async () => (await names()).includes('Duna'))) && !(await names()).includes('Fora'), await names())
+  check('e a janela fecha', await run(`!document.querySelector('dialog')`))
+  await undo()
+  check('desfazer volta à base vazia', (await blank()) && (await soon(() => read('Tudo.base') === '')))
+  await t.click('Todo o cofre')
+  check('e dá para mostrar o cofre todo', (await soon(async () => (await names()).split(' | ').length === 6)) && (await has('Tudo.base', 'views:\n  - type: table\n    name: Tabela')), read('Tudo.base'))
 
   // Cards
   const card = (name) => `[...document.querySelectorAll('.base-card')].find((c) => c.querySelector('.base-name')?.textContent === ${q(name)})`

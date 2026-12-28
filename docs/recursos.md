@@ -123,7 +123,7 @@ Um arquivo `.base` mostra páginas do cofre numa tabela ou em cards. Na tabela, 
 
 - **Visualizações:** uma base pode ter várias, cada uma com seus filtros, sua ordem e suas colunas. Elas ficam no alto: um clique troca, o duplo clique renomeia e o `+` cria. Outro clique na que está aberta, ou o botão direito, abre o menu, que também troca o formato, duplica e exclui. `Ctrl+Z` desfaz.
 - **Cards:** cada página é um card com a Imagem do Card, o nome e as propriedades visíveis que têm valor. Um clique abre a página. Os valores são mudados na página ou numa tabela.
-- **De onde vêm as páginas:** o cofre todo, uma pasta com tudo dentro dela, ou uma tag.
+- **De onde vêm as páginas:** uma pasta com tudo dentro dela, uma tag, ou o cofre todo. Uma base nova começa vazia e pede essa escolha, que depois pode ser trocada no alto.
 - **Editar:** clique na célula. O valor é gravado na própria página. `Enter` grava e desce, `Tab` grava e vai para o lado, `Esc` desiste, `Delete` esvazia. As setas andam pela tabela, e `Ctrl+Z` desfaz.
 - **Abrir:** um clique no nome. Com `Ctrl`, abre em outra aba. O botão direito também renomeia (`F2`) e exclui.
 - **Página nova:** o botão no alto cria a página na pasta da base, já com o que os filtros simples pedem, como a tag ou `status` igual a `ler`.

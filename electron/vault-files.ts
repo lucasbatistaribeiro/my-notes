@@ -4,7 +4,7 @@ import { constants } from 'node:fs'
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { TrashItem } from '../src/platform/types'
-import { baseOf, isBase, joinPath, nameProblem, opensInApp } from '../src/vault/names'
+import { baseOf, joinPath, nameProblem, opensInApp } from '../src/vault/names'
 import { renameWithRetry, resolveInVault } from './files'
 
 const exists = (file: string) => stat(file).then(() => true, () => false)
@@ -37,21 +37,10 @@ function checkName(path: string) {
   if (problem) throw new Error(problem)
 }
 
-/** Começa com todas as páginas do cofre, sem imagens nem outros arquivos. */
-const NEW_BASE = `filters:
-  and:
-    - file.ext == "md"
-views:
-  - type: table
-    name: Tabela
-    order:
-      - file.name
-`
-
 export function createFile(root: string, path: string): Promise<string> {
   if (!opensInApp(path)) throw new Error('Este tipo de arquivo não pode ser criado')
   path.split('/').forEach(checkName)
-  const text = /\.canvas$/i.test(path) ? '{\n\t"nodes": [],\n\t"edges": []\n}' : /\.timeline$/i.test(path) ? '{\n\t"nodes": []\n}' : isBase(path) ? NEW_BASE : ''
+  const text = /\.canvas$/i.test(path) ? '{\n\t"nodes": [],\n\t"edges": []\n}' : /\.timeline$/i.test(path) ? '{\n\t"nodes": []\n}' : ''
   return firstFree(root, candidates(path), async (file) => {
     await mkdir(dirname(file), { recursive: true })
     await writeFile(file, text, { flag: 'wx' })

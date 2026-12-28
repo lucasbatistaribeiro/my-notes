@@ -245,8 +245,8 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   useLayoutEffect(() => {
     if (!active || editing || naming) return
     const { activeElement } = document
-    if (activeElement !== document.body && !box.current!.contains(activeElement)) return
-    const cell = box.current!.querySelector<HTMLElement>('[data-active]')
+    if (!box.current || (activeElement !== document.body && !box.current.contains(activeElement))) return
+    const cell = box.current.querySelector<HTMLElement>('[data-active]')
     cell?.focus({ preventScroll: true })
     cell?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [active, editing, naming, show])
@@ -328,19 +328,20 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   /** A coluna que está mudando de nome. */
   const [labeling, setLabeling] = useState<string | null>(null)
   const asFiles = (paths: string[]): FileEntry[] => paths.map((path) => ({ path, size: 0, mtime: 0 }))
-  const setSource = (from: { folder?: string; tag?: string }) => doc.setFilter(null, withSource(data.filter, from))
+  const setSource = (from: { folder?: string; tag?: string }) => {
+    // A base vazia dá lugar à tabela, e a janela abriria de novo nela.
+    setOpen(null)
+    doc.setFilter(null, withSource(data.filter, from))
+  }
+  const pickTag = () =>
+    void loadTags().then((tags) => {
+      setTags(tags)
+      setOpen('tag')
+    }, onError)
   const sourceMenu = (): MenuItem[] => [
     { label: 'Todo o cofre', checked: !source.folders.length && !source.tags.length, run: () => setSource({}) },
     { label: 'Escolher uma pasta…', checked: source.folders.length > 0, run: () => setOpen('folder') },
-    {
-      label: 'Escolher uma tag…',
-      checked: source.tags.length > 0,
-      run: () =>
-        void loadTags().then((tags) => {
-          setTags(tags)
-          setOpen('tag')
-        }, onError)
-    }
+    { label: 'Escolher uma tag…', checked: source.tags.length > 0, run: pickTag }
   ]
   /** O tipo da propriedade que está sendo criada. */
   const [adding, setAdding] = useState<PropertyType | null>(null)
@@ -483,6 +484,26 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   }
 
   const nothing = pages && !rows.length && <Hint>{inBase.length ? 'Nenhuma página passa nos filtros.' : 'Ainda não há páginas aqui.'}</Hint>
+
+  const sourcePickers = (
+    <>
+      {open === 'folder' && <FilePicker label="Escolha a pasta das páginas" files={asFiles(folders)} recent={[]} onPick={(folder) => setSource({ folder })} onClose={() => setOpen(null)} />}
+      {open === 'tag' && <FilePicker label="Escolha a tag das páginas" files={asFiles(tags)} recent={[]} onPick={(tag) => setSource({ tag })} onClose={() => setOpen(null)} />}
+    </>
+  )
+
+  if (doc.blank)
+    return (
+      <div ref={root} className={embed ? 'base embedded' : 'base'}>
+        <Empty>
+          <p>Esta base está vazia. De onde vêm as páginas dela?</p>
+          <button onClick={() => setOpen('folder')}>Escolher uma pasta…</button>
+          <button onClick={pickTag}>Escolher uma tag…</button>
+          <button onClick={() => setSource({})}>Todo o cofre</button>
+        </Empty>
+        {sourcePickers}
+      </div>
+    )
 
   return (
     <div ref={root} className={embed ? 'base embedded' : 'base'}>
@@ -687,8 +708,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
           onClose={() => setFormula(null)}
         />
       )}
-      {open === 'folder' && <FilePicker label="Escolha a pasta das páginas" files={asFiles(folders)} recent={[]} onPick={(folder) => setSource({ folder })} onClose={() => setOpen(null)} />}
-      {open === 'tag' && <FilePicker label="Escolha a tag das páginas" files={asFiles(tags)} recent={[]} onPick={(tag) => setSource({ tag })} onClose={() => setOpen(null)} />}
+      {sourcePickers}
     </div>
   )
 }
