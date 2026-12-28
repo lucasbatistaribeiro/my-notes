@@ -21,6 +21,7 @@ import { FileTree, type TreeItem } from './FileTree'
 import { RightPanelIcon } from '../ui/icons'
 import { Dialog } from '../ui/Dialog'
 import { IconButton } from '../ui/IconButton'
+import { Reveal } from '../ui/Reveal'
 import { Menu, type MenuState } from '../ui/Menu'
 import { Empty, Notice, Problem, Toast } from '../ui/messages'
 import { type Command, CommandPalette, QuickOpen } from '../ui/Picker'
@@ -686,82 +687,84 @@ export function App() {
       spellCheck={false}
       style={
         {
-          gridTemplateColumns: `56px ${leftOpen ? `${leftWidth}px` : ''} minmax(0, 1fr) ${rightOpen ? `${rightWidth}px` : ''}`,
+          gridTemplateColumns: `auto minmax(0, 1fr) ${rightOpen ? `${rightWidth}px` : ''}`,
           '--note-font': FONTS[settings.font].css,
           '--note-width': WIDTHS[settings.lineWidth].css
         } as React.CSSProperties
       }
     >
-      <Ribbon
-        open={leftOpen}
-        vaults={known.vaults}
-        current={vault}
-        onVault={({ path, available }) => {
-          if (path === vault) setLooking(path)
-          else if (available) void change(() => platform.openVault(path))
-          // Na lista dá para localizar a pasta.
-          else setPicker('vaults')
-        }}
-        onVaultMenu={vaultMenu}
-        onNewVault={() => void change(platform.pickVault)}
-        onToggle={() => setLeftOpen(!leftOpen)}
-        onOpen={() => setPicker('quick')}
-        onCanvas={() => createCanvas(folderHere)}
-        onTimeline={() => createTimeline(folderHere)}
-        onBase={() => createBase(folderHere)}
-        onCommands={() => setPicker('commands')}
-      />
-      {leftOpen && (
-        <Sidebar
-          width={leftWidth}
-          onWidth={setLeftWidth}
-          panel={panel}
-          onPanel={setPanel}
-          vault={vault}
-          onVaults={() => setPicker('vaults')}
-          onTrash={() => setShowTrash(true)}
-          onSettings={() => setPicker('settings')}
-        >
-          {panel === 'files' ? (
-            <>
-              <FileToolbar
-                sort={sort}
-                onSort={setSort}
-                onNote={() => createNote(newNotes)}
-                onCanvas={() => createCanvas(folderHere)}
-                onFolder={() => createFolder(folderHere)}
-                onCollapse={() => setOpenFolders(new Set())}
-                showMenu={setMenu}
-              />
-              <FileTree
-                files={files}
-                folders={folders}
-                sort={sort}
-                open={openFolders}
-                current={path ?? undefined}
-                selected={selected?.path}
-                renaming={renaming}
-                onToggle={(path) =>
-                  setOpenFolders((open) => {
-                    const next = new Set(open)
-                    if (!next.delete(path)) next.add(path)
-                    return next
-                  })
-                }
-                onSelect={setSelected}
-                onOpen={openPath}
-                onMenu={treeMenu}
-                onRename={(item) => setRenaming(item?.path ?? null)}
-                onSubmitName={rename}
-                onTrash={trash}
-                onMove={moveInto}
-              />
-            </>
-          ) : (
-            <SearchPanel query={query} folders={folders} onQuery={setQuery} indexing={index.busy} onOpen={openPath} />
-          )}
-        </Sidebar>
-      )}
+      <div className="left">
+        <Ribbon
+          open={leftOpen}
+          vaults={known.vaults}
+          current={vault}
+          onVault={({ path, available }) => {
+            if (path === vault) setLooking(path)
+            else if (available) void change(() => platform.openVault(path))
+            // Na lista dá para localizar a pasta.
+            else setPicker('vaults')
+          }}
+          onVaultMenu={vaultMenu}
+          onNewVault={() => void change(platform.pickVault)}
+          onToggle={() => setLeftOpen(!leftOpen)}
+          onOpen={() => setPicker('quick')}
+          onCanvas={() => createCanvas(folderHere)}
+          onTimeline={() => createTimeline(folderHere)}
+          onBase={() => createBase(folderHere)}
+          onCommands={() => setPicker('commands')}
+        />
+        <Reveal open={leftOpen} width={leftWidth}>
+          <Sidebar
+            width={leftWidth}
+            onWidth={setLeftWidth}
+            panel={panel}
+            onPanel={setPanel}
+            vault={vault}
+            onVaults={() => setPicker('vaults')}
+            onTrash={() => setShowTrash(true)}
+            onSettings={() => setPicker('settings')}
+          >
+            {panel === 'files' ? (
+              <>
+                <FileToolbar
+                  sort={sort}
+                  onSort={setSort}
+                  onNote={() => createNote(newNotes)}
+                  onCanvas={() => createCanvas(folderHere)}
+                  onFolder={() => createFolder(folderHere)}
+                  onCollapse={() => setOpenFolders(new Set())}
+                  showMenu={setMenu}
+                />
+                <FileTree
+                  files={files}
+                  folders={folders}
+                  sort={sort}
+                  open={openFolders}
+                  current={path ?? undefined}
+                  selected={selected?.path}
+                  renaming={renaming}
+                  onToggle={(path) =>
+                    setOpenFolders((open) => {
+                      const next = new Set(open)
+                      if (!next.delete(path)) next.add(path)
+                      return next
+                    })
+                  }
+                  onSelect={setSelected}
+                  onOpen={openPath}
+                  onMenu={treeMenu}
+                  onRename={(item) => setRenaming(item?.path ?? null)}
+                  onSubmitName={rename}
+                  onTrash={trash}
+                  onMove={moveInto}
+                />
+              </>
+            ) : (
+              <SearchPanel query={query} folders={folders} onQuery={setQuery} indexing={index.busy} onOpen={openPath} />
+            )}
+          </Sidebar>
+        </Reveal>
+      </div>
       <main>
         <div className="tab-row">
           <TabBar

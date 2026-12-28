@@ -161,8 +161,26 @@ async function main() {
   await ctrlClick('.right .item', 'OrigemRaiz do cofre')
   check('Ctrl+clique abre o link inverso em outra aba', await titleIs('Origem'))
   await press('Painel esquerdo')
+  const slot = `document.querySelector('.reveal')?.getBoundingClientRect().width`
+  const widths = async () => {
+    const list = []
+    for (let i = 0; i < 40; i++) {
+      list.push(await run(`new Promise((done) => requestAnimationFrame(() => done(${slot} ?? 0)))`))
+      if (i > 4 && list.at(-1) === list.at(-4)) break
+    }
+    return list
+  }
+  const closing = await widths()
+  check('o painel desliza ao fechar', closing.filter((width) => width > 1 && width < 287).length >= 3 && closing.every((width, i) => !i || width <= closing[i - 1]), closing.join(' '))
   check('dá para esconder o painel esquerdo', await soon(() => run(`!document.querySelector('aside:not(.right)')`)))
   await press('Painel esquerdo')
+  const opening = await widths()
+  check('e ao abrir', opening.filter((width) => width > 1 && width < 287).length >= 3 && opening.every((width, i) => !i || width >= opening[i - 1]), opening.join(' '))
+  // Dois cliques seguidos: fica como estava.
+  await press('Painel esquerdo')
+  await sleep(80)
+  await press('Painel esquerdo')
+  check('um clique no meio do caminho volta', await soon(() => run(`${slot} === 288 && !document.querySelector('.reveal[data-moving]')`)), await run(slot))
   await click('Sumário')
   check('sumário sem código nem marcação', await soon(async () => (await items()) === 'Um,Dois forte,Três link'), await items())
   await focused()

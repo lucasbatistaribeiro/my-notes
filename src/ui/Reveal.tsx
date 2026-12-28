@@ -1,0 +1,46 @@
+import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
+
+interface Props {
+  open: boolean
+  /** A largura do painel, sem o espaço ao lado dele. */
+  width: number
+  children: ReactNode
+}
+// O mesmo espaço entre os painéis, em app.css.
+const GAP = 8
+
+/** Um painel que desliza ao abrir e fechar. Mudar a largura não tem animação, para acompanhar o mouse. */
+export function Reveal({ open, width, children }: Props) {
+  const box = useRef<HTMLDivElement>(null)
+  const before = useRef(open)
+  const moving = useRef<Animation | null>(null)
+  // Ao fechar, o painel só sai da tela no fim da animação.
+  const [mounted, setMounted] = useState(open)
+  if (open && !mounted) setMounted(true)
+
+  useLayoutEffect(() => {
+    if (before.current === open) return
+    before.current = open
+    const element = box.current!
+    const full = width + GAP
+    // Um clique no meio do caminho volta de onde o painel está.
+    const from = moving.current ? element.getBoundingClientRect().width : open ? 0 : full
+    moving.current?.cancel()
+    element.dataset.moving = ''
+    const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220
+    const animation = element.animate([{ width: `${from}px` }, { width: `${open ? full : 0}px` }], { duration, easing: 'cubic-bezier(0.3, 0, 0.1, 1)' })
+    moving.current = animation
+    animation.onfinish = () => {
+      moving.current = null
+      delete element.dataset.moving
+      if (!open) setMounted(false)
+    }
+  }, [open, width])
+
+  if (!mounted) return null
+  return (
+    <div ref={box} className="reveal" inert={!open} style={{ width: open ? width + GAP : 0, '--panel': `${width}px` } as CSSProperties}>
+      {children}
+    </div>
+  )
+}

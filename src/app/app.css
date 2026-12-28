@@ -2,6 +2,11 @@
 .welcome { height: 100vh; display: grid; place-content: center; justify-items: center; }
 /* Painéis arredondados sobre a moldura, separados por espaço e não por linhas. */
 .shell { height: 100vh; display: grid; grid-template-rows: minmax(0, 1fr); column-gap: 8px; padding: 0 8px 8px; }
+/* A barra dos cofres e o painel esquerdo, que desliza para trás dela. */
+.left { display: flex; min-height: 0; }
+.reveal { display: flex; justify-content: flex-end; min-height: 0; }
+.reveal[data-moving] { overflow: clip; }
+.reveal > aside { flex: none; width: var(--panel); }
 aside { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; margin-top: 8px; background: var(--side); border-radius: var(--radius-xl); }
 aside nav { display: flex; gap: 4px; padding: 8px; }
 .vault { margin: 8px; text-align: left; font-weight: 600; }
@@ -52,7 +57,7 @@ aside.right::before, .shell > main::before { content: ''; position: absolute; z-
 .shell > main:has(.board[data-status-bar='false']) > footer { display: none; }
 aside.right .hint { margin: 6px 16px; }
 /* A barra dos cofres. Se eles não couberem, só a parte deles rola. */
-.ribbon { display: flex; flex-direction: column; align-items: center; min-height: 0; margin-top: 8px; padding: 12px 0 8px; background: var(--side); border-radius: var(--radius-xl); }
+.ribbon { flex: none; width: 56px; display: flex; flex-direction: column; align-items: center; min-height: 0; margin-top: 8px; padding: 12px 0 8px; background: var(--side); border-radius: var(--radius-xl); }
 .ribbon hr { flex: none; width: 32px; margin: 12px 0 4px; border: 0; border-top: 1px solid var(--line); }
 /* Só o ícone, mesmo com o painel aberto. */
 .ribbon-toggle { flex: none; }
