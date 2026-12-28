@@ -54,6 +54,13 @@ export interface RecentVault {
   look: VaultLook | null
 }
 
+/** A pasta mynotion, onde ficam os cofres criados no app. */
+export interface VaultsHome {
+  path: string
+  /** Falso se a pasta sumiu. */
+  available: boolean
+}
+
 export interface SearchResult {
   hits: SearchHit[]
   ms: number
@@ -100,6 +107,12 @@ export type UpdateState =
 
 export interface Platform {
   pickVault(): Promise<string | null>
+  /** null se ainda não foi definida. */
+  vaultsHome(): Promise<VaultsHome | null>
+  /** Pergunta onde criar a pasta mynotion. null se a pessoa desistir. */
+  pickVaultsHome(): Promise<VaultsHome | null>
+  /** Cria um cofre vazio na pasta mynotion e o abre. */
+  createVault(name: string): Promise<string>
   /** Abre o último cofre, se ele ainda estiver acessível. */
   openInitialVault(): Promise<string | null>
   /** Cofres já abertos neste aparelho, do mais recente para o mais antigo. */

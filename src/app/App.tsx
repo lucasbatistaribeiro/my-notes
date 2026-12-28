@@ -40,6 +40,7 @@ import * as tabs from './tabs'
 import { messageOf, useWorkspace } from './use-workspace'
 import { LookDialog } from './LookDialog'
 import { useVaults } from './use-vaults'
+import { NewVaultDialog } from './NewVaultDialog'
 import { VaultList } from './VaultList'
 
 const TOAST_TIME = 8000
@@ -108,6 +109,7 @@ export function App() {
   /** O cofre que está mudando de aparência. */
   const [looking, setLooking] = useState<string | null>(null)
   const lookingAt = known.vaults.find((other) => other.path === looking)
+  const [newVault, setNewVault] = useState(false)
   const editingTitle = file !== null && titleOfFile === file
   /** O nome de uma página é escrito no topo dela. */
   const isPage = /\.md$/i.test(file?.path ?? '')
@@ -489,6 +491,7 @@ export function App() {
     { label: 'Mostrar sumário', run: () => showRight('outline') },
     { label: 'Mostrar tags', run: () => showRight('tags') },
     { label: 'Abrir a lixeira', run: () => setShowTrash(true) },
+    { label: 'Criar cofre', run: () => setNewVault(true) },
     { label: 'Trocar de cofre', run: () => setPicker('vaults') },
     { label: 'Mudar a aparência do cofre', run: () => setLooking(vault) },
     { label: 'Configurações', shortcut: 'Ctrl+,', run: () => setPicker('settings') }
@@ -654,12 +657,39 @@ export function App() {
       ]
     })
   }
+  /** Um nome recusado é explicado na própria janela. */
+  const createVault = async (name: string) => {
+    try {
+      const unsaved = vault && (await settle())
+      if (unsaved) return unsaved
+      enter(await platform.createVault(name))
+      setNewVault(false)
+      return null
+    } catch (e) {
+      return messageOf(e)
+    }
+  }
+  const newVaultDialog = newVault && (
+    <NewVaultDialog
+      others={known.vaults.length > 0}
+      onCreate={createVault}
+      onPick={() => {
+        setNewVault(false)
+        void change(platform.pickVault)
+      }}
+      onClose={() => setNewVault(false)}
+    />
+  )
   const vaultList = (
     <VaultList
       vaults={known.vaults}
       current={vault ?? undefined}
       onShow={known.reload}
       onForget={known.forget}
+      onNew={() => {
+        setPicker(null)
+        setNewVault(true)
+      }}
       onOpen={(path) => (path === vault ? setPicker(null) : void change(() => platform.openVault(path)))}
       onPick={async (instead) => {
         const next = await change(platform.pickVault)
@@ -674,9 +704,10 @@ export function App() {
       <main className="welcome">
         <div className="window-bar" />
         <h1>mynotion</h1>
-        <p>Escolha um cofre ou abra a pasta das suas notas.</p>
+        <p>Crie um cofre para as suas notas ou abra uma pasta que você já tem.</p>
         {vaultList}
         {error && <Problem>{error}</Problem>}
+        {newVaultDialog}
       </main>
     )
   }
@@ -705,7 +736,7 @@ export function App() {
             else setPicker('vaults')
           }}
           onVaultMenu={vaultMenu}
-          onNewVault={() => void change(platform.pickVault)}
+          onNewVault={() => setNewVault(true)}
           onToggle={() => setLeftOpen(!leftOpen)}
           onOpen={() => setPicker('quick')}
           onCanvas={() => createCanvas(folderHere)}
@@ -940,6 +971,7 @@ export function App() {
           {vaultList}
         </Dialog>
       )}
+      {newVaultDialog}
       {lookingAt && <LookDialog vault={lookingAt} onChange={(look) => known.setLook(lookingAt.path, look)} onClose={() => setLooking(null)} />}
       {picker === 'settings' && (
         <SettingsDialog vault={vault} folders={folders} settings={settings} update={update} onInstall={installUpdate} onSettings={setSettings} onVaults={() => setPicker('vaults')} onClose={closePicker} />

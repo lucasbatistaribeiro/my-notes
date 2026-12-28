@@ -12,9 +12,10 @@ interface Props {
   /** Escolhe uma pasta. Com um caminho, ela entra no lugar do cofre que sumiu. */
   onPick(instead?: string): void
   onForget(path: string): void
+  onNew(): void
 }
 
-export function VaultList({ vaults, current, onShow, onOpen, onPick, onForget }: Props) {
+export function VaultList({ vaults, current, onShow, onOpen, onPick, onForget, onNew }: Props) {
   // Só ao aparecer.
   useEffect(onShow, [])
   return (
@@ -37,9 +38,12 @@ export function VaultList({ vaults, current, onShow, onOpen, onPick, onForget }:
           </div>
         )
       })}
-      <button className="primary" onClick={() => onPick()}>
-        Abrir pasta
-      </button>
+      <div className="vaults-actions">
+        <button className="primary" onClick={onNew}>
+          Criar cofre
+        </button>
+        <button onClick={() => onPick()}>Abrir pasta</button>
+      </div>
     </div>
   )
 }

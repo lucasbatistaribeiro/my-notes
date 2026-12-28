@@ -5,6 +5,9 @@ import type { VaultSettings } from '../src/vault/vault-settings'
 
 contextBridge.exposeInMainWorld('mynotion', {
   pickVault: () => ipcRenderer.invoke('vault:pick'),
+  vaultsHome: () => ipcRenderer.invoke('vault:home'),
+  pickVaultsHome: () => ipcRenderer.invoke('vault:pick-home'),
+  createVault: (name: string) => ipcRenderer.invoke('vault:create', name),
   openInitialVault: () => ipcRenderer.invoke('vault:initial'),
   listVaults: () => ipcRenderer.invoke('vault:list'),
   openVault: (path: string) => ipcRenderer.invoke('vault:open', path),

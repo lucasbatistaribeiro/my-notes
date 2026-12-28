@@ -112,7 +112,14 @@ footer button { padding: 0 6px; margin: 0 -6px; color: inherit; }
 .item small { flex: none; color: var(--muted); }
 .item.two { height: 46px; flex-direction: column; align-items: stretch; justify-content: center; gap: 0; }
 .vaults { display: flex; flex-direction: column; gap: 4px; width: 100%; overflow-y: auto; }
-.vaults > .primary { align-self: flex-start; margin-top: 8px; }
+.vaults-actions { flex: none; display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.vaults-actions > :not(.primary) { padding: 8px 14px; border-radius: var(--radius-m); }
+.new-vault, .new-vault form { display: flex; flex-direction: column; gap: 12px; }
+.new-vault p { margin: 0; overflow-wrap: anywhere; }
+.new-vault .primary:disabled { opacity: 0.4; cursor: default; }
+.new-vault-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.new-vault-row > button { flex: none; }
+.new-vault-open { margin-left: -10px; color: var(--muted); }
 .welcome .vaults { width: min(520px, 90vw); max-height: 60vh; }
 .vault-item { display: flex; align-items: center; gap: 4px; }
 .vault-item > button { flex: none; }

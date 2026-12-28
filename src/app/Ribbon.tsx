@@ -54,7 +54,7 @@ export const Ribbon = ({ open, vaults, current, onToggle, onVault, onVaultMenu, 
           )
         })}
       </nav>
-      <IconButton className="ribbon-square" label="Abrir outro cofre" onClick={onNewVault}>
+      <IconButton className="ribbon-square" label="Novo cofre" onClick={onNewVault}>
         <PlusIcon />
       </IconButton>
       <div className="ribbon-actions" role="toolbar" aria-label="Ações" aria-orientation="vertical">

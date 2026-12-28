@@ -9,7 +9,7 @@ import { isBase, isBoard, isPdf, movedPath, opensInApp, viewOnly } from '../src/
 import { readPart, readStamp, readText, resolveInVault, writeText } from './files'
 import type { IndexerMessage, IndexerRequest, Linking } from './indexer'
 import type { SyncMessage, SyncRequest } from './sync'
-import { forgetVault, isFolder, knownVaults, listVaults, LOOK, rememberVault, saveLook } from './vaults'
+import { createVault, forgetVault, isFolder, knownVaults, listVaults, LOOK, rememberVault, saveLook, setVaultsHome, vaultsHome } from './vaults'
 import { autoUpdate, currentTheme, loadTheme, rememberWindow, setAutoUpdate, setTheme, windowButtons, windowColor, windowPlace } from './preferences'
 import { setSpelling, textMenu } from './spelling'
 import { checkUpdates, installUpdate, startUpdates, updateState } from './updates'
@@ -264,6 +264,17 @@ function registerHandlers() {
     const result = await dialog.showOpenDialog(win!, { title: 'Abrir cofre', properties: ['openDirectory'] })
     return result.canceled ? null : openVault(result.filePaths[0])
   })
+  ipcMain.handle('vault:home', () => vaultsHome())
+  ipcMain.handle('vault:pick-home', async () => {
+    const result = await dialog.showOpenDialog(win!, {
+      title: 'Onde criar a pasta mynotion',
+      buttonLabel: 'Criar aqui',
+      defaultPath: app.getPath('documents'),
+      properties: ['openDirectory']
+    })
+    return result.canceled ? null : setVaultsHome(result.filePaths[0])
+  })
+  ipcMain.handle('vault:create', async (_, name: unknown) => openVault(await createVault(name)))
   ipcMain.handle('file:read', async (_, path: unknown) => {
     const file = await resolveInVault(currentVault().root, path)
     return viewOnly(file) ? readStamp(file) : readText(file)

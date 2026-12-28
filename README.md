@@ -45,7 +45,7 @@ A lista completa, com os atalhos, está em [Recursos](docs/recursos.md).
 
 1. Baixe o `mynotion-<versão>-instalador.exe` na [última versão](https://github.com/lucasbatistaribeiro/mynotion/releases/latest).
 2. Execute o arquivo. A instalação é só para o seu usuário e não pede senha de administrador.
-3. Escolha uma pasta para ser o seu **cofre**. Pode ser uma pasta vazia ou uma que já tenha notas em Markdown.
+3. Crie o seu primeiro **cofre**. O app pergunta onde fica a pasta `mynotion`, que guarda todos eles. Se você já tem uma pasta com notas em Markdown, abra-a em vez disso.
 
 O instalador não tem assinatura digital, então o Windows pode mostrar um aviso. Clique em "Mais informações" e em "Executar assim mesmo". A soma SHA-256 de cada versão está na descrição dela, para você conferir o arquivo.
 
