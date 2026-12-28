@@ -24,7 +24,7 @@ interface Props {
 /** A barra na ponta esquerda da janela: os cofres e, embaixo, as ações. */
 export const Ribbon = ({ open, vaults, current, onToggle, onVault, onVaultMenu, onNewVault, onOpen, onCanvas, onTimeline, onBase, onCommands }: Props) => (
   <div className="ribbon">
-    <IconButton className="ribbon-square" label="Painel esquerdo" aria-pressed={open} onClick={onToggle}>
+    <IconButton className="ribbon-toggle" label="Painel esquerdo" aria-pressed={open} onClick={onToggle}>
       <LeftPanelIcon />
     </IconButton>
     <hr />
