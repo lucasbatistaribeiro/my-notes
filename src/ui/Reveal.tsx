@@ -28,18 +28,19 @@ export function Reveal({ open, width, children }: Props) {
     moving.current?.cancel()
     element.dataset.moving = ''
     const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220
-    const animation = element.animate([{ width: `${from}px` }, { width: `${open ? full : 0}px` }], { duration, easing: 'cubic-bezier(0.3, 0, 0.1, 1)' })
+    const animation = element.animate([{ '--slide': `${from}px` }, { '--slide': `${open ? full : 0}px` }], { duration, easing: 'cubic-bezier(0.3, 0, 0.1, 1)' })
     moving.current = animation
     animation.onfinish = () => {
       moving.current = null
-      delete element.dataset.moving
-      if (!open) setMounted(false)
+      // Ao fechar, o corte continua até o painel sair: sem ele, o painel apareceria inteiro por um quadro.
+      if (open) delete element.dataset.moving
+      else setMounted(false)
     }
   }, [open, width])
 
   if (!mounted) return null
   return (
-    <div ref={box} className="reveal" inert={!open} style={{ width: open ? width + GAP : 0, '--panel': `${width}px` } as CSSProperties}>
+    <div ref={box} className="reveal" inert={!open} style={{ '--slide': `${open ? width + GAP : 0}px`, '--panel': `${width}px` } as CSSProperties}>
       {children}
     </div>
   )

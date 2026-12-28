@@ -162,10 +162,14 @@ async function main() {
   check('Ctrl+clique abre o link inverso em outra aba', await titleIs('Origem'))
   await press('Painel esquerdo')
   const slot = `document.querySelector('.reveal')?.getBoundingClientRect().width`
+  /** Quadros em que o painel fechado apareceria inteiro, por cima da barra. */
+  let flashes = 0
   const widths = async () => {
     const list = []
     for (let i = 0; i < 40; i++) {
-      list.push(await run(`new Promise((done) => requestAnimationFrame(() => done(${slot} ?? 0)))`))
+      const [width, bare] = await run(`new Promise((done) => requestAnimationFrame(() => done([${slot} ?? 0, !!document.querySelector('.reveal[inert]:not([data-moving])')])))`)
+      if (bare) flashes++
+      list.push(width)
       if (i > 4 && list.at(-1) === list.at(-4)) break
     }
     return list
@@ -175,6 +179,7 @@ async function main() {
   check('dá para esconder o painel esquerdo', await soon(() => run(`!document.querySelector('aside:not(.right)')`)))
   await press('Painel esquerdo')
   const opening = await widths()
+  check('sem piscar no fim, em pixels inteiros', !flashes && [...closing, ...opening].every(Number.isInteger), `${flashes} | ${closing} | ${opening}`)
   check('e ao abrir', opening.filter((width) => width > 1 && width < 287).length >= 3 && opening.every((width, i) => !i || width >= opening[i - 1]), opening.join(' '))
   // Dois cliques seguidos: fica como estava.
   await press('Painel esquerdo')
