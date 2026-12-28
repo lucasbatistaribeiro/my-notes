@@ -34,7 +34,7 @@ import { PathBar } from './PathBar'
 import { Ribbon } from './Ribbon'
 import { StatusBar } from './StatusBar'
 import { ThemeButton } from './ThemeButton'
-import { SettingsDialog } from './SettingsDialog'
+import { SettingsPage } from './SettingsPage'
 import { Splitter } from '../ui/Splitter'
 import { TabBar } from './TabBar'
 import * as tabs from './tabs'
@@ -131,18 +131,18 @@ export function App() {
     [go]
   )
   /** Vale na hora, antes de ser gravado no cofre. */
-  const changeSettings = (changes: Partial<VaultSettings>) => {
+  const changeSettings = (changes: Partial<VaultSettings>, onError = showError) => {
     setSettings((settings) => ({ ...settings, ...changes }))
-    platform.saveVaultSettings(changes).catch(showError)
+    platform.saveVaultSettings(changes).catch(onError)
   }
-  const setCoversHidden = (hideCovers: boolean) => {
+  const setCoversHidden = (hideCovers: boolean, onError?: typeof showError) => {
     setLocalCovers(hideCovers)
-    changeSettings({ hideCovers })
+    changeSettings({ hideCovers }, onError)
   }
-  const setSort = (sort: Sort) => {
+  const setSort = (sort: Sort, onError?: typeof showError) => {
     localStorage.setItem('ordem', sort)
     setLocalSort(sort)
-    changeSettings({ sort })
+    changeSettings({ sort }, onError)
   }
   const navigate = (change: (ws: tabs.Workspace) => tabs.Workspace) => {
     setError('')
@@ -1013,7 +1013,24 @@ export function App() {
       {deletingVault && <DeleteVaultDialog path={deletingVault} current={deletingVault === vault} onDelete={deleteVault(deletingVault)} onClose={() => setDeletingVault(null)} />}
       {lookingAt && <LookDialog vault={lookingAt} onChange={(look) => known.setLook(lookingAt.path, look)} onClose={() => setLooking(null)} />}
       {picker === 'settings' && (
-        <SettingsDialog vault={vault} folders={folders} settings={settings} update={update} onInstall={installUpdate} onSettings={setSettings} onVaults={() => setPicker('vaults')} onClose={closePicker} />
+        <SettingsPage
+          vault={vault}
+          folders={folders}
+          settings={settings}
+          sort={sort}
+          coversHidden={coversHidden}
+          update={update}
+          onInstall={installUpdate}
+          onSettings={setSettings}
+          onSort={setSort}
+          onCoversHidden={setCoversHidden}
+          onVaults={() => setPicker('vaults')}
+          onLook={() => {
+            setPicker(null)
+            setLooking(vault)
+          }}
+          onClose={closePicker}
+        />
       )}
       {menu && <Menu {...menu} onClose={closeMenu} />}
       {moving && (

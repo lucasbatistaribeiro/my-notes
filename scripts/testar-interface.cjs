@@ -309,6 +309,7 @@ async function main() {
   }
   async function vaultList() {
     await press('Configurações')
+    await click('Cofre')
     await click('Trocar de cofre')
   }
   function finish() {

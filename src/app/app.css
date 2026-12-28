@@ -49,6 +49,34 @@ header .name-input { max-width: 480px; }
 .trash-item small { display: block; color: var(--muted); }
 .confirm { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .confirm p { width: 100%; margin: 0 0 8px; }
+/* As configurações: o menu das seções à esquerda e as opções no meio do painel. */
+dialog.page[open] { display: grid; grid-template: var(--bar) minmax(0, 1fr) / 240px minmax(0, 1fr); column-gap: 8px; padding: 0 8px 8px; }
+dialog.page > .window-bar { grid-column: 1 / -1; display: flex; align-items: center; padding-left: 12px; color: var(--muted); font-size: 13px; }
+.settings-menu { display: flex; flex-direction: column; gap: 2px; min-height: 0; padding: 8px; overflow-y: auto; background: var(--side); border-radius: var(--radius-xl); }
+.settings-menu > .labeled { flex: none; gap: 10px; padding: 7px 10px; text-align: left; }
+.settings-menu > .labeled svg { flex: none; color: var(--muted); }
+.settings-menu > [aria-current] { background: var(--strong); }
+.settings-menu > .settings-close { color: var(--muted); }
+.settings-search { flex: none; position: relative; margin: 6px 0 10px; }
+.settings-search svg { position: absolute; top: 10px; left: 10px; color: var(--muted); pointer-events: none; }
+.settings-search input { width: 100%; font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-m); padding: 7px 10px 7px 34px; }
+.settings-content { min-width: 0; min-height: 0; padding: 32px 24px; overflow-y: auto; background: var(--bg); border-radius: var(--radius-xl); }
+.settings-content > .settings { max-width: 680px; margin: 0 auto; padding: 0; overflow: visible; }
+.settings-content h2 { margin: 0 0 4px; font-size: 20px; }
+.settings-content > .settings > div + div { margin-top: 32px; }
+.settings-content h3 { margin: 20px 0 8px; }
+.setting-group { margin-top: 12px; padding: 0 16px; background: var(--faint); border-radius: var(--radius-l); }
+.setting-group > div + div { border-top: 1px solid var(--line); }
+.setting-group .setting { min-height: 56px; margin: 0; padding: 12px 0; background: none; border-radius: 0; }
+.setting-group .setting.short { min-height: 40px; padding: 6px 0; }
+.settings-content .hint { margin-inline: 0; }
+.settings-content .back { margin: 0 0 16px; }
+@media (max-width: 720px) {
+  dialog.page[open] { grid-template-columns: 180px minmax(0, 1fr); }
+  .settings-content { padding: 20px 14px; }
+  .settings-content .setting { flex-wrap: wrap; }
+  .settings-content .setting > :first-child { flex-basis: 180px; }
+}
 .update { color: var(--accent) !important; font-weight: 600; }
 .licenses { margin: 0; overflow: auto; font: 12px/1.5 var(--mono); white-space: pre-wrap; }
 /* Os botões da janela ficam acima do painel, sobre a moldura. */
@@ -95,6 +123,8 @@ aside.right .hint { margin: 6px 16px; }
 /* O clique na área de arrastar não chega à página, e é ele que fecha um menu. */
 body:has(.menu, dialog[open], select:open) * { -webkit-app-region: no-drag; }
 .window-bar { flex: none; height: var(--bar); }
+/* Numa página sobre o app, quem arrasta a janela é a barra dela. */
+dialog.page:not(:has(select:open)) > .window-bar { -webkit-app-region: drag; }
 .welcome .window-bar { position: fixed; inset: 0 0 auto; }
 .shell:not(:has(> .right)) .tab-row { padding-right: var(--window-buttons); }
 .tab-row { display: flex; align-items: center; gap: 4px; height: var(--bar); flex: none; padding-right: 8px; }

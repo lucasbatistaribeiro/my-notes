@@ -18,6 +18,13 @@ const check = (name, ok, detail = '') => {
 async function main() {
   const { win, page, errors, run, waitFor, click, key, ready, open, press, fill, menuOf } = await start()
   const q = JSON.stringify
+  const region = (selector) => run(`getComputedStyle(document.querySelector(${q(selector)})).webkitAppRegion`)
+  const photo = async (name) => {
+    if (!process.env.MYNOTION_FOTOS) return
+    // A foto precisa do quadro já desenhado.
+    await sleep(200)
+    writeFileSync(join(process.env.MYNOTION_FOTOS, `config-${name}.png`), (await page.capturePage()).toPNG())
+  }
   const color = (selector, property = 'backgroundColor') => run(`getComputedStyle(document.querySelector(${q(selector)})).${property}`)
   const WHITE = 'rgb(255, 255, 255)'
   const FRAME = 'rgb(235, 235, 235)'
@@ -58,7 +65,12 @@ async function main() {
 
   const show = async () => {
     key(',', ['control'])
-    await waitFor(`document.querySelector('dialog[aria-label="Configurações"] select')`, 'configurações')
+    await waitFor(`document.querySelector('dialog[aria-label="Configurações"] .setting')`, 'configurações')
+  }
+  /** Vai para uma seção do menu. */
+  const section = async (label) => {
+    await click(label)
+    await waitFor(`document.querySelector('.settings h2')?.textContent === ${q(label)}`, label)
   }
   const hide = async () => {
     await run(`document.querySelector('dialog').close()`)
@@ -87,11 +99,17 @@ async function main() {
   check('o botão muda para o tema claro', (await soon(async () => (await color('html')) === FRAME && (await themeButton()) === 'Usar o tema escuro')) && (await run('window.mynotion.theme()')) === 'light')
   check('o tema fica guardado no cofre', await soon(() => saved().theme === 'light' && saved().doFuturo?.x === 1), read('.mynotion/settings.json'))
   await show()
+  check('abrem numa página sobre a janela inteira, em Sobre', await run(`(() => { const r = document.querySelector('dialog.page').getBoundingClientRect(); return r.x === 0 && r.y === 0 && r.width === innerWidth && r.height === innerHeight && document.querySelector('.settings h2').textContent === 'Sobre' })()`))
+  check('a busca já está pronta para escrever', await run(`document.activeElement.getAttribute('aria-label') === 'Buscar configurações'`))
+  await photo('sobre')
+  await section('Aparência')
+  await photo('aparencia')
   check('as configurações acompanham o botão', await soon(() => run(`${control('Tema')}?.value === 'light'`)))
   await hide()
   await press('Usar o tema escuro')
   check('e volta para o escuro', await soon(async () => (await color('html')) === 'rgb(22, 22, 22)' && (await themeButton()) === 'Usar o tema claro'))
   await show()
+  check('voltam na última seção', await run(`document.querySelector('.settings h2').textContent === 'Aparência'`))
   await choose('Tema', 'light')
   check('o tema claro vale na hora', await soon(async () => (await color('html')) === FRAME))
   check('o canvas também muda', (await color('.card')) === WHITE && (await color('.canvas')) === WHITE)
@@ -106,6 +124,7 @@ async function main() {
     }).filter(([, ratio]) => ratio < 4.5)
   })()`)
   const weak = await weakTexts()
+  await photo('claro')
   check('os textos têm contraste no tema claro', !weak.length, q(weak))
   await choose('Tema', 'dark')
   await soon(async () => (await color('html')) === 'rgb(22, 22, 22)')
@@ -125,11 +144,20 @@ async function main() {
   await click('Ocultar capas')
   check('ocultar as capas também fica no cofre', await soon(async () => !(await hasCover()) && saved().hideCovers === true))
   await show()
+  check('as configurações mostram as capas ocultas', await run(`${control('Ocultar capas')}.checked`))
 
   // Configurações do cofre
   await choose('Fonte das notas', 'serifa')
+  await section('Editor')
   await choose('Largura do texto', 'larga')
   check('grava no cofre e mantém o que não conhece', (await soon(() => saved().lineWidth === 'larga' && saved().font === 'serifa')) && saved().doFuturo?.x === 1, read('.mynotion/settings.json'))
+  await section('Arquivos e links')
+  await photo('arquivos')
+  check('a ordem da lista também está aqui', (await run(`${control('Ordem da lista')}.value`)) === 'nameDown')
+  await choose('Ordem da lista', 'name')
+  check('e muda daqui', await soon(async () => (await listed()) === 'Capa,Nota' && saved().sort === 'name'), await listed())
+  await choose('Ordem da lista', 'nameDown')
+  await soon(() => saved().sort === 'nameDown')
   await choose('Pasta de anexos', '/Pasta')
   await soon(() => saved().attachmentsFolder === 'Pasta')
   check('os anexos vão para a pasta escolhida', (await attach('a.bin')) === 'Pasta/a.bin' && existsSync(at('Pasta/a.bin')))
@@ -158,6 +186,7 @@ async function main() {
   check('renomear a pasta corrige as configurações', saved().attachmentsFolder === 'Arquivo' && saved().newNotesFolder === 'Arquivo/Entrada', read('.mynotion/settings.json'))
   check('o link foi atualizado', await soon(() => read('Nota.md').includes('[[Arquivo/Alvo]]')), read('Nota.md'))
   await show()
+  await section('Arquivos e links')
   check('a tela mostra a pasta renomeada', (await run(`${control('Pasta de anexos')}.value`)) === '/Arquivo')
   await toggle('Atualizar links')
   await soon(() => saved().updateLinks === false)
@@ -181,6 +210,7 @@ async function main() {
   check('tema inválido é recusado', (await run(`window.mynotion.setTheme('rosa').then(() => 'aceitou', () => 'recusou')`)) === 'recusou')
 
   // Atualização. Aqui o app não está instalado, então os avisos são simulados.
+  await section('Sobre')
   const about = () => run(`document.querySelector('.settings [role="status"]').textContent`)
   check('fora do app instalado, não procura versões', (await about()) === 'Só o app instalado se atualiza.', await about())
   await toggle('Atualizar o app sozinho')
@@ -198,12 +228,51 @@ async function main() {
   check('mostra o erro', (await about()) === 'Não deu para atualizar. Sem conexão.')
 
   // Sobre
-  check('mostra a versão', await soon(() => run(`/mynotion \\d+\\.\\d+\\.\\d+/.test(document.querySelector('.settings').textContent)`)))
-  await click('Licenças')
+  check('mostra a versão', await soon(() => run(`/Versão \\d+\\.\\d+\\.\\d+/.test(document.querySelector('.settings').textContent)`)))
+  await click('Ver licenças')
   check('mostra as licenças', await waitFor(`/react \\d/.test(document.querySelector('.licenses')?.textContent) && /better-sqlite3 \\d/.test(document.querySelector('.licenses').textContent)`, 'licenças').catch(() => false))
   await click('Voltar')
-  await waitFor(`document.querySelector('.settings')`, 'voltar')
+  await waitFor(`document.querySelector('.setting-group')`, 'voltar')
+
+  // Busca
+  const labels = () => run(`[...document.querySelectorAll('.settings h2, .setting label')].map((e) => e.textContent).join()`)
+  await run(`document.querySelector('.settings-search input').focus()`)
+  await fill('PASTA nota', false)
+  check('a busca acha em qualquer seção', await soon(async () => (await labels()) === 'Arquivos e links,Criar notas novas'), await labels())
+  await fill('ortografía', false)
+  check('sem ligar para acentos', await soon(async () => (await labels()) === 'Editor,Verificar a ortografia'), await labels())
+  await fill('xyz', false)
+  check('e avisa quando não há nada', await soon(() => run(`/Nada encontrado/.test(document.querySelector('.settings').textContent)`)))
+  await fill('ctrl', false)
+  await soon(async () => (await labels()) === 'Atalhos')
+  await photo('busca')
+  await section('Cofre')
+  check('escolher uma seção limpa a busca', await run(`document.querySelector('.settings-search input').value === ''`))
+  await photo('cofre')
+  await click('Mudar')
+  check('a aparência do cofre abre dali', await waitFor(`document.querySelector('.look') && !document.querySelector('dialog.page')`, 'aparência').catch(() => false))
   await hide()
+
+  // Atalhos: os da paleta de comandos precisam estar na lista.
+  await open('Nota')
+  key('p', ['control'])
+  await waitFor(`document.querySelector('.picker-list small')`, 'paleta')
+  const inPalette = await run(`[...document.querySelectorAll('.picker-list small')].map((k) => k.textContent)`)
+  await hide()
+  await show()
+  await section('Atalhos')
+  await photo('atalhos')
+  const listedKeys = await run(`[...document.querySelectorAll('.setting kbd')].map((k) => k.textContent)`)
+  check('todos os atalhos da paleta estão na lista', inPalette.length > 15 && inPalette.every((k) => listedKeys.includes(k)), q(inPalette.filter((k) => !listedKeys.includes(k))))
+  win.setBounds({ width: 560, height: 500 })
+  await section('Arquivos e links')
+  await sleep(200)
+  await photo('estreita')
+  check('numa janela estreita, nada sai para o lado', await run(`(() => { const c = document.querySelector('.settings-content'); return c.scrollWidth <= c.clientWidth && c.getBoundingClientRect().right <= innerWidth })()`))
+  check('a barra da página arrasta a janela', (await region('dialog.page > .window-bar')) === 'drag')
+  await section('Sobre')
+  key('Escape')
+  check('Esc volta para o app', await waitFor(`!document.querySelector('dialog')`, 'esc').catch(() => false))
   await press('Configurações')
   check('o botão da barra abre as configurações', await waitFor(`document.querySelector('.settings')`, 'botão').catch(() => false))
   await hide()
@@ -216,7 +285,6 @@ async function main() {
     return { visible: navigator.windowControlsOverlay.visible, buttons: Math.round(innerWidth - free.right), under: under.map((e) => e.ariaLabel || e.textContent), tabs: tabs.right <= free.right + 1 }
   })()`)
   const clear = async (name) => check(name, await soon(async () => { const c = await covered(); return c.visible && c.buttons > 60 && !c.under.length && c.tabs }), q(await covered()))
-  const region = (selector) => run(`getComputedStyle(document.querySelector(${q(selector)})).webkitAppRegion`)
   win.setBounds({ width: 900, height: 640 })
   check('a janela não tem a barra do Windows', win.getContentBounds().height >= 632, q([win.getBounds(), win.getContentBounds()]))
   const hasRight = () => run(`!!document.querySelector('aside.right')`)

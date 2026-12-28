@@ -80,6 +80,7 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf, node, at, can
 
   // Configurações, no tema claro
   await run(`document.querySelector('[aria-label="Configurações"]').click()`)
+  await click('Aparência')
   await waitFor(`document.querySelector('.setting select')`, 'configurações')
   await tap(await middle(`document.querySelector('.setting select')`))
   await waitFor(open, 'lista das configurações')
@@ -92,5 +93,5 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf, node, at, can
   check('e no tema claro', (await styled()) && (await run(`getComputedStyle(${open}.options[0]).color`)) === 'rgb(26, 26, 26)')
   key('Escape')
   await closed()
-  await click('Fechar')
+  await click('Voltar ao app')
 })

@@ -156,13 +156,17 @@ Renomear uma pasta corrige os filtros que a citam. Uma página com erro nas prop
 
 ## Configurações
 
-Abrem com `Ctrl+,`, pelo pé da barra dos cofres ou pela paleta. Tudo vale na hora.
+Abrem com `Ctrl+,`, pelo pé da barra dos cofres ou pela paleta, numa página sobre o app inteiro. `Esc` ou "Voltar ao app" fecham. Tudo vale na hora.
+
+As seções ficam à esquerda: **Sobre**, **Aparência**, **Editor**, **Arquivos e links**, **Cofre** e **Atalhos**. A busca procura em todas.
 
 | Configuração | Opções | Onde fica |
 |---|---|---|
 | **Atualizar o app sozinho** | Ligado ou desligado | Neste computador |
 | **Tema** | Escuro, claro ou igual ao Windows | No cofre |
 | **Fonte das notas** | Padrão, com serifa ou monoespaçada | No cofre |
+| **Ocultar capas** | Mostrar ou não a capa nas páginas | No cofre |
+| **Ordem da lista** | Por nome ou por data | No cofre |
 | **Largura do texto** | Estreita, normal, larga ou toda a janela | No cofre |
 | **Pasta de anexos** | Qualquer pasta do cofre | No cofre |
 | **Criar notas novas** | Na pasta em uso ou numa pasta fixa | No cofre |
