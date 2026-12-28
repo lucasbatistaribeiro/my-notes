@@ -143,7 +143,8 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   const { rows, inBase, problems } = useMemo(() => {
     const problems = new Map<string, string>()
     const scopes = [...(pages?.values() ?? [])].map(scopeOf)
-    const inBase = scopes.filter((scope) => passes(data.filter, scope, problems))
+    // Um arquivo sem nada ainda não tem páginas.
+    const inBase = doc.blank ? [] : scopes.filter((scope) => passes(data.filter, scope, problems))
     const kept = new Set(created)
     const passed = new Set(inBase.filter((scope) => passes(view.filter, scope, problems)))
     const rows = sorted(
@@ -321,12 +322,24 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
     return () => window.removeEventListener('keydown', listen)
   }, [])
 
+  /** Começa uma base sem nenhuma página do cofre, só com as que forem criadas nela. */
+  const fromScratch = () => {
+    if (doc.blank) doc.begin(withSource(data.filter, { chosen: { folders: [], pages: [] } }), [NAME])
+  }
+
   // Páginas novas
   const busy = useRef(false)
   const newPage = async () => {
     if (busy.current) return
     busy.current = true
     try {
+      fromScratch()
+      // Uma base vazia acaba de mudar.
+      const { data } = doc
+      const view = data.views[at]
+      const source = sourceOf(data.filter)
+      /** Numa base de páginas escolhidas, a nova também é uma delas, e já nasce com as mesmas propriedades. */
+      const own = source.chosen && !source.chosen.folders.length ? source.chosen : null
       const wanted = demands(data.filter, view.filter)
       const folder = (wanted.find(({ op }) => op === 'in')?.value ?? source.chosen?.folders[0])?.replace(/^\/+|\/+$/g, '')
       const path = await platform.createFile(joinPath(folder ?? newNotes ?? folderOf(file.path), 'Sem título.md'))
@@ -339,9 +352,13 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
         const next = op === 'on' ? true : type === 'list' ? [...(Array.isArray(before) ? before : []), value] : type === 'number' ? Number(value) : value
         values.set(key, { type: op === 'on' ? 'check' : type, value: next })
       }
-      if (values.size) await changePage(path, (yaml) => [...values].reduce<string | null>((yaml, [key, { type, value }]) => (yaml === null ? null : putProperty(yaml, key, value, type)), yaml))
-      // Numa base de páginas escolhidas, a nova também é uma delas.
-      if (source.chosen && !source.chosen.folders.length) doc.setFilter(null, withSource(data.filter, { chosen: { ...source.chosen, pages: [...source.chosen.pages, path] } }))
+      const fields = own ? [...new Set([...data.views.flatMap((view) => view.columns), ...data.types.keys()])].flatMap((id) => keyOf(id) ?? []).filter((key) => key !== 'tags' && !values.has(key)) : []
+      if (values.size || fields.length)
+        await changePage(path, (yaml) => {
+          const filled = [...values].reduce<string | null>((yaml, [key, { type, value }]) => (yaml === null ? null : putProperty(yaml, key, value, type)), yaml)
+          return filled === null ? null : applyChanges(filled, fields.map((key) => ({ key, type: types.get(key) ?? 'text', decision: 'add' })))
+        })
+      if (own) doc.setFilter(null, withSource(doc.data.filter, { chosen: { ...own, pages: [...own.pages, path] } }))
       await load([path])
       setCreated((list) => [...list, path])
       select({ path, id: view.columns.includes(NAME) ? NAME : view.columns[0] })
@@ -415,14 +432,18 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   const [adding, setAdding] = useState<PropertyType | null>(null)
   /** A fórmula aberta na janela. Sem nome, uma nova. */
   const [formula, setFormula] = useState<{ name: string | null } | null>(null)
+  const propertyTypes = (): MenuItem[] => (Object.keys(TYPES) as PropertyType[]).map((type) => ({ label: TYPES[type], run: () => setAdding(type) }))
   const typeMenu = (): MenuItem[] => [
-    ...(Object.keys(TYPES) as PropertyType[]).map((type) => ({ label: TYPES[type], run: () => setAdding(type) })),
+    ...propertyTypes(),
     'line',
     { label: 'Fórmula', run: () => setFormula({ name: null }) }
   ]
   /** A coluna nova é a última, e pode estar fora da tela. */
   const showLast = () => requestAnimationFrame(() => box.current?.querySelector('.list')?.scrollBy({ left: 1e6 }))
   const addProperty = (key: string, type: PropertyType) => {
+    // A tabela toma o lugar desta tela, e a janela abriria de novo nela.
+    setAdding(null)
+    fromScratch()
     doc.addColumn(at, `note.${key}`, type)
     showLast()
   }
@@ -515,8 +536,8 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
     doc.setFilter(null, group.join === 'and' ? { join: 'and', items: [...kept, ...group.items] } : kept.length ? { join: 'and', items: [...kept, ...(group.items.length ? [group] : [])] } : group, 'filtro da base')
   }
   const from = [
-    ...(source.chosen ? [[source.chosen.folders.map(baseOf).join(', '), source.chosen.pages.length && plural(source.chosen.pages.length, 'página escolhida', 'páginas escolhidas')].filter(Boolean).join(' e ')] : []),
-    ...source.folders.map((folder) => baseOf(folder) || 'Todo o cofre'), 
+    ...(source.chosen ? [[source.chosen.folders.map(baseOf).join(', '), source.chosen.pages.length && plural(source.chosen.pages.length, 'página escolhida', 'páginas escolhidas')].filter(Boolean).join(' e ') || 'Nenhuma página escolhida'] : []),
+    ...source.folders.map((folder) => baseOf(folder) || 'Todo o cofre'),
     ...source.tags.map((tag) => `#${tag.replace(/^#/, '')}`)
   ]
   const filters = view.filter.items.length + source.rest.length
@@ -557,8 +578,9 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
 
   const nothing = pages && !rows.length && <Hint>{inBase.length ? 'Nenhuma página passa nos filtros.' : 'Ainda não há páginas aqui.'}</Hint>
 
-  const sourcePickers = (
+  const startDialogs = (
     <>
+      {adding && <NewPropertyDialog type={adding} shown={view.columns} columns={columns} onAdd={addProperty} onClose={() => setAdding(null)} />}
       {open === 'folder' && <FilePicker label="Escolha a pasta das páginas" files={asFiles(folders)} recent={[]} onPick={(folder) => (doc.blank && folder ? importPages({ folders: [folder], pages: [] }) : setSource({ folder }))} onClose={() => setOpen(null)} />}
       {open === 'tag' && <FilePicker label="Escolha a tag das páginas" files={asFiles(tags)} recent={[]} onPick={(tag) => setSource({ tag })} onClose={() => setOpen(null)} />}
       {open === 'pages' && (
@@ -586,7 +608,14 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
     return (
       <div ref={root} className={embed ? 'base embedded' : 'base'}>
         <Empty>
-          <p>Esta base está vazia. De onde vêm as páginas dela?</p>
+          <p>Esta base está vazia. Crie as propriedades e as páginas aqui:</p>
+          <MenuButton className="" showMenu={showMenu} items={propertyTypes}>
+            Criar uma propriedade…
+          </MenuButton>
+          <button disabled={!pages} onClick={() => void newPage()}>
+            Criar uma página
+          </button>
+          <p>Ou use páginas que já estão no cofre:</p>
           <button disabled={!pages} onClick={() => setOpen('folder')}>
             Importar uma pasta…
           </button>
@@ -596,7 +625,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
           <button onClick={pickTag}>Escolher uma tag…</button>
           <button onClick={() => setSource({})}>Todo o cofre</button>
         </Empty>
-        {sourcePickers}
+        {startDialogs}
       </div>
     )
 
@@ -788,7 +817,6 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
           onClose={() => setOpen(null)}
         />
       )}
-      {adding && <NewPropertyDialog type={adding} shown={view.columns} columns={columns} onAdd={addProperty} onClose={() => setAdding(null)} />}
       {formula && (
         <FormulaDialog
           name={formula.name}
@@ -803,7 +831,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
           onClose={() => setFormula(null)}
         />
       )}
-      {sourcePickers}
+      {startDialogs}
     </div>
   )
 }
