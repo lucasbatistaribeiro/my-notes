@@ -167,6 +167,8 @@ async function main() {
   check('sumário sem código nem marcação', await soon(async () => (await items()) === 'Um,Dois forte,Três link'), await items())
   await focused()
   key('End', ['control'])
+  // Teclas e texto chegam por caminhos diferentes.
+  await sleep(150)
   await t.page.insertText('\n\n## Quatro')
   check('o sumário acompanha a digitação', await soon(async () => (await items()).endsWith('Quatro')), await items())
   await run(`[...document.querySelectorAll('.right .item')][1].click()`)

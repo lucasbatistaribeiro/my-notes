@@ -304,7 +304,18 @@ const play = (script, env, program = electron) =>
   })
 const data = (name) => join(base, `dados-${name}`)
 
+// Cofre das listas de escolha: um lugar de cada tipo.
+const listVault = join(base, 'cofre-listas')
+mkdirSync(listVault)
+const listFiles = {
+  'Mesa.md': '---\npreço: 1500\n---\nMesa\n',
+  'Compras.base': 'filters:\n  and:\n    - file.ext == "md"\nviews:\n  - type: table\n    name: Tabela\n    order:\n      - file.name\n      - preço\n',
+  'Quadro.canvas': JSON.stringify({ nodes: [{ id: 'livre', type: 'text', text: 'Texto livre', x: 0, y: 0, width: 200, height: 60, mynotion: { look: 'free' } }], edges: [] })
+}
+for (const [name, text] of Object.entries(listFiles)) writeFileSync(join(listVault, name), text)
+
 const suites = {
+  listas: () => play('testar-listas.cjs', { MYNOTION_COFRE: listVault, MYNOTION_DADOS: data('listas') }),
   app: () => play('testar-app.cjs', { MYNOTION_COFRE: vault, MYNOTION_DADOS: data('app') }),
   arquivos: () => play('testar-arquivos.cjs', { MYNOTION_COFRE: organize, MYNOTION_DADOS: data('arquivos') }),
   async editor() {

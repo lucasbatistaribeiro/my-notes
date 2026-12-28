@@ -58,7 +58,7 @@ aside.right .hint { margin: 6px 16px; }
 .tab-row, .window-bar, aside:not(.right) > nav { -webkit-app-region: drag; }
 .tab, .tab-row button, aside > nav > button, .splitter { -webkit-app-region: no-drag; }
 /* O clique na área de arrastar não chega à página, e é ele que fecha um menu. */
-body:has(.menu, dialog[open]) * { -webkit-app-region: no-drag; }
+body:has(.menu, dialog[open], select:open) * { -webkit-app-region: no-drag; }
 .window-bar { flex: none; height: var(--bar); }
 .welcome .window-bar { position: fixed; inset: 0 0 auto; }
 .shell:not(:has(> .right)) .tab-row { padding-right: var(--window-buttons); }
