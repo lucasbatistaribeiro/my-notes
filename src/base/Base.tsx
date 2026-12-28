@@ -14,17 +14,18 @@ import { VirtualList } from '../ui/VirtualList'
 import { changeNote } from '../vault/cover'
 import { baseOf, folderOf, isNote, joinPath, movedPath, plain, plural, titleOf } from '../vault/names'
 import type { OpenFile } from '../vault/open-file'
-import { type Property, type PropertyType, type PropertyValue, putProperty, removeProperty, TYPES } from '../vault/properties'
+import { type Property, type PropertyType, type PropertyValue, putProperty, readProperties, removeProperty, setProperty, TYPES } from '../vault/properties'
 import { BaseDoc, parseBase } from './base-doc'
 import { Cards } from './Cards'
 import { CellEditor, CellValue, type Step } from './Cell'
 import { FILE_FIELDS, GENERAL, keyOf, kindOfColumn, labelOf, NAME, sorted, tryColumn, typesOf, valueAt } from './columns'
 import { applyChanges, type Change, compare, type Comparison, revertChanges } from './differences'
-import { type Column, FilterDialog, NewPropertyDialog, ShowDialog, SortDialog } from './dialogs'
+import { type Column, FilterDialog, FormatDialog, NewPropertyDialog, ShowDialog, SortDialog } from './dialogs'
 import { isEmpty, type Node, parseExpression, type Scope, toText } from './expression'
 import { type Chosen, demands, type Group, passes, sourceOf, withSource } from './filters'
 import { FormulaDialog } from './FormulaDialog'
 import { ConflictsDialog, PagesDialog } from './ImportDialogs'
+import { fromPercent, type NumberFormat, PLAIN, toPercent } from './number-format'
 import { type Pages, usePages } from './use-pages'
 import { ViewBar } from './ViewBar'
 
@@ -440,11 +441,50 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   ]
   /** A coluna nova é a última, e pode estar fora da tela. */
   const showLast = () => requestAnimationFrame(() => box.current?.querySelector('.list')?.scrollBy({ left: 1e6 }))
-  const addProperty = (key: string, type: PropertyType) => {
+  /** A coluna que está mudando de formato. */
+  const [formatting, setFormatting] = useState<string | null>(null)
+  const isPercent = (id: string) => data.formats.get(id)?.style === 'percent'
+  /** Os números de uma propriedade nas páginas da base. */
+  const numbersOf = (key: string) =>
+    inBase.flatMap(({ page }) => {
+      const value = itemOf(page, key)?.value
+      return typeof value === 'number' ? [{ path: page.path, value }] : []
+    })
+  const divide = (key: string) => {
+    const written = new Map<string, { before: number; after: number }>()
+    const paths = numbersOf(key).map(({ path }) => path)
+    const swap = (from: 'before' | 'after', to: 'before' | 'after') =>
+      changePages([...written.keys()], (yaml, path) => {
+        const step = written.get(path)!
+        // O que foi escrito depois continua.
+        return readProperties(yaml)?.find((item) => item.key === key)?.value === step[from] ? setProperty(yaml, key, step[to], 'number') : yaml
+      })
+    void doc.perform({
+      redo: () =>
+        written.size
+          ? swap('before', 'after')
+          : changePages(paths, (yaml, path) => {
+              const before = readProperties(yaml)?.find((item) => item.key === key)?.value
+              if (typeof before !== 'number') return yaml
+              const after = fromPercent(before)
+              written.set(path, { before, after })
+              return setProperty(yaml, key, after, 'number')
+            }),
+      undo: () => swap('after', 'before')
+    })
+  }
+  const saveFormat = (id: string, format: NumberFormat, divided: boolean) => {
+    setFormatting(null)
+    doc.setFormat(id, format)
+    if (divided) divide(keyOf(id)!)
+  }
+  const addProperty = (key: string, type: PropertyType, format?: NumberFormat) => {
     // A tabela toma o lugar desta tela, e a janela abriria de novo nela.
     setAdding(null)
     fromScratch()
-    doc.addColumn(at, `note.${key}`, type)
+    doc.addColumn(at, `note.${key}`, type, format)
+    // As páginas já tinham números, que podem não estar como uma porcentagem.
+    if (format?.style === 'percent' && numbersOf(key).some(({ value }) => Math.abs(value) > 1)) setFormatting(`note.${key}`)
     showLast()
   }
   const formulaOf = (id: string) => (id.startsWith('formula.') && data.formulas.has(id.slice(8)) ? id.slice(8) : null)
@@ -488,6 +528,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
       ...(view.sort.some((item) => item.id === id) ? [{ label: 'Tirar a ordem', run: () => doc.setSort(at, view.sort.filter((item) => item.id !== id)) }] : []),
       'line',
       ...formulaMenu(id),
+      ...(kindOf(id) === 'number' && !id.startsWith('file.') ? [{ label: 'Formato do número…', run: () => setFormatting(id) }] : []),
       { label: 'Mudar o nome', run: () => setLabeling(id) },
       ...(place > 0 ? [{ label: 'Mover para a esquerda', run: () => shift(-1) }] : []),
       ...(place < view.columns.length - 1 ? [{ label: 'Mover para a direita', run: () => shift(1) }] : []),
@@ -546,8 +587,16 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
     const { page } = scope
     const here = active?.path === page.path && active.id === id
     const item = editable(page, id)
-    if (here && editing && item)
-      return <CellEditor item={item} suggest={suggestFor(item.key)} onDone={(value, step) => done(page, item, value, step)} />
+    if (here && editing && item) {
+      const percent = item.type === 'number' && isPercent(id)
+      return (
+        <CellEditor
+          item={percent && typeof item.value === 'number' ? { ...item, value: toPercent(item.value) } : item}
+          suggest={suggestFor(item.key)}
+          onDone={(value, step) => done(page, item, percent && typeof value === 'number' ? fromPercent(value) : value, step)}
+        />
+      )
+    }
     if (id === NAME) {
       const name = titleOf(page.path)
       return naming === page.path ? (
@@ -573,7 +622,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
     }
     if (item?.type === 'check') return <CellValue id={id} value={item.value === true} onOpen={openLink} />
     if (keyOf(id) !== null && itemOf(page, keyOf(id)!)?.type === 'other') return <span className="muted">Abra a página para ver</span>
-    return <CellValue id={id} value={valueAt(id, scope)} onOpen={openLink} />
+    return <CellValue id={id} value={valueAt(id, scope)} format={data.formats.get(id)} onOpen={openLink} />
   }
 
   const nothing = pages && !rows.length && <Hint>{inBase.length ? 'Nenhuma página passa nos filtros.' : 'Ainda não há páginas aqui.'}</Hint>
@@ -697,6 +746,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
           rows={rows}
           options={view.cards}
           columns={view.columns.filter((id) => id !== NAME).map(columnOf)}
+          formats={data.formats}
           show={show}
           imageUrl={imageUrl}
           openLink={openLink}
@@ -800,6 +850,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
           columns={listed.filter(({ id }) => id !== 'note.tags')}
           kindOf={kindOf}
           valuesOf={valuesOf}
+          isPercent={isPercent}
           own={view.filter}
           shared={shared}
           onOwn={(group) => doc.setFilter(at, group, 'filtro da tabela')}
@@ -815,6 +866,16 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
           required={!cards}
           onToggle={(id, show) => (show ? doc.setColumns(at, [...view.columns, id]) : hide(id))}
           onClose={() => setOpen(null)}
+        />
+      )}
+      {formatting && (
+        <FormatDialog
+          label={labelOf(formatting, data)}
+          format={data.formats.get(formatting) ?? PLAIN}
+          values={inBase.map((scope) => valueAt(formatting, scope)).filter((value) => typeof value === 'number')}
+          pages={keyOf(formatting) === null ? null : numbersOf(keyOf(formatting)!).length}
+          onSave={(format, divided) => saveFormat(formatting, format, divided)}
+          onClose={() => setFormatting(null)}
         />
       )}
       {formula && (

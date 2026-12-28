@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 're
 import { PropertyInput } from '../ui/PropertyInput'
 import { Tag } from '../ui/Tag'
 import type { Property, PropertyValue } from '../vault/properties'
+import { formatNumber, type NumberFormat } from './number-format'
 import { DateValue, formatDate, isEmpty, Link, toText, type Value } from './expression'
 
 const URL = /^https?:\/\/\S+$/i
@@ -22,7 +23,15 @@ const LinkText = ({ target, text, onOpen }: { target: string; text: string; onOp
   </button>
 )
 
-export function CellValue({ value, id, onOpen }: { value: Value | Error; id: string; onOpen(target: string, newTab: boolean): void }) {
+interface ValueProps {
+  value: Value | Error
+  id: string
+  /** Como um número aparece. */
+  format?: NumberFormat
+  onOpen(target: string, newTab: boolean): void
+}
+
+export function CellValue({ value, id, format, onOpen }: ValueProps) {
   if (value instanceof Error)
     return (
       <span className="danger" title={value.message}>
@@ -36,7 +45,7 @@ export function CellValue({ value, id, onOpen }: { value: Value | Error; id: str
     if (typeof value === 'string' && URL.test(value)) return <LinkText target={value} text={value} onOpen={onOpen} />
     if (value instanceof DateValue) return formatDate(value, value.time ? 'DD/MM/YYYY HH:mm' : 'DD/MM/YYYY')
     if (id === 'file.size' && typeof value === 'number') return `${(value / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} KB`
-    return toText(value)
+    return format && typeof value === 'number' ? formatNumber(value, format) : toText(value)
   }
   if (Array.isArray(value)) return value.map((item, i) => (item instanceof Link ? <span key={i}>{one(item)}</span> : <Tag key={i} text={toText(item)} />))
   const shown = one(value)
