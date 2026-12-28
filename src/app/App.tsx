@@ -7,7 +7,7 @@ import { ImageView } from '../image/ImageView'
 import { TimelineOrError } from '../timeline/Timeline'
 import type { Suggestions } from '../editor/complete'
 import { Editor, type EditorHandle } from '../editor/Editor'
-import { type FileEntry, platform, type UpdateState } from '../platform'
+import { type FileEntry, platform, type RecentVault, type UpdateState } from '../platform'
 import { LinkResolver } from '../vault/links'
 import { baseOf, canOpen, folderOf, isBase, isImage, isPdf, joinPath, kindOf, movedPath, opensInApp, plain, plural, titleOf, viewOnly } from '../vault/names'
 import { toEditor } from '../vault/text'
@@ -21,6 +21,7 @@ import { FileTree, type TreeItem } from './FileTree'
 import { RightPanelIcon } from '../ui/icons'
 import { Dialog } from '../ui/Dialog'
 import { IconButton } from '../ui/IconButton'
+import { Reveal } from '../ui/Reveal'
 import { Menu, type MenuState } from '../ui/Menu'
 import { Empty, Notice, Problem, Toast } from '../ui/messages'
 import { type Command, CommandPalette, QuickOpen } from '../ui/Picker'
@@ -37,6 +38,8 @@ import { Splitter } from '../ui/Splitter'
 import { TabBar } from './TabBar'
 import * as tabs from './tabs'
 import { messageOf, useWorkspace } from './use-workspace'
+import { LookDialog } from './LookDialog'
+import { useVaults } from './use-vaults'
 import { VaultList } from './VaultList'
 
 const TOAST_TIME = 8000
@@ -100,6 +103,11 @@ export function App() {
   const [error, setError] = useState('')
   const { ws, file, status, shown, go, reload, moved, borrow, giveBack, readNote, editNote, flushAll, settle, restart } = useWorkspace(setError)
   const path = tabs.activeTab(ws).path
+  const showError = useCallback((error: unknown) => setError(messageOf(error)), [])
+  const known = useVaults(vault, showError)
+  /** O cofre que está mudando de aparência. */
+  const [looking, setLooking] = useState<string | null>(null)
+  const lookingAt = known.vaults.find((other) => other.path === looking)
   const editingTitle = file !== null && titleOfFile === file
   /** O nome de uma página é escrito no topo dela. */
   const isPage = /\.md$/i.test(file?.path ?? '')
@@ -116,7 +124,6 @@ export function App() {
     },
     [go]
   )
-  const showError = useCallback((error: unknown) => setError(messageOf(error)), [])
   /** Vale na hora, antes de ser gravado no cofre. */
   const changeSettings = (changes: Partial<VaultSettings>) => {
     setSettings((settings) => ({ ...settings, ...changes }))
@@ -483,6 +490,7 @@ export function App() {
     { label: 'Mostrar tags', run: () => showRight('tags') },
     { label: 'Abrir a lixeira', run: () => setShowTrash(true) },
     { label: 'Trocar de cofre', run: () => setPicker('vaults') },
+    { label: 'Mudar a aparência do cofre', run: () => setLooking(vault) },
     { label: 'Configurações', shortcut: 'Ctrl+,', run: () => setPicker('settings') }
   ]
 
@@ -631,13 +639,31 @@ export function App() {
     setPicker(null)
     void run(() => platform.installUpdate())
   }
+  const vaultMenu = (event: React.MouseEvent, { path, available }: RecentVault) => {
+    event.preventDefault()
+    const at = known.vaults.findIndex((other) => other.path === path)
+    setMenu({
+      x: event.clientX,
+      y: event.clientY,
+      items: [
+        ...(available ? [{ label: 'Mudar a aparência…', run: () => setLooking(path) }] : []),
+        ...(at > 0 ? [{ label: 'Mover para cima', run: () => known.move(path, -1) }] : []),
+        ...(at < known.vaults.length - 1 ? [{ label: 'Mover para baixo', run: () => known.move(path, 1) }] : []),
+        // A pasta e as notas continuam onde estão.
+        ...(path === vault ? [] : [{ label: 'Tirar da lista', run: () => known.forget(path) }])
+      ]
+    })
+  }
   const vaultList = (
     <VaultList
+      vaults={known.vaults}
       current={vault ?? undefined}
+      onShow={known.reload}
+      onForget={known.forget}
       onOpen={(path) => (path === vault ? setPicker(null) : void change(() => platform.openVault(path)))}
       onPick={async (instead) => {
         const next = await change(platform.pickVault)
-        if (next && instead && next !== instead) await platform.forgetVault(instead)
+        if (next && instead && next !== instead) known.forget(instead)
       }}
     />
   )
@@ -661,72 +687,84 @@ export function App() {
       spellCheck={false}
       style={
         {
-          gridTemplateColumns: `44px ${leftOpen ? `${leftWidth}px` : ''} minmax(0, 1fr) ${rightOpen ? `${rightWidth}px` : ''}`,
+          gridTemplateColumns: `auto minmax(0, 1fr) ${rightOpen ? `${rightWidth}px` : ''}`,
           '--note-font': FONTS[settings.font].css,
           '--note-width': WIDTHS[settings.lineWidth].css
         } as React.CSSProperties
       }
     >
-      <Ribbon
-        open={leftOpen}
-        onToggle={() => setLeftOpen(!leftOpen)}
-        onOpen={() => setPicker('quick')}
-        onCanvas={() => createCanvas(folderHere)}
-        onTimeline={() => createTimeline(folderHere)}
-        onBase={() => createBase(folderHere)}
-        onCommands={() => setPicker('commands')}
-      />
-      {leftOpen && (
-        <Sidebar
-          width={leftWidth}
-          onWidth={setLeftWidth}
-          panel={panel}
-          onPanel={setPanel}
-          vault={vault}
-          onVaults={() => setPicker('vaults')}
-          onTrash={() => setShowTrash(true)}
-          onSettings={() => setPicker('settings')}
-        >
-          {panel === 'files' ? (
-            <>
-              <FileToolbar
-                sort={sort}
-                onSort={setSort}
-                onNote={() => createNote(newNotes)}
-                onCanvas={() => createCanvas(folderHere)}
-                onFolder={() => createFolder(folderHere)}
-                onCollapse={() => setOpenFolders(new Set())}
-                showMenu={setMenu}
-              />
-              <FileTree
-                files={files}
-                folders={folders}
-                sort={sort}
-                open={openFolders}
-                current={path ?? undefined}
-                selected={selected?.path}
-                renaming={renaming}
-                onToggle={(path) =>
-                  setOpenFolders((open) => {
-                    const next = new Set(open)
-                    if (!next.delete(path)) next.add(path)
-                    return next
-                  })
-                }
-                onSelect={setSelected}
-                onOpen={openPath}
-                onMenu={treeMenu}
-                onRename={(item) => setRenaming(item?.path ?? null)}
-                onSubmitName={rename}
-                onTrash={trash}
-                onMove={moveInto}
-              />
-            </>
-          ) : (
-            <SearchPanel query={query} folders={folders} onQuery={setQuery} indexing={index.busy} onOpen={openPath} />
-          )}
-        </Sidebar>
-      )}
+      <div className="left">
+        <Ribbon
+          open={leftOpen}
+          vaults={known.vaults}
+          current={vault}
+          onVault={({ path, available }) => {
+            if (path === vault) setLooking(path)
+            else if (available) void change(() => platform.openVault(path))
+            // Na lista dá para localizar a pasta.
+            else setPicker('vaults')
+          }}
+          onVaultMenu={vaultMenu}
+          onNewVault={() => void change(platform.pickVault)}
+          onToggle={() => setLeftOpen(!leftOpen)}
+          onOpen={() => setPicker('quick')}
+          onCanvas={() => createCanvas(folderHere)}
+          onTimeline={() => createTimeline(folderHere)}
+          onBase={() => createBase(folderHere)}
+          onCommands={() => setPicker('commands')}
+        />
+        <Reveal open={leftOpen} width={leftWidth}>
+          <Sidebar
+            width={leftWidth}
+            onWidth={setLeftWidth}
+            panel={panel}
+            onPanel={setPanel}
+            vault={vault}
+            onVaults={() => setPicker('vaults')}
+            onTrash={() => setShowTrash(true)}
+            onSettings={() => setPicker('settings')}
+          >
+            {panel === 'files' ? (
+              <>
+                <FileToolbar
+                  sort={sort}
+                  onSort={setSort}
+                  onNote={() => createNote(newNotes)}
+                  onCanvas={() => createCanvas(folderHere)}
+                  onFolder={() => createFolder(folderHere)}
+                  onCollapse={() => setOpenFolders(new Set())}
+                  showMenu={setMenu}
+                />
+                <FileTree
+                  files={files}
+                  folders={folders}
+                  sort={sort}
+                  open={openFolders}
+                  current={path ?? undefined}
+                  selected={selected?.path}
+                  renaming={renaming}
+                  onToggle={(path) =>
+                    setOpenFolders((open) => {
+                      const next = new Set(open)
+                      if (!next.delete(path)) next.add(path)
+                      return next
+                    })
+                  }
+                  onSelect={setSelected}
+                  onOpen={openPath}
+                  onMenu={treeMenu}
+                  onRename={(item) => setRenaming(item?.path ?? null)}
+                  onSubmitName={rename}
+                  onTrash={trash}
+                  onMove={moveInto}
+                />
+              </>
+            ) : (
+              <SearchPanel query={query} folders={folders} onQuery={setQuery} indexing={index.busy} onOpen={openPath} />
+            )}
+          </Sidebar>
+        </Reveal>
+      </div>
       <main>
         <div className="tab-row">
           <TabBar
@@ -902,6 +940,7 @@ export function App() {
           {vaultList}
         </Dialog>
       )}
+      {lookingAt && <LookDialog vault={lookingAt} onChange={(look) => known.setLook(lookingAt.path, look)} onClose={() => setLooking(null)} />}
       {picker === 'settings' && (
         <SettingsDialog vault={vault} folders={folders} settings={settings} update={update} onInstall={installUpdate} onSettings={setSettings} onVaults={() => setPicker('vaults')} onClose={closePicker} />
       )}

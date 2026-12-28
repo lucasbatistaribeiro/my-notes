@@ -1,0 +1,62 @@
+/** Os cofres deste computador, numa ordem que não muda ao trocar de cofre. */
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { platform, type RecentVault } from '../platform'
+import { readSetting, saveSetting } from '../ui/settings'
+import type { VaultLook } from '../vault/vault-look'
+
+const ORDER = 'ordem-cofres'
+// O Windows não diferencia maiúsculas nos caminhos.
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+
+/** Os novos vão para o fim. */
+function arrange(vaults: RecentVault[]): RecentVault[] {
+  const saved = readSetting(ORDER)
+  const order: unknown[] = Array.isArray(saved) ? saved : []
+  const at = ({ path }: RecentVault) => {
+    const place = order.findIndex((other) => typeof other === 'string' && same(other, path))
+    return place < 0 ? order.length : place
+  }
+  const list = [...vaults].sort((a, b) => at(a) - at(b))
+  saveSetting(ORDER, list.map(({ path }) => path))
+  return list
+}
+
+export function useVaults(current: string | null, onError: (error: unknown) => void) {
+  const [vaults, setVaults] = useState<RecentVault[]>([])
+  const show = useCallback((list: RecentVault[]) => setVaults(arrange(list)), [])
+  const reload = useCallback(() => void platform.listVaults().then(show, () => {}), [show])
+  useEffect(reload, [reload, current])
+  useEffect(() => {
+    // Uma pasta pode ter sumido, ou um cofre ter mudado em outro computador.
+    window.addEventListener('focus', reload)
+    const stop = platform.onVaultEvent((event) => event.type === 'look' && reload())
+    return () => {
+      window.removeEventListener('focus', reload)
+      stop()
+    }
+  }, [reload])
+  return useMemo(
+    () => ({
+      vaults,
+      reload,
+      forget: (path: string) => void platform.forgetVault(path).then(show, onError),
+      /** Vale na hora, antes de ser gravado no cofre. */
+      setLook: (path: string, look: VaultLook) => {
+        setVaults((list) => list.map((vault) => (vault.path === path ? { ...vault, look } : vault)))
+        platform.setVaultLook(path, look).catch((error) => {
+          reload()
+          onError(error)
+        })
+      },
+      move: (path: string, by: 1 | -1) =>
+        setVaults((list) => {
+          const from = list.findIndex((vault) => vault.path === path)
+          const next = [...list]
+          next.splice(from + by, 0, ...next.splice(from, 1))
+          saveSetting(ORDER, next.map(({ path }) => path))
+          return next
+        })
+    }),
+    [vaults, reload, show, onError]
+  )
+}

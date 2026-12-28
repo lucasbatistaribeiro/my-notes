@@ -50,12 +50,14 @@ export interface Chosen {
   folders: string[]
   pages: string[]
 }
+/** O lugar das escolhas numa base criada do zero, que ainda não tem páginas. */
+const NOBODY = 'false'
 const chosen = new WeakMap<Group, Chosen | null>()
 /** O que foi escolhido, se o grupo é só isso: qualquer uma destas pastas ou páginas. */
 function chosenIn(group: Group): Chosen | null {
   let result = chosen.get(group)
   if (result === undefined) {
-    const items = group.join === 'or' && group.items.length ? group.items.map((item) => (typeof item === 'string' && /^file\.(path|inFolder)\b/.test(item) ? readCondition(item) : null)) : [null]
+    const items = group.join === 'or' && group.items.length ? group.items.filter((item) => item !== NOBODY).map((item) => (typeof item === 'string' && /^file\.(path|inFolder)\b/.test(item) ? readCondition(item) : null)) : [null]
     const valuesOf = (id: string, op: Operator) => items.flatMap((item) => (item?.id === id && item.op === op ? [item.value] : []))
     const found = { folders: valuesOf('file.folder', 'in'), pages: valuesOf('file.path', 'is') }
     result = found.folders.length + found.pages.length === items.length ? found : null
@@ -227,7 +229,9 @@ export function sourceOf(filter: Group): Source {
 
 /** Uma pasta só continua sendo o filtro simples de sempre. */
 const chosenFilter = ({ folders, pages }: Chosen): Filter =>
-  folders.length === 1 && !pages.length ? inFolder(folders[0]) : { join: 'or', items: [...folders.map(inFolder), ...pages.map((path) => `file.path == ${JSON.stringify(path)}`)] }
+  folders.length === 1 && !pages.length
+    ? inFolder(folders[0])
+    : { join: 'or', items: folders.length + pages.length ? [...folders.map(inFolder), ...pages.map((path) => `file.path == ${JSON.stringify(path)}`)] : [NOBODY] }
 
 export const withSource = (filter: Group, from: { folder?: string; tag?: string; chosen?: Chosen }): Group => ({
   join: 'and',

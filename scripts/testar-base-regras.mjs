@@ -17,13 +17,13 @@ const bundle = await rolldown({
       resolveId: (id) => (id === entry ? id : null),
       load: (id) =>
         id === entry
-          ? `export * from ${src('base/expression.ts')}; export * from ${src('base/filters.ts')}; export * from ${src('base/base-doc.ts')}; export * from ${src('base/columns.ts')}; export * from ${src('base/differences.ts')}; export * from ${src('vault/links.ts')}; export * from ${src('vault/cover.ts')}; export * from ${src('vault/properties.ts')}; export * from ${src('vault/search.ts')}`
+          ? `export * from ${src('base/expression.ts')}; export * from ${src('base/filters.ts')}; export * from ${src('base/base-doc.ts')}; export * from ${src('base/columns.ts')}; export * from ${src('base/differences.ts')}; export * from ${src('base/number-format.ts')}; export * from ${src('vault/vault-look.ts')}; export * from ${src('vault/links.ts')}; export * from ${src('vault/cover.ts')}; export * from ${src('vault/properties.ts')}; export * from ${src('vault/search.ts')}`
           : null
     }
   ]
 })
 await bundle.write({ file: join(out, 'regras.mjs'), format: 'esm' })
-const { parseExpression, evaluate, toText, passes, readFilter, readCondition, writeCondition, sourceOf, withSource, demands, BaseDoc, parseBase, LinkResolver, LinkUpdater, changeNote, putProperty, readSearch, folderIn, withFolder, tryColumn, imageIn, compare, applyChanges, revertChanges } = await import(
+const { parseExpression, evaluate, toText, passes, readFilter, readCondition, writeCondition, sourceOf, withSource, demands, BaseDoc, parseBase, LinkResolver, LinkUpdater, changeNote, putProperty, readSearch, folderIn, withFolder, tryColumn, imageIn, compare, applyChanges, revertChanges, formatNumber, toPercent, fromPercent, validLook, makeGradient, lookOf, lookCss } = await import(
   pathToFileURL(join(out, 'regras.mjs')).href
 )
 rmSync(out, { recursive: true, force: true })
@@ -265,6 +265,9 @@ check('as páginas escolhidas ficam num grupo', JSON.stringify(byPick.items[1]) 
 check('que é lido de volta, sem perder os outros filtros', JSON.stringify(sourceOf(byPick).chosen) === JSON.stringify(picks) && sourceOf(byPick).rest.join() === 'nota > 1', sourceOf(byPick))
 check('trocar a origem tira o grupo', JSON.stringify(withSource(byPick, { folder: 'X' }).items) === '["file.ext == \\"md\\"","file.inFolder(\\"X\\")","nota > 1"]')
 check('uma pasta só é o filtro simples', withSource(readFilter(null), { chosen: { folders: ['A'], pages: [] } }).items[1] === 'file.inFolder("A")')
+const nobody = withSource(readFilter(null), { chosen: { folders: [], pages: [] } })
+check('uma base do zero não tem páginas', JSON.stringify(sourceOf(nobody).chosen) === '{"folders":[],"pages":[]}' && !sourceOf(nobody).rest.length && !passes(nobody, scope, new Map()), nobody)
+check('e a primeira entra no lugar', JSON.stringify(withSource(nobody, { chosen: { folders: [], pages: ['A.md'] } }).items.slice(1)) === '[{"join":"or","items":["file.path == \\"A.md\\""]}]')
 const onlyPicks = (chosen) => ({ join: 'and', items: [withSource(readFilter(null), { chosen }).items[1]] })
 const lets = (chosen, item) => passes(onlyPicks(chosen), { ...scope, page: item }, new Map())
 check('passam as escolhidas e as das pastas', lets(picks, duna) && lets(picks, frank) && !lets({ folders: [], pages: ['Outra.md', 'E.md'] }, duna) && !lets({ folders: ['Livro', 'Outros'], pages: [] }, duna))
@@ -284,6 +287,31 @@ check('quem já tem não muda', applyChanges('nota: 5\n', changes) === 'nota: 5\
 check('um YAML com erro não é mudado', applyChanges('a: [1\n', changes) === null)
 check('desfazer volta ao que era', revertChanges(yamlAfter, yamlBefore, yamlAfter, changes) === yamlBefore)
 check('e guarda o que mudou depois', revertChanges('a: 2\nnota: 7\n', yamlBefore, yamlAfter, changes) === 'a: 2\nnota: 7\ndata: {x: [1, 2]} # objeto\n' && revertChanges('a: 2\nnota:\n', yamlBefore, yamlAfter, changes) === 'a: 2\ndata: {x: [1, 2]} # objeto\n')
+
+// Formato dos números
+const shown = (value, style, decimals = null) => formatNumber(value, { style, decimals }).replaceAll('\u00a0', ' ')
+const looks = [shown(1500, 'plain'), shown(1500, 'plain', 2), shown(1500, 'grouped'), shown(1234567.5, 'grouped'), shown(0.25, 'percent'), shown(0.07, 'percent'), shown(0.1234, 'percent', 1), shown(1500, 'BRL'), shown(-1500.5, 'BRL'), shown(1500, 'USD'), shown(1500, 'EUR', 0), shown(1500, 'GBP')]
+check('cada formato aparece do jeito dele', looks.join(' | ') === '1500 | 1500,00 | 1.500 | 1.234.567,5 | 25% | 7% | 12,3% | R$ 1.500,00 | -R$ 1.500,50 | US$ 1.500,00 | € 1.500 | £ 1.500,00', looks)
+check('a porcentagem vai e volta sem sobras', [0, 7, 14, 25, 28, 33.3, 55, 110, 0.1, -5].every((n) => toPercent(fromPercent(n)) === n) && toPercent(0.07) === 7 && fromPercent(33.3) === 0.333)
+let moneyText = 'views:\n  - type: table\n    name: T\n    order:\n      - file.name\n'
+const money = new BaseDoc({ text: moneyText, edit: (get) => (moneyText = get()) })
+money.addColumn(0, 'note.preço', 'number', { style: 'BRL', decimals: null })
+money.setFormat('formula.total', { style: 'USD', decimals: 0 })
+check('o formato fica na base', moneyText.endsWith('properties:\n  preço:\n    type: number\n    format: BRL\n  formula.total:\n    format: USD\n    decimals: 0\n') && money.data.formats.get('note.preço').style === 'BRL', moneyText)
+money.setFormat('formula.total', { style: 'plain', decimals: null })
+check('voltar ao comum limpa o arquivo', moneyText.endsWith('preço:\n    type: number\n    format: BRL\n') && !money.data.formats.has('formula.total'), moneyText)
+money.dropColumn('note.preço')
+check('tirar da base tira o formato', !moneyText.includes('BRL'), moneyText)
+check('um formato desconhecido não quebra', !parseBase('properties:\n  a:\n    format: XYZ\n    decimals: 99\n').formats.size)
+
+// A aparência dos cofres
+const made = Array.from({ length: 300 }, () => makeGradient())
+check('todo degradê gerado pode ser guardado', made.every((look) => JSON.stringify(validLook(JSON.parse(JSON.stringify(look)))) === JSON.stringify(look)))
+check('e eles são diferentes', new Set(made.map(lookCss)).size > 290)
+const bornAt = (path) => lookCss(lookOf({ path, look: null }))
+check('o degradê do nome é o mesmo em qualquer pasta', bornAt('C:\\a\\Notas') === bornAt('D:\\Notas\\') && bornAt('C:\\Notas') !== bornAt('C:\\Livros'))
+const strange = [null, 1, [], {}, { type: 'color', color: 'red' }, { type: 'image', data: 'https://a.com/a.png' }, { type: 'image', data: 'data:image/svg+xml;base64,AAAA' }, { type: 'image', data: 'data:image/png;base64,AA"),url("http://a' }, { type: 'gradient', base: '#ffffff', spots: [] }, { type: 'gradient', base: '#ffffff', spots: [null] }, { type: 'gradient', base: 'url(x)', spots: [{ color: '#ffffff', x: 1, y: 1, size: 1 }] }]
+check('uma aparência estranha é recusada', strange.every((look) => validLook(look) === null), strange.map(validLook))
 
 // Links [texto](nota.md) ao renomear e mover
 const vaultFiles = ['Alvo.md', 'A.md', 'Foto.png', 'Pasta/A.md', 'Pasta/Nota.md', 'Pasta/Minha nota.md', 'Pasta/Água.md', 'Pasta/Sub/Funda.md', 'Outra/B.md', 'Outra/Só aqui.md', 'Rep/x.md', 'Outra/x.md']

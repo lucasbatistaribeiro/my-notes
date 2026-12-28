@@ -161,12 +161,37 @@ async function main() {
   await ctrlClick('.right .item', 'OrigemRaiz do cofre')
   check('Ctrl+clique abre o link inverso em outra aba', await titleIs('Origem'))
   await press('Painel esquerdo')
+  const slot = `document.querySelector('.reveal')?.getBoundingClientRect().width`
+  /** Quadros em que o painel fechado apareceria inteiro, por cima da barra. */
+  let flashes = 0
+  const widths = async () => {
+    const list = []
+    for (let i = 0; i < 40; i++) {
+      const [width, bare] = await run(`new Promise((done) => requestAnimationFrame(() => done([${slot} ?? 0, !!document.querySelector('.reveal[inert]:not([data-moving])')])))`)
+      if (bare) flashes++
+      list.push(width)
+      if (i > 4 && list.at(-1) === list.at(-4)) break
+    }
+    return list
+  }
+  const closing = await widths()
+  check('o painel desliza ao fechar', closing.filter((width) => width > 1 && width < 287).length >= 3 && closing.every((width, i) => !i || width <= closing[i - 1]), closing.join(' '))
   check('dá para esconder o painel esquerdo', await soon(() => run(`!document.querySelector('aside:not(.right)')`)))
   await press('Painel esquerdo')
+  const opening = await widths()
+  check('sem piscar no fim, em pixels inteiros', !flashes && [...closing, ...opening].every(Number.isInteger), `${flashes} | ${closing} | ${opening}`)
+  check('e ao abrir', opening.filter((width) => width > 1 && width < 287).length >= 3 && opening.every((width, i) => !i || width >= opening[i - 1]), opening.join(' '))
+  // Dois cliques seguidos: fica como estava.
+  await press('Painel esquerdo')
+  await sleep(80)
+  await press('Painel esquerdo')
+  check('um clique no meio do caminho volta', await soon(() => run(`${slot} === 288 && !document.querySelector('.reveal[data-moving]')`)), await run(slot))
   await click('Sumário')
   check('sumário sem código nem marcação', await soon(async () => (await items()) === 'Um,Dois forte,Três link'), await items())
   await focused()
   key('End', ['control'])
+  // Teclas e texto chegam por caminhos diferentes.
+  await sleep(150)
   await t.page.insertText('\n\n## Quatro')
   check('o sumário acompanha a digitação', await soon(async () => (await items()).endsWith('Quatro')), await items())
   await run(`[...document.querySelectorAll('.right .item')][1].click()`)
@@ -244,7 +269,7 @@ async function main() {
   await open('Do outro')
   await run(`document.querySelector('.vault').click()`)
   await waitFor(`document.querySelectorAll('.vault-item').length === 3`, 'lista de cofres')
-  await run(`document.querySelectorAll('.vault-open')[1].click()`)
+  await run(`document.querySelectorAll('.vault-open')[0].click()`)
   await tabsAre('as abas voltam com o cofre', before)
   writeFileSync(join(process.env.MYNOTION_DADOS, 'abas-esperadas.txt'), before)
 

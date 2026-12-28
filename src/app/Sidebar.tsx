@@ -5,7 +5,7 @@ import type { MenuState } from '../ui/Menu'
 import { MenuButton } from '../ui/MenuButton'
 import { Splitter } from '../ui/Splitter'
 import { type Sort, SORTS } from '../vault/vault-settings'
-import { vaultName } from './VaultList'
+import { vaultName } from '../vault/names'
 
 export type LeftView = 'files' | 'search'
 

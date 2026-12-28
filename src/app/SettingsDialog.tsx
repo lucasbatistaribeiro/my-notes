@@ -5,7 +5,7 @@ import { Dialog } from '../ui/Dialog'
 import { Problem } from '../ui/messages'
 import { CheckSetting, ChoiceSetting, Setting } from '../ui/Setting'
 import { messageOf } from './use-workspace'
-import { vaultName } from './VaultList'
+import { vaultName } from '../vault/names'
 
 const RELEASES = 'https://github.com/lucasbatistaribeiro/mynotion/releases'
 

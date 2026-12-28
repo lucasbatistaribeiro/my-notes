@@ -7,6 +7,7 @@ import type { OpenFile } from '../vault/open-file'
 import { type PropertyType, TYPES } from '../vault/properties'
 import { type Node, parseExpression } from './expression'
 import { type Group, readFilter, writeFilter } from './filters'
+import { type NumberFormat, PLAIN, readFormat } from './number-format'
 
 export interface Sort {
   id: string
@@ -49,6 +50,8 @@ export interface BaseData {
   labels: ReadonlyMap<string, string>
   /** O tipo das propriedades criadas pela base, enquanto nenhuma página tem um valor. */
   types: ReadonlyMap<string, PropertyType>
+  /** Como os números de uma coluna aparecem. */
+  formats: ReadonlyMap<string, NumberFormat>
   views: View[]
 }
 
@@ -117,6 +120,12 @@ export function parseBase(text: string): BaseData {
     formulaTexts: new Map(formulas),
     labels: new Map(properties.flatMap(([id, item]) => (typeof item.displayName === 'string' && item.displayName ? [[id, item.displayName]] : []))),
     types: new Map(properties.flatMap(([id, item]) => (typeof item.type === 'string' && Object.hasOwn(TYPES, item.type) ? [[id, item.type as PropertyType]] : []))),
+    formats: new Map(
+      properties.flatMap(([id, item]) => {
+        const format = readFormat(item.format, item.decimals)
+        return format ? [[id, format]] : []
+      })
+    ),
     views: views.length ? views : [readView({ order: [NAME] })]
   }
 }
@@ -307,6 +316,7 @@ export class BaseDoc {
     })
     this.setOption(doc, id, 'type', null)
     this.setOption(doc, id, 'displayName', null)
+    this.putFormat(doc, id, PLAIN)
   }
 
   /** A base esquece a propriedade. Nas páginas, ela continua. */
@@ -347,11 +357,21 @@ export class BaseDoc {
   }
 
   /** Uma coluna nova. */
-  addColumn(at: number, id: string, type: PropertyType) {
+  addColumn(at: number, id: string, type: PropertyType, format?: NumberFormat) {
     this.inView(at, (doc, path) => {
       doc.setIn([...path, 'order'], doc.createNode([...this.data.views[at].columns.filter((other) => other !== id), id].map(shortId)))
       this.setOption(doc, id, 'type', type)
+      if (format) this.putFormat(doc, id, format)
     })
+  }
+
+  private putFormat(doc: Document, id: string, { style, decimals }: NumberFormat) {
+    this.setOption(doc, id, 'format', style === 'plain' ? null : style)
+    this.setOption(doc, id, 'decimals', decimals)
+  }
+  /** Muda só como os números aparecem. */
+  setFormat(id: string, format: NumberFormat) {
+    this.apply((doc) => this.putFormat(doc, id, format))
   }
 
   setSort(at: number, sort: Sort[]) {
@@ -399,7 +419,7 @@ export class BaseDoc {
     this.apply((doc) => this.setOption(doc, id, 'displayName', label))
   }
 
-  private setOption(doc: Document, id: string, name: string, value: string | null) {
+  private setOption(doc: Document, id: string, name: string, value: string | number | null) {
     const all = doc.get('properties')
     const key = (isMap(all) ? all.items.map((item) => String(item.key)).find((key) => fullId(key) === id) : undefined) ?? shortId(id)
     const own = isMap(all) ? all.get(key) : undefined

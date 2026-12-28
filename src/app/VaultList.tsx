@@ -1,34 +1,42 @@
-import { useEffect, useState } from 'react'
-import { platform, type RecentVault } from '../platform'
-
-export const vaultName = (path: string) => path.replace(/[\\/]+$/, '').replace(/^.*[\\/]/, '') || path
+import { useEffect } from 'react'
+import type { RecentVault } from '../platform'
+import { vaultName } from '../vault/names'
+import { VaultSquare } from './VaultSquare'
 
 interface Props {
+  vaults: RecentVault[]
   current?: string
+  /** A lista pode ter mudado fora do app. */
+  onShow(): void
   onOpen(path: string): void
   /** Escolhe uma pasta. Com um caminho, ela entra no lugar do cofre que sumiu. */
   onPick(instead?: string): void
+  onForget(path: string): void
 }
 
-export function VaultList({ current, onOpen, onPick }: Props) {
-  const [vaults, setVaults] = useState<RecentVault[]>([])
-  useEffect(() => void platform.listVaults().then(setVaults, () => {}), [current])
+export function VaultList({ vaults, current, onShow, onOpen, onPick, onForget }: Props) {
+  // Só ao aparecer.
+  useEffect(onShow, [])
   return (
     <div className="vaults">
-      {vaults.map(({ path, available }) => (
-        <div key={path} className="vault-item">
-          <button className="vault-open" disabled={!available} aria-current={path === current || undefined} title={path} onClick={() => onOpen(path)}>
-            <span className="ellipsis">{vaultName(path)}</span>
-            <small className="ellipsis">{available ? path : `Pasta não encontrada: ${path}`}</small>
-          </button>
-          {!available && <button onClick={() => onPick(path)}>Localizar</button>}
-          {path !== current && (
-            <button title="A pasta e as notas não são apagadas" onClick={() => void platform.forgetVault(path).then(setVaults)}>
-              Tirar da lista
+      {vaults.map((vault) => {
+        const { path, available } = vault
+        return (
+          <div key={path} className="vault-item">
+            <VaultSquare vault={vault} />
+            <button className="vault-open" disabled={!available} aria-current={path === current || undefined} title={path} onClick={() => onOpen(path)}>
+              <span className="ellipsis">{vaultName(path)}</span>
+              <small className="ellipsis">{available ? path : `Pasta não encontrada: ${path}`}</small>
             </button>
-          )}
-        </div>
-      ))}
+            {!available && <button onClick={() => onPick(path)}>Localizar</button>}
+            {path !== current && (
+              <button title="A pasta e as notas não são apagadas" onClick={() => onForget(path)}>
+                Tirar da lista
+              </button>
+            )}
+          </div>
+        )
+      })}
       <button className="primary" onClick={() => onPick()}>
         Abrir pasta
       </button>

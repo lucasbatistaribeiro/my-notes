@@ -76,8 +76,7 @@
 .base-rule > input { flex: 1; min-width: 80px; }
 .base-rule > .muted { flex: 1; }
 .base-rule > .problem { width: 100%; margin: 0; }
-.base-rules select, .base-rules input { height: 34px; font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-m); padding: 0 10px; }
-.base-rules option { background: var(--pop); }
+.base-rules input { height: 34px; font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-m); padding: 0 10px; }
 .base-rules .base-code { font: 13px var(--mono); }
 .base-formula > input { width: 100%; }
 .base-formula textarea { width: 100%; field-sizing: content; min-height: 78px; max-height: 40vh; resize: none; font: 13px/1.6 var(--mono); color: inherit; background: var(--field); border: 0; border-radius: var(--radius-m); padding: 8px 12px; }
@@ -110,9 +109,15 @@
 .base-conflict > span, .base-conflict > details { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .base-conflict > span { align-self: center; }
 .base-conflict > svg { flex: none; margin-top: 8px; }
-.base-conflict > select { flex: none; width: 160px; height: 32px; font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-m); padding: 0 10px; }
-.base-conflict option { background: var(--pop); color: var(--text); }
+.base-conflict > select { flex: none; width: 160px; min-height: 32px; }
 .base-conflict[data-drop] > select { color: var(--danger); }
 .base-conflict summary { min-height: 32px; padding: 5px 0; cursor: pointer; }
 .base-conflict summary small { margin-left: 8px; }
 .base-conflict details p { margin: 0 0 6px; font-size: 12px; color: var(--muted); }
+/* Os botões se destacam das frases em volta. */
+.base > .empty button { color: var(--text); font-weight: 500; }
+.base-format { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+.base-format label { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.base-format select { width: 230px; }
+.base-format p { margin: 4px 0 0; }
+.base-format strong { color: var(--text); }

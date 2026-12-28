@@ -440,7 +440,8 @@ testCanvas(async ({ t, run, key, type, waitFor, click, page, frame, mouse, down,
   await tap(await at('z', 0.5, 0.6))
   await tap(await at(textId, 0.3, 0.5))
   const side = await boxOf(`${node(textId)}.querySelector('.react-flow__resize-control.line.right')`)
-  const edge = { x: side.x + side.width / 2, y: side.y + side.height * 0.25 }
+  // A linha tem 1 pixel, e o mouse só aceita números inteiros.
+  const edge = { x: side.x + 0.25, y: side.y + side.height * 0.25 }
   await drag(edge, { x: edge.x - (narrow - 55) * (await run(`new DOMMatrix(getComputedStyle(document.querySelector('.react-flow__viewport')).transform).a`)), y: edge.y })
   check('puxar a lateral fixa a largura, e o texto quebra linha', await file('Novo.canvas', (d) => d.nodes[1].mynotion.wrap === true && d.nodes[1].width < narrow - 5 && d.nodes[1].height > low + 10), read('Novo.canvas'))
   await menu(await at(textId, 0.3, 0.5), 'Ajustar a largura ao texto')

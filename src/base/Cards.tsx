@@ -3,7 +3,7 @@ import { type ReactNode, type RefObject, useLayoutEffect, useMemo, useState } fr
 import { PropertyIcon } from '../ui/PropertyInput'
 import { VirtualList } from '../ui/VirtualList'
 import { cardImageOf, imageIn } from '../vault/cover'
-import type { CardOptions } from './base-doc'
+import type { BaseData, CardOptions } from './base-doc'
 import { CellValue } from './Cell'
 import { valueAt } from './columns'
 import type { Column } from './dialogs'
@@ -44,6 +44,7 @@ interface Props {
   options: CardOptions
   /** As propriedades visíveis, sem o nome. */
   columns: Column[]
+  formats: BaseData['formats']
   /** A página que precisa estar na tela. */
   show: number
   imageUrl(target: string): string | null
@@ -54,7 +55,7 @@ interface Props {
   children: ReactNode
 }
 
-export function Cards({ ref, label, rows, options, columns, show, imageUrl, openLink, nameOf, onOpen, onMenu, children }: Props) {
+export function Cards({ ref, label, rows, options, columns, formats, show, imageUrl, openLink, nameOf, onOpen, onMenu, children }: Props) {
   const [width, setWidth] = useState(0)
   useLayoutEffect(() => {
     const box = ref.current!
@@ -95,7 +96,7 @@ export function Cards({ ref, label, rows, options, columns, show, imageUrl, open
                   <span className="ellipsis">{label}</span>
                 </dt>
                 <dd>
-                  <CellValue id={id} value={value} onOpen={openLink} />
+                  <CellValue id={id} value={value} format={formats.get(id)} onOpen={openLink} />
                 </dd>
               </div>
             )

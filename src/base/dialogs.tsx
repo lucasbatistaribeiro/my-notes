@@ -7,6 +7,7 @@ import { Hint, Problem } from '../ui/messages'
 import { NewProperty, PropertyIcon } from '../ui/PropertyInput'
 import { type PropertyType, TYPES } from '../vault/properties'
 import type { Sort } from './base-doc'
+import { formatNumber, fromPercent, MAX_DECIMALS, NUMBER_STYLES, type NumberFormat, type NumberStyle, PLAIN, toPercent } from './number-format'
 import { type Condition, type Filter, type Group, type Join, type Kind, needsValue, type Operator, OPERATORS, read, readCondition, writeCondition } from './filters'
 
 export interface Column {
@@ -18,6 +19,8 @@ interface Known {
   columns: Column[]
   kindOf(id: string): Kind
   valuesOf(id: string): string[]
+  /** 0.25 aparece como 25%, e é assim que se digita. */
+  isPercent(id: string): boolean
 }
 
 const JOINS: Record<Join, string> = { and: 'Todas as condições', or: 'Qualquer uma das condições', not: 'Nenhuma das condições' }
@@ -66,6 +69,7 @@ function ConditionFields({ condition, known, onChange }: { condition: Condition;
   const { id, op, value } = condition
   const kind = known.kindOf(id)
   // Uma data com hora não cabe no campo de data.
+  const percent = kind === 'number' && known.isPercent(id) && value !== '' && Number.isFinite(Number(value))
   const type = kind === 'number' ? 'number' : kind === 'date' && /^(\d{4}-\d{2}-\d{2})?$/.test(value) ? 'date' : 'text'
   return (
     <>
@@ -81,7 +85,17 @@ function ConditionFields({ condition, known, onChange }: { condition: Condition;
       <Choice label="Condição" value={op} options={Object.entries(OPERATORS[kind]) as [Operator, string][]} onChange={(op) => onChange({ ...condition, op })} />
       {needsValue(op) && (
         <>
-          <input aria-label="Valor" type={type} step="any" list={type === 'text' ? list : undefined} placeholder="Valor" value={value} onChange={(event) => onChange({ ...condition, value: event.target.value })} />
+          <input
+            aria-label="Valor"
+            type={type}
+            step="any"
+            list={type === 'text' ? list : undefined}
+            placeholder="Valor"
+            // Como número, "1," e "1,0" não são reescritos enquanto se digita.
+            value={percent ? toPercent(Number(value)) : value}
+            onChange={({ target: { value } }) => onChange({ ...condition, value: kind === 'number' && known.isPercent(id) && value !== '' ? String(fromPercent(Number(value))) : value })}
+          />
+          {kind === 'number' && known.isPercent(id) && <span>%</span>}
           {type === 'text' && (
             <datalist id={list}>
               {known.valuesOf(id).map((text) => (
@@ -236,12 +250,82 @@ interface NewProps {
   type: PropertyType
   shown: string[]
   columns: Column[]
-  onAdd(key: string, type: PropertyType): void
+  onAdd(key: string, type: PropertyType, format?: NumberFormat): void
   onClose(): void
+}
+
+const DECIMALS: [string, string][] = [['', 'Automático'], ...Array.from({ length: MAX_DECIMALS + 1 }, (_, i): [string, string] => [String(i), String(i)])]
+
+/** sample: um número da coluna, para o exemplo ser de verdade. */
+function FormatFields({ format, sample, onChange }: { format: NumberFormat; sample?: number; onChange(format: NumberFormat): void }) {
+  const value = sample ?? (format.style === 'percent' ? 0.25 : 1500)
+  return (
+    <div className="base-format">
+      <label>
+        <span>Formato</span>
+        <Choice label="Formato" value={format.style} options={Object.entries(NUMBER_STYLES) as [NumberStyle, string][]} onChange={(style) => onChange({ ...format, style })} />
+      </label>
+      <label>
+        <span>Casas decimais</span>
+        <Choice label="Casas decimais" value={String(format.decimals ?? '')} options={DECIMALS} onChange={(text) => onChange({ ...format, decimals: text === '' ? null : Number(text) })} />
+      </label>
+      <p className="muted" role="status">
+        Aparece como <strong>{formatNumber(value, format)}</strong>
+        {format.style === 'percent' && '. Digite 25 para ter 25%'}
+      </p>
+    </div>
+  )
+}
+
+interface FormatProps {
+  label: string
+  format: NumberFormat
+  /** Os números que a coluna tem hoje. */
+  values: number[]
+  /** Quantas páginas mudam se os números forem divididos por 100. null numa fórmula, que não é de nenhuma página. */
+  pages: number | null
+  onSave(format: NumberFormat, divide: boolean): void
+  onClose(): void
+}
+
+/** Muda só como os números aparecem, a não ser que a pessoa peça a divisão. */
+export function FormatDialog({ label, format: before, values, pages, onSave, onClose }: FormatProps) {
+  const [format, setFormat] = useState(before)
+  const [divide, setDivide] = useState(false)
+  const large = values.find((value) => Math.abs(value) > 1)
+  const offers = format.style === 'percent' && large !== undefined && pages !== null
+  const shown = large ?? values.find((value) => value !== 0)
+  return (
+    <Dialog title={`Formato de ${label}`} onClose={onClose}>
+      <div className="base-dialog">
+        <FormatFields format={format} sample={shown === undefined ? undefined : offers && divide ? fromPercent(shown) : shown} onChange={setFormat} />
+        {offers && (
+          <>
+            <Hint>
+              Há números maiores que 1, e {formatNumber(large, PLAIN)} aparece como {formatNumber(large, { style: 'percent', decimals: null })}. Se a ideia era {formatNumber(fromPercent(large), { style: 'percent', decimals: null })}, divida por 100.
+            </Hint>
+            <label className="base-choice">
+              <input type="checkbox" checked={divide} onChange={(event) => setDivide(event.target.checked)} />
+              <span>
+                Dividir por 100 os números de {pages} {pages === 1 ? 'página' : 'páginas'}
+              </span>
+            </label>
+          </>
+        )}
+      </div>
+      <div className="base-foot">
+        <span role="status" />
+        <button className="primary" onClick={() => onSave(format, offers && divide)}>
+          Salvar
+        </button>
+      </div>
+    </Dialog>
+  )
 }
 
 /** A propriedade é um tipo. O nome, e o sentido dele, são de quem cria. */
 export function NewPropertyDialog({ type, shown, columns, onAdd, onClose }: NewProps) {
+  const [format, setFormat] = useState(PLAIN)
   const keys = (columns: Column[]) => columns.flatMap(({ id }) => (id.startsWith('note.') ? [id.slice(5)] : []))
   return (
     <Dialog title={`Nova propriedade: ${TYPES[type]}`} onClose={onClose}>
@@ -251,11 +335,13 @@ export function NewPropertyDialog({ type, shown, columns, onAdd, onClose }: NewP
           taken={keys(columns.filter(({ id }) => shown.includes(id)))}
           names={keys(columns.filter((column) => column.type === type && !shown.includes(column.id)))}
           onAdd={(key) => {
-            onAdd(key, columns.find(({ id }) => id === `note.${key}`)?.type ?? type)
+            const kind = columns.find(({ id }) => id === `note.${key}`)?.type ?? type
+            onAdd(key, kind, kind === 'number' ? format : undefined)
             onClose()
           }}
           onClose={onClose}
         />
+        {type === 'number' && <FormatFields format={format} onChange={setFormat} />}
       </div>
     </Dialog>
   )
