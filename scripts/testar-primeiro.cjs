@@ -1,7 +1,7 @@
 /** O app aberto pela primeira vez, sem nenhum cofre. */
-const { existsSync, mkdirSync, writeFileSync } = require('node:fs')
+const { existsSync, mkdirSync, renameSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
-const { dialog } = require('electron')
+const { dialog, shell } = require('electron')
 const { start, sleep, until } = require('./driver.cjs')
 
 const place = join(process.env.MYNOTION_DADOS, '..', 'documentos')
@@ -31,6 +31,11 @@ async function main() {
   check('o primeiro cofre nasce na pasta mynotion e abre', (await t.run(`document.querySelector('.ribbon-vault').ariaLabel`)) === 'Cofre Pessoal' && existsSync(join(place, 'mynotion', 'Pessoal')))
   check('a janela de criar fecha', await until(() => t.run(`!document.querySelector('dialog')`), 'janela fechada'))
   await photo('aberto')
+  shell.trashItem = async (path) => renameSync(path, join(place, 'lixo'))
+  await t.run(`document.querySelector('.ribbon-vault').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 40, clientY: 80 }))`)
+  await t.click('Excluir…')
+  await t.click('Excluir cofre')
+  check('excluir o último cofre volta para o começo', !!(await until(() => t.run(`!!document.querySelector('.welcome') && !document.querySelector('.vault-item')`), 'boas-vindas de novo')) && !existsSync(join(place, 'mynotion', 'Pessoal')))
   check('sem erros no console', t.errors.length === 0, t.errors.join(' | '))
   console.log(failed ? `${failed} falha(s)` : 'Tudo certo')
   t.app.exit(failed ? 1 : 0)

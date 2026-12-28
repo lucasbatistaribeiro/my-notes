@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('mynotion', {
   listVaults: () => ipcRenderer.invoke('vault:list'),
   openVault: (path: string) => ipcRenderer.invoke('vault:open', path),
   forgetVault: (path: string) => ipcRenderer.invoke('vault:forget', path),
+  renameVault: (path: string, name: string) => ipcRenderer.invoke('vault:rename', path, name),
+  deleteVault: (path: string) => ipcRenderer.invoke('vault:delete', path),
   setVaultLook: (path: string, look: VaultLook) => ipcRenderer.invoke('vault:look', path, look),
   readFile: (path: string) => ipcRenderer.invoke('file:read', path),
   readPart: (path: string, begin: number, end: number) => ipcRenderer.invoke('file:read-part', path, begin, end),

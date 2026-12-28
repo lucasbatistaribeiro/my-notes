@@ -121,6 +121,10 @@ export interface Platform {
   openVault(path: string): Promise<string>
   /** Tira da lista. Não apaga nada. */
   forgetVault(path: string): Promise<RecentVault[]>
+  /** Muda o nome da pasta de um cofre da lista. Se ele estiver aberto, reabre. Devolve o caminho novo. */
+  renameVault(path: string, name: string): Promise<string>
+  /** Fecha o cofre, se estiver aberto, e manda a pasta para a Lixeira do Windows. */
+  deleteVault(path: string): Promise<void>
   /** Muda o quadrado de um cofre da lista. Fica guardado no próprio cofre. */
   setVaultLook(path: string, look: VaultLook): Promise<RecentVault[]>
   readFile(path: string): Promise<FileContent>

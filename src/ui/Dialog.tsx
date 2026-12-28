@@ -5,7 +5,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose():
   useEffect(() => {
     box.current!.showModal()
     // showModal leva o foco para o primeiro botão.
-    box.current!.querySelector<HTMLElement>('input, textarea')?.focus()
+    box.current!.querySelector<HTMLElement>('input, textarea, [data-focus]')?.focus()
   }, [])
   return (
     <dialog ref={box} aria-label={title} onClose={onClose} onClick={(event) => event.target === box.current && onClose()}>

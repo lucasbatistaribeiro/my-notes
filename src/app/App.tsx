@@ -42,6 +42,7 @@ import { messageOf, useWorkspace } from './use-workspace'
 import { LookDialog } from './LookDialog'
 import { useVaults } from './use-vaults'
 import { NewVaultDialog } from './NewVaultDialog'
+import { DeleteVaultDialog, RenameVaultDialog } from './VaultDialogs'
 import { VaultList } from './VaultList'
 
 const TOAST_TIME = 8000
@@ -111,6 +112,8 @@ export function App() {
   const [looking, setLooking] = useState<string | null>(null)
   const lookingAt = known.vaults.find((other) => other.path === looking)
   const [newVault, setNewVault] = useState(false)
+  const [renamingVault, setRenamingVault] = useState<string | null>(null)
+  const [deletingVault, setDeletingVault] = useState<string | null>(null)
   const editingTitle = file !== null && titleOfFile === file
   /** O nome de uma página é escrito no topo dela. */
   const isPage = /\.md$/i.test(file?.path ?? '')
@@ -652,11 +655,12 @@ export function App() {
       x: event.clientX,
       y: event.clientY,
       items: [
-        ...(available ? [{ label: 'Mudar a aparência…', run: () => setLooking(path) }] : []),
+        ...(available ? [{ label: 'Renomear…', run: () => setRenamingVault(path) }, { label: 'Mudar a aparência…', run: () => setLooking(path) }] : []),
         ...(at > 0 ? [{ label: 'Mover para cima', run: () => known.move(path, -1) }] : []),
         ...(at < known.vaults.length - 1 ? [{ label: 'Mover para baixo', run: () => known.move(path, 1) }] : []),
         // A pasta e as notas continuam onde estão.
-        ...(path === vault ? [] : [{ label: 'Tirar da lista', run: () => known.forget(path) }])
+        ...(path === vault ? [] : [{ label: 'Tirar da lista', run: () => known.forget(path) }]),
+        ...(available ? [{ label: 'Excluir…', danger: true, run: () => setDeletingVault(path) }] : [])
       ]
     })
   }
@@ -671,6 +675,42 @@ export function App() {
     } catch (e) {
       return messageOf(e)
     }
+  }
+  const renameVault = (from: string) => async (name: string) => {
+    let next = from
+    const problem = await act(async () => {
+      next = await platform.renameVault(from, name)
+    })
+    if (problem) return problem
+    setRenamingVault(null)
+    if (next !== from) {
+      known.renamed(from, next)
+      if (from === vault) enter(next)
+    }
+    return null
+  }
+  /** Se era o aberto, abre outro da barra. Sem nenhum, volta para o começo. */
+  const deleteVault = (path: string) => async () => {
+    const problem = await act(() => platform.deleteVault(path))
+    if (problem) return problem
+    setDeletingVault(null)
+    localStorage.removeItem(`cofre:${path}`)
+    if (path !== vault) {
+      known.reload()
+      return null
+    }
+    for (const other of known.vaults) {
+      if (other.path === path || !other.available) continue
+      try {
+        enter(await platform.openVault(other.path))
+        return null
+      } catch {
+        // A pasta sumiu agora. Tenta o próximo.
+      }
+    }
+    setVault(null)
+    void restart(tabs.emptyWorkspace())
+    return null
   }
   const newVaultDialog = newVault && (
     <NewVaultDialog
@@ -747,8 +787,6 @@ export function App() {
           <Sidebar
             width={leftWidth}
             onWidth={setLeftWidth}
-            vault={vault}
-            onVaults={() => setPicker('vaults')}
             onTrash={() => setShowTrash(true)}
           >
             {panel === 'files' ? (
@@ -971,6 +1009,8 @@ export function App() {
         </Dialog>
       )}
       {newVaultDialog}
+      {renamingVault && <RenameVaultDialog path={renamingVault} onRename={renameVault(renamingVault)} onClose={() => setRenamingVault(null)} />}
+      {deletingVault && <DeleteVaultDialog path={deletingVault} current={deletingVault === vault} onDelete={deleteVault(deletingVault)} onClose={() => setDeletingVault(null)} />}
       {lookingAt && <LookDialog vault={lookingAt} onChange={(look) => known.setLook(lookingAt.path, look)} onClose={() => setLooking(null)} />}
       {picker === 'settings' && (
         <SettingsDialog vault={vault} folders={folders} settings={settings} update={update} onInstall={installUpdate} onSettings={setSettings} onVaults={() => setPicker('vaults')} onClose={closePicker} />

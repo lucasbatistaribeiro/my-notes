@@ -1,10 +1,10 @@
 /** Cofres abertos neste aparelho, do mais recente para o mais antigo. */
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
-import { basename, join, sep } from 'node:path'
+import { basename, dirname, join, sep } from 'node:path'
 import { app } from 'electron'
 import type { RecentVault, VaultsHome } from '../src/platform/types'
 import { fileNameProblem, vaultName } from '../src/vault/names'
-import { validLook, type VaultLook } from '../src/vault/vault-look'
+import { lookOf, validLook, type VaultLook } from '../src/vault/vault-look'
 import { readIfExists, replaceFile, sha } from './files'
 
 const LIMIT = 30
@@ -26,6 +26,8 @@ async function writeJson(file: string, value: unknown) {
 const save = (paths: string[]) => writeJson(file(), paths)
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+/** path é a pasta root ou está dentro dela. */
+const within = (root: string, path: string) => same(root, path) || path.toLowerCase().startsWith(`${root.replace(/[\\/]+$/, '')}${sep}`.toLowerCase())
 
 export const rememberVault = async (path: string) =>
   save([path, ...(await knownVaults()).filter((other) => !same(other, path))].slice(0, LIMIT))
@@ -50,7 +52,7 @@ export async function vaultsHome(): Promise<VaultsHome | null> {
 /** Cria a pasta mynotion no lugar escolhido, ou usa a que já está lá. */
 export async function setVaultsHome(place: string): Promise<VaultsHome> {
   const path = same(basename(place), HOME) ? place : join(place, HOME)
-  const around = (await knownVaults()).find((vault) => same(vault, path) || path.toLowerCase().startsWith(`${vault.replace(/[\\/]+$/, '')}${sep}`.toLowerCase()))
+  const around = (await knownVaults()).find((vault) => within(vault, path))
   if (around) throw new Error(`Esse lugar faz parte do cofre ${vaultName(around)}. Escolha outro, para um cofre não ficar dentro do outro.`)
   await mkdir(path, { recursive: true }).catch(() => {
     throw new Error(`Não deu para criar a pasta ${path}. Escolha outro lugar.`)
@@ -97,6 +99,44 @@ export function saveLook(root: string, value: unknown): Promise<void> {
   })
   saving = result.catch(() => {})
   return result
+}
+
+/** Mexer na pasta de um cofre não pode levar junto o que não é dele. */
+export async function guardVault(root: string) {
+  if (!(await isFolder(root))) throw new Error('A pasta do cofre não foi encontrada')
+  const important = (['home', 'documents', 'desktop', 'downloads', 'userData'] as const).map((name) => app.getPath(name))
+  if (dirname(root) === root || important.some((path) => within(root, path))) throw new Error('Esse cofre é uma pasta do Windows ou do app. Mude-a pelo Explorador de Arquivos.')
+  const inside = (await knownVaults()).find((other) => !same(other, root) && within(root, other))
+  if (inside) throw new Error(`O cofre ${vaultName(inside)} fica dentro dessa pasta. Tire-o de lá antes.`)
+  const home = await vaultsHome()
+  if (home && within(root, home.path)) throw new Error('A pasta mynotion, com os seus cofres, fica dentro dessa pasta.')
+}
+
+/** O antivírus ou o OneDrive podem segurar a pasta por um instante. */
+export async function patiently(task: () => Promise<void>) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await task()
+    } catch (error) {
+      if (attempt === 10) throw error
+      await new Promise((done) => setTimeout(done, 200))
+    }
+  }
+}
+
+/** Muda o nome da pasta de um cofre. Devolve o caminho novo. */
+export async function renameVault(root: string, value: string): Promise<string> {
+  const to = join(dirname(root), value)
+  // No Windows, mudar só as maiúsculas é a mesma pasta.
+  if (!same(root, to) && (await stat(to).then(() => true, () => false))) throw new Error(`Já existe ${value} nesse lugar. Escolha outro nome.`)
+  // O degradê que vem do nome mudaria junto.
+  const look = await readLook(root)
+  if (!look) await saveLook(root, lookOf({ path: root, look })).catch(() => {})
+  await patiently(() => rename(root, to)).catch(() => {
+    throw new Error('Não deu para mudar o nome da pasta. Feche os programas que usam arquivos dela e tente de novo.')
+  })
+  await save((await knownVaults()).map((path) => (same(path, root) ? to : path))).catch(() => {})
+  return to
 }
 
 export const listVaults = async (): Promise<RecentVault[]> =>

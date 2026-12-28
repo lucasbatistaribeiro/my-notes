@@ -1,7 +1,7 @@
 /** A barra dos cofres e a aparência deles. MYNOTION_FOTOS guarda imagens numa pasta. */
-const { existsSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs')
+const { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
-const { dialog } = require('electron')
+const { dialog, shell } = require('electron')
 const { testCanvas, check, soon, sleep, q } = require('./canvas-driver.cjs')
 
 const [casa, estudos, trabalho] = JSON.parse(process.env.MYNOTION_COFRES)
@@ -169,4 +169,80 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   answer(join(places, 'outro'))
   await click('Abrir uma pasta que já existe…')
   check('uma pasta que já existe ainda pode ser aberta', await soon(async () => (await names()).endsWith('*outro')), await names())
+
+  // Renomear
+  const home = join(places, 'mynotion')
+  const box = () => run(`document.querySelector('dialog')?.textContent ?? ''`)
+  const rename = async (from, to) => {
+    await menu(from, 'Renomear…')
+    await waitFor(`document.querySelector('dialog[aria-label="Renomear cofre"] input')`, 'renomear')
+    await run(`document.querySelector('dialog input').select()`)
+    await page.insertText(to)
+    await sleep(150)
+    key('Return')
+  }
+  check('o menu tem renomear e excluir', (await menu('Viagens')) === 'Renomear…,Mudar a aparência…,Mover para cima,Mover para baixo,Tirar da lista,Excluir…', await menu('Viagens'))
+  check('o rodapé do painel só tem a lixeira', (await run(`document.querySelector('.side-foot').textContent + document.querySelectorAll('.side-foot button').length`)) === '1')
+  await tap(await middle(vault('Viagens')))
+  await soon(async () => (await names()).includes('*Viagens'))
+  key('n', ['control'])
+  check('uma nota no cofre', await soon(() => existsSync(join(home, 'Viagens', 'Sem título.md'))))
+  const color = await back('Viagens')
+  const order = await names()
+  await rename('Viagens', 'Receitas')
+  check('renomear não usa um nome que já existe', (await soon(async () => (await box()).includes('Já existe Receitas'))) && existsSync(join(home, 'Viagens')), await box())
+  await photo('renomear')
+  key('Escape')
+  await waitFor(`!document.querySelector('dialog')`, 'janela fechada')
+  await rename('Viagens', 'Férias 2026')
+  check('renomear o cofre aberto muda a pasta e o mantém no lugar', (await soon(async () => (await names()) === order.replace('Viagens', 'Férias 2026') && !(await box()))) && existsSync(join(home, 'Férias 2026', 'Sem título.md')) && !existsSync(join(home, 'Viagens')), `${await names()} ${await box()}`)
+  check('com a mesma aparência', (await back('Férias 2026')) === color)
+  check('e as mesmas abas', await soon(() => run(`[...document.querySelectorAll('[role=tab]')].some((t) => t.textContent.includes('Sem título'))`)))
+  writeFileSync(join(home, 'Férias 2026', 'De fora.md'), 'x')
+  check('e continua atento à pasta', await soon(() => run(`[...document.querySelectorAll('.row')].some((r) => r.textContent.includes('De fora'))`)))
+  await rename('Receitas', 'Cozinha')
+  check('também um que está fechado', (await soon(async () => (await names()).includes('Cozinha'))) && existsSync(join(home, 'Cozinha')) && (await names()).includes('*Férias 2026'), await names())
+
+  // Excluir. Nos testes, a Lixeira do Windows é outra pasta.
+  const bin = join(places, 'lixo')
+  mkdirSync(bin)
+  let sent = []
+  shell.trashItem = async (path) => (renameSync(path, join(bin, `${sent.length}`)), sent.push(path))
+  const remove = async (name) => {
+    await menu(name, 'Excluir…')
+    await waitFor(`document.querySelector('dialog[aria-label="Excluir cofre"]')`, 'excluir')
+  }
+  await remove('Cozinha')
+  check('excluir mostra a pasta e começa no Cancelar', (await box()).includes(join(home, 'Cozinha')) && (await run(`document.activeElement.textContent`)) === 'Cancelar', await box())
+  await photo('excluir')
+  await click('Cancelar')
+  await sleep(200)
+  check('cancelar não exclui', !sent.length && existsSync(join(home, 'Cozinha')) && (await names()).includes('Cozinha'))
+  await remove('Cozinha')
+  await click('Excluir cofre')
+  check('excluir manda a pasta para a lixeira e tira da barra', (await soon(async () => !(await names()).includes('Cozinha'))) && sent.join() === join(home, 'Cozinha'), `${sent} ${await names()}`)
+  const indexes = () => readdirSync(join(process.env.MYNOTION_DADOS, 'indices')).filter((name) => name.endsWith('.db')).length
+  const indexed = indexes()
+  await remove('Férias 2026')
+  await click('Excluir cofre')
+  check('excluir o aberto abre outro', (await soon(async () => !(await names()).includes('Férias') && (await names()).includes('*'))) && existsSync(join(bin, '1', 'Sem título.md')), await names())
+  check('e apaga o índice dele', indexes() <= indexed, `${indexed} ${indexes()}`)
+  const now = (await names()).split(',').find((name) => name.startsWith('*')).slice(1)
+  shell.trashItem = async () => { throw new Error('presa') }
+  await remove(now)
+  await click('Excluir cofre')
+  check('se a lixeira falhar, o cofre continua aberto', (await soon(async () => (await box()).includes('Não deu para mandar a pasta'))) && (await names()).includes(`*${now}`), await box())
+  key('Escape')
+  await waitFor(`!document.querySelector('dialog')`, 'janela fechada')
+  check('e funcionando', (await run(`window.mynotion.vaultSettings().then(() => 'sim', (e) => e.message)`)) === 'sim')
+
+  // Uma pasta com outro cofre dentro
+  shell.trashItem = async (path) => sent.push(path)
+  const around = join(casa, '..')
+  writeFileSync(listed, JSON.stringify([...JSON.parse(readFileSync(listed, 'utf8')), around]))
+  const before = sent.length
+  const refused = (call) => run(`${call}.then(() => 'aceitou', (e) => e.message)`)
+  check('uma pasta com outro cofre dentro não pode ser excluída', (await refused(`window.mynotion.deleteVault(${q(around)})`)).includes('fica dentro dessa pasta') && sent.length === before)
+  check('nem renomeada', (await refused(`window.mynotion.renameVault(${q(around)}, 'x')`)).includes('fica dentro dessa pasta'))
+  check('nem uma pasta fora da lista', (await refused(`window.mynotion.deleteVault(${q(places)})`)).includes('não está na lista') && sent.length === before)
 })

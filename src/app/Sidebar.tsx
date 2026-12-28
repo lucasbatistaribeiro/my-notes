@@ -5,26 +5,20 @@ import type { MenuState } from '../ui/Menu'
 import { MenuButton } from '../ui/MenuButton'
 import { Splitter } from '../ui/Splitter'
 import { type Sort, SORTS } from '../vault/vault-settings'
-import { vaultName } from '../vault/names'
 
 interface SidebarProps {
   width: number
   onWidth(width: number): void
-  vault: string
-  onVaults(): void
   onTrash(): void
   children: ReactNode
 }
 
 /** O painel esquerdo. O conteúdo é a árvore de arquivos ou a busca. */
-export const Sidebar = ({ width, onWidth, vault, onVaults, onTrash, children }: SidebarProps) => (
+export const Sidebar = ({ width, onWidth, onTrash, children }: SidebarProps) => (
   <aside>
     <Splitter side="left" width={width} onChange={onWidth} />
     {children}
     <div className="side-foot">
-      <button className="vault ellipsis" onClick={onVaults} title={`${vault}\nTrocar de cofre`}>
-        {vaultName(vault)}
-      </button>
       <IconButton label="Lixeira" onClick={onTrash}>
         <TrashIcon />
       </IconButton>

@@ -277,14 +277,14 @@ async function main() {
   check('só abre cofres da lista', (await run(`window.mynotion.openVault(${q(join(vault, 'Pasta'))}).then(() => 'abriu', () => 'recusou')`)) === 'recusou')
   const before = await tabs()
   writeFileSync(join(process.env.MYNOTION_DADOS, 'cofres.json'), JSON.stringify([vault, other, join(vault, 'sumiu')]))
-  await run(`document.querySelector('.vault').click()`)
+  await vaultList()
   await waitFor(`document.querySelectorAll('.vault-item').length === 3`, 'lista de cofres')
   check('pasta que sumiu aparece como não encontrada', (await list('.vault-open:disabled small')).startsWith('Pasta não encontrada'))
   await run(`document.querySelectorAll('.vault-open')[1].click()`)
   check('troca de cofre', await soon(async () => (await list('.row')) === 'Do outro'), await list('.row'))
   await tabsAre('cada cofre tem as suas abas', '*Nova aba')
   await open('Do outro')
-  await run(`document.querySelector('.vault').click()`)
+  await vaultList()
   await waitFor(`document.querySelectorAll('.vault-item').length === 3`, 'lista de cofres')
   await run(`document.querySelectorAll('.vault-open')[0].click()`)
   await tabsAre('as abas voltam com o cofre', before)
@@ -298,7 +298,7 @@ async function main() {
     await t.ready()
     await tabsAre('ao abrir o app, voltam o último cofre e as abas', readFileSync(join(process.env.MYNOTION_DADOS, 'abas-esperadas.txt'), 'utf8'))
     check('o painel direito continua aberto', await run(`!!document.querySelector('aside.right')`))
-    await run(`document.querySelector('.vault').click()`)
+    await vaultList()
     await waitFor(`document.querySelectorAll('.vault-item').length === 3`, 'lista de cofres')
     await run(`[...document.querySelectorAll('.vault-item button')].filter((b) => b.textContent === 'Tirar da lista')[0].click()`)
     check('tirar da lista não apaga a pasta', (await soon(() => run(`document.querySelectorAll('.vault-item').length === 2`))) && existsSync(join(other, 'Do outro.md')))
@@ -306,6 +306,10 @@ async function main() {
     await noDialog()
     check('sem erros no console', t.errors.length === 0, t.errors.join(' | '))
     finish()
+  }
+  async function vaultList() {
+    await press('Configurações')
+    await click('Trocar de cofre')
   }
   function finish() {
     console.log(failed ? `${failed} falha(s)` : 'Tudo certo')
