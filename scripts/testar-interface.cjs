@@ -252,7 +252,7 @@ async function main() {
   key('Escape')
   await waitFor(`document.querySelector('.tree')`, 'arquivos')
   const tools = await run(`[...document.querySelectorAll('.toolbar button')].map((b) => b.ariaLabel).join()`)
-  check('o painel tem todas as ações', tools === 'Nova nota,Novo canvas,Nova timeline,Nova base,Nova pasta,Ordenar,Recolher tudo', tools)
+  check('o painel tem todas as ações', tools === 'Nova nota,Novo canvas,Nova timeline,Nova base,Nova pasta,Recolher tudo', tools)
   check('numa linha só', await run(`new Set([...document.querySelectorAll('.toolbar button')].map((b) => b.getBoundingClientRect().top)).size === 1`))
   if (process.env.MYNOTION_FOTOS) writeFileSync(join(process.env.MYNOTION_FOTOS, 'arquivos.png'), (await t.page.capturePage()).toPNG())
   await menuOf('Pasta')

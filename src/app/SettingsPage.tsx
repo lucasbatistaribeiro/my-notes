@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { platform, type Theme, type UpdateState, type VaultsHome } from '../platform'
-import { DEFAULTS, FONTS, type Sort, SORTS, SPELLING, THEMES, type VaultSettings, WIDTHS } from '../vault/vault-settings'
+import { DEFAULTS, FONTS, SPELLING, THEMES, type VaultSettings, WIDTHS } from '../vault/vault-settings'
 import { PageDialog } from '../ui/Dialog'
 import { BackIcon, CommandIcon, EditIcon, FolderIcon, InfoIcon, QuickIcon, SunIcon, VaultIcon } from '../ui/icons'
 import { Problem } from '../ui/messages'
@@ -54,12 +54,10 @@ interface Props {
   vault: string
   folders: string[]
   settings: VaultSettings
-  sort: Sort
   coversHidden: boolean
   update: UpdateState
   onInstall(): void
   onSettings(settings: VaultSettings): void
-  onSort(sort: Sort, onError: (error: unknown) => void): void
   onCoversHidden(hidden: boolean, onError: (error: unknown) => void): void
   onVaults(): void
   /** A pasta dos cofres mudou, ou deixou de existir. */
@@ -69,7 +67,7 @@ interface Props {
 }
 
 /** As configurações, numa página sobre o app inteiro: as seções à esquerda e as opções à direita. */
-export function SettingsPage({ vault, folders, settings, sort, coversHidden, update, onInstall, onSettings, onSort, onCoversHidden, onVaults, onHome, onLook, onClose }: Props) {
+export function SettingsPage({ vault, folders, settings, coversHidden, update, onInstall, onSettings, onCoversHidden, onVaults, onHome, onLook, onClose }: Props) {
   const [theme, setTheme] = useState<Theme | null>(null)
   const [version, setVersion] = useState('')
   const [autoUpdate, setAutoUpdate] = useState<boolean | null>(null)
@@ -272,20 +270,6 @@ export function SettingsPage({ vault, folders, settings, sort, coversHidden, upd
                     </select>
                   )}
                 </Setting>
-              )
-            },
-            {
-              text: 'ordem da lista ordenar nome recentes antigos',
-              view: (
-                <ChoiceSetting
-                  label="Ordem da lista"
-                  value={sort}
-                  options={SORTS}
-                  onChange={(next) => {
-                    setError('')
-                    onSort(next, fail)
-                  }}
-                />
               )
             },
             {

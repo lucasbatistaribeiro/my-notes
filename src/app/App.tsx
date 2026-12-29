@@ -13,7 +13,8 @@ import { LinkResolver } from '../vault/links'
 import { baseOf, canOpen, folderOf, isBase, isImage, isPdf, joinPath, kindOf, movedPath, opensInApp, plain, plural, titleOf, vaultIn, viewOnly } from '../vault/names'
 import { toEditor } from '../vault/text'
 import type { OpenFile } from '../vault/open-file'
-import { DEFAULTS, FONTS, type Sort, SORTS, type VaultSettings, WIDTHS } from '../vault/vault-settings'
+import { ORGANIZE, type Organize, type TreeOrder } from '../vault/order'
+import { DEFAULTS, FONTS, type VaultSettings, WIDTHS } from '../vault/vault-settings'
 import { findPaths, toEntries } from '../vault/find'
 import { withFolder } from '../vault/search'
 import { countWords, type Heading, outline } from '../vault/outline'
@@ -71,6 +72,7 @@ export function App() {
   const [starting, setStarting] = useState(true)
   const [files, setFiles] = useState<FileEntry[]>([])
   const [folders, setFolders] = useState<string[]>([])
+  const [order, setOrder] = useState<TreeOrder>(new Map())
   const [openFolders, setOpenFolders] = useState<ReadonlySet<string>>(new Set())
   const [selected, setSelected] = useState<TreeItem | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -95,9 +97,7 @@ export function App() {
   const [settings, setSettings] = useState<VaultSettings>(DEFAULTS)
   // Acompanham o cofre. A cópia deste computador vale nos cofres em que nada foi escolhido.
   const [localCovers, setLocalCovers] = useSetting<boolean>('capas-ocultas', false)
-  const [localSort, setLocalSort] = useState(() => localStorage.getItem('ordem'))
   const coversHidden = settings.hideCovers ?? localCovers
-  const sort: Sort = settings.sort ?? (localSort && Object.hasOwn(SORTS, localSort) ? (localSort as Sort) : 'name')
   const [recent, setRecent] = useState<string[]>([])
   const [headings, setHeadings] = useState<Heading[]>([])
   const [size, setSize] = useState<{ words: number; characters: number } | null>(null)
@@ -153,11 +153,6 @@ export function App() {
     setLocalCovers(hideCovers)
     changeSettings({ hideCovers }, onError)
   }
-  const setSort = (sort: Sort, onError?: typeof showError) => {
-    localStorage.setItem('ordem', sort)
-    setLocalSort(sort)
-    changeSettings({ sort }, onError)
-  }
   const navigate = (change: (ws: tabs.Workspace) => tabs.Workspace) => {
     setError('')
     void go(change)
@@ -198,7 +193,9 @@ export function App() {
       if (event.type === 'files') {
         setFiles(event.files)
         setFolders(event.folders)
-      } else if (event.type === 'moved') {
+        if (event.order) setOrder(new Map(event.order))
+      } else if (event.type === 'order') setOrder(new Map(event.order))
+      else if (event.type === 'moved') {
         const { from, to } = event
         moved(from, to)
         setRecent((list) => list.map((path) => movedPath(path, from, to)))
@@ -368,9 +365,9 @@ export function App() {
       setRenaming(created)
     })
 
-  const moveTo = async (from: string, to: string) => {
-    if (from === to) return
-    const { updated, failed } = await platform.move(from, to)
+  const moveTo = async (from: string, to: string, before?: string | null) => {
+    if (from === to && before === undefined) return
+    const { updated, failed } = await platform.move(from, to, before)
     if (failed.length) setError(`Os links não puderam ser atualizados em: ${failed.map(titleOf).join(', ')}.`)
     if (updated) setToast({ text: `Links atualizados em ${plural(updated, 'arquivo', 'arquivos')}.` })
   }
@@ -379,10 +376,16 @@ export function App() {
     const extension = item.folder ? '' : baseOf(item.path).slice(titleOf(item.path).length)
     return act(() => moveTo(item.path, joinPath(folderOf(item.path), name + extension)))
   }
-  const moveInto = (from: string, folder: string) =>
+  /** Sem before, vai para o alto da pasta. */
+  const moveInto = (from: string, folder: string, before?: string | null) =>
     void run(async () => {
-      await moveTo(from, joinPath(folder, baseOf(from)))
+      await moveTo(from, joinPath(folder, baseOf(from)), before)
       reveal(folder)
+    })
+  const organize = (folder: string, by: Organize, before: string[]) =>
+    void run(async () => {
+      await platform.organize(folder, by)
+      setToast({ text: `${baseOf(folder)}: ${ORGANIZE[by]}.`, undo: () => void run(() => platform.organize(folder, before)) })
     })
 
   const restore = async (id: string) => {
@@ -844,20 +847,17 @@ export function App() {
             ) : (
               <>
                 <FileToolbar
-                  sort={sort}
-                  onSort={setSort}
                   onNote={() => createNote(newNotes)}
                   onCanvas={() => createCanvas(folderHere)}
                   onTimeline={() => createTimeline(folderHere)}
                   onBase={() => createBase(folderHere)}
                   onFolder={() => createFolder(folderHere)}
                   onCollapse={() => setOpenFolders(new Set())}
-                  showMenu={setMenu}
                 />
                 <FileTree
                   files={files}
                   folders={folders}
-                  sort={sort}
+                  order={order}
                   open={openFolders}
                   current={path ?? undefined}
                   selected={selected?.path}
@@ -876,6 +876,8 @@ export function App() {
                   onSubmitName={rename}
                   onTrash={trash}
                   onMove={moveInto}
+                  onOrganize={organize}
+                  showMenu={setMenu}
                 />
               </>
             )}
@@ -1079,12 +1081,10 @@ export function App() {
             vault={vault}
             folders={folders}
             settings={settings}
-            sort={sort}
             coversHidden={coversHidden}
             update={update}
             onInstall={installUpdate}
             onSettings={setSettings}
-            onSort={setSort}
             onCoversHidden={setCoversHidden}
             onVaults={() => setPicker('vaults')}
             onHome={homeChosen}

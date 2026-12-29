@@ -1,81 +1,83 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FileEntry } from '../platform'
 import { baseOf, folderOf, isImage, isNote, kindOf, titleOf } from '../vault/names'
-import type { Sort } from '../vault/vault-settings'
+import { type Child, inOrder, ORGANIZE, type Organize, type TreeOrder } from '../vault/order'
+import type { MenuState } from '../ui/Menu'
+import { MenuButton } from '../ui/MenuButton'
 import { NameInput } from '../ui/NameInput'
 import { DRAG } from '../ui/drag'
 import { DragLabel, hideDragImage } from '../ui/DragLabel'
-import { ChevronIcon, FileIcon, FolderIcon, ImageIcon, NewBaseIcon, NewCanvasIcon, NewTimelineIcon, NoteIcon } from '../ui/icons'
+import { ChevronIcon, FileIcon, FolderIcon, ImageIcon, NewBaseIcon, NewCanvasIcon, NewTimelineIcon, NoteIcon, SortIcon } from '../ui/icons'
 import { VirtualList } from '../ui/VirtualList'
 
-interface Folder {
-  name: string
+interface TreeNode extends Child {
   path: string
-  folders: Map<string, Folder>
-  files: FileEntry[]
+  /** Só numa pasta, já na ordem da tela. */
+  children: TreeNode[]
 }
 export interface TreeItem {
   path: string
   folder: boolean
 }
-type Row = TreeItem & { name: string; depth: number; open: boolean }
+type Row = TreeItem & { name: string; depth: number; open: boolean; count: number }
 
-const order = new Intl.Collator('pt-BR', { numeric: true })
-const byName = (a: string, b: string) => order.compare(titleOf(a), titleOf(b))
-const COMPARE: Record<Sort, (a: FileEntry, b: FileEntry) => number> = {
-  name: (a, b) => byName(a.path, b.path),
-  nameDown: (a, b) => byName(b.path, a.path),
-  newest: (a, b) => b.mtime - a.mtime,
-  oldest: (a, b) => a.mtime - b.mtime
-}
-
-function buildTree(files: FileEntry[], folders: string[], sort: Sort) {
-  const root: Folder = { name: '', path: '', folders: new Map(), files: [] }
-  const all = new Map([['', root]])
-  const folderAt = (path: string): Folder => {
-    let folder = all.get(path)
-    if (!folder) {
-      const name = path.slice(path.lastIndexOf('/') + 1)
-      folder = { name, path, folders: new Map(), files: [] }
-      all.set(path, folder)
-      folderAt(folderOf(path)).folders.set(name, folder)
+/** As pastas, por caminho. A raiz é ''. */
+function buildTree(files: FileEntry[], folders: string[], order: TreeOrder) {
+  const all = new Map<string, TreeNode>([['', { name: '', path: '', folder: true, children: [] }]])
+  const folderAt = (path: string): TreeNode => {
+    let node = all.get(path)
+    if (!node) {
+      node = { name: baseOf(path), path, folder: true, children: [] }
+      all.set(path, node)
+      folderAt(folderOf(path)).children.push(node)
     }
-    return folder
+    return node
   }
   for (const path of folders) folderAt(path)
-  for (const file of files) folderAt(folderOf(file.path)).files.push(file)
-  const direction = sort === 'nameDown' ? -1 : 1
-  for (const folder of all.values()) {
-    folder.files.sort(COMPARE[sort])
-    folder.folders = new Map([...folder.folders].sort(([a], [b]) => direction * order.compare(a, b)))
-  }
-  return root
+  for (const { path } of files) folderAt(folderOf(path)).children.push({ name: baseOf(path), path, folder: false, children: [] })
+  for (const node of all.values()) node.children = inOrder(node.children, order.get(node.path))
+  return all
 }
 
 const KINDS: Record<string, typeof NoteIcon> = { CANVAS: NewCanvasIcon, TIMELINE: NewTimelineIcon, BASE: NewBaseIcon }
 const iconOf = (path: string) => KINDS[kindOf(path) ?? ''] ?? (isNote(path) ? NoteIcon : isImage(path) ? ImageIcon : FileIcon)
 
-/** Uma pasta não entra nela mesma, e o que já está na pasta não precisa ir para lá. */
-const canMove = (from: string, folder: string) => folderOf(from) !== folder && folder !== from && !folder.startsWith(`${from}/`)
+/** Onde o item arrastado vai ficar: antes de um nome da pasta, ou no fim dela. */
+interface Place {
+  folder: string
+  before: string | null
+  /** A linha da árvore em que o traço aparece, em cima dela, e o nível dele. null: a pasta está fechada. */
+  line: { index: number; depth: number } | null
+}
 
-/** A linha da árvore antes da qual o item vai aparecer, pela ordem escolhida. null: a pasta está fechada. */
-function landing(rows: Row[], tree: Folder, files: FileEntry[], sort: Sort, item: TreeItem, target: string) {
-  const at = rows.findIndex((row) => row.path === target)
-  if (target && !rows[at]?.open) return null
-  const depth = target ? rows[at].depth + 1 : 0
-  let folder = tree
-  for (const name of target ? target.split('/') : []) folder = folder.folders.get(name)!
-  let next: string | undefined
-  if (item.folder) {
-    const direction = sort === 'nameDown' ? -1 : 1
-    next = [...folder.folders.values()].find(({ name }) => direction * order.compare(baseOf(item.path), name) < 0)?.path ?? folder.files[0]?.path
-  } else {
-    const file = files.find(({ path }) => path === item.path)
-    next = file && folder.files.find((other) => COMPARE[sort](file, other) < 0)?.path
+const [LEFT, STEP] = [8, 20]
+
+/** x e y são a posição do mouse na linha: x em pixels, y de 0 a 1. Sem linha, é o vazio embaixo da árvore. */
+function placeAt(rows: Row[], tree: Map<string, TreeNode>, from: string, index: number, x: number, y: number): Place | null {
+  const row = rows[index]
+  let place: Place
+  if (!row) place = { folder: '', before: null, line: { index: rows.length, depth: 0 } }
+  else if (row.folder && y >= 0.25 && (row.open || y <= 0.75)) {
+    place = { folder: row.path, before: tree.get(row.path)!.children[0]?.name ?? null, line: row.open ? { index: index + 1, depth: row.depth + 1 } : null }
+  } else if (y < 0.5) place = { folder: folderOf(row.path), before: baseOf(row.path), line: { index, depth: row.depth } }
+  else {
+    // No fim de uma pasta, levar o mouse para a esquerda sai dela.
+    const least = Math.min(row.depth, rows[index + 1]?.depth ?? 0)
+    const depth = Math.min(row.depth, Math.max(least, Math.floor((x - LEFT) / STEP)))
+    let above = row.path
+    for (let level = row.depth; level > depth; level--) above = folderOf(above)
+    const around = tree.get(folderOf(above))!.children
+    place = { folder: folderOf(above), before: around[around.findIndex(({ path }) => path === above) + 1]?.name ?? null, line: { index: index + 1, depth } }
   }
-  let index = next === undefined ? -1 : rows.findIndex((row) => row.path === next)
-  if (index < 0) index = rows.findIndex((row, i) => i > at && row.depth < depth)
-  return { index: index < 0 ? rows.length : index, depth }
+  // Uma pasta não entra nela mesma.
+  if (place.folder === from || place.folder.startsWith(`${from}/`)) return null
+  if (place.folder === folderOf(from)) {
+    // Antes ou depois dele mesmo é onde ele já está.
+    const around = tree.get(place.folder)!.children
+    const next = around[around.findIndex(({ path }) => path === from) + 1]?.name ?? null
+    if (place.before === baseOf(from) || place.before === next) return null
+  }
+  return place
 }
 
 /** Com o mouse parado em cima, uma pasta fechada abre depois deste tempo. */
@@ -84,7 +86,7 @@ const OPEN_AFTER = 700
 interface Props {
   files: FileEntry[]
   folders: string[]
-  sort: Sort
+  order: TreeOrder
   open: ReadonlySet<string>
   current?: string
   selected?: string
@@ -96,35 +98,36 @@ interface Props {
   onRename(item: TreeItem | null): void
   onSubmitName(item: TreeItem, name: string): Promise<string | null>
   onTrash(item: TreeItem): void
-  onMove(from: string, folder: string): void
+  /** before é o nome que fica logo depois dele, ou null para o fim. */
+  onMove(from: string, folder: string, before: string | null): void
+  /** before é a ordem de antes, para desfazer. */
+  onOrganize(folder: string, by: Organize, before: string[]): void
+  showMenu(menu: MenuState): void
 }
 
 export function FileTree(props: Props) {
-  const { files, folders, sort, open, current, selected, renaming } = props
-  const [dropOn, setDropOn] = useState<string | null>(null)
+  const { files, folders, order, open, current, selected, renaming } = props
+  const [place, setPlace] = useState<Place | null>(null)
+  const dropOn = place?.folder ?? null
   const [dragged, setDragged] = useState<TreeItem | null>(null)
   /** O mesmo que dragged, para os eventos que chegam antes de a tela ser refeita. */
   const from = useRef<string | null>(null)
-  const tree = useMemo(() => buildTree(files, folders, sort), [files, folders, sort])
+  const tree = useMemo(() => buildTree(files, folders, order), [files, folders, order])
   const rows = useMemo(() => {
     const out: Row[] = []
-    const add = (folder: Folder, depth: number) => {
-      for (const child of folder.folders.values()) {
-        const isOpen = open.has(child.path)
-        out.push({ path: child.path, name: child.name, depth, folder: true, open: isOpen })
-        if (isOpen) add(child, depth + 1)
+    const add = (parent: TreeNode, depth: number) => {
+      for (const { path, name, folder, children } of parent.children) {
+        const isOpen = folder && open.has(path)
+        out.push({ path, name: folder ? name : titleOf(path), depth, folder, open: isOpen, count: children.length })
+        if (isOpen) add(tree.get(path)!, depth + 1)
       }
-      for (const { path } of folder.files) out.push({ path, name: titleOf(path), depth, folder: false, open: false })
     }
-    add(tree, 0)
+    add(tree.get('')!, 0)
     return out
   }, [tree, open])
   const show = useMemo(() => rows.findIndex((row) => row.path === (renaming ?? current)), [rows, renaming, current])
 
-  const line = useMemo(
-    () => (dragged && dropOn !== null ? landing(rows, tree, files, sort, dragged, dropOn) : null),
-    [dragged, dropOn, rows, tree, files, sort]
-  )
+  const line = place?.line
   const lineOf = (row: Row) => {
     if (!line) return undefined
     if (rows[line.index] === row) return 'before'
@@ -138,22 +141,28 @@ export function FileTree(props: Props) {
     // onToggle muda a cada desenho, e isso não pode recomeçar a contagem.
   }, [dropOn, open])
 
-  /** Soltar numa pasta, ou num arquivo dela, move para lá. */
-  const dropTarget = (folder: string) => ({
+  const placeOf = (event: React.DragEvent, path: string, index: number) => {
+    const { left, top, height } = event.currentTarget.getBoundingClientRect()
+    return placeAt(rows, tree, path, index, event.clientX - left, (event.clientY - top) / height)
+  }
+  /** O índice é o da linha embaixo do mouse. Fora delas, -1. */
+  const dropTarget = (index: number) => ({
     onDragOver: (event: React.DragEvent) => {
-      if (!event.dataTransfer.types.includes(DRAG)) return
+      if (!event.dataTransfer.types.includes(DRAG) || from.current === null) return
       event.stopPropagation()
-      if (from.current && !canMove(from.current, folder)) return setDropOn(null)
+      const next = placeOf(event, from.current, index)
+      setPlace((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next))
+      if (!next) return
       event.preventDefault()
       event.dataTransfer.dropEffect = 'move'
-      setDropOn(folder)
     },
     onDrop: (event: React.DragEvent) => {
       event.preventDefault()
       event.stopPropagation()
-      setDropOn(null)
+      setPlace(null)
       const path = event.dataTransfer.getData(DRAG)
-      if (path && canMove(path, folder)) props.onMove(path, folder)
+      const to = path && placeOf(event, path, index)
+      if (to) props.onMove(path, to.folder, to.before)
     }
   })
 
@@ -161,8 +170,8 @@ export function FileTree(props: Props) {
     const { currentTarget: button, key } = event
     if (key === 'F2') props.onRename(row)
     else if (key === 'Delete') props.onTrash(row)
-    else if (key === 'ArrowDown') (button.nextElementSibling as HTMLElement | null)?.focus()
-    else if (key === 'ArrowUp') (button.previousElementSibling as HTMLElement | null)?.focus()
+    else if (key === 'ArrowDown') button.parentElement!.nextElementSibling?.querySelector<HTMLElement>('.row')?.focus()
+    else if (key === 'ArrowUp') button.parentElement!.previousElementSibling?.querySelector<HTMLElement>('.row')?.focus()
     else if ((key === 'ArrowRight' && row.folder && !row.open) || (key === 'ArrowLeft' && row.open)) props.onToggle(row.path)
     else return
     event.preventDefault()
@@ -172,16 +181,16 @@ export function FileTree(props: Props) {
   const DraggedIcon = dragged && (dragged.folder ? FolderIcon : iconOf(dragged.path))
   return (
     <div
-      className={dropOn === '' ? 'tree drop' : 'tree'}
+      className="tree"
       onContextMenu={(event) => props.onMenu(event, null)}
-      onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node) && setDropOn(null)}
-      {...dropTarget('')}
+      onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node) && setPlace(null)}
+      {...dropTarget(-1)}
     >
       <VirtualList
         items={rows}
         rowHeight={28}
         show={show}
-        render={(row) => {
+        render={(row, index) => {
           const style = { '--depth': row.depth, '--line-depth': line?.depth } as React.CSSProperties
           const Icon = row.folder ? FolderIcon : iconOf(row.path)
           // O ícone de um arquivo fica embaixo do ícone da pasta dele, por isso não há espaço para a seta.
@@ -209,42 +218,53 @@ export function FileTree(props: Props) {
             )
           }
           const kind = !row.folder && kindOf(row.path)
-          const target = row.folder ? row.path : folderOf(row.path)
           const classes = ['row', row.folder && 'folder', row.path === current && 'current', row.path === selected && 'selected', row.folder && dropOn === row.path && 'drop']
           return (
-            <button
-              key={row.path}
-              className={classes.filter(Boolean).join(' ')}
-              style={style}
-              title={row.path}
-              data-line={lineOf(row)}
-              data-dragged={dragged?.path === row.path || undefined}
-              aria-expanded={row.folder ? row.open : undefined}
-              draggable
-              onDragStart={(event) => {
-                event.dataTransfer.setData(DRAG, row.path)
-                event.dataTransfer.effectAllowed = 'copyMove'
-                hideDragImage(event.dataTransfer)
-                from.current = row.path
-                setDragged(row)
-              }}
-              {...dropTarget(target)}
-              onClick={(event) => {
-                props.onSelect(row)
-                // No duplo clique, a pasta volta a como estava e o arquivo não abre de novo.
-                if (row.folder) props.onToggle(row.path)
-                else if (event.detail < 2) props.onOpen(row.path, event.ctrlKey)
-              }}
-              onDoubleClick={() => props.onRename(row)}
-              onMouseDown={(event) => event.button === 1 && event.preventDefault()}
-              onAuxClick={(event) => event.button === 1 && !row.folder && props.onOpen(row.path, true)}
-              onContextMenu={(event) => props.onMenu(event, row)}
-              onKeyDown={(event) => onKeyDown(event, row)}
-            >
-              {start}
-              <span className="ellipsis">{row.name}</span>
-              {kind && <span className="file-kind" data-kind={kind} />}
-            </button>
+            <div key={row.path} className="tree-row" {...dropTarget(index)}>
+              <button
+                className={classes.filter(Boolean).join(' ')}
+                style={style}
+                title={row.path}
+                data-line={lineOf(row)}
+                data-dragged={dragged?.path === row.path || undefined}
+                aria-expanded={row.folder ? row.open : undefined}
+                draggable
+                onDragStart={(event) => {
+                  event.dataTransfer.setData(DRAG, row.path)
+                  event.dataTransfer.effectAllowed = 'copyMove'
+                  hideDragImage(event.dataTransfer)
+                  from.current = row.path
+                  setDragged(row)
+                }}
+                onClick={(event) => {
+                  props.onSelect(row)
+                  // No duplo clique, a pasta volta a como estava e o arquivo não abre de novo.
+                  if (row.folder) props.onToggle(row.path)
+                  else if (event.detail < 2) props.onOpen(row.path, event.ctrlKey)
+                }}
+                onDoubleClick={() => props.onRename(row)}
+                onMouseDown={(event) => event.button === 1 && event.preventDefault()}
+                onAuxClick={(event) => event.button === 1 && !row.folder && props.onOpen(row.path, true)}
+                onContextMenu={(event) => props.onMenu(event, row)}
+                onKeyDown={(event) => onKeyDown(event, row)}
+              >
+                {start}
+                <span className="ellipsis">{row.name}</span>
+                {kind && <span className="file-kind" data-kind={kind} />}
+              </button>
+              {row.folder && row.count > 1 && (
+                <MenuButton
+                  label={`Organizar ${row.name}`}
+                  showMenu={props.showMenu}
+                  items={(Object.keys(ORGANIZE) as Organize[]).map((by) => ({
+                    label: ORGANIZE[by],
+                    run: () => props.onOrganize(row.path, by, tree.get(row.path)!.children.map(({ name }) => name))
+                  }))}
+                >
+                  <SortIcon />
+                </MenuButton>
+              )}
+            </div>
           )
         }}
       />
@@ -253,7 +273,7 @@ export function FileTree(props: Props) {
           onEnd={() => {
             from.current = null
             setDragged(null)
-            setDropOn(null)
+            setPlace(null)
           }}
         >
           {DraggedIcon && <DraggedIcon />}

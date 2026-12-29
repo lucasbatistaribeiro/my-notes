@@ -46,7 +46,6 @@ async function main() {
 
   if (process.env.MYNOTION_ETAPA === '3') {
     check('em outro computador, o tema vem do cofre', (await color('html')) === FRAME && win.getBackgroundColor().toLowerCase() === '#ebebeb', win.getBackgroundColor())
-    check('e a ordem da lista também', await soon(async () => (await listed()) === 'Nota,Capa'), await listed())
     await open('Capa')
     await sleep(300)
     check('e as capas continuam ocultas', !(await hasCover()) && (await run(`localStorage.getItem('capas-ocultas')`)) === null)
@@ -54,10 +53,10 @@ async function main() {
     const before = saved()
     writeFileSync(at('.mynotion/settings.json'), '{"theme": "da')
     await sleep(500)
-    check('um arquivo pela metade não muda nada', (await color('html')) === FRAME && (await listed()) === 'Nota,Capa')
+    check('um arquivo pela metade não muda nada', (await color('html')) === FRAME)
     writeFileSync(at('.mynotion/settings.json'), JSON.stringify({ ...before, theme: 'dark', hideCovers: false, sort: 'name', font: 'mono' }))
     check('o tema mudado fora do app vale na hora', await soon(async () => (await color('html')) === 'rgb(22, 22, 22)'))
-    check('a ordem, as capas e a fonte também', await soon(async () => (await listed()) === 'Capa,Nota' && (await hasCover()) && !(await color('.cm-scroller', 'fontFamily')).startsWith('Georgia')), q([await listed(), await hasCover()]))
+    check('as capas e a fonte também', await soon(async () => (await hasCover()) && !(await color('.cm-scroller', 'fontFamily')).startsWith('Georgia')), q([await listed(), await hasCover()]))
     check('sem gravar por cima', saved().theme === 'dark' && saved().sort === 'name' && saved().font === 'mono')
     check('sem erros no console', !errors.length, errors.join(' | '))
     return
@@ -136,9 +135,6 @@ async function main() {
   // Ordem da lista e capas
   await hide()
   check('a lista começa em ordem alfabética', (await listed()) === 'Capa,Nota', await listed())
-  await press('Ordenar')
-  await click('Nome (Z a A)')
-  check('a ordem muda e fica no cofre', await soon(async () => (await listed()) === 'Nota,Capa' && saved().sort === 'nameDown'), await listed())
   await open('Capa')
   check('a capa aparece', await soon(hasCover))
   await click('Ocultar capas')
@@ -153,11 +149,6 @@ async function main() {
   check('grava no cofre e mantém o que não conhece', (await soon(() => saved().lineWidth === 'larga' && saved().font === 'serifa')) && saved().doFuturo?.x === 1, read('.mynotion/settings.json'))
   await section('Arquivos e links')
   await photo('arquivos')
-  check('a ordem da lista também está aqui', (await run(`${control('Ordem da lista')}.value`)) === 'nameDown')
-  await choose('Ordem da lista', 'name')
-  check('e muda daqui', await soon(async () => (await listed()) === 'Capa,Nota' && saved().sort === 'name'), await listed())
-  await choose('Ordem da lista', 'nameDown')
-  await soon(() => saved().sort === 'nameDown')
   await choose('Pasta de anexos', '/Pasta')
   await soon(() => saved().attachmentsFolder === 'Pasta')
   check('os anexos vão para a pasta escolhida', (await attach('a.bin')) === 'Pasta/a.bin' && existsSync(at('Pasta/a.bin')))

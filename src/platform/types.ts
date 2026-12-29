@@ -1,3 +1,4 @@
+import type { Organize } from '../vault/order'
 import type { Property } from '../vault/properties'
 import type { VaultLook } from '../vault/vault-look'
 import type { Theme, VaultSettings } from '../vault/vault-settings'
@@ -67,7 +68,9 @@ export interface SearchResult {
 }
 
 export type VaultEvent =
-  | { type: 'files'; files: FileEntry[]; folders: string[] }
+  | { type: 'files'; files: FileEntry[]; folders: string[]; order?: [string, string[]][] }
+  /** A ordem da árvore mudou, aqui ou em outro computador. */
+  | { type: 'order'; order: [string, string[]][] }
   /** Enviado antes de qualquer aviso de mudança, para a nota aberta acompanhar o arquivo. */
   | { type: 'moved'; from: string; to: string }
   | { type: 'progress'; done: number; total: number }
@@ -140,8 +143,10 @@ export interface Platform {
   attach(name: string, data: ArrayBuffer): Promise<string>
   createFolder(parent: string): Promise<string>
   duplicate(path: string): Promise<string>
-  /** Renomeia ou move um arquivo ou uma pasta e atualiza os links. */
-  move(from: string, to: string): Promise<MoveResult>
+  /** Renomeia ou move um arquivo ou uma pasta e atualiza os links. before é o nome que fica logo depois dele na árvore, ou null para o fim. */
+  move(from: string, to: string, before?: string | null): Promise<MoveResult>
+  /** Muda a ordem do que está direto numa pasta, por um critério ou pela lista de nomes. */
+  organize(folder: string, by: Organize | string[]): Promise<void>
   /** Devolve o identificador do item na lixeira. */
   trash(path: string): Promise<string>
   listTrash(): Promise<TrashItem[]>

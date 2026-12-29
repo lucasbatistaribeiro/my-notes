@@ -16,7 +16,8 @@ O que o mynotion faz hoje e como usar cada parte.
 
 - **Criar:** botões acima da árvore, menu do botão direito ou `Ctrl+N`. A nota nova já pede o título. Clicar num link sem nota cria a nota.
 - **Renomear:** com duplo clique na lista de arquivos, clicando no título, com `F2` ou pelo menu. Vale para páginas, canvas, timelines, bases, imagens, PDFs e pastas.
-- **Mover:** arrastando ou em "Mover para…". Ao arrastar, a pasta de destino fica contornada, e uma linha mostra onde o item vai aparecer. A ordem é sempre a escolhida em Ordenar. Parar em cima de uma pasta fechada a abre.
+- **Mover:** arrastando ou em "Mover para…". Ao arrastar, a pasta de destino fica contornada, e uma linha mostra onde o item vai ficar. Parar em cima de uma pasta fechada a abre. No fim de uma pasta, levar o mouse para a esquerda põe o item fora dela.
+- **Ordem:** é livre. Arraste arquivos e pastas para qualquer posição. O que é novo fica no topo da pasta em que está. O botão à direita de uma pasta organiza o que está direto nela por nome, data de modificação ou data de criação, e dá para desfazer. Depois, a ordem continua livre. Ela fica no cofre, em `.mynotion/ordem.json`.
 - **Excluir:** com `Delete` ou pelo menu. O aviso traz "Desfazer", e a lixeira fica no pé do painel esquerdo.
 - **Imagens:** PNG, JPG, GIF, WebP e SVG abrem numa aba, só para ver. A imagem aparece inteira. Dois cliques ou `1` mostram o tamanho real, e `0` volta. `Ctrl` + rolar muda o zoom, e arrastar move.
 - **PDF:** abre numa aba, só para ler. Dá para rolar, escrever o número da página, selecionar e copiar o texto e buscar com `Ctrl+F`, que não liga para acentos. `Ctrl` + rolar muda o zoom, `1` mostra o tamanho real e `0` ajusta à janela. Enquanto a aba existir, o app volta à página em que você parou. Sites abrem no navegador, e os scripts do PDF não são executados. Um PDF com senha ou com defeito mostra um aviso. As páginas têm sempre as cores do documento, também no tema escuro. Não dá para anotar, nem procurar o texto de um PDF pela busca do cofre.
@@ -169,7 +170,6 @@ As seções ficam à esquerda: **Sobre**, **Aparência**, **Editor**, **Arquivos
 | **Fonte das notas** | Padrão, com serifa ou monoespaçada | No cofre |
 | **Pasta dos cofres** | A pasta com todos os cofres | Neste computador |
 | **Ocultar capas** | Mostrar ou não a capa nas páginas | No cofre |
-| **Ordem da lista** | Por nome ou por data | No cofre |
 | **Largura do texto** | Estreita, normal, larga ou toda a janela | No cofre |
 | **Pasta de anexos** | Qualquer pasta do cofre | No cofre |
 | **Criar notas novas** | Na pasta em uso ou numa pasta fixa | No cofre |
@@ -177,7 +177,7 @@ As seções ficam à esquerda: **Sobre**, **Aparência**, **Editor**, **Arquivos
 | **Verificar a ortografia** | Desligada, português, inglês ou os dois | No cofre |
 
 - As do cofre ficam em `.mynotion/settings.json`. Se esse arquivo tiver um erro, valem os valores padrão e o app não grava por cima.
-- **Tema, capas ocultas e ordem da lista** também acompanham o cofre. Abrir um cofre não grava nada nele: enquanto você não muda uma dessas opções ali, vale a última escolha do computador.
+- **Tema e capas ocultas** também acompanham o cofre. Abrir um cofre não grava nada nele: enquanto você não muda uma dessas opções ali, vale a última escolha do computador.
 - Uma configuração mudada em outro computador, por exemplo com o cofre no OneDrive, vale assim que o arquivo chega, sem reabrir o cofre.
 - Painéis, abas abertas, páginas recentes, zoom das páginas e posição da janela ficam em cada computador.
 - Se a pasta de anexos ou a de notas novas for renomeada no app, a configuração acompanha.

@@ -60,7 +60,7 @@ testCanvas(async ({ t, run, key, click, waitFor }) => {
   await sleep(900)
 
   // Menu e aviso
-  enters('um menu aparece aos poucos', await frames(label('Ordenar'), '.menu'))
+  enters('um menu aparece aos poucos', await frames(`document.querySelector('.tree').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 300 }));`, '.menu'))
   key('Escape')
   await waitFor(`!document.querySelector('.menu')`, 'menu fechado')
   await t.menuOf('Outra')
