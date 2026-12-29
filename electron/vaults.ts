@@ -3,7 +3,7 @@ import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/p
 import { basename, dirname, join, sep } from 'node:path'
 import { app } from 'electron'
 import type { RecentVault, VaultsHome } from '../src/platform/types'
-import { fileNameProblem, vaultName } from '../src/vault/names'
+import { fileNameProblem, vaultIn, vaultName } from '../src/vault/names'
 import { lookOf, validLook, type VaultLook } from '../src/vault/vault-look'
 import { readIfExists, replaceFile, sha } from './files'
 import { adoptOldFolder, OLD_FOLDER } from './old-name'
@@ -23,7 +23,6 @@ async function readPaths(file: string): Promise<string[]> {
 }
 /** Os que já foram abertos, do mais recente para o mais antigo. */
 const openedVaults = () => readPaths(file())
-export const lastVault = async (): Promise<string | undefined> => (await openedVaults())[0]
 
 async function writeJson(file: string, value: unknown) {
   await writeFile(`${file}.tmp`, JSON.stringify(value, null, 2))
@@ -84,15 +83,26 @@ export async function setVaultsHome(place: string, create: boolean): Promise<Vau
   await mkdir(path, { recursive: true }).catch(() => {
     throw new Error(`Não deu para criar a pasta ${path}. Escolha outro lugar.`)
   })
-  // Os da pasta de antes continuam na lista. Quem escolhe se eles saem é a pessoa.
+  // Os da pasta de antes continuam na lista, para a pessoa escolher se eles vêm junto.
   await save((await knownVaults()).filter((other) => !same(other, path)))
   await writeJson(homeFile(), path)
   await rm(hiddenFile(), { force: true })
   return { path, available: true }
 }
 
-/** Os cofres já abertos continuam na lista. */
-export const leaveVaultsHome = () => rm(homeFile(), { force: true })
+/** Só um cofre que está na pasta dos cofres pode ser aberto. */
+export async function isInHome(path: string): Promise<boolean> {
+  const home = await vaultsHome()
+  return !!home && vaultIn(home.path, path)
+}
+/** O último cofre aberto que ainda está na pasta dos cofres. */
+export async function lastVault(): Promise<string | undefined> {
+  for (const path of await openedVaults()) if ((await isInHome(path)) && (await isFolder(path))) return path
+}
+/** O cofre veio de outro lugar para a pasta dos cofres. */
+export async function vaultBrought(from: string, to: string) {
+  await save((await openedVaults()).map((path) => (same(path, from) ? to : path)))
+}
 
 /** Todos os cofres deste computador: os já abertos e os da pasta dos cofres. */
 export async function knownVaults(): Promise<string[]> {
@@ -195,6 +205,6 @@ export const listVaults = async (): Promise<RecentVault[]> =>
   Promise.all(
     (await knownVaults()).map(async (path) => {
       const available = await isFolder(path)
-      return { path, available, look: available ? await readLook(path) : null }
+      return { path, available, outside: !(await isInHome(path)), look: available ? await readLook(path) : null }
     })
   )

@@ -2,7 +2,8 @@
 import { useState } from 'react'
 import { Dialog } from '../ui/Dialog'
 import { Hint, Problem } from '../ui/messages'
-import { vaultName } from '../vault/names'
+import { ProgressBar } from '../ui/ProgressBar'
+import { cloudFolder, vaultName } from '../vault/names'
 
 interface Props {
   path: string
@@ -55,33 +56,81 @@ export function RenameVaultDialog({ path, onRename, onClose }: Omit<Props, 'curr
   )
 }
 
-/** Depois de escolher a pasta dos cofres: o que fazer com os que ficam em outros lugares. Fechar a janela mantém todos. */
-export function OtherVaultsDialog({ home, others, current, onOnly, onClose }: { home: string; others: string[]; current: string | null; onOnly(): Promise<string | null>; onClose(): void }) {
-  const { error, busy, attempt } = useAttempt()
-  const one = others.length === 1
+/** Os cofres de fora da pasta dos cofres, à espera de uma escolha. */
+export interface Outside {
+  paths: string[]
+  /** A pessoa pediu para abrir: o cofre abre quando chegar. */
+  open: boolean
+  error: string
+  /** O que está sendo trazido agora. */
+  busy: { path: string; percent: number } | null
+}
+
+/** Traz para a pasta dos cofres os que ficam em outros lugares. */
+export function OutsideVaultsDialog({
+  home,
+  outside: { paths, error, busy },
+  current,
+  onBring,
+  onCancel,
+  onClose
+}: {
+  home: string
+  outside: Outside
+  current: string | null
+  onBring(paths: string[], move: boolean): void
+  onCancel(): void
+  onClose(): void
+}) {
+  const one = paths.length === 1
+  const leavesCloud = paths.some((path) => cloudFolder(path) && cloudFolder(path) !== cloudFolder(home))
   return (
-    <Dialog title="Cofres fora dessa pasta" onClose={onClose}>
+    <Dialog title={one ? 'Trazer o cofre' : 'Trazer os cofres'} onClose={onClose}>
       <div className="new-vault">
-        <p>{one ? 'Este cofre não fica' : `Estes ${others.length} cofres não ficam`} na pasta que você escolheu. Manter na barra?</p>
+        <p>
+          {one ? 'Este cofre fica' : `Estes ${paths.length} cofres ficam`} fora da pasta {home}. Para {one ? 'abrir, traga-o' : 'abrir, traga-os'} para ela.
+        </p>
         <ul className="other-vaults">
-          {others.map((path) => (
+          {paths.map((path) => (
             <li key={path} title={path}>
-              {vaultName(path)}
-              <small className="ellipsis">{path}</small>
+              <div>
+                {vaultName(path)}
+                <small className="ellipsis">{path}</small>
+                {busy?.path === path && <ProgressBar label={`Trazendo ${vaultName(path)}`} percent={busy.percent} />}
+              </div>
+              {!one && !busy && (
+                <>
+                  <button aria-label={`Copiar ${vaultName(path)}`} onClick={() => onBring([path], false)}>
+                    Copiar
+                  </button>
+                  <button aria-label={`Mover ${vaultName(path)}`} onClick={() => onBring([path], true)}>
+                    Mover
+                  </button>
+                </>
+              )}
             </li>
           ))}
         </ul>
         <Hint>
-          {current && others.includes(current) && `${vaultName(current)} está aberto e será fechado se você mostrar só os da pasta. `}Nenhuma pasta é apagada. Para ter um de volta, clique no + e em "Abrir um cofre que já existe".
+          <b>Copiar</b> deixa a pasta antiga onde está. O app passa a usar a cópia, e a antiga não muda mais.
         </Hint>
+        <Hint>
+          <b>Mover</b> tira a pasta do lugar antigo.{leavesCloud && ' No OneDrive ou em outro serviço parecido, ela também some dos outros computadores.'}
+        </Hint>
+        {current && paths.includes(current) && !busy && <Hint>{vaultName(current)} está aberto e será fechado se você deixar para depois.</Hint>}
         {error && <Problem>{error}</Problem>}
         <div className="confirm">
-          <button disabled={busy} onClick={() => void attempt(onOnly)}>
-            Mostrar só os de {vaultName(home)}
-          </button>
-          <button className="primary" data-focus disabled={busy} onClick={onClose}>
-            Manter na barra
-          </button>
+          {busy ? (
+            <button onClick={onCancel}>Cancelar</button>
+          ) : (
+            <>
+              <button onClick={onClose}>Agora não</button>
+              <button onClick={() => onBring(paths, true)}>{one ? 'Mover' : 'Mover todos'}</button>
+              <button className="primary" data-focus onClick={() => onBring(paths, false)}>
+                {one ? 'Copiar' : 'Copiar todos'}
+              </button>
+            </>
+          )}
         </div>
       </div>
     </Dialog>

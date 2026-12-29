@@ -17,6 +17,7 @@ writeFileSync(join(vault, 'ponto.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAE
 writeFileSync(join(vault, 'especial.pdf'), pdfFiles()['Especial.pdf'])
 writeFileSync(join(data, 'cofres.json'), JSON.stringify([vault]))
 writeFileSync(join(data, 'janela-oculta'), '')
+writeFileSync(join(data, 'pasta-dos-cofres.json'), JSON.stringify(dirname(vault)))
 // Sem isto, um pacote antigo baixaria a versão publicada e a instalaria neste computador.
 writeFileSync(join(data, 'preferencias.json'), '{"autoUpdate": false}')
 

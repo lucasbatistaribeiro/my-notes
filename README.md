@@ -16,7 +16,7 @@ Um app de notas livre e gratuito para **Windows**. Suas notas são arquivos Mark
 - **Suas notas são suas.** Cada página é um arquivo `.md` que abre em qualquer editor. Se um dia você parar de usar o app, nada fica preso nele.
 - **Sem conta e sem internet.** Não há login, e suas notas não são enviadas a ninguém.
 - **Escrita sem códigos.** O arquivo é Markdown, mas você vê o texto já formatado.
-- **Abre as pastas que você já tem.** Qualquer pasta com arquivos `.md` pode ser um cofre.
+- **Aproveita as pastas que você já tem.** Qualquer pasta com arquivos `.md` pode virar um cofre.
 - **Livre de verdade.** O código está em domínio público: use, mude e distribua como quiser.
 
 ## O que dá para fazer
@@ -54,7 +54,7 @@ A lista completa, com os atalhos, está em [Recursos](docs/recursos.md).
 
 1. Baixe o `my-notes-<versão>-instalador.exe` na [última versão](https://github.com/lucasbatistaribeiro/my-notes/releases/latest).
 2. Execute o arquivo. A instalação é só para o seu usuário e não pede senha de administrador.
-3. Crie o seu primeiro **cofre**. O app pergunta onde fica a pasta `My Notes`, que guarda todos eles. Se você já tem uma pasta com notas em Markdown, abra-a em vez disso.
+3. Crie o seu primeiro **cofre**. O app pergunta qual é a pasta que guarda todos eles: uma que você já tem ou uma nova, chamada `My Notes`. Se você tem notas em Markdown em outro lugar, o app copia ou move a pasta delas para lá.
 
 O instalador não tem assinatura digital, então o Windows pode mostrar um aviso. Clique em "Mais informações" e em "Executar assim mesmo". A soma SHA-256 de cada versão está na descrição dela, para você conferir o arquivo.
 

@@ -9,10 +9,10 @@ import { TimelineOrError } from '../timeline/Timeline'
 import type { Suggestions } from '../editor/complete'
 import { Editor, type EditorHandle } from '../editor/Editor'
 import type { PageMode } from '../editor/lock'
-import { type FileEntry, platform, type RecentVault, type UpdateState, type VaultsHome } from '../platform'
+import { type FileEntry, platform, type RecentVault, type UpdateState } from '../platform'
 import { type Note, notesOf } from '../vault/annotations'
 import { LinkResolver } from '../vault/links'
-import { baseOf, canOpen, conflictOf, folderOf, isBase, isImage, isPdf, joinPath, kindOf, movedPath, opensInApp, plain, plural, titleOf, vaultIn, vaultName, viewOnly } from '../vault/names'
+import { baseOf, canOpen, conflictOf, folderOf, isBase, isImage, isPdf, joinPath, kindOf, movedPath, opensInApp, plain, plural, titleOf, vaultName, viewOnly } from '../vault/names'
 import { toEditor } from '../vault/text'
 import type { OpenFile } from '../vault/open-file'
 import { ORGANIZE, type Organize, type TreeOrder } from '../vault/order'
@@ -47,8 +47,8 @@ import { LookDialog } from './LookDialog'
 import { Conflicts, type SyncInfo, syncProgress } from './CloudSettings'
 import { UpdateCard } from './UpdateCard'
 import { useVaults } from './use-vaults'
-import { NewVaultDialog } from './NewVaultDialog'
-import { DeleteVaultDialog, OtherVaultsDialog, RenameVaultDialog } from './VaultDialogs'
+import { HomeChoice, NewVaultDialog } from './NewVaultDialog'
+import { DeleteVaultDialog, OutsideVaultsDialog, type Outside, RenameVaultDialog } from './VaultDialogs'
 import { VaultList } from './VaultList'
 
 const TOAST_TIME = 8000
@@ -124,8 +124,10 @@ export function App() {
   const [looking, setLooking] = useState<string | null>(null)
   const lookingAt = known.vaults.find((other) => other.path === looking)
   const [newVault, setNewVault] = useState(false)
-  /** Os cofres fora da pasta escolhida agora, e o primeiro que fica nela. */
-  const [outside, setOutside] = useState<{ home: string; others: string[]; first: string } | null>(null)
+  /** Os cofres de fora da pasta dos cofres, com a pergunta aberta. */
+  const [outside, setOutside] = useState<Outside | null>(null)
+  /** A janela foi fechada com uma cópia em andamento. */
+  const gaveUp = useRef(false)
   const [renamingVault, setRenamingVault] = useState<string | null>(null)
   const [deletingVault, setDeletingVault] = useState<string | null>(null)
   const editingTitle = file !== null && titleOfFile === file
@@ -177,6 +179,12 @@ export function App() {
   }
 
   /** Mostra um cofre recém-aberto, com as abas de antes. */
+  /** Pergunta o que fazer com os cofres de fora da pasta dos cofres, se houver algum. */
+  const askOutside = useCallback(async () => {
+    if (!(await platform.vaultsHome())?.available) return
+    const paths = (await platform.listVaults()).filter(({ available, outside }) => available && outside).map(({ path }) => path)
+    if (paths.length) setOutside({ paths, open: false, error: '', busy: null })
+  }, [])
   const enter = useCallback(
     (root: string) => {
       const saved = (readSetting(`cofre:${root}`) ?? {}) as { workspace?: unknown; recent?: unknown }
@@ -236,6 +244,7 @@ export function App() {
         }
         if (event.copies?.length) setError(`Duas versões mudaram o mesmo trecho. A outra foi salva em ${event.copies.map(titleOf).join(', ')}. Para escolher, abra Configurações, Sincronização.`)
       } else if (event.type === 'downloaded') setToast({ text: `O cofre ${vaultName(event.path)} foi baixado e está na barra.` })
+      else if (event.type === 'bringing') setOutside((now) => now && { ...now, busy: now.busy && { ...now.busy, percent: event.total ? (event.done / event.total) * 100 : 100 } })
       else if (event.type === 'error') setError(event.message)
       else if (event.type === 'changed') {
         const file = shown.current
@@ -253,11 +262,14 @@ export function App() {
     })
     platform
       .openInitialVault()
-      .then((path) => path && enter(path))
+      .then(async (path) => {
+        if (path) enter(path)
+        await askOutside()
+      })
       .catch((e) => setError(messageOf(e)))
       .finally(() => setStarting(false))
     return stop
-  }, [reload, moved, shown, enter])
+  }, [reload, moved, shown, enter, askOutside])
 
   useEffect(() => {
     let live = false
@@ -730,19 +742,21 @@ export function App() {
     setPicker(null)
     void run(() => platform.installUpdate())
   }
-  const vaultMenu = (event: React.MouseEvent, { path, available }: RecentVault) => {
+  const vaultMenu = (event: React.MouseEvent, { path, available, outside }: RecentVault) => {
     event.preventDefault()
+    const usable = available && !outside
     const at = known.vaults.findIndex((other) => other.path === path)
     setMenu({
       x: event.clientX,
       y: event.clientY,
       items: [
-        ...(available ? [{ label: 'Renomear…', run: () => setRenamingVault(path) }, { label: 'Mudar a aparência…', run: () => setLooking(path) }] : []),
+        ...(available && outside ? [{ label: 'Trazer para a pasta dos cofres…', run: () => bringIn(path) }] : []),
+        ...(usable ? [{ label: 'Renomear…', run: () => setRenamingVault(path) }, { label: 'Mudar a aparência…', run: () => setLooking(path) }] : []),
         ...(at > 0 ? [{ label: 'Mover para cima', run: () => known.move(path, -1) }] : []),
         ...(at < known.vaults.length - 1 ? [{ label: 'Mover para baixo', run: () => known.move(path, 1) }] : []),
         // A pasta e as notas continuam onde estão.
         ...(path === vault ? [] : [{ label: 'Tirar da lista', run: () => known.forget(path) }]),
-        ...(available ? [{ label: 'Excluir…', danger: true, run: () => setDeletingVault(path) }] : [])
+        ...(usable ? [{ label: 'Excluir…', danger: true, run: () => setDeletingVault(path) }] : [])
       ]
     })
   }
@@ -772,7 +786,6 @@ export function App() {
     }
     return null
   }
-  /** Se era o aberto, abre outro da barra. Sem nenhum, volta para o começo. */
   const deleteVault = (path: string) => async () => {
     const problem = await act(() => platform.deleteVault(path))
     if (problem) return problem
@@ -782,51 +795,96 @@ export function App() {
       known.reload()
       return null
     }
+    await openAnother(path)
+    return null
+  }
+  /** Abre outro cofre da barra no lugar de path. Sem nenhum, volta para o começo. */
+  const openAnother = async (path: string) => {
     for (const other of known.vaults) {
-      if (other.path === path || !other.available) continue
+      if (other.path === path || !other.available || other.outside) continue
       try {
         enter(await platform.openVault(other.path))
-        return null
+        return
       } catch {
         // A pasta sumiu agora. Tenta o próximo.
       }
     }
+    await platform.closeVault()
     setVault(null)
     void restart(tabs.emptyWorkspace())
-    return null
   }
-  /** Com uma pasta de cofres nova, pergunta o que fazer com os que ficam fora dela. */
-  const homeChosen = async (home: VaultsHome | null) => {
+  const homeChosen = () => {
+    setError('')
     known.reload()
-    if (!home) return
+    void askOutside().catch(showError)
+  }
+  const bringIn = (path: string) => setOutside({ paths: [path], open: true, error: '', busy: null })
+  /** Um por vez. O que não der certo para a fila, e os já trazidos ficam. */
+  const bringVaults = async (paths: string[], move: boolean) => {
+    let next: string | null = null
+    let problem: string | null = null
+    gaveUp.current = false
+    for (const path of paths) {
+      setOutside((now) => now && { ...now, error: '', busy: { path, percent: 0 } })
+      problem = await act(async () => {
+        const { path: to, left } = await platform.bringVault(path, move)
+        known.renamed(path, to)
+        if (!next || path === vault) next = to
+        if (left) setError(`O cofre foi trazido, mas a pasta antiga não pôde sair do lugar: ${left}. Ela não é mais usada pelo app.`)
+      })
+      if (problem) break
+      setOutside((now) => now && { ...now, paths: now.paths.filter((other) => other !== path) })
+    }
+    const missing = outside!.paths.filter((path) => !paths.includes(path))
+    setOutside((now) => now && (problem || missing.length ? { ...now, error: problem ?? '', busy: null } : null))
+    known.reload()
+    // Um erro ao abrir aparece na tela, e o cofre já está no lugar certo.
+    if (next && (outside!.open || !vault || paths.includes(vault))) await openPlace(next)
+    else if (gaveUp.current && vault && outside!.paths.includes(vault)) await openAnother(vault)
+  }
+  const openPlace = (path: string) => platform.openVault(path).then(enter, showError)
+  const outsideDialog = outside && known.home && (
+    <OutsideVaultsDialog
+      home={known.home.path}
+      outside={outside}
+      current={vault}
+      onBring={(paths, move) => void bringVaults(paths, move)}
+      onCancel={() => void platform.cancelBring()}
+      onClose={() => {
+        setOutside(null)
+        if (outside.busy) {
+          gaveUp.current = true
+          return void platform.cancelBring()
+        }
+        // Fora da pasta, nenhum cofre fica aberto.
+        if (vault && outside.paths.includes(vault)) void run(() => openAnother(vault))
+      }}
+    />
+  )
+  /** Escolhe uma pasta do computador. A que está fora da pasta dos cofres precisa ser trazida antes. */
+  const pickVault = async (instead?: string) => {
     try {
-      const list = await platform.listVaults()
-      const others = list.filter(({ path }) => !vaultIn(home.path, path)).map(({ path }) => path)
-      const first = list.find(({ path, available }) => available && vaultIn(home.path, path))
-      // Numa pasta vazia, tirar os outros deixaria o app sem nenhum.
-      if (first && others.length) setOutside({ home: home.path, others, first: first.path })
+      const unsaved = vault && (await settle())
+      if (unsaved) return setError(unsaved)
+      const found = await platform.pickVault()
+      if (!found) return
+      if (found.opened) {
+        if (instead && found.path !== instead) known.forget(instead)
+        return enter(found.path)
+      }
+      setPicker(null)
+      bringIn(found.path)
     } catch (e) {
+      setPicker(null)
       showError(e)
     }
   }
-  const keepOnlyHome = async () => {
-    const { others, first } = outside!
-    const problem = await act(async () => {
-      if (vault && others.includes(vault)) enter(await platform.openVault(first))
-      for (const path of others) await platform.forgetVault(path)
-    })
-    known.reload()
-    if (!problem) setOutside(null)
-    return problem
-  }
-  const outsideDialog = outside && <OtherVaultsDialog home={outside.home} others={outside.others} current={vault} onOnly={keepOnlyHome} onClose={() => setOutside(null)} />
   const newVaultDialog = newVault && (
     <NewVaultDialog
-      others={known.vaults.length > 0}
       onCreate={createVault}
       onPick={() => {
         setNewVault(false)
-        void change(platform.pickVault)
+        void pickVault()
       }}
       onHome={homeChosen}
       onClose={() => setNewVault(false)}
@@ -842,26 +900,29 @@ export function App() {
         setPicker(null)
         setNewVault(true)
       }}
-      onOpen={(path) => (path === vault ? setPicker(null) : void change(() => platform.openVault(path)))}
-      onPick={async (instead) => {
-        const next = await change(platform.pickVault)
-        if (next && instead && next !== instead) known.forget(instead)
+      onOpen={(path) => {
+        if (path !== vault && !known.vaults.find((other) => other.path === path)?.outside) return void change(() => platform.openVault(path))
+        setPicker(null)
+        if (path !== vault) bringIn(path)
       }}
-      onHome={vault ? undefined : () => void platform.pickVaultsHome(false).then((home) => {
-        setError('')
-        return homeChosen(home)
-      }, showError)}
+      onPick={(instead) => void pickVault(instead)}
     />
   )
 
-  if (starting) return null
+  if (starting || (!vault && known.home === undefined)) return null
   if (!vault) {
     return (
       <main className="welcome">
         <div className="window-bar" />
         <h1>My Notes</h1>
-        <p>Crie um cofre para as suas notas, abra um que você já tem ou escolha a pasta onde eles ficam.</p>
-        {vaultList}
+        {known.home?.available ? (
+          <>
+            <p>Crie um cofre para as suas notas ou abra um que você já tem.</p>
+            {vaultList}
+          </>
+        ) : (
+          <HomeChoice home={known.home ?? null} onHome={homeChosen} />
+        )}
         {error && <Problem>{error}</Problem>}
         <Presence>{newVaultDialog}</Presence>
         <Presence>{outsideDialog}</Presence>
@@ -886,8 +947,9 @@ export function App() {
           open={leftOpen}
           vaults={known.vaults}
           current={vault}
-          onVault={({ path, available }) => {
+          onVault={({ path, available, outside }) => {
             if (path === vault) setLooking(path)
+            else if (available && outside) bringIn(path)
             else if (available) void change(() => platform.openVault(path))
             // Na lista dá para localizar a pasta.
             else setPicker('vaults')
@@ -1139,6 +1201,7 @@ export function App() {
         )}
       </Presence>
       <Presence>{newVaultDialog}</Presence>
+      <Presence>{outsideDialog}</Presence>
       <Presence>
         {renamingVault && <RenameVaultDialog path={renamingVault} onRename={renameVault(renamingVault)} onClose={() => setRenamingVault(null)} />}
       </Presence>
@@ -1184,7 +1247,6 @@ export function App() {
           />
         )}
       </Presence>
-      <Presence>{outsideDialog}</Presence>
       {menu && <Menu {...menu} onClose={closeMenu} />}
       <Presence>
         {moving && (

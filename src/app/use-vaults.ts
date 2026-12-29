@@ -1,6 +1,6 @@
 /** Os cofres deste computador, numa ordem que não muda ao trocar de cofre. */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { platform, type RecentVault } from '../platform'
+import { platform, type RecentVault, type VaultsHome } from '../platform'
 import { readSetting, saveSetting } from '../ui/settings'
 import type { VaultLook } from '../vault/vault-look'
 
@@ -23,8 +23,13 @@ function arrange(vaults: RecentVault[]): RecentVault[] {
 
 export function useVaults(current: string | null, onError: (error: unknown) => void) {
   const [vaults, setVaults] = useState<RecentVault[]>([])
+  /** undefined: ainda não se sabe. null: falta escolher. */
+  const [home, setHome] = useState<VaultsHome | null>()
   const show = useCallback((list: RecentVault[]) => setVaults(arrange(list)), [])
-  const reload = useCallback(() => void platform.listVaults().then(show, () => {}), [show])
+  const reload = useCallback(() => {
+    void platform.listVaults().then(show, () => {})
+    void platform.vaultsHome().then(setHome, () => setHome(null))
+  }, [show])
   useEffect(reload, [reload, current])
   useEffect(() => {
     // Uma pasta pode ter sumido, ou um cofre ter mudado em outro computador.
@@ -38,6 +43,7 @@ export function useVaults(current: string | null, onError: (error: unknown) => v
   return useMemo(
     () => ({
       vaults,
+      home,
       reload,
       forget: (path: string) => void platform.forgetVault(path).then(show, onError),
       /** O cofre renomeado fica no mesmo lugar da barra, com as mesmas abas. */
@@ -70,6 +76,6 @@ export function useVaults(current: string | null, onError: (error: unknown) => v
           return next
         })
     }),
-    [vaults, reload, show, onError]
+    [vaults, home, reload, show, onError]
   )
 }

@@ -51,6 +51,8 @@ export interface RecentVault {
   path: string
   /** Falso se a pasta sumiu. */
   available: boolean
+  /** Fica fora da pasta dos cofres. Só abre depois de ser trazido para ela. */
+  outside: boolean
   /** null se nada foi escolhido. */
   look: VaultLook | null
 }
@@ -86,6 +88,8 @@ export type VaultEvent =
   | { type: 'cloud' }
   /** Um cofre terminou de ser baixado. */
   | { type: 'downloaded'; path: string }
+  /** Um cofre está sendo copiado para a pasta dos cofres. Em bytes. */
+  | { type: 'bringing'; done: number; total: number }
   | { type: 'error'; message: string }
 
 export interface MoveResult {
@@ -153,20 +157,24 @@ export type UpdateState =
   | { step: 'error'; message: string }
 
 export interface Platform {
-  pickVault(): Promise<string | null>
+  /** Escolhe uma pasta e abre o cofre dela. Com opened falso, ela está fora da pasta dos cofres e precisa ser trazida antes. */
+  pickVault(): Promise<{ path: string; opened: boolean } | null>
+  /** Copia ou move para a pasta dos cofres um cofre de fora, da lista ou recém-escolhido. left: a pasta antiga que não pôde sair do lugar. */
+  bringVault(path: string, move: boolean): Promise<{ path: string; left: string | null }>
+  cancelBring(): Promise<void>
+  /** Fecha o cofre aberto, sem abrir outro. */
+  closeVault(): Promise<void>
   /** null se ainda não foi definida. */
   vaultsHome(): Promise<VaultsHome | null>
   /** Escolhe a pasta dos cofres, ou o lugar onde criar uma, chamada My Notes. null se a pessoa desistir. */
   pickVaultsHome(create: boolean): Promise<VaultsHome | null>
-  /** Deixa de procurar cofres nela. Não apaga nada. */
-  leaveVaultsHome(): Promise<void>
   /** Cria um cofre vazio na pasta dos cofres e o abre. */
   createVault(name: string): Promise<string>
   /** Abre o último cofre, se ele ainda estiver acessível. */
   openInitialVault(): Promise<string | null>
   /** Os cofres já abertos neste aparelho, do mais recente para o mais antigo, e depois os da pasta dos cofres. */
   listVaults(): Promise<RecentVault[]>
-  /** Só abre um cofre da lista. */
+  /** Só abre um cofre da lista, e da pasta dos cofres. */
   openVault(path: string): Promise<string>
   /** Tira da lista. Não apaga nada. */
   forgetVault(path: string): Promise<RecentVault[]>

@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { app, shell, utilityProcess, type UtilityProcess } from 'electron'
 import type { CloudDownload, CloudState, CloudVault } from '../src/platform/types'
 import { createRemoteVault, type Login, remoteVaults } from '../src/sync/directory'
-import { fileNameProblem, vaultName } from '../src/vault/names'
+import { cloudFolder, fileNameProblem, vaultName } from '../src/vault/names'
 import { testConnection } from '../src/sync/connection'
 import { serverLogin, syncServer } from './server'
 import type { SyncMessage, SyncRequest } from './sync'
@@ -92,9 +92,6 @@ async function login(): Promise<Login> {
   return found
 }
 
-/** Outro programa também sincroniza essa pasta. */
-const isShared = (path: string) => /[\\/](OneDrive|Dropbox|Google Drive|iCloudDrive)/i.test(path)
-
 export async function cloudState(open: string | null): Promise<CloudState> {
   const [server, home, start] = await Promise.all([syncServer(), vaultsHome(), open ? syncOf(open) : null])
   const link = open && linkOf(open)
@@ -102,7 +99,7 @@ export async function cloudState(open: string | null): Promise<CloudState> {
     server: !!server && !server.locked,
     admin: server?.admin === true,
     home: home?.available === true,
-    vault: open ? { name: vaultName(open), cloud: !!link, paused: start && 'paused' in start ? start.paused : null, shared: isShared(open) } : null,
+    vault: open ? { name: vaultName(open), cloud: !!link, paused: start && 'paused' in start ? start.paused : null, shared: !!cloudFolder(open) } : null,
     downloads: links().filter((link) => !link.ready).map((link) => ({ id: link.id, name: vaultName(link.path), path: link.path, done: 0, total: 0, message: 'Esperando o servidor.', ...downloads.get(link.id)?.progress }))
   }
 }

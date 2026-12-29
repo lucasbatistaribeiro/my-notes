@@ -50,8 +50,8 @@ const linked = {
 for (const [name, text] of Object.entries(linked)) writeFileSync(join(organize, name), text)
 
 // Cofres dos testes de interface.
-const tabsVault = join(base, 'cofre-interface')
-const otherVault = join(base, 'cofre-outro')
+const tabsVault = join(base, 'interface', 'Principal')
+const otherVault = join(base, 'interface', 'Segundo')
 mkdirSync(join(tabsVault, 'Pasta'), { recursive: true })
 mkdirSync(otherVault)
 const interfaceFiles = {
@@ -314,7 +314,7 @@ const play = (script, env, program = electron) =>
 const data = (name) => join(base, `dados-${name}`)
 
 // Vários cofres, para a barra da esquerda.
-const manyVaults = ['Casa', 'Estudos', 'Trabalho', 'sumiu'].map((name) => join(base, 'varios', name))
+const manyVaults = [...['Casa', 'Estudos', 'Trabalho'].map((name) => join(base, 'varios', name)), join(base, 'outro-lugar', 'sumiu')]
 for (const [i, note] of ['Mercado.md', 'Aula.md', 'Pauta.md'].entries()) {
   mkdirSync(manyVaults[i], { recursive: true })
   writeFileSync(join(manyVaults[i], note), 'texto\n')
@@ -322,6 +322,7 @@ for (const [i, note] of ['Mercado.md', 'Aula.md', 'Pauta.md'].entries()) {
 const manyData = join(base, 'dados-cofres')
 mkdirSync(manyData)
 writeFileSync(join(manyData, 'cofres.json'), JSON.stringify(manyVaults))
+writeFileSync(join(manyData, 'pasta-dos-cofres.json'), JSON.stringify(join(base, 'varios')))
 
 // Cofre das listas de escolha: um lugar de cada tipo.
 const listVault = join(base, 'cofre-listas')
@@ -382,6 +383,8 @@ const suites = {
   },
   async interface() {
     const env = { MYNOTES_OUTRO: otherVault, MYNOTES_DADOS: data('interface') }
+    mkdirSync(env.MYNOTES_DADOS)
+    writeFileSync(join(env.MYNOTES_DADOS, 'pasta-dos-cofres.json'), JSON.stringify(join(base, 'interface')))
     const first = await play('testar-interface.cjs', { ...env, MYNOTES_COFRE: tabsVault })
     if (!first.ok) return first
     // De novo, sem dizer qual é o cofre: o app precisa lembrar.
