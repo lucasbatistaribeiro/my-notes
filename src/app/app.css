@@ -29,6 +29,7 @@ aside nav { display: flex; gap: 4px; padding: 8px; }
 @media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }
 .search { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .search > * { margin-inline: 8px; }
+.vault-title { flex: none; margin: 0; padding: 12px 16px 2px; font-size: 14px; font-weight: 600; }
 .search-top { flex: none; padding: 8px 8px 0; }
 .search-box { display: flex; align-items: center; height: 34px; padding: 0 4px 0 10px; border: 1px solid var(--line); border-radius: var(--radius-m); }
 .search-box:focus-within { border-color: var(--muted); }
@@ -149,7 +150,7 @@ aside.right .hint { margin: 6px 16px; }
 /* A janela não tem a barra do Windows: arrasta-se por aqui, e os botões dela ficam à direita.
    Com o zoom diminuído, a linha acompanha a altura dos botões, que não mudam. */
 :root { --bar: max(40px, env(titlebar-area-height, 39px) + 1px); --window-buttons: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)); }
-.tab-row, .window-bar, :is(.toolbar, .search-top) { -webkit-app-region: drag; }
+.tab-row, .window-bar, :is(.vault-title, .toolbar, .search-top) { -webkit-app-region: drag; }
 .tab, .tab-row button, aside > nav > button, .toolbar > button, .search-top > *, .splitter { -webkit-app-region: no-drag; }
 /* O clique na área de arrastar não chega à página, e é ele que fecha um menu. */
 body:has(.menu, dialog[open], select:open) * { -webkit-app-region: no-drag; }

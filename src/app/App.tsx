@@ -10,7 +10,7 @@ import type { Suggestions } from '../editor/complete'
 import { Editor, type EditorHandle } from '../editor/Editor'
 import { type FileEntry, platform, type RecentVault, type UpdateState, type VaultsHome } from '../platform'
 import { LinkResolver } from '../vault/links'
-import { baseOf, canOpen, folderOf, isBase, isImage, isPdf, joinPath, kindOf, movedPath, opensInApp, plain, plural, titleOf, vaultIn, viewOnly } from '../vault/names'
+import { baseOf, canOpen, folderOf, isBase, isImage, isPdf, joinPath, kindOf, movedPath, opensInApp, plain, plural, titleOf, vaultIn, vaultName, viewOnly } from '../vault/names'
 import { toEditor } from '../vault/text'
 import type { OpenFile } from '../vault/open-file'
 import { ORGANIZE, type Organize, type TreeOrder } from '../vault/order'
@@ -837,6 +837,7 @@ export function App() {
         />
         <Reveal open={leftOpen} width={leftWidth}>
           <Sidebar
+            title={vaultName(vault)}
             width={leftWidth}
             onWidth={setLeftWidth}
             onTrash={() => setShowTrash(true)}

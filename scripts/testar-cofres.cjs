@@ -39,6 +39,7 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   // Trocar
   await tap(await middle(vault('Estudos')))
   check('um clique troca de cofre, e a ordem não muda', await soon(async () => (await names()) === 'Casa,*Estudos,Trabalho,sumiu' && (await run(`[...document.querySelectorAll('.row')].some((r) => r.title === 'Aula.md')`))), await names())
+  check('o painel mostra o nome do cofre em cima da busca', await run(`(() => { const t = document.querySelector('.vault-title'); return t.textContent === 'Estudos' && t.getBoundingClientRect().bottom <= document.querySelector('.search-box').getBoundingClientRect().top })()`))
   check('abrir não grava nada no cofre', !existsSync(join(estudos, '.mynotion')))
   await menu('Estudos', 'Mover para cima')
   check('dá para mudar a ordem', await soon(async () => (await names()) === '*Estudos,Casa,Trabalho,sumiu'), await names())
@@ -199,7 +200,7 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   key('Escape')
   await waitFor(`!document.querySelector('dialog')`, 'janela fechada')
   await rename('Viagens', 'Férias 2026')
-  check('renomear o cofre aberto muda a pasta e o mantém no lugar', (await soon(async () => (await names()) === order.replace('Viagens', 'Férias 2026') && !(await box()))) && existsSync(join(home, 'Férias 2026', 'Sem título.md')) && !existsSync(join(home, 'Viagens')), `${await names()} ${await box()}`)
+  check('renomear o cofre aberto muda a pasta e o mantém no lugar', (await soon(async () => (await names()) === order.replace('Viagens', 'Férias 2026') && !(await box()))) && (await run(`document.querySelector('.vault-title').textContent`)) === 'Férias 2026' && existsSync(join(home, 'Férias 2026', 'Sem título.md')) && !existsSync(join(home, 'Viagens')), `${await names()} ${await box()}`)
   check('com a mesma aparência', (await back('Férias 2026')) === color)
   check('e as mesmas abas', await soon(() => run(`[...document.querySelectorAll('[role=tab]')].some((t) => t.textContent.includes('Sem título'))`)))
   writeFileSync(join(home, 'Férias 2026', 'De fora.md'), 'x')

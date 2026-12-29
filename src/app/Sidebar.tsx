@@ -4,6 +4,8 @@ import { CollapseIcon, NewBaseIcon, NewCanvasIcon, NewFolderIcon, NewNoteIcon, N
 import { Splitter } from '../ui/Splitter'
 
 interface SidebarProps {
+  /** O nome do cofre aberto. */
+  title: string
   width: number
   onWidth(width: number): void
   onTrash(): void
@@ -11,9 +13,12 @@ interface SidebarProps {
 }
 
 /** O painel esquerdo. O conteúdo é a busca e, embaixo dela, os arquivos ou os resultados. */
-export const Sidebar = ({ width, onWidth, onTrash, children }: SidebarProps) => (
+export const Sidebar = ({ title, width, onWidth, onTrash, children }: SidebarProps) => (
   <aside>
     <Splitter side="left" width={width} onChange={onWidth} />
+    <h2 className="vault-title ellipsis" title={title}>
+      {title}
+    </h2>
     {children}
     <div className="side-foot">
       <IconButton label="Lixeira" onClick={onTrash}>
