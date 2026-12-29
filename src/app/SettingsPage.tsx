@@ -363,18 +363,22 @@ export function SettingsPage({ vault, folders, settings, coversHidden, update, s
         }
       ]
     },
-    {
-      id: 'sincronizacao',
-      label: 'Sincronização',
-      icon: <CloudIcon />,
-      hint: 'Opcional. Usa um servidor seu, e o app não vem com nenhum. Vale só neste computador.',
-      groups: [
-        { title: 'Servidor', items: [{ text: 'servidor vps nuvem endereço usuário senha conectar testar conexão', view: <ServerSetting /> }] },
-        { title: 'Cofre aberto', items: [{ text: 'cofre aberto colocar na nuvem enviar deixar de sincronizar', view: <OpenVaultCloud sync={sync} /> }] },
-        ...(conflicts ? [{ title: 'Versões em conflito', items: [{ text: 'versões em conflito cópias escolher', view: conflicts }] }] : []),
-        { title: 'Cofres no servidor', items: [{ text: 'cofres no servidor baixar nuvem', view: <RemoteVaults /> }] }
-      ]
-    },
+    ...(platform.canSync
+      ? [
+          {
+            id: 'sincronizacao',
+            label: 'Sincronização',
+            icon: <CloudIcon />,
+            hint: 'Opcional. Usa um servidor seu, e o app não vem com nenhum. Vale só neste computador.',
+            groups: [
+              { title: 'Servidor', items: [{ text: 'servidor vps nuvem endereço usuário senha conectar testar conexão', view: <ServerSetting /> }] },
+              { title: 'Cofre aberto', items: [{ text: 'cofre aberto colocar na nuvem enviar deixar de sincronizar', view: <OpenVaultCloud sync={sync} /> }] },
+              ...(conflicts ? [{ title: 'Versões em conflito', items: [{ text: 'versões em conflito cópias escolher', view: conflicts }] }] : []),
+              { title: 'Cofres no servidor', items: [{ text: 'cofres no servidor baixar nuvem', view: <RemoteVaults /> }] }
+            ]
+          }
+        ]
+      : []),
     {
       id: 'atalhos',
       label: 'Atalhos',

@@ -158,7 +158,7 @@ Metas com um cofre de 10 mil notas, todas atingidas nas [medições](desenvolvim
 
 ## Sincronização experimental
 
-O repositório tem um motor que sincroniza um cofre com um banco [Apache CouchDB](https://couchdb.apache.org/). Ele fica **desligado até a pessoa conectar um servidor próprio** e escolher o que vai para a nuvem, em Configurações, Sincronização. Só foi testado com um servidor no mesmo computador. Cada cofre usa um banco próprio, com nome `vault_` seguido do identificador.
+O repositório tem um motor que sincroniza um cofre com um banco [Apache CouchDB](https://couchdb.apache.org/). Ele fica **desligado até a pessoa conectar um servidor próprio** e escolher o que vai para a nuvem, em Configurações, Sincronização. Essa parte só aparece rodando pelo código, até ser testada pela internet: o app instalado não a mostra. Só foi testado com um servidor no mesmo computador. Cada cofre usa um banco próprio, com nome `vault_` seguido do identificador.
 
 ### Conexão com o servidor
 
@@ -170,7 +170,7 @@ O repositório tem um motor que sincroniza um cofre com um banco [Apache CouchDB
 
 ### Preparar o servidor
 
-O comando `servidor/instalar.sh` prepara uma VPS com Ubuntu ou Debian. O [guia](servidor.md) explica o uso.
+O comando `servidor/instalar.sh` prepara uma VPS com Ubuntu ou Debian.
 
 - **CouchDB e Caddy** rodam no Docker, em `/opt/my-notes`. O CouchDB não abre porta para fora do Docker. Só o Caddy responde na internet, com o certificado HTTPS que ele mesmo pede e renova.
 - **Só passam os caminhos que o app usa:** `/_up`, `/_session`, `/my_notes` e `/vault_…`. Um caminho novo no app precisa entrar também no `Caddyfile`.

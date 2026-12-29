@@ -214,6 +214,8 @@ export interface Platform {
   theme(): Promise<Theme>
   /** Vale na hora e fica guardado no cofre aberto. */
   setTheme(theme: Theme): Promise<Theme>
+  /** false: a sincronização com um servidor não aparece. */
+  canSync: boolean
   version(): Promise<string>
   updateState(): Promise<UpdateState>
   onUpdate(listener: (state: UpdateState) => void): () => void

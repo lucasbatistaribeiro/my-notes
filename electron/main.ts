@@ -582,6 +582,8 @@ function createWindow() {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
+      // A sincronização ainda não foi testada pela internet: só aparece rodando pelo código.
+      additionalArguments: app.isPackaged ? [] : ['--sincronizacao'],
       // Sem isto, uma janela oculta desenha um quadro por segundo depois do primeiro arrasto.
       offscreen: hidden
     }

@@ -42,6 +42,7 @@ contextBridge.exposeInMainWorld('mynotes', {
   zoomApp: (direction: 1 | -1 | 0) => ipcRenderer.invoke('app:zoom', direction),
   theme: () => ipcRenderer.invoke('theme:read'),
   setTheme: (theme: Theme) => ipcRenderer.invoke('theme:save', theme),
+  canSync: process.argv.includes('--sincronizacao'),
   version: () => ipcRenderer.invoke('app:version'),
   updateState: () => ipcRenderer.invoke('update:state'),
   onUpdate: (listener: (state: UpdateState) => void) => {

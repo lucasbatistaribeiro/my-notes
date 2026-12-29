@@ -1,5 +1,7 @@
 # My Notes
 
+**Português** · [English](README.en.md)
+
 [![Versão](https://img.shields.io/github/v/release/lucasbatistaribeiro/my-notes?label=vers%C3%A3o)](https://github.com/lucasbatistaribeiro/my-notes/releases/latest)
 [![Licença: Unlicense](https://img.shields.io/badge/licen%C3%A7a-Unlicense-blue)](LICENSE)
 
@@ -44,7 +46,6 @@ E também:
 - **PDFs e imagens** abertos no próprio app
 - **Lixeira** em cada cofre
 - **Tema** claro e escuro, e zoom nas páginas
-- **Sincronização** entre computadores por um [servidor seu](docs/servidor.md), opcional e ainda experimental
 - **Atualização automática**, que pode ser desligada
 
 A lista completa, com os atalhos, está em [Recursos](docs/recursos.md).
@@ -64,17 +65,13 @@ A interface está só em português, e o app é feito para Windows de 64 bits.
 
 ## Privacidade
 
-Suas notas ficam no seu computador, e o app não traz nenhum servidor. Ele só usa a internet para:
+Tudo fica no seu computador. O app só usa a internet para:
 
 - procurar e baixar versões novas, nos releases deste repositório;
 - baixar o dicionário, se você ligar a verificação ortográfica;
-- abrir no navegador os links em que você clicar;
-- sincronizar com o seu próprio servidor, se você conectar um.
+- abrir no navegador os links em que você clicar.
 
 ## Perguntas comuns
-
-**Como uso o mesmo cofre em dois computadores?**
-Com um [servidor seu](docs/servidor.md), que o app ajuda a preparar, ou com um serviço de arquivos, como abaixo. Use só um dos dois em cada cofre.
 
 **Posso usar com o OneDrive, o Google Drive ou o Dropbox?**
 Sim, se a pasta do cofre ficar guardada no computador. Quem sincroniza os arquivos é o serviço, não o My Notes. Evite editar a mesma página em dois computadores ao mesmo tempo.
@@ -101,7 +98,6 @@ O app é feito com Electron, React, TypeScript, CodeMirror, React Flow e SQLite.
 | Documento | Conteúdo |
 |---|---|
 | [Recursos](docs/recursos.md) | Tudo o que o app faz, configurações e atalhos |
-| [Servidor](docs/servidor.md) | Como sincronizar os cofres com uma VPS sua |
 | [Arquitetura](docs/arquitetura.md) | Como o app funciona por dentro e o formato dos arquivos |
 | [Desenvolvimento](docs/desenvolvimento.md) | Comandos, testes, instalador e medições |
 | [Releases](docs/releases.md) | Como uma versão é publicada |
