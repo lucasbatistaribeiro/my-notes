@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Instala o servidor de verdade numa máquina descartável e confere. Roda no GitHub Actions, nunca numa VPS em uso.
+set -uo pipefail
+[ "${CI:-}" = true ] || { echo 'Este teste mexe no sistema inteiro. Ele só roda no GitHub Actions.'; exit 1; }
+aqui=$(cd "$(dirname "$0")" && pwd)
+falhas=0
+confere() { if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "FALHA $1: esperado $3, veio $2"; falhas=$((falhas + 1)); fi; }
+export MY_NOTES_CERTIFICADO=interno
+D=notas.exemplo.test
+echo "127.0.0.1 $D" >>/etc/hosts
+
+bash "$aqui/instalar.sh" 203.0.113.5 >/dev/null 2>&1; confere 'recusa um número de IP' $? 1
+[ ! -e /opt/my-notes ]; confere 'e não deixa nada para trás' $? 0
+bash "$aqui/instalar.sh" "https://$D/" || { echo 'FALHA instalar'; exit 1; }
+# shellcheck disable=SC1091
+. /opt/my-notes/.env
+pede() { local quem=$1; shift; curl -sk -o /tmp/corpo -w '%{http_code}' ${quem:+-u "$quem"} "$@"; }
+app="$APP_USUARIO:$APP_SENHA"; admin="$ADMIN_USUARIO:$ADMIN_SENHA"; url="https://$D"
+json=(-H 'content-type: application/json')
+V="vault_$(cat /proc/sys/kernel/random/uuid)"
+
+confere 'sem senha, nada' "$(pede '' "$url/_session")" 401
+confere 'senha errada, nada' "$(pede "$APP_USUARIO:errada" "$url/_session")" 401
+confere 'o usuário do app entra' "$(pede "$app" "$url/_session")" 200
+grep -q "\"name\":\"$APP_USUARIO\"" /tmp/corpo; confere 'e o servidor diz quem é' $? 0
+grep -q '_admin' /tmp/corpo; confere 'sem ser administrador' $? 1
+pede "$admin" "$url/_session" >/dev/null; grep -q '_admin' /tmp/corpo; confere 'o administrador é' $? 0
+confere 'o http vai para o https' "$(curl -s -o /dev/null -w '%{http_code}' "http://$D/_session")" 308
+for caminho in /_utils/ /_all_dbs /_users/_all_docs /_node/_local/_config /_config /_replicate '/%5Fall_dbs' '/my_notes/../_all_dbs' '/vault_a/%2e%2e/_all_dbs'; do
+  confere "fechado, até para o administrador: $caminho" "$(pede "$admin" --path-as-is "$url$caminho")" 404
+done
+confere 'o CouchDB não aparece fora do proxy' "$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "http://127.0.0.1:5984/_up")" 000
+
+# O que o app faz ao colocar um cofre na nuvem.
+confere 'o app não cria cofres' "$(pede "$app" -X PUT "$url/$V")" 401
+confere 'o administrador cria' "$(pede "$admin" -X PUT "$url/$V")" 201
+confere 'e libera para o app' "$(pede "$admin" -X PUT "${json[@]}" -d "{\"members\":{\"names\":[\"$APP_USUARIO\"]}}" "$url/$V/_security")" 200
+head -c 20971520 /dev/urandom | base64 -w0 >/tmp/grande
+{ printf '{"path":"a.bin","_attachments":{"conteudo":{"content_type":"application/octet-stream","data":"'; cat /tmp/grande; printf '"}}}'; } >/tmp/doc
+confere 'um arquivo de 20 MB passa' "$(pede "$app" -X PUT "${json[@]}" --data-binary @/tmp/doc "$url/$V/file_1")" 201
+confere 'e volta' "$(pede "$app" "$url/$V/file_1/conteudo")" 200
+base64 -d /tmp/grande | cmp -s - /tmp/corpo; confere 'igual' $? 0
+antes=$(date +%s)
+(sleep 3; pede "$app" -X PUT "${json[@]}" -d '{"path":"b.md","content":"oi"}' "$url/$V/file_2" >/dev/null) &
+seq=$(curl -sk -u "$app" "$url/$V/_changes?limit=0&descending=true" | sed 's/.*"last_seq":"\([^"]*\)".*/\1/')
+confere 'a espera por mudanças funciona' "$(pede "$app" "$url/$V/_changes?feed=longpoll&timeout=50000&since=$seq")" 200
+durou=$(($(date +%s) - antes)); [ "$durou" -ge 2 ] && [ "$durou" -lt 15 ]; confere "e responde quando algo muda (${durou}s)" $? 0
+
+confere 'as senhas só para o administrador da máquina' "$(stat -c %a /opt/my-notes /opt/my-notes/.env /opt/my-notes/senhas.txt | tr '\n' ' ')" '700 600 600 '
+ps aux >/tmp/processos; docker compose --project-directory /opt/my-notes logs >/tmp/registros 2>&1
+grep -qF -e "$ADMIN_SENHA" -e "$APP_SENHA" /tmp/processos /tmp/registros; confere 'e fora dos registros e dos processos' $? 1
+
+cp /opt/my-notes/.env /tmp/env
+bash "$aqui/instalar.sh" </dev/null >/dev/null || falhas=$((falhas + 1))
+cmp -s /tmp/env /opt/my-notes/.env; confere 'rodar de novo mantém endereço e senhas' $? 0
+confere 'e os cofres' "$(pede "$app" "$url/$V/file_2")" 200
+systemctl restart docker; sleep 5
+for _ in $(seq 1 30); do [ "$(pede "$app" "$url/$V/file_2")" = 200 ] && break; sleep 2; done
+confere 'depois de reiniciar, volta sozinho' "$(pede "$app" "$url/$V/file_2")" 200
+[ "$falhas" = 0 ] && echo 'Tudo certo' || { echo "$falhas falha(s)"; exit 1; }
