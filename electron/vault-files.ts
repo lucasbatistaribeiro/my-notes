@@ -74,6 +74,22 @@ export async function attach(root: string, folder: string, organize: boolean, na
   })
 }
 
+/** Os anexos que estão direto na pasta e têm uma subpasta para o tipo deles. */
+export async function looseAttachments(root: string, folder: string): Promise<string[]> {
+  const entries = await readdir(await resolveInVault(root, folder), { withFileTypes: true }).catch(() => [])
+  const files = entries.filter((entry) => entry.isFile() && !entry.name.startsWith('.') && attachmentFolder(entry.name))
+  const places = await Promise.all(files.map(({ name }) => folderFor(root, folder, name)))
+  return files.filter((_, i) => places[i] !== folder).map(({ name }) => joinPath(folder, name))
+}
+
+/** O caminho de um anexo na subpasta do tipo dele, com um número se o nome já estiver em uso. */
+export async function organizedPath(root: string, folder: string, path: string): Promise<string> {
+  for (const to of candidates(joinPath(await folderFor(root, folder, baseOf(path)), baseOf(path)))) {
+    if (!(await exists(await resolveInVault(root, to)))) return to
+  }
+  throw new Error('Nenhum nome livre')
+}
+
 export const createFolder = (root: string, parent: string) =>
   firstFree(root, candidates(joinPath(parent, 'Nova pasta'), true), (file) => mkdir(file))
 

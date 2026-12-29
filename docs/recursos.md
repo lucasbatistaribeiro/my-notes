@@ -107,7 +107,9 @@ A pasta de anexos começa como `Anexos/` e muda nas [configurações](#configura
 | `powerpoint` | Apresentações, como PPTX, PPT e ODP |
 | `audio` | Áudios, como MP3, WAV e M4A |
 
-Os outros tipos ficam direto na pasta de anexos. "Organizar anexos em subpastas", nas configurações, desliga isso no cofre. Os anexos que já existem não mudam de lugar.
+Os outros tipos ficam direto na pasta de anexos. "Organizar anexos em subpastas", nas configurações, desliga isso no cofre. Os anexos que já existem não mudam de lugar sozinhos.
+
+Para organizar também os antigos, use "Organizar os anexos que já existem", logo abaixo. O app mostra quantos estão soltos na pasta de anexos, leva cada um para a subpasta e corrige os links nas páginas, nos canvas e nas bases. Um nome repetido ganha um número. O que estiver em outras pastas não muda.
 
 ## Canvas
 

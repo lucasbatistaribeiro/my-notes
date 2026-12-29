@@ -1236,6 +1236,10 @@ export function App() {
             }
             onInstall={installUpdate}
             onSettings={setSettings}
+            onSave={async () => {
+              const stuck = await settle()
+              if (stuck) throw new Error(stuck)
+            }}
             onCoversHidden={setCoversHidden}
             onVaults={() => setPicker('vaults')}
             onHome={homeChosen}

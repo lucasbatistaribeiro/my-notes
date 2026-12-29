@@ -8,6 +8,7 @@ import { Problem } from '../ui/messages'
 import { CheckSetting, ChoiceSetting, Setting } from '../ui/Setting'
 import { useSetting } from '../ui/settings'
 import { plain, vaultName } from '../vault/names'
+import { OrganizeAttachments } from './OrganizeAttachments'
 import { OpenVaultCloud, RemoteVaults, type SyncInfo } from './CloudSettings'
 import { ServerSetting } from './ServerSetting'
 import { SHORTCUTS } from './shortcuts'
@@ -65,6 +66,8 @@ interface Props {
   conflicts: ReactNode
   onInstall(): void
   onSettings(settings: VaultSettings): void
+  /** Grava o que falta nas notas abertas. Falha se algo não puder ser gravado. */
+  onSave(): Promise<void>
   onCoversHidden(hidden: boolean, onError: (error: unknown) => void): void
   onVaults(): void
   /** A pasta dos cofres mudou. */
@@ -74,7 +77,7 @@ interface Props {
 }
 
 /** As configurações, numa página sobre o app inteiro: as seções à esquerda e as opções à direita. */
-export function SettingsPage({ vault, folders, settings, coversHidden, update, sync, conflicts, onInstall, onSettings, onCoversHidden, onVaults, onHome, onLook, onClose }: Props) {
+export function SettingsPage({ vault, folders, settings, coversHidden, update, sync, conflicts, onInstall, onSettings, onSave, onCoversHidden, onVaults, onHome, onLook, onClose }: Props) {
   const [theme, setTheme] = useState<Theme | null>(null)
   const [version, setVersion] = useState('')
   const [autoUpdate, setAutoUpdate] = useState<boolean | null>(null)
@@ -291,6 +294,9 @@ export function SettingsPage({ vault, folders, settings, coversHidden, update, s
                 />
               )
             },
+            ...(settings.organizeAttachments
+              ? [{ text: 'organizar anexos que já existem antigos', view: <OrganizeAttachments key={settings.attachmentsFolder} folder={settings.attachmentsFolder} onSave={onSave} /> }]
+              : []),
             {
               text: 'atualizar links renomear mover',
               view: (

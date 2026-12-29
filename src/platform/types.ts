@@ -97,7 +97,18 @@ export type VaultEvent =
   | { type: 'downloaded'; path: string }
   /** Um cofre está sendo copiado para a pasta dos cofres. Em bytes. */
   | { type: 'bringing'; done: number; total: number }
+  /** Os anexos que já existiam estão indo para as subpastas. */
+  | { type: 'organizing'; done: number; total: number }
   | { type: 'error'; message: string }
+
+/** O que aconteceu ao organizar os anexos que já existiam. */
+export interface OrganizeResult {
+  moved: number
+  /** Os que não puderam ser movidos. */
+  stayed: string[]
+  /** Arquivos cujos links não puderam ser atualizados. */
+  failed: string[]
+}
 
 export interface MoveResult {
   path: string
@@ -206,6 +217,10 @@ export interface Platform {
   createFile(path: string): Promise<string>
   /** Guarda um arquivo na pasta de anexos. Devolve o caminho criado. */
   attach(name: string, data: ArrayBuffer): Promise<string>
+  /** Quantos anexos ainda estão fora da subpasta do tipo deles. */
+  looseAttachments(): Promise<number>
+  /** Leva esses anexos para as subpastas e corrige os links. */
+  organizeAttachments(): Promise<OrganizeResult>
   createFolder(parent: string): Promise<string>
   duplicate(path: string): Promise<string>
   /** Renomeia ou move um arquivo ou uma pasta e atualiza os links. before é o nome que fica logo depois dele na árvore, ou null para o fim. */
