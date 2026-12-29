@@ -22,6 +22,7 @@ import { HistoryButtons } from '../ui/HistoryButtons'
 import { HelpIcon, SettingsIcon } from '../ui/icons'
 import type { MenuItem, MenuState } from '../ui/Menu'
 import { FilePicker } from '../ui/Picker'
+import { Presence } from '../ui/Presence'
 import { IconButton } from '../ui/IconButton'
 import { ZoomButtons } from '../ui/ZoomButtons'
 import { Empty, Hint } from '../ui/messages'
@@ -1033,40 +1034,46 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
               <rect rx="8" />
             </svg>
           </div>
-          {picking && (
-            <FilePicker label={picking.label} files={picking.files ?? files} recent={recent} onPick={picking.run} onClose={() => setPicking(null)} />
-          )}
-          {settings && (
-            <Dialog title="Configurações do canvas" onClose={() => setSettings(false)}>
-              <div className="settings">
-                <CheckSetting
-                  label="Editar páginas nos cartões"
-                  hint="Selecione o cartão e aperte Enter, ou use Editar no botão direito. Dois cliques continuam abrindo a página."
-                  checked={doc.settings.editNotes}
-                  onChange={(editNotes) => doc.setSettings({ ...doc.settings, editNotes })}
-                />
-                <CheckSetting
-                  label="Barra de status"
-                  hint="Mostra os arquivos do cofre, os links inversos e o aviso de versão nova."
-                  checked={doc.settings.statusBar}
-                  onChange={(statusBar) => doc.setSettings({ ...doc.settings, statusBar })}
-                />
-                <Hint>Vale só para este canvas.</Hint>
-              </div>
-            </Dialog>
-          )}
-          {help && (
-            <Dialog title="Como usar o canvas" onClose={() => setHelp(false)}>
-              <dl className="help">
-                {HELP.map(([what, how]) => (
-                  <div key={what}>
-                    <dt>{what}</dt>
-                    <dd>{how}</dd>
-                  </div>
-                ))}
-              </dl>
-            </Dialog>
-          )}
+          <Presence>
+            {picking && (
+              <FilePicker label={picking.label} files={picking.files ?? files} recent={recent} onPick={picking.run} onClose={() => setPicking(null)} />
+            )}
+          </Presence>
+          <Presence>
+            {settings && (
+              <Dialog title="Configurações do canvas" onClose={() => setSettings(false)}>
+                <div className="settings">
+                  <CheckSetting
+                    label="Editar páginas nos cartões"
+                    hint="Selecione o cartão e aperte Enter, ou use Editar no botão direito. Dois cliques continuam abrindo a página."
+                    checked={doc.settings.editNotes}
+                    onChange={(editNotes) => doc.setSettings({ ...doc.settings, editNotes })}
+                  />
+                  <CheckSetting
+                    label="Barra de status"
+                    hint="Mostra os arquivos do cofre, os links inversos e o aviso de versão nova."
+                    checked={doc.settings.statusBar}
+                    onChange={(statusBar) => doc.setSettings({ ...doc.settings, statusBar })}
+                  />
+                  <Hint>Vale só para este canvas.</Hint>
+                </div>
+              </Dialog>
+            )}
+          </Presence>
+          <Presence>
+            {help && (
+              <Dialog title="Como usar o canvas" onClose={() => setHelp(false)}>
+                <dl className="help">
+                  {HELP.map(([what, how]) => (
+                    <div key={what}>
+                      <dt>{what}</dt>
+                      <dd>{how}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </Dialog>
+            )}
+          </Presence>
         </ToolsContext>
       </LiveContext>
     </ActionsContext>

@@ -55,6 +55,39 @@ export function RenameVaultDialog({ path, onRename, onClose }: Omit<Props, 'curr
   )
 }
 
+/** Depois de escolher a pasta dos cofres: o que fazer com os que ficam em outros lugares. Fechar a janela mantém todos. */
+export function OtherVaultsDialog({ home, others, current, onOnly, onClose }: { home: string; others: string[]; current: string | null; onOnly(): Promise<string | null>; onClose(): void }) {
+  const { error, busy, attempt } = useAttempt()
+  const one = others.length === 1
+  return (
+    <Dialog title="Cofres fora dessa pasta" onClose={onClose}>
+      <div className="new-vault">
+        <p>{one ? 'Este cofre não fica' : `Estes ${others.length} cofres não ficam`} na pasta que você escolheu. Manter na barra?</p>
+        <ul className="other-vaults">
+          {others.map((path) => (
+            <li key={path} title={path}>
+              {vaultName(path)}
+              <small className="ellipsis">{path}</small>
+            </li>
+          ))}
+        </ul>
+        <Hint>
+          {current && others.includes(current) && `${vaultName(current)} está aberto e será fechado se você mostrar só os da pasta. `}Nenhuma pasta é apagada. Para ter um de volta, clique no + e em "Abrir um cofre que já existe".
+        </Hint>
+        {error && <Problem>{error}</Problem>}
+        <div className="confirm">
+          <button disabled={busy} onClick={() => void attempt(onOnly)}>
+            Mostrar só os de {vaultName(home)}
+          </button>
+          <button className="primary" data-focus disabled={busy} onClick={onClose}>
+            Manter na barra
+          </button>
+        </div>
+      </div>
+    </Dialog>
+  )
+}
+
 export function DeleteVaultDialog({ path, current, onDelete, onClose }: Props & { onDelete(): Promise<string | null> }) {
   const { error, busy, attempt } = useAttempt()
   return (

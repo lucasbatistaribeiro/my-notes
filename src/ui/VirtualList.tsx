@@ -5,7 +5,7 @@ const MARGIN = 10
 interface Props<T> {
   items: T[]
   rowHeight: number
-  render(item: T): ReactNode
+  render(item: T, index: number): ReactNode
   /** Traz esta linha para a tela quando ela muda. */
   show?: number
   /** Fica parado no alto, com a altura de uma linha. */
@@ -36,7 +36,7 @@ export function VirtualList<T>({ items, rowHeight, render, show = -1, header }: 
       {header}
       <div style={{ height: items.length * rowHeight, position: 'relative' }}>
         <div style={{ position: 'absolute', inset: 0, top: first * rowHeight, bottom: 'auto' }}>
-          {items.slice(first, last).map(render)}
+          {items.slice(first, last).map((item, i) => render(item, first + i))}
         </div>
       </div>
     </div>

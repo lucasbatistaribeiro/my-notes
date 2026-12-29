@@ -13,9 +13,11 @@ interface Props {
   onPick(instead?: string): void
   onForget(path: string): void
   onNew(): void
+  /** Escolhe a pasta dos cofres. Sem isto, não há o botão. */
+  onHome?(): void
 }
 
-export function VaultList({ vaults, current, onShow, onOpen, onPick, onForget, onNew }: Props) {
+export function VaultList({ vaults, current, onShow, onOpen, onPick, onForget, onNew, onHome }: Props) {
   // Só ao aparecer.
   useEffect(onShow, [])
   return (
@@ -42,7 +44,8 @@ export function VaultList({ vaults, current, onShow, onOpen, onPick, onForget, o
         <button className="primary" onClick={onNew}>
           Criar cofre
         </button>
-        <button onClick={() => onPick()}>Abrir pasta</button>
+        <button onClick={() => onPick()}>Abrir um cofre</button>
+        {onHome && <button onClick={onHome}>Escolher a pasta dos cofres</button>}
       </div>
     </div>
   )

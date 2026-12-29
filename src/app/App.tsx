@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { CanvasOrError } from '../canvas/Canvas'
 import { BaseOrError, type BaseProps } from '../base/Base'
@@ -8,12 +8,13 @@ import { ImageView } from '../image/ImageView'
 import { TimelineOrError } from '../timeline/Timeline'
 import type { Suggestions } from '../editor/complete'
 import { Editor, type EditorHandle } from '../editor/Editor'
-import { type FileEntry, platform, type RecentVault, type UpdateState } from '../platform'
+import { type FileEntry, platform, type RecentVault, type UpdateState, type VaultsHome } from '../platform'
 import { LinkResolver } from '../vault/links'
-import { baseOf, canOpen, folderOf, isBase, isImage, isPdf, joinPath, kindOf, movedPath, opensInApp, plain, plural, titleOf, viewOnly } from '../vault/names'
+import { baseOf, canOpen, folderOf, isBase, isImage, isPdf, joinPath, kindOf, movedPath, opensInApp, plain, plural, titleOf, vaultIn, vaultName, viewOnly } from '../vault/names'
 import { toEditor } from '../vault/text'
 import type { OpenFile } from '../vault/open-file'
-import { DEFAULTS, FONTS, type Sort, SORTS, type VaultSettings, WIDTHS } from '../vault/vault-settings'
+import { ORGANIZE, type Organize, type TreeOrder } from '../vault/order'
+import { DEFAULTS, FONTS, type VaultSettings, WIDTHS } from '../vault/vault-settings'
 import { findPaths, toEntries } from '../vault/find'
 import { withFolder } from '../vault/search'
 import { countWords, type Heading, outline } from '../vault/outline'
@@ -26,8 +27,9 @@ import { Reveal } from '../ui/Reveal'
 import { Menu, type MenuState } from '../ui/Menu'
 import { Empty, Notice, Problem, Toast } from '../ui/messages'
 import { type Command, CommandPalette, QuickOpen } from '../ui/Picker'
+import { Presence } from '../ui/Presence'
 import { RIGHT_VIEWS, RightPanel, type RightView } from './RightPanel'
-import { SearchPanel } from './SearchPanel'
+import { SearchBox, SearchResults } from './SearchPanel'
 import { readSetting, saveSetting, useSetting } from '../ui/settings'
 import { FileToolbar, Sidebar } from './Sidebar'
 import { PathBar } from './PathBar'
@@ -42,7 +44,7 @@ import { messageOf, useWorkspace } from './use-workspace'
 import { LookDialog } from './LookDialog'
 import { useVaults } from './use-vaults'
 import { NewVaultDialog } from './NewVaultDialog'
-import { DeleteVaultDialog, RenameVaultDialog } from './VaultDialogs'
+import { DeleteVaultDialog, OtherVaultsDialog, RenameVaultDialog } from './VaultDialogs'
 import { VaultList } from './VaultList'
 
 const TOAST_TIME = 8000
@@ -70,6 +72,7 @@ export function App() {
   const [starting, setStarting] = useState(true)
   const [files, setFiles] = useState<FileEntry[]>([])
   const [folders, setFolders] = useState<string[]>([])
+  const [order, setOrder] = useState<TreeOrder>(new Map())
   const [openFolders, setOpenFolders] = useState<ReadonlySet<string>>(new Set())
   const [selected, setSelected] = useState<TreeItem | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -78,7 +81,7 @@ export function App() {
   const [moving, setMoving] = useState<TreeItem | null>(null)
   const [showTrash, setShowTrash] = useState(false)
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null)
-  const [panel, setPanel] = useState<'files' | 'search'>('files')
+  const searchInput = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   /** Vale para todas as páginas, e só neste computador: depende da tela. */
   const [savedZoom, setPageZoom] = useSetting<number>('zoom-paginas', 100)
@@ -94,9 +97,7 @@ export function App() {
   const [settings, setSettings] = useState<VaultSettings>(DEFAULTS)
   // Acompanham o cofre. A cópia deste computador vale nos cofres em que nada foi escolhido.
   const [localCovers, setLocalCovers] = useSetting<boolean>('capas-ocultas', false)
-  const [localSort, setLocalSort] = useState(() => localStorage.getItem('ordem'))
   const coversHidden = settings.hideCovers ?? localCovers
-  const sort: Sort = settings.sort ?? (localSort && Object.hasOwn(SORTS, localSort) ? (localSort as Sort) : 'name')
   const [recent, setRecent] = useState<string[]>([])
   const [headings, setHeadings] = useState<Heading[]>([])
   const [size, setSize] = useState<{ words: number; characters: number } | null>(null)
@@ -112,6 +113,8 @@ export function App() {
   const [looking, setLooking] = useState<string | null>(null)
   const lookingAt = known.vaults.find((other) => other.path === looking)
   const [newVault, setNewVault] = useState(false)
+  /** Os cofres fora da pasta escolhida agora, e o primeiro que fica nela. */
+  const [outside, setOutside] = useState<{ home: string; others: string[]; first: string } | null>(null)
   const [renamingVault, setRenamingVault] = useState<string | null>(null)
   const [deletingVault, setDeletingVault] = useState<string | null>(null)
   const editingTitle = file !== null && titleOfFile === file
@@ -120,6 +123,17 @@ export function App() {
   const zoomPage = (direction: 1 | -1 | 0) => setPageZoom(direction ? Math.min(ZOOM.max, Math.max(ZOOM.min, pageZoom + direction * ZOOM.step)) : 100)
   const editTitle = useCallback(() => setTitleOfFile(shown.current), [shown])
   const editor = useRef<EditorHandle | null>(null)
+  const content = useRef<HTMLElement>(null)
+  /** O que está na área de conteúdo. Mudar só o nome, ou reler do disco, não é abrir outro arquivo. */
+  const showing = useRef({ file, path })
+  useLayoutEffect(() => {
+    const before = showing.current
+    showing.current = { file, path }
+    if (before.file === file || before.path === path || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    // Um quadro mede a própria posição ao abrir, então só a transparência muda.
+    const board = !!content.current?.querySelector('.board')
+    content.current?.animate([{ opacity: 0, transform: board ? 'none' : 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(0.3, 0, 0.1, 1)' })
+  }, [file, path])
 
   const openPath = useCallback(
     (path: string, newTab = false) => {
@@ -138,11 +152,6 @@ export function App() {
   const setCoversHidden = (hideCovers: boolean, onError?: typeof showError) => {
     setLocalCovers(hideCovers)
     changeSettings({ hideCovers }, onError)
-  }
-  const setSort = (sort: Sort, onError?: typeof showError) => {
-    localStorage.setItem('ordem', sort)
-    setLocalSort(sort)
-    changeSettings({ sort }, onError)
   }
   const navigate = (change: (ws: tabs.Workspace) => tabs.Workspace) => {
     setError('')
@@ -184,7 +193,9 @@ export function App() {
       if (event.type === 'files') {
         setFiles(event.files)
         setFolders(event.folders)
-      } else if (event.type === 'moved') {
+        if (event.order) setOrder(new Map(event.order))
+      } else if (event.type === 'order') setOrder(new Map(event.order))
+      else if (event.type === 'moved') {
         const { from, to } = event
         moved(from, to)
         setRecent((list) => list.map((path) => movedPath(path, from, to)))
@@ -330,31 +341,33 @@ export function App() {
   const createCanvas = (folder: string) => void create(joinPath(folder, 'Sem título.canvas'))
   const createTimeline = (folder: string) => void create(joinPath(folder, 'Sem título.timeline'))
   const createBase = (folder: string) => void create(joinPath(folder, 'Sem título.base'))
-  const showLeft = (view: 'files' | 'search') => {
+  /** Os arquivos aparecem quando não há nada escrito na busca. */
+  const showFiles = () => {
     setLeftOpen(true)
-    setPanel(view)
+    setQuery('')
   }
   /** A última busca volta selecionada, para escrever por cima. */
   const openSearch = () => {
-    flushSync(() => showLeft('search'))
-    document.querySelector<HTMLInputElement>('.search input')?.select()
+    flushSync(() => setLeftOpen(true))
+    searchInput.current?.select()
   }
   const searchIn = (folder: string) => {
     setQuery(withFolder('', folder))
-    showLeft('search')
+    setLeftOpen(true)
+    searchInput.current?.focus()
   }
   const createFolder = (folder: string) =>
     void run(async () => {
       const created = await platform.createFolder(folder)
       reveal(folder)
-      showLeft('files')
+      showFiles()
       setSelected({ path: created, folder: true })
       setRenaming(created)
     })
 
-  const moveTo = async (from: string, to: string) => {
-    if (from === to) return
-    const { updated, failed } = await platform.move(from, to)
+  const moveTo = async (from: string, to: string, before?: string | null) => {
+    if (from === to && before === undefined) return
+    const { updated, failed } = await platform.move(from, to, before)
     if (failed.length) setError(`Os links não puderam ser atualizados em: ${failed.map(titleOf).join(', ')}.`)
     if (updated) setToast({ text: `Links atualizados em ${plural(updated, 'arquivo', 'arquivos')}.` })
   }
@@ -363,10 +376,16 @@ export function App() {
     const extension = item.folder ? '' : baseOf(item.path).slice(titleOf(item.path).length)
     return act(() => moveTo(item.path, joinPath(folderOf(item.path), name + extension)))
   }
-  const moveInto = (from: string, folder: string) =>
+  /** Sem before, vai para o alto da pasta. */
+  const moveInto = (from: string, folder: string, before?: string | null) =>
     void run(async () => {
-      await moveTo(from, joinPath(folder, baseOf(from)))
+      await moveTo(from, joinPath(folder, baseOf(from)), before)
       reveal(folder)
+    })
+  const organize = (folder: string, by: Organize, before: string[]) =>
+    void run(async () => {
+      await platform.organize(folder, by)
+      setToast({ text: `${baseOf(folder)}: ${ORGANIZE[by]}.`, undo: () => void run(() => platform.organize(folder, before)) })
     })
 
   const restore = async (id: string) => {
@@ -434,7 +453,7 @@ export function App() {
 
   const showInTree = (path: string) => {
     reveal(folderOf(path))
-    showLeft('files')
+    showFiles()
     setSelected({ path, folder: false })
   }
   const showRight = (view: RightView) => {
@@ -519,7 +538,9 @@ export function App() {
     if (!vault || target.closest('dialog, .name-input, .menu')) return
     // Na árvore e numa base, F2 renomeia o item em foco.
     if (shortcut === 'F2' && target.closest('.row, [role=gridcell]')) return
-    const command = commands.find((command) => command.shortcut === shortcut)
+    // A barra leva à busca, menos quando se está escrevendo.
+    const slash = event.key === '/' && !event.ctrlKey && !event.altKey && !event.metaKey && !target.isContentEditable && !target.closest('input, textarea, select')
+    const command = slash ? { run: openSearch } : commands.find((command) => command.shortcut === shortcut)
     if (!command) return
     event.preventDefault()
     event.stopPropagation()
@@ -712,6 +733,31 @@ export function App() {
     void restart(tabs.emptyWorkspace())
     return null
   }
+  /** Com uma pasta de cofres nova, pergunta o que fazer com os que ficam fora dela. */
+  const homeChosen = async (home: VaultsHome | null) => {
+    known.reload()
+    if (!home) return
+    try {
+      const list = await platform.listVaults()
+      const others = list.filter(({ path }) => !vaultIn(home.path, path)).map(({ path }) => path)
+      const first = list.find(({ path, available }) => available && vaultIn(home.path, path))
+      // Numa pasta vazia, tirar os outros deixaria o app sem nenhum.
+      if (first && others.length) setOutside({ home: home.path, others, first: first.path })
+    } catch (e) {
+      showError(e)
+    }
+  }
+  const keepOnlyHome = async () => {
+    const { others, first } = outside!
+    const problem = await act(async () => {
+      if (vault && others.includes(vault)) enter(await platform.openVault(first))
+      for (const path of others) await platform.forgetVault(path)
+    })
+    known.reload()
+    if (!problem) setOutside(null)
+    return problem
+  }
+  const outsideDialog = outside && <OtherVaultsDialog home={outside.home} others={outside.others} current={vault} onOnly={keepOnlyHome} onClose={() => setOutside(null)} />
   const newVaultDialog = newVault && (
     <NewVaultDialog
       others={known.vaults.length > 0}
@@ -720,6 +766,7 @@ export function App() {
         setNewVault(false)
         void change(platform.pickVault)
       }}
+      onHome={homeChosen}
       onClose={() => setNewVault(false)}
     />
   )
@@ -738,6 +785,10 @@ export function App() {
         const next = await change(platform.pickVault)
         if (next && instead && next !== instead) known.forget(instead)
       }}
+      onHome={vault ? undefined : () => void platform.pickVaultsHome(false).then((home) => {
+        setError('')
+        return homeChosen(home)
+      }, showError)}
     />
   )
 
@@ -747,10 +798,11 @@ export function App() {
       <main className="welcome">
         <div className="window-bar" />
         <h1>mynotion</h1>
-        <p>Crie um cofre para as suas notas ou abra uma pasta que você já tem.</p>
+        <p>Crie um cofre para as suas notas, abra um que você já tem ou escolha a pasta onde eles ficam.</p>
         {vaultList}
         {error && <Problem>{error}</Problem>}
-        {newVaultDialog}
+        <Presence>{newVaultDialog}</Presence>
+        <Presence>{outsideDialog}</Presence>
       </main>
     )
   }
@@ -758,10 +810,10 @@ export function App() {
   return (
     <div
       className="shell"
+      data-right={rightOpen || undefined}
       spellCheck={false}
       style={
         {
-          gridTemplateColumns: `auto minmax(0, 1fr) ${rightOpen ? `${rightWidth}px` : ''}`,
           '--note-font': FONTS[settings.font].css,
           '--note-width': WIDTHS[settings.lineWidth].css
         } as React.CSSProperties
@@ -785,28 +837,28 @@ export function App() {
         />
         <Reveal open={leftOpen} width={leftWidth}>
           <Sidebar
+            title={vaultName(vault)}
             width={leftWidth}
             onWidth={setLeftWidth}
             onTrash={() => setShowTrash(true)}
           >
-            {panel === 'files' ? (
+            <SearchBox input={searchInput} query={query} onQuery={setQuery} />
+            {query ? (
+              <SearchResults input={searchInput} query={query} folders={folders} onQuery={setQuery} indexing={index.busy} onOpen={openPath} />
+            ) : (
               <>
                 <FileToolbar
-                  sort={sort}
-                  onSort={setSort}
                   onNote={() => createNote(newNotes)}
                   onCanvas={() => createCanvas(folderHere)}
                   onTimeline={() => createTimeline(folderHere)}
                   onBase={() => createBase(folderHere)}
                   onFolder={() => createFolder(folderHere)}
                   onCollapse={() => setOpenFolders(new Set())}
-                  onSearch={openSearch}
-                  showMenu={setMenu}
                 />
                 <FileTree
                   files={files}
                   folders={folders}
-                  sort={sort}
+                  order={order}
                   open={openFolders}
                   current={path ?? undefined}
                   selected={selected?.path}
@@ -825,10 +877,10 @@ export function App() {
                   onSubmitName={rename}
                   onTrash={trash}
                   onMove={moveInto}
+                  onOrganize={organize}
+                  showMenu={setMenu}
                 />
               </>
-            ) : (
-              <SearchPanel query={query} folders={folders} onQuery={setQuery} indexing={index.busy} onOpen={openPath} onClose={() => setPanel('files')} />
             )}
           </Sidebar>
         </Reveal>
@@ -886,7 +938,7 @@ export function App() {
             <button onClick={() => file && void reload(file)}>Usar a versão de fora</button>
           </Notice>
         )}
-        <section className="content">
+        <section className="content" ref={content}>
           {!file ? (
             <Empty>
               <p>Abra uma nota, um canvas, uma timeline ou uma base.</p>
@@ -973,7 +1025,7 @@ export function App() {
           onZoom={zoomPage}
         />
       </main>
-      {rightOpen && (
+      <Reveal side="right" open={rightOpen} width={rightWidth}>
         <aside className="right">
           <div className="window-bar" />
           <Splitter side="right" width={rightWidth} onChange={setRightWidth} />
@@ -988,78 +1040,98 @@ export function App() {
             onHeading={(heading) => editor.current?.goTo(heading.pos)}
             onTag={(tag) => {
               setQuery(`#${tag}`)
-              showLeft('search')
+              setLeftOpen(true)
             }}
           />
         </aside>
-      )}
-      {picker === 'quick' && (
-        <QuickOpen
-          files={files}
-          recent={recent}
-          onOpen={openPath}
-          onCreate={(name) => void create(joinPath(newNotes, `${name}.md`), false)}
-          onClose={closePicker}
-        />
-      )}
-      {picker === 'commands' && <CommandPalette commands={commands} onClose={closePicker} />}
-      {picker === 'vaults' && (
-        <Dialog title="Cofres" onClose={closePicker}>
-          {vaultList}
-        </Dialog>
-      )}
-      {newVaultDialog}
-      {renamingVault && <RenameVaultDialog path={renamingVault} onRename={renameVault(renamingVault)} onClose={() => setRenamingVault(null)} />}
-      {deletingVault && <DeleteVaultDialog path={deletingVault} current={deletingVault === vault} onDelete={deleteVault(deletingVault)} onClose={() => setDeletingVault(null)} />}
-      {lookingAt && <LookDialog vault={lookingAt} onChange={(look) => known.setLook(lookingAt.path, look)} onClose={() => setLooking(null)} />}
-      {picker === 'settings' && (
-        <SettingsPage
-          vault={vault}
-          folders={folders}
-          settings={settings}
-          sort={sort}
-          coversHidden={coversHidden}
-          update={update}
-          onInstall={installUpdate}
-          onSettings={setSettings}
-          onSort={setSort}
-          onCoversHidden={setCoversHidden}
-          onVaults={() => setPicker('vaults')}
-          onLook={() => {
-            setPicker(null)
-            setLooking(vault)
-          }}
-          onClose={closePicker}
-        />
-      )}
+      </Reveal>
+      <Presence>
+        {picker === 'quick' && (
+          <QuickOpen
+            files={files}
+            recent={recent}
+            onOpen={openPath}
+            onCreate={(name) => void create(joinPath(newNotes, `${name}.md`), false)}
+            onClose={closePicker}
+          />
+        )}
+      </Presence>
+      <Presence>
+        {picker === 'commands' && <CommandPalette commands={commands} onClose={closePicker} />}
+      </Presence>
+      <Presence>
+        {picker === 'vaults' && (
+          <Dialog title="Cofres" onClose={closePicker}>
+            {vaultList}
+          </Dialog>
+        )}
+      </Presence>
+      <Presence>{newVaultDialog}</Presence>
+      <Presence>
+        {renamingVault && <RenameVaultDialog path={renamingVault} onRename={renameVault(renamingVault)} onClose={() => setRenamingVault(null)} />}
+      </Presence>
+      <Presence>
+        {deletingVault && <DeleteVaultDialog path={deletingVault} current={deletingVault === vault} onDelete={deleteVault(deletingVault)} onClose={() => setDeletingVault(null)} />}
+      </Presence>
+      <Presence>
+        {lookingAt && <LookDialog vault={lookingAt} onChange={(look) => known.setLook(lookingAt.path, look)} onClose={() => setLooking(null)} />}
+      </Presence>
+      <Presence>
+        {picker === 'settings' && (
+          <SettingsPage
+            vault={vault}
+            folders={folders}
+            settings={settings}
+            coversHidden={coversHidden}
+            update={update}
+            onInstall={installUpdate}
+            onSettings={setSettings}
+            onCoversHidden={setCoversHidden}
+            onVaults={() => setPicker('vaults')}
+            onHome={homeChosen}
+            onLook={() => {
+              setPicker(null)
+              setLooking(vault)
+            }}
+            onClose={closePicker}
+          />
+        )}
+      </Presence>
+      <Presence>{outsideDialog}</Presence>
       {menu && <Menu {...menu} onClose={closeMenu} />}
-      {moving && (
-        <MoveDialog
-          item={moving}
-          folders={folders}
-          onClose={() => setMoving(null)}
-          onMove={(folder) => {
-            setMoving(null)
-            moveInto(moving.path, folder)
-          }}
-        />
-      )}
-      {showTrash && <TrashDialog onClose={() => setShowTrash(false)} onRestore={(item) => act(() => restore(item.id))} />}
-      {toast && (
-        <Toast text={toast.text}>
-          {toast.undo && (
-            <button
-              onClick={() => {
-                setToast(null)
-                toast.undo?.()
-              }}
-            >
-              Desfazer
-            </button>
-          )}
-          <button onClick={() => setToast(null)}>Fechar</button>
-        </Toast>
-      )}
+      <Presence>
+        {moving && (
+          <MoveDialog
+            item={moving}
+            folders={folders}
+            onClose={() => setMoving(null)}
+            onMove={(folder) => {
+              setMoving(null)
+              moveInto(moving.path, folder)
+            }}
+          />
+        )}
+      </Presence>
+      <Presence>
+        {showTrash && <TrashDialog onClose={() => setShowTrash(false)} onRestore={(item) => act(() => restore(item.id))} />}
+      </Presence>
+      <Presence>
+        {toast && (
+          <Toast text={toast.text}>
+            {toast.undo && (
+              <button
+                onClick={() => {
+                  setToast(null)
+                  toast.undo?.()
+                }}
+              >
+                Desfazer
+              </button>
+            )}
+            <button onClick={() => setToast(null)}>Fechar</button>
+          </Toast>
+        )}
+      </Presence>
     </div>
   )
 }

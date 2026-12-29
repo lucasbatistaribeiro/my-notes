@@ -1,5 +1,5 @@
-/** Cofres abertos neste aparelho, do mais recente para o mais antigo. */
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
+/** Os cofres deste aparelho e a pasta onde eles ficam. */
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, sep } from 'node:path'
 import { app } from 'electron'
 import type { RecentVault, VaultsHome } from '../src/platform/types'
@@ -9,15 +9,20 @@ import { readIfExists, replaceFile, sha } from './files'
 
 const LIMIT = 30
 const file = () => join(app.getPath('userData'), 'cofres.json')
+/** Os cofres da pasta dos cofres que foram tirados da lista. */
+const hiddenFile = () => join(app.getPath('userData'), 'cofres-ocultos.json')
 
-export async function knownVaults(): Promise<string[]> {
+async function readPaths(file: string): Promise<string[]> {
   try {
-    const saved: unknown = JSON.parse(await readFile(file(), 'utf8'))
+    const saved: unknown = JSON.parse(await readFile(file, 'utf8'))
     return Array.isArray(saved) ? saved.filter((path) => typeof path === 'string') : []
   } catch {
     return []
   }
 }
+/** Os que já foram abertos, do mais recente para o mais antigo. */
+const openedVaults = () => readPaths(file())
+export const lastVault = async (): Promise<string | undefined> => (await openedVaults())[0]
 
 async function writeJson(file: string, value: unknown) {
   await writeFile(`${file}.tmp`, JSON.stringify(value, null, 2))
@@ -29,14 +34,31 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 /** path é a pasta root ou está dentro dela. */
 const within = (root: string, path: string) => same(root, path) || path.toLowerCase().startsWith(`${root.replace(/[\\/]+$/, '')}${sep}`.toLowerCase())
 
-export const rememberVault = async (path: string) =>
-  save([path, ...(await knownVaults()).filter((other) => !same(other, path))].slice(0, LIMIT))
+async function setHidden(path: string, hide: boolean) {
+  const hidden = await readPaths(hiddenFile())
+  if (hidden.some((other) => same(other, path)) === hide) return
+  await writeJson(hiddenFile(), hide ? [...hidden, path] : hidden.filter((other) => !same(other, path)))
+}
 
-export const forgetVault = async (path: string) => save((await knownVaults()).filter((other) => !same(other, path)))
+export async function rememberVault(path: string) {
+  await save([path, ...(await openedVaults()).filter((other) => !same(other, path))].slice(0, LIMIT))
+  await setHidden(path, false)
+}
+
+const dropVault = async (path: string) => save((await openedVaults()).filter((other) => !same(other, path)))
+
+/** Tira da lista, sem mexer na pasta. */
+export async function forgetVault(path: string) {
+  await dropVault(path)
+  const home = await vaultsHome()
+  if (home && same(dirname(path), home.path)) await setHidden(path, true)
+}
+/** A pasta foi para a Lixeira. Se voltar de lá, o cofre aparece de novo. */
+export const vaultDeleted = dropVault
 
 export const isFolder = (path: string) => stat(path).then((info) => info.isDirectory(), () => false)
 
-/** A pasta que guarda os cofres criados no app. */
+/** O nome da pasta dos cofres, quando é o app que cria. */
 const HOME = 'mynotion'
 const homeFile = () => join(app.getPath('userData'), 'pasta-dos-cofres.json')
 
@@ -49,16 +71,41 @@ export async function vaultsHome(): Promise<VaultsHome | null> {
   }
 }
 
-/** Cria a pasta mynotion no lugar escolhido, ou usa a que já está lá. */
-export async function setVaultsHome(place: string): Promise<VaultsHome> {
-  const path = same(basename(place), HOME) ? place : join(place, HOME)
-  const around = (await knownVaults()).find((vault) => within(vault, path))
+/** Usa a pasta escolhida ou cria a mynotion dentro dela. Cada pasta de lá é um cofre. */
+export async function setVaultsHome(place: string, create: boolean): Promise<VaultsHome> {
+  const path = !create || same(basename(place), HOME) ? place : join(place, HOME)
+  const system = [...(['home', 'documents', 'desktop', 'downloads', 'pictures', 'music', 'videos', 'userData'] as const).map((name) => app.getPath(name)), process.env.OneDrive ?? '']
+  if (dirname(path) === path || system.some((other) => other && same(other, path))) throw new Error('Essa pasta guarda outras coisas do Windows, e cada pasta dela viraria um cofre. Escolha uma só para os cofres.')
+  // A própria pasta pode ter sido aberta como cofre antes: ela deixa de ser um.
+  const around = (await openedVaults()).find((vault) => within(vault, path) && !same(vault, path))
   if (around) throw new Error(`Esse lugar faz parte do cofre ${vaultName(around)}. Escolha outro, para um cofre não ficar dentro do outro.`)
   await mkdir(path, { recursive: true }).catch(() => {
     throw new Error(`Não deu para criar a pasta ${path}. Escolha outro lugar.`)
   })
+  // Os da pasta de antes continuam na lista. Quem escolhe se eles saem é a pessoa.
+  await save((await knownVaults()).filter((other) => !same(other, path)))
   await writeJson(homeFile(), path)
+  await rm(hiddenFile(), { force: true })
   return { path, available: true }
+}
+
+/** Os cofres já abertos continuam na lista. */
+export const leaveVaultsHome = () => rm(homeFile(), { force: true })
+
+/** Todos os cofres deste computador: os já abertos e os da pasta dos cofres. */
+export async function knownVaults(): Promise<string[]> {
+  const [opened, home] = await Promise.all([openedVaults(), vaultsHome()])
+  if (!home?.available) return opened
+  const entries = await readdir(home.path, { withFileTypes: true }).catch(() => null)
+  if (!entries) return opened
+  const inside = entries
+    .filter((entry) => entry.isDirectory() && !/^[.$]/.test(entry.name))
+    .map((entry) => join(home.path, entry.name))
+    .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }))
+  // Fora do app, um cofre de lá pode ter mudado de nome ou sumido. O último aberto fica, porque pode estar na tela.
+  const kept = opened.filter((path, index) => index === 0 || (!same(path, home.path) && (!same(dirname(path), home.path) || inside.some((other) => same(other, path)))))
+  const hidden = await readPaths(hiddenFile())
+  return [...kept, ...inside.filter((path) => ![...kept, ...hidden].some((other) => same(other, path)))]
 }
 
 /** Cria a pasta de um cofre novo, vazia. Nunca usa uma que já existe. */
@@ -109,7 +156,7 @@ export async function guardVault(root: string) {
   const inside = (await knownVaults()).find((other) => !same(other, root) && within(root, other))
   if (inside) throw new Error(`O cofre ${vaultName(inside)} fica dentro dessa pasta. Tire-o de lá antes.`)
   const home = await vaultsHome()
-  if (home && within(root, home.path)) throw new Error('A pasta mynotion, com os seus cofres, fica dentro dessa pasta.')
+  if (home && within(root, home.path)) throw new Error(same(root, home.path) ? 'Essa é a pasta dos cofres. Mude-a pelo Explorador de Arquivos.' : 'A pasta dos cofres fica dentro dessa pasta.')
 }
 
 /** O antivírus ou o OneDrive podem segurar a pasta por um instante. */
@@ -135,7 +182,8 @@ export async function renameVault(root: string, value: string): Promise<string> 
   await patiently(() => rename(root, to)).catch(() => {
     throw new Error('Não deu para mudar o nome da pasta. Feche os programas que usam arquivos dela e tente de novo.')
   })
-  await save((await knownVaults()).map((path) => (same(path, root) ? to : path))).catch(() => {})
+  await save((await openedVaults()).map((path) => (same(path, root) ? to : path))).catch(() => {})
+  await setHidden(to, false).catch(() => {})
   return to
 }
 

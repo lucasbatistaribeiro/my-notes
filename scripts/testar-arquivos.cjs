@@ -19,7 +19,7 @@ async function main() {
   shownErrors = t.errors
   const { run, open, key, waitFor, click, fill, menuOf, press, type } = t
   const soon = (test, what = '') => until(async () => test(), what).then(() => true, () => false)
-  const rows = () => run(`[...document.querySelectorAll('.row')].map((r) => r.querySelector('input')?.value ?? r.textContent).join()`)
+  const rows = () => run(`[...document.querySelectorAll('.row')].map((r) => r.querySelector('input')?.value ?? ({ true: '▾', false: '▸' }[r.ariaExpanded] ?? '') + r.textContent).join()`)
   const title = () => run(`document.querySelector('header .title')?.textContent ?? ''`)
   const seen = (text) => soon(() => run(`document.body.textContent.includes(${JSON.stringify(text)})`))
   const call = (method, ...args) =>
@@ -129,7 +129,7 @@ async function main() {
   const inverse = async (path) => [await call('backlinks', path)].flat().join()
   check('links inversos contam os links Markdown', await soon(async () => (await inverse('Md/Md alvo.md')) === 'Md fora.md,Md quadro.canvas,Md/Md origem.md'), await inverse('Md/Md alvo.md'))
   check('e as imagens', (await inverse('Md/Sub/Md foto.png')) === 'Md/Md origem.md', await inverse('Md/Sub/Md foto.png'))
-  await waitFor(`[...document.querySelectorAll('.row')].some((r) => r.textContent === '▸Md')`, 'pasta Md')
+  await waitFor(`[...document.querySelectorAll('.row')].some((r) => r.textContent === 'Md' && r.ariaExpanded === 'false')`, 'pasta Md')
   await click('Md')
   await open('Md origem')
   check('a imagem relativa aparece', await soon(() => run(`document.querySelector('.lp-image')?.src.includes('Sub/Md%20foto.png') ?? false`)))
@@ -171,13 +171,169 @@ async function main() {
   // Arrastar
   const drag = (from, to) =>
     run(`(() => {
-      const row = (n) => [...document.querySelectorAll('.row')].find((b) => b.textContent.replace(/^[▸▾]/, '') === n)
+      const row = (n) => [...document.querySelectorAll('.row')].find((b) => b.textContent === n)
       const data = new DataTransfer()
-      const fire = (el, type) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }))
+      const fire = (el, type) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data, clientX: el.getBoundingClientRect().x + 60, clientY: el.getBoundingClientRect().y + 14 }))
       fire(row(${JSON.stringify(from)}), 'dragstart'); fire(row(${JSON.stringify(to)}), 'dragover'); fire(row(${JSON.stringify(to)}), 'drop')
     })()`)
   await drag('Foto.png', 'Vazia')
   check('arrastar move para a pasta', await soon(() => existsSync(at('Vazia/Foto.png'))), listing())
+
+  // O arrasto por etapas, com o que aparece no caminho
+  await run(`(() => {
+    const row = (n) => [...document.querySelectorAll('.row')].find((b) => b.textContent === n)
+    window.arrasto = new DataTransfer()
+    window.fire = (n, type, down = 0.5, right = 60) => { const el = n ? row(n) : document.querySelector('.tree'); const r = el.getBoundingClientRect()
+      el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: window.arrasto, clientX: r.x + right, clientY: r.y + (n ? r.height * down : 14) })) }
+  })()`)
+  const fire = async (name, type, down, right) => {
+    await run(`window.fire(${[name, type, down, right].map((v) => JSON.stringify(v) ?? "undefined").join()})`)
+    await sleep(60)
+  }
+  const state = () =>
+    run(`(() => {
+      const label = document.querySelector('.drag-label:not([hidden])'); const line = document.querySelector('.row[data-line]')
+      return [label?.textContent ?? '', document.querySelector('.row.drop')?.textContent ?? '', line ? line.dataset.line + ' ' + line.textContent : '', document.querySelector('.row[data-dragged]')?.textContent ?? ''].join('|')
+    })()`)
+  const shows = async (name, wanted) => check(name, await soon(async () => (await state()) === wanted), await state())
+  const isOpen = (name) => run(`[...document.querySelectorAll('.row')].find((b) => b.textContent === ${JSON.stringify(name)}).ariaExpanded === 'true'`)
+  const setOpen = async (name, wanted) => {
+    if ((await isOpen(name)) !== wanted) await click(name)
+    await soon(async () => (await isOpen(name)) === wanted)
+  }
+  mkdirSync(at('Zona/Dentro'), { recursive: true })
+  for (const name of ['Zona/Abelha.md', 'Zona/Zebra.md', 'Marca.md']) writeFileSync(at(name), 'x')
+  await soon(async () => /Zona/.test(await rows()) && /Marca/.test(await rows()))
+  const names = () => run(`[...document.querySelectorAll('.row')].map((r) => r.textContent).join()`)
+  const inside = async (folder) => {
+    const all = await run(`(() => {
+      const rows = [...document.querySelectorAll('.row')]; const depth = (r) => +r.style.getPropertyValue('--depth')
+      const at = rows.findIndex((r) => r.textContent === ${JSON.stringify(folder)}); const out = []
+      if (at < 0) return ''
+      for (const r of rows.slice(at + 1)) { if (depth(r) <= depth(rows[at])) break; if (depth(r) === depth(rows[at]) + 1) out.push(r.textContent) }
+      return out.join()
+    })()`)
+    return all
+  }
+  const order = () => JSON.parse(read('.mynotion/ordem.json') ?? '{}')
+  const holds = async (name, folder, wanted) => check(name, await soon(async () => (await inside(folder)) === wanted), await inside(folder))
+  await setOpen('Zona', false)
+  await fire('Marca', 'dragstart')
+  await fire('Zona', 'dragover')
+  await shows('arrastando, a etiqueta segue o mouse e a pasta fica contornada', 'Marca|Zona||Marca')
+  check('parar em cima abre a pasta', await soon(() => isOpen('Zona')))
+  await fire('Zona', 'dragover')
+  await shows('no meio de uma pasta, vai para o alto dela', 'Marca|Zona|before Dentro|Marca')
+  await fire('Zebra', 'dragover', 0.2)
+  await shows('entre dois arquivos, a linha mostra o lugar', 'Marca|Zona|before Zebra|Marca')
+  if (process.env.MYNOTION_FOTOS) {
+    await sleep(300)
+    writeFileSync(`${process.env.MYNOTION_FOTOS}/arrastar.png`, (await t.page.capturePage()).toPNG())
+  }
+  await fire('Marca', 'dragover')
+  await shows('em cima dele mesmo, não há destino', 'Marca|||Marca')
+  await fire('Zebra', 'dragover', 0.2)
+  await fire('Zebra', 'drop', 0.2)
+  await holds('soltar leva para onde a linha mostrava', 'Zona', 'Dentro,Abelha,Marca,Zebra')
+  await shows('e tudo some', '|||')
+  check('a ordem fica no cofre', await soon(() => order().Zona?.join() === 'Dentro,Abelha.md,Marca.md,Zebra.md'), JSON.stringify(order()))
+
+  // Mudar só a ordem
+  const drop = async (from, to, down, right) => {
+    await fire(from, 'dragstart')
+    await fire(to, 'dragover', down, right)
+    await fire(to, 'drop', down, right)
+  }
+  await drop('Zebra', 'Abelha', 0.2)
+  await holds('na mesma pasta, o arquivo sobe', 'Zona', 'Dentro,Zebra,Abelha,Marca')
+  await drop('Zebra', 'Marca', 0.8)
+  await holds('e desce até o fim', 'Zona', 'Dentro,Abelha,Marca,Zebra')
+  await drop('Dentro', 'Marca', 0.8)
+  await holds('uma pasta também fica entre arquivos', 'Zona', 'Abelha,Marca,Dentro,Zebra')
+  await fire('Marca', 'dragstart')
+  await fire('Dentro', 'dragover', 0.1)
+  await shows('onde ele já está, não há destino', 'Marca|||Marca')
+  await fire('Marca', 'dragend')
+  await fire('Zona', 'dragstart')
+  await fire('Dentro', 'dragover')
+  await shows('uma pasta não entra nela mesma', 'Zona|||Zona')
+  await fire('Zona', 'dragend')
+  await shows('desistir limpa a tela', '|||')
+
+  // O que é novo fica em cima
+  writeFileSync(at('Zona/Nova.md'), 'x')
+  await holds('um arquivo novo fica no topo da pasta', 'Zona', 'Nova,Abelha,Marca,Dentro,Zebra')
+  await menuOf('Zona')
+  await click('Nova pasta')
+  await fill('Caixa')
+  await holds('uma pasta criada no app também, e o nome não muda o lugar', 'Zona', 'Caixa,Nova,Abelha,Marca,Dentro,Zebra')
+  await call('createFile', 'Topo.md')
+  check('na raiz, a mesma regra', await soon(async () => (await names()).startsWith('Topo,')), await names())
+  await menuOf('Abelha')
+  await click('Excluir')
+  await holds('excluir não mexe nos outros', 'Zona', 'Caixa,Nova,Marca,Dentro,Zebra')
+  await click('Desfazer')
+  await holds('e desfazer devolve ao mesmo lugar', 'Zona', 'Caixa,Nova,Abelha,Marca,Dentro,Zebra')
+  await call('move', 'Zona', 'Zona 2')
+  await holds('a ordem acompanha a pasta que muda de nome', 'Zona 2', 'Caixa,Nova,Abelha,Marca,Dentro,Zebra')
+  await call('move', 'Zona 2', 'Zona')
+  await holds('e volta com ela', 'Zona', 'Caixa,Nova,Abelha,Marca,Dentro,Zebra')
+
+  // Organizar uma pasta
+  const sortButton = (name) => `[...document.querySelectorAll('.tree-row > .icon')].find((b) => b.ariaLabel === 'Organizar ${name}')`
+  check('só as pastas têm o botão de organizar', await run(`!!${sortButton('Zona')} && [...document.querySelectorAll('.tree-row > .icon')].every((b) => b.parentElement.querySelector('.row').ariaExpanded !== null)`))
+  const { utimesSync } = require('node:fs')
+  for (const [i, name] of ['Marca', 'Zebra', 'Abelha', 'Nova'].entries()) utimesSync(at(`Zona/${name}.md`), 1e9, 1.7e9 - i * 1000)
+  const organize = async (label) => {
+    await run(`${sortButton('Zona')}.click()`)
+    await waitFor(`document.querySelector('.menu')`, 'menu')
+    await click(label)
+  }
+  await organize('Nome (Z a A)')
+  await holds('por nome, com as pastas primeiro', 'Zona', 'Dentro,Caixa,Zebra,Nova,Marca,Abelha')
+  await click('Desfazer')
+  await holds('dá para desfazer', 'Zona', 'Caixa,Nova,Abelha,Marca,Dentro,Zebra')
+  await organize('Modificação (mais recentes)')
+  await soon(async () => (await inside('Zona')).endsWith('Nova'))
+  check('por data de modificação', (await inside('Zona')).endsWith(',Marca,Zebra,Abelha,Nova'), await inside('Zona'))
+  await organize('Criação (mais antigas)')
+  await soon(async () => /^Dentro.*Nova$/.test(await inside('Zona')))
+  check('por data de criação', /^Dentro,Caixa,(Marca,Abelha,Zebra|Abelha,Marca,Zebra|Abelha,Zebra,Marca),Nova$/.test(await inside('Zona')), await inside('Zona'))
+  if (process.env.MYNOTION_FOTOS) {
+    await run(`${sortButton('Zona')}.focus(), ${sortButton('Zona')}.click()`)
+    await sleep(400)
+    writeFileSync(`${process.env.MYNOTION_FOTOS}/organizar.png`, (await t.page.capturePage()).toPNG())
+    key('Escape')
+    await waitFor(`!document.querySelector('.menu')`, 'menu fechado')
+  }
+  await organize('Nome (A a Z)')
+  await drop('Abelha', 'Zebra', 0.8)
+  await holds('depois de organizar, a ordem continua livre', 'Zona', 'Caixa,Dentro,Marca,Nova,Zebra,Abelha')
+
+  // Outro computador
+  const there = order()
+  writeFileSync(at('.mynotion/ordem.json'), '{"Zo')
+  await sleep(400)
+  check('um arquivo de ordem pela metade não muda nada', (await inside('Zona')) === 'Caixa,Dentro,Marca,Nova,Zebra,Abelha')
+  writeFileSync(at('.mynotion/ordem.json'), JSON.stringify({ ...there, Zona: ['Zebra.md', 'Caixa', 'Dentro', 'Marca.md', 'Nova.md', 'Abelha.md'], Outra: ['x'] }))
+  await holds('a ordem mudada em outro computador vale na hora', 'Zona', 'Zebra,Caixa,Dentro,Marca,Nova,Abelha')
+  await drop('Zebra', 'Abelha', 0.8)
+  check('gravar mantém o que veio de fora', await soon(() => order().Zona?.at(-1) === 'Zebra.md' && order().Outra?.join() === 'x'), JSON.stringify(order()))
+
+  // Sair da pasta pelo fim dela, e o vazio embaixo
+  await fire('Marca', 'dragstart')
+  await fire('Zebra', 'dragover', 0.8, 60)
+  await shows('no fim de uma pasta, fica nela', `Marca|Zona|${(await state()).split('|')[2]}|Marca`)
+  await fire('Zebra', 'dragover', 0.8, 10)
+  await shows('com o mouse à esquerda, sai dela', `Marca||${(await state()).split('|')[2]}|Marca`)
+  await fire('', 'dragover')
+  check('o vazio embaixo é o fim da raiz', await soon(async () => /^Marca\|\|after .+\|Marca$/.test(await state())), await state())
+  await fire('', 'drop')
+  check('e soltar ali move para ela', await soon(async () => existsSync(at('Marca.md')) && (await names()).endsWith(',Marca')), await names())
+  rmSync(at('Topo.md'))
+  rmSync(at('Marca.md'))
+  rmSync(at('Zona'), { recursive: true })
+  await soon(async () => !/Zona|Marca/.test(await rows()))
 
   // Criar
   await click('Quadro')
@@ -238,14 +394,24 @@ async function main() {
   await press('Lixeira')
   await click('Esvaziar lixeira')
   check('esvaziar pede confirmação', (await seen('Não dá para desfazer')) && (await call('listTrash')).length === 2, JSON.stringify(await call('listTrash')))
-  await run(`document.querySelector('dialog .danger').click()`)
+  await run(`document.querySelector('dialog[open] .danger').click()`)
   check('esvaziar apaga de vez', await soon(() => readdirSync(at('.mynotion/trash')).length === 0))
-  await run(`document.querySelector('dialog').close()`)
+  await run(`document.querySelector('dialog[open]').close()`)
 
   check('sem erros no console', t.errors.length === 0, t.errors.join(' | '))
-  check('sem temporários', !readdirSync(vault, { recursive: true }).some((f) => f.endsWith('.tmp')))
-  console.log(failed ? `${failed} falha(s)` : 'Tudo certo')
-  process.exit(failed ? 1 : 0)
+  const temporary = () => readdirSync(vault, { recursive: true }).some((f) => f.endsWith('.tmp'))
+  check('sem temporários', await soon(() => !temporary()))
+
+  // Fechar logo depois de mudar a ordem
+  await call('organize', '', 'nameDown')
+  const wanted = await names()
+  t.app.on('will-quit', () => {
+    const [first] = order()['']
+    check('fechar o app espera a ordem ser gravada', wanted.startsWith(first.replace(/\.(md|canvas)$/, '')) && !temporary(), `${first} ${wanted}`)
+    console.log(failed ? `${failed} falha(s)` : 'Tudo certo')
+    t.app.exit(failed ? 1 : 0)
+  })
+  t.win.close()
 }
 
 main().catch((error) => {

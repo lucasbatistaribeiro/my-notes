@@ -1,12 +1,14 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { Theme, UpdateState, VaultEvent } from '../src/platform/types'
+import type { Organize } from '../src/vault/order'
 import type { VaultLook } from '../src/vault/vault-look'
 import type { VaultSettings } from '../src/vault/vault-settings'
 
 contextBridge.exposeInMainWorld('mynotion', {
   pickVault: () => ipcRenderer.invoke('vault:pick'),
   vaultsHome: () => ipcRenderer.invoke('vault:home'),
-  pickVaultsHome: () => ipcRenderer.invoke('vault:pick-home'),
+  pickVaultsHome: (create: boolean) => ipcRenderer.invoke('vault:pick-home', create),
+  leaveVaultsHome: () => ipcRenderer.invoke('vault:leave-home'),
   createVault: (name: string) => ipcRenderer.invoke('vault:create', name),
   openInitialVault: () => ipcRenderer.invoke('vault:initial'),
   listVaults: () => ipcRenderer.invoke('vault:list'),
@@ -23,7 +25,8 @@ contextBridge.exposeInMainWorld('mynotion', {
   attach: (name: string, data: ArrayBuffer) => ipcRenderer.invoke('file:attach', name, data),
   createFolder: (parent: string) => ipcRenderer.invoke('folder:create', parent),
   duplicate: (path: string) => ipcRenderer.invoke('file:duplicate', path),
-  move: (from: string, to: string) => ipcRenderer.invoke('item:move', from, to),
+  move: (from: string, to: string, before?: string | null) => ipcRenderer.invoke('item:move', from, to, before),
+  organize: (folder: string, by: Organize | string[]) => ipcRenderer.invoke('folder:organize', folder, by),
   trash: (path: string) => ipcRenderer.invoke('item:trash', path),
   listTrash: () => ipcRenderer.invoke('trash:list'),
   restore: (id: string) => ipcRenderer.invoke('trash:restore', id),

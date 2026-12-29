@@ -324,7 +324,20 @@ const listFiles = {
 }
 for (const [name, text] of Object.entries(listFiles)) writeFileSync(join(listVault, name), text)
 
+// Cofre das animações: um arquivo de cada tipo.
+const moveVault = join(base, 'cofre-animacoes')
+mkdirSync(moveVault)
+const moveFiles = {
+  'Uma.md': '# Uma\n\ntexto\n',
+  'Outra.md': '# Outra\n\ntexto\n',
+  'Quadro.canvas': listFiles['Quadro.canvas'],
+  'Linha.timeline': JSON.stringify({ nodes: [], edges: [] }),
+  'Lista.base': listFiles['Compras.base']
+}
+for (const [name, text] of Object.entries(moveFiles)) writeFileSync(join(moveVault, name), text)
+
 const suites = {
+  animacoes: () => play('testar-animacoes.cjs', { MYNOTION_COFRE: moveVault, MYNOTION_DADOS: data('animacoes') }),
   primeiro: () => play('testar-primeiro.cjs', { MYNOTION_COFRE: '', MYNOTION_DADOS: data('primeiro') }),
   cofres: () => play('testar-cofres.cjs', { MYNOTION_COFRE: manyVaults[0], MYNOTION_COFRES: JSON.stringify(manyVaults), MYNOTION_DADOS: manyData, MYNOTION_IMAGEM: resolve(here, '../build/icon.png') }),
   listas: () => play('testar-listas.cjs', { MYNOTION_COFRE: listVault, MYNOTION_DADOS: data('listas') }),

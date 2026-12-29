@@ -1,3 +1,4 @@
+import type { Organize } from '../vault/order'
 import type { Property } from '../vault/properties'
 import type { VaultLook } from '../vault/vault-look'
 import type { Theme, VaultSettings } from '../vault/vault-settings'
@@ -54,7 +55,7 @@ export interface RecentVault {
   look: VaultLook | null
 }
 
-/** A pasta mynotion, onde ficam os cofres criados no app. */
+/** A pasta dos cofres: cada pasta dentro dela é um cofre. */
 export interface VaultsHome {
   path: string
   /** Falso se a pasta sumiu. */
@@ -67,7 +68,9 @@ export interface SearchResult {
 }
 
 export type VaultEvent =
-  | { type: 'files'; files: FileEntry[]; folders: string[] }
+  | { type: 'files'; files: FileEntry[]; folders: string[]; order?: [string, string[]][] }
+  /** A ordem da árvore mudou, aqui ou em outro computador. */
+  | { type: 'order'; order: [string, string[]][] }
   /** Enviado antes de qualquer aviso de mudança, para a nota aberta acompanhar o arquivo. */
   | { type: 'moved'; from: string; to: string }
   | { type: 'progress'; done: number; total: number }
@@ -109,13 +112,15 @@ export interface Platform {
   pickVault(): Promise<string | null>
   /** null se ainda não foi definida. */
   vaultsHome(): Promise<VaultsHome | null>
-  /** Pergunta onde criar a pasta mynotion. null se a pessoa desistir. */
-  pickVaultsHome(): Promise<VaultsHome | null>
-  /** Cria um cofre vazio na pasta mynotion e o abre. */
+  /** Escolhe a pasta dos cofres, ou o lugar onde criar uma, chamada mynotion. null se a pessoa desistir. */
+  pickVaultsHome(create: boolean): Promise<VaultsHome | null>
+  /** Deixa de procurar cofres nela. Não apaga nada. */
+  leaveVaultsHome(): Promise<void>
+  /** Cria um cofre vazio na pasta dos cofres e o abre. */
   createVault(name: string): Promise<string>
   /** Abre o último cofre, se ele ainda estiver acessível. */
   openInitialVault(): Promise<string | null>
-  /** Cofres já abertos neste aparelho, do mais recente para o mais antigo. */
+  /** Os cofres já abertos neste aparelho, do mais recente para o mais antigo, e depois os da pasta dos cofres. */
   listVaults(): Promise<RecentVault[]>
   /** Só abre um cofre da lista. */
   openVault(path: string): Promise<string>
@@ -138,8 +143,10 @@ export interface Platform {
   attach(name: string, data: ArrayBuffer): Promise<string>
   createFolder(parent: string): Promise<string>
   duplicate(path: string): Promise<string>
-  /** Renomeia ou move um arquivo ou uma pasta e atualiza os links. */
-  move(from: string, to: string): Promise<MoveResult>
+  /** Renomeia ou move um arquivo ou uma pasta e atualiza os links. before é o nome que fica logo depois dele na árvore, ou null para o fim. */
+  move(from: string, to: string, before?: string | null): Promise<MoveResult>
+  /** Muda a ordem do que está direto numa pasta, por um critério ou pela lista de nomes. */
+  organize(folder: string, by: Organize | string[]): Promise<void>
   /** Devolve o identificador do item na lixeira. */
   trash(path: string): Promise<string>
   listTrash(): Promise<TrashItem[]>

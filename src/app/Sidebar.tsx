@@ -1,22 +1,24 @@
 import type { ReactNode } from 'react'
 import { IconButton } from '../ui/IconButton'
-import { CollapseIcon, NewBaseIcon, NewCanvasIcon, NewFolderIcon, NewNoteIcon, NewTimelineIcon, QuickIcon, SortIcon, TrashIcon } from '../ui/icons'
-import type { MenuState } from '../ui/Menu'
-import { MenuButton } from '../ui/MenuButton'
+import { CollapseIcon, NewBaseIcon, NewCanvasIcon, NewFolderIcon, NewNoteIcon, NewTimelineIcon, TrashIcon } from '../ui/icons'
 import { Splitter } from '../ui/Splitter'
-import { type Sort, SORTS } from '../vault/vault-settings'
 
 interface SidebarProps {
+  /** O nome do cofre aberto. */
+  title: string
   width: number
   onWidth(width: number): void
   onTrash(): void
   children: ReactNode
 }
 
-/** O painel esquerdo. O conteúdo é a árvore de arquivos ou a busca. */
-export const Sidebar = ({ width, onWidth, onTrash, children }: SidebarProps) => (
+/** O painel esquerdo. O conteúdo é a busca e, embaixo dela, os arquivos ou os resultados. */
+export const Sidebar = ({ title, width, onWidth, onTrash, children }: SidebarProps) => (
   <aside>
     <Splitter side="left" width={width} onChange={onWidth} />
+    <h2 className="vault-title ellipsis" title={title}>
+      {title}
+    </h2>
     {children}
     <div className="side-foot">
       <IconButton label="Lixeira" onClick={onTrash}>
@@ -27,20 +29,16 @@ export const Sidebar = ({ width, onWidth, onTrash, children }: SidebarProps) => 
 )
 
 interface ToolbarProps {
-  sort: Sort
-  onSort(sort: Sort): void
   onNote(): void
   onCanvas(): void
   onTimeline(): void
   onBase(): void
   onFolder(): void
   onCollapse(): void
-  onSearch(): void
-  showMenu(menu: MenuState): void
 }
 
 /** Os botões acima da árvore. */
-export const FileToolbar = ({ sort, onSort, onNote, onCanvas, onTimeline, onBase, onFolder, onCollapse, onSearch, showMenu }: ToolbarProps) => (
+export const FileToolbar = ({ onNote, onCanvas, onTimeline, onBase, onFolder, onCollapse }: ToolbarProps) => (
   <div className="toolbar">
     <IconButton label="Nova nota" shortcut="Ctrl+N" onClick={onNote}>
       <NewNoteIcon />
@@ -57,14 +55,8 @@ export const FileToolbar = ({ sort, onSort, onNote, onCanvas, onTimeline, onBase
     <IconButton label="Nova pasta" onClick={onFolder}>
       <NewFolderIcon />
     </IconButton>
-    <MenuButton label="Ordenar" showMenu={showMenu} items={(Object.keys(SORTS) as Sort[]).map((key) => ({ label: SORTS[key], checked: key === sort, run: () => onSort(key) }))}>
-      <SortIcon />
-    </MenuButton>
     <IconButton label="Recolher tudo" onClick={onCollapse}>
       <CollapseIcon />
-    </IconButton>
-    <IconButton className="toolbar-search" label="Buscar no cofre" shortcut="Ctrl+Shift+F" onClick={onSearch}>
-      <QuickIcon />
     </IconButton>
   </div>
 )

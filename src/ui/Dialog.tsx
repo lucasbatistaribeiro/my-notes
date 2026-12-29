@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect, useRef } from 'react'
+import { type ReactNode, useEffect, useInsertionEffect, useRef } from 'react'
+import { useLeaving } from './Presence'
 
 interface Props {
   title: string
@@ -6,35 +7,38 @@ interface Props {
   children: ReactNode
 }
 
-function useModal() {
+/** Uma janela sobre o app. Dentro de Presence, ela sai com animação. */
+export function useModal(onClose: () => void) {
   const box = useRef<HTMLDialogElement>(null)
+  const leaving = useLeaving(box)
   useEffect(() => {
     box.current!.showModal()
     // showModal leva o foco para o primeiro botão.
     box.current!.querySelector<HTMLElement>('input, textarea, [data-focus]')?.focus()
   }, [])
-  return box
+  // Fecha antes de qualquer campo novo pedir o foco: com ela aberta, o resto do app não o recebe.
+  useInsertionEffect(() => {
+    if (leaving) box.current!.close()
+  }, [leaving])
+  return { ref: box, onClose: () => leaving || onClose() }
 }
 
 /** Uma página sobre a janela inteira. Esc fecha. */
 export const PageDialog = ({ title, onClose, children }: Props) => (
-  <dialog ref={useModal()} className="page" aria-label={title} onClose={onClose}>
+  <dialog {...useModal(onClose)} className="page" aria-label={title}>
     <div className="window-bar">{title}</div>
     {children}
   </dialog>
 )
 
-export function Dialog({ title, onClose, children }: Props) {
-  const box = useModal()
-  return (
-    <dialog ref={box} aria-label={title} onClose={onClose} onClick={(event) => event.target === box.current && onClose()}>
-      <div className="dialog">
-        <div className="dialog-title">
-          <h2>{title}</h2>
-          <button onClick={onClose}>Fechar</button>
-        </div>
-        {children}
+export const Dialog = ({ title, onClose, children }: Props) => (
+  <dialog {...useModal(onClose)} aria-label={title} onClick={(event) => event.target === event.currentTarget && onClose()}>
+    <div className="dialog">
+      <div className="dialog-title">
+        <h2>{title}</h2>
+        <button onClick={onClose}>Fechar</button>
       </div>
-    </dialog>
-  )
-}
+      {children}
+    </div>
+  </dialog>
+)

@@ -1,6 +1,8 @@
 import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 
 interface Props {
+  /** O lado da janela para onde ele se esconde. */
+  side?: 'left' | 'right'
   open: boolean
   /** A largura do painel, sem o espaço ao lado dele. */
   width: number
@@ -10,7 +12,7 @@ interface Props {
 const GAP = 8
 
 /** Um painel que desliza ao abrir e fechar. Mudar a largura não tem animação, para acompanhar o mouse. */
-export function Reveal({ open, width, children }: Props) {
+export function Reveal({ side = 'left', open, width, children }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const before = useRef(open)
   const moving = useRef<Animation | null>(null)
@@ -40,7 +42,7 @@ export function Reveal({ open, width, children }: Props) {
 
   if (!mounted) return null
   return (
-    <div ref={box} className="reveal" inert={!open} style={{ '--slide': `${open ? width + GAP : 0}px`, '--panel': `${width}px` } as CSSProperties}>
+    <div ref={box} className={`reveal ${side}`} inert={!open} style={{ '--slide': `${open ? width + GAP : 0}px`, '--panel': `${width}px` } as CSSProperties}>
       {children}
     </div>
   )

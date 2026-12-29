@@ -9,11 +9,12 @@ import { fileNameProblem, isBase, isBoard, isPdf, movedPath, opensInApp, vaultNa
 import { readPart, readStamp, readText, resolveInVault, writeText } from './files'
 import type { IndexerMessage, IndexerRequest, Linking } from './indexer'
 import type { SyncMessage, SyncRequest } from './sync'
-import { createVault, forgetVault, guardVault, isFolder, knownVaults, listVaults, LOOK, patiently, rememberVault, renameVault, saveLook, setVaultsHome, vaultsHome } from './vaults'
+import { createVault, forgetVault, guardVault, isFolder, knownVaults, lastVault, leaveVaultsHome, listVaults, LOOK, patiently, rememberVault, renameVault, saveLook, setVaultsHome, vaultDeleted, vaultsHome } from './vaults'
 import { autoUpdate, currentTheme, loadTheme, rememberWindow, setAutoUpdate, setTheme, windowButtons, windowColor, windowPlace } from './preferences'
 import { setSpelling, textMenu } from './spelling'
 import { checkUpdates, installUpdate, startUpdates, updateState } from './updates'
 import { loadSettings, readSettings, saveSettings } from './vault-settings'
+import { ORDER, VaultOrder } from './vault-order'
 import type { VaultSettings } from '../src/vault/vault-settings'
 import { attach, createFile, createFolder, duplicate, listTrash, moveItem, moveToTrash, purge, restore } from './vault-files'
 
@@ -38,7 +39,7 @@ if (!app.isPackaged && process.env.MYNOTION_DADOS) app.setPath('userData', proce
 protocol.registerSchemesAsPrivileged([{ scheme: 'cofre', privileges: { standard: true, secure: true } }])
 
 let win: BrowserWindow | null = null
-let vault: { root: string; indexer: UtilityProcess; sync: UtilityProcess | null; watcher: FSWatcher } | null = null
+let vault: { root: string; indexer: UtilityProcess; sync: UtilityProcess | null; watcher: FSWatcher; order: VaultOrder } | null = null
 let nextId = 0
 const waiting = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>()
 const writes = new Set<Promise<unknown>>()
@@ -90,6 +91,15 @@ async function withFolder<T>(root: string, task: () => Promise<T>): Promise<T> {
 
 async function openVault(root: string) {
   if (!(await stat(root)).isDirectory()) throw new Error('O cofre precisa ser uma pasta')
+  const order = new VaultOrder(
+    root,
+    (saving) => {
+      const done = saving.finally(() => writes.delete(done))
+      writes.add(done)
+    },
+    (error) => emit({ type: 'error', message: `A ordem da lista não foi salva: ${error instanceof Error ? error.message : error}` })
+  )
+  await order.load()
   closeVault()
   const { id, db } = indexOf(root)
   mkdirSync(join(db, '..'), { recursive: true })
@@ -97,7 +107,14 @@ async function openVault(root: string) {
   const indexer = utilityProcess.fork(join(__dirname, 'indexer.js'))
   indexer.on('message', (message: IndexerMessage) => {
     if (vault?.indexer !== indexer) return // aviso atrasado do cofre anterior
-    if ('event' in message) return emit(message.event)
+    if ('event' in message) {
+      const { event } = message
+      if (event.type === 'ready') order.ready = true
+      if (event.type !== 'files') return emit(event)
+      order.listing(event.files, event.folders)
+      // Vão juntos, para nada mudar de lugar em duas etapas.
+      return emit({ ...event, order: order.entries() })
+    }
     const request = waiting.get(message.id)
     waiting.delete(message.id)
     if (message.error) request?.reject(new Error(message.error))
@@ -118,6 +135,7 @@ async function openVault(root: string) {
   let missed = false
   let timer: NodeJS.Timeout | undefined
   let settingsTimer: NodeJS.Timeout | undefined
+  let orderTimer: NodeJS.Timeout | undefined
   const watcher = watch(root, { recursive: true }, (_, name) => {
     const path = name?.replaceAll('\\', '/')
     if (path === '.mynotion/settings.json') {
@@ -127,6 +145,14 @@ async function openVault(root: string) {
         if (!settings || vault?.watcher !== watcher) return
         applySettings(settings)
         emit({ type: 'settings', settings })
+      }, 150)
+      return
+    }
+    if (path === ORDER) {
+      clearTimeout(orderTimer)
+      orderTimer = setTimeout(async () => {
+        await order.load()
+        if (vault?.watcher === watcher) emit({ type: 'order', order: order.entries() })
       }, 150)
       return
     }
@@ -147,7 +173,7 @@ async function openVault(root: string) {
   })
   watcher.on('error', (error) => emit({ type: 'error', message: `A pasta deixou de ser observada: ${error.message}` }))
 
-  vault = { root, indexer, sync, watcher }
+  vault = { root, indexer, sync, watcher, order }
   // A lista é só um atalho: se não der para gravar, o cofre abre do mesmo jeito.
   await rememberVault(root).catch(() => {})
   // Por último: a tela precisa saber que o cofre abriu antes de receber os avisos do índice.
@@ -214,13 +240,20 @@ function change<T>(task: (root: string) => Promise<T>): Promise<T> {
   return result
 }
 
-async function move(root: string, from: string, to: string): Promise<MoveResult> {
+async function move(root: string, from: string, to: string, before?: string | null): Promise<MoveResult> {
   await resolveInVault(root, from)
   await resolveInVault(root, to)
-  if (from === to) return { path: to, updated: 0, failed: [] }
-  const { indexer } = currentVault()
+  const { indexer, order } = currentVault()
+  if (from === to) {
+    if (before !== undefined) {
+      order.moved(from, to, before)
+      emit({ type: 'order', order: order.entries() })
+    }
+    return { path: to, updated: 0, failed: [] }
+  }
   const { paths, sources } = (await ask({ type: 'linking', from, to })) as Linking
   await moveItem(root, from, to)
+  order.moved(from, to, before)
   const settings = await loadSettings(root)
   // As pastas escolhidas nas configurações acompanham a mudança.
   const { attachmentsFolder, newNotesFolder } = settings
@@ -267,7 +300,7 @@ async function updateLinks(root: string, path: string, source: string, updater: 
 
 function registerHandlers() {
   ipcMain.handle('vault:initial', async () => {
-    const last = testVault || (await knownVaults())[0]
+    const last = testVault || (await lastVault())
     return last && (await isFolder(last)) ? openVault(last) : null
   })
   ipcMain.handle('vault:list', () => listVaults())
@@ -299,7 +332,7 @@ function registerHandlers() {
         throw new Error('Não deu para mandar a pasta para a Lixeira do Windows. Feche os programas que usam arquivos dela e tente de novo.')
       })
     )
-    await forgetVault(known)
+    await vaultDeleted(known)
   })
   ipcMain.handle('vault:look', async (_, path: unknown, look: unknown) => {
     const known = (await knownVaults()).find((other) => other === path)
@@ -315,14 +348,15 @@ function registerHandlers() {
     return result.canceled ? null : openVault(result.filePaths[0])
   })
   ipcMain.handle('vault:home', () => vaultsHome())
-  ipcMain.handle('vault:pick-home', async () => {
+  ipcMain.handle('vault:leave-home', () => leaveVaultsHome())
+  ipcMain.handle('vault:pick-home', async (_, create: unknown) => {
+    const home = await vaultsHome()
     const result = await dialog.showOpenDialog(win!, {
-      title: 'Onde criar a pasta mynotion',
-      buttonLabel: 'Criar aqui',
-      defaultPath: app.getPath('documents'),
+      ...(create === true ? { title: 'Onde criar a pasta mynotion', buttonLabel: 'Criar aqui' } : { title: 'Pasta dos cofres', buttonLabel: 'Usar esta pasta' }),
+      defaultPath: home?.available ? home.path : app.getPath('documents'),
       properties: ['openDirectory']
     })
-    return result.canceled ? null : setVaultsHome(result.filePaths[0])
+    return result.canceled ? null : setVaultsHome(result.filePaths[0], create === true)
   })
   ipcMain.handle('vault:create', async (_, name: unknown) => openVault(await createVault(name)))
   ipcMain.handle('file:read', async (_, path: unknown) => {
@@ -354,10 +388,31 @@ function registerHandlers() {
   )
   ipcMain.handle('folder:create', (_, parent: unknown) => change((root) => createFolder(root, String(parent))))
   ipcMain.handle('file:duplicate', (_, path: unknown) => change((root) => duplicate(root, String(path))))
-  ipcMain.handle('item:move', (_, from: unknown, to: unknown) => change((root) => move(root, String(from), String(to))))
-  ipcMain.handle('item:trash', (_, path: unknown) => change((root) => moveToTrash(root, String(path))))
+  ipcMain.handle('item:move', (_, from: unknown, to: unknown, before: unknown) =>
+    change((root) => move(root, String(from), String(to), typeof before === 'string' || before === null ? before : undefined))
+  )
+  ipcMain.handle('folder:organize', (_, folder: unknown, by: unknown) =>
+    change(async () => {
+      const { order } = currentVault()
+      await order.organize(String(folder), by)
+      emit({ type: 'order', order: order.entries() })
+    })
+  )
+  ipcMain.handle('item:trash', (_, path: unknown) => 
+    change(async (root) => {
+      const id = await moveToTrash(root, String(path))
+      vault?.order.trash(id, String(path))
+      return id
+    })
+  )
   ipcMain.handle('trash:list', () => listTrash(currentVault().root))
-  ipcMain.handle('trash:restore', (_, id: unknown) => change((root) => restore(root, id)))
+  ipcMain.handle('trash:restore', (_, id: unknown) => 
+    change(async (root) => {
+      const path = await restore(root, id)
+      vault?.order.restored(String(id), path)
+      return path
+    })
+  )
   ipcMain.handle('trash:purge', (_, ids: unknown) => change((root) => purge(root, ids)))
   ipcMain.handle('item:show', async (_, path: unknown) => shell.showItemInFolder(await resolveInVault(currentVault().root, path)))
   ipcMain.handle('index:search', (_, query: unknown) => ask({ type: 'search', query: String(query) }))

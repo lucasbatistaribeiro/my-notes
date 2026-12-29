@@ -1,7 +1,8 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import type { FileEntry } from '../platform'
 import { findPaths, toEntries } from '../vault/find'
 import { baseOf, canOpen, folderOf, kindOf, nameProblem, plain, titleOf } from '../vault/names'
+import { useModal } from './Dialog'
 import { Hint } from './messages'
 
 export interface Choice {
@@ -13,10 +14,10 @@ export interface Choice {
 
 /** Campo com uma lista: setas escolhem, Enter confirma, Esc fecha. */
 function Picker({ label, choices, onQuery, onClose }: { label: string; choices: Choice[]; onQuery(query: string): void; onClose(): void }) {
-  const box = useRef<HTMLDialogElement>(null)
+  const modal = useModal(onClose)
+  const box = modal.ref
   const [at, setAt] = useState(0)
-  useEffect(() => void box.current!.showModal(), [])
-  useEffect(() => void box.current!.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }), [at])
+  useEffect(() => void box.current!.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }), [at, box])
   const choose = (choice: Choice | undefined, newTab: boolean) => {
     if (!choice) return
     // Fecha antes, para o foco ir para onde a ação levar.
@@ -24,9 +25,8 @@ function Picker({ label, choices, onQuery, onClose }: { label: string; choices: 
     choice.run(newTab)
   }
   return (
-    <dialog ref={box} className="picker" aria-label={label} onClose={onClose} onClick={(event) => event.target === box.current && box.current.close()}>
+    <dialog {...modal} className="picker" aria-label={label} onClick={(event) => event.target === box.current && box.current.close()}>
       <input
-        autoFocus
         role="combobox"
         aria-expanded="true"
         aria-controls="escolhas"

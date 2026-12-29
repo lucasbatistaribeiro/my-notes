@@ -41,12 +41,11 @@ async function main() {
   }
 
   /** Os nomes das páginas da raiz, na ordem da lista. */
-  const listed = () => run(`[...document.querySelectorAll('.row')].map((r) => r.textContent.replace(/^[▸▾]/, '')).filter((n) => ['Capa', 'Nota'].includes(n)).join()`)
+  const listed = () => run(`[...document.querySelectorAll('.row')].map((r) => r.textContent).filter((n) => ['Capa', 'Nota'].includes(n)).join()`)
   const hasCover = () => run(`!!document.querySelector('.cm-editor img[src*="Ponto.png"]')`)
 
   if (process.env.MYNOTION_ETAPA === '3') {
     check('em outro computador, o tema vem do cofre', (await color('html')) === FRAME && win.getBackgroundColor().toLowerCase() === '#ebebeb', win.getBackgroundColor())
-    check('e a ordem da lista também', await soon(async () => (await listed()) === 'Nota,Capa'), await listed())
     await open('Capa')
     await sleep(300)
     check('e as capas continuam ocultas', !(await hasCover()) && (await run(`localStorage.getItem('capas-ocultas')`)) === null)
@@ -54,10 +53,10 @@ async function main() {
     const before = saved()
     writeFileSync(at('.mynotion/settings.json'), '{"theme": "da')
     await sleep(500)
-    check('um arquivo pela metade não muda nada', (await color('html')) === FRAME && (await listed()) === 'Nota,Capa')
+    check('um arquivo pela metade não muda nada', (await color('html')) === FRAME)
     writeFileSync(at('.mynotion/settings.json'), JSON.stringify({ ...before, theme: 'dark', hideCovers: false, sort: 'name', font: 'mono' }))
     check('o tema mudado fora do app vale na hora', await soon(async () => (await color('html')) === 'rgb(22, 22, 22)'))
-    check('a ordem, as capas e a fonte também', await soon(async () => (await listed()) === 'Capa,Nota' && (await hasCover()) && !(await color('.cm-scroller', 'fontFamily')).startsWith('Georgia')), q([await listed(), await hasCover()]))
+    check('as capas e a fonte também', await soon(async () => (await hasCover()) && !(await color('.cm-scroller', 'fontFamily')).startsWith('Georgia')), q([await listed(), await hasCover()]))
     check('sem gravar por cima', saved().theme === 'dark' && saved().sort === 'name' && saved().font === 'mono')
     check('sem erros no console', !errors.length, errors.join(' | '))
     return
@@ -65,7 +64,7 @@ async function main() {
 
   const show = async () => {
     key(',', ['control'])
-    await waitFor(`document.querySelector('dialog[aria-label="Configurações"] .setting')`, 'configurações')
+    await waitFor(`document.querySelector('dialog[open][aria-label="Configurações"] .setting')`, 'configurações')
   }
   /** Vai para uma seção do menu. */
   const section = async (label) => {
@@ -73,7 +72,7 @@ async function main() {
     await waitFor(`document.querySelector('.settings h2')?.textContent === ${q(label)}`, label)
   }
   const hide = async () => {
-    await run(`document.querySelector('dialog').close()`)
+    await run(`document.querySelector('dialog[open]').close()`)
     await waitFor(`!document.querySelector('dialog')`, 'fechar')
   }
   const control = (label) => `document.getElementById([...document.querySelectorAll('.setting label')].find((l) => l.textContent === ${q(label)})?.htmlFor)`
@@ -99,7 +98,7 @@ async function main() {
   check('o botão muda para o tema claro', (await soon(async () => (await color('html')) === FRAME && (await themeButton()) === 'Usar o tema escuro')) && (await run('window.mynotion.theme()')) === 'light')
   check('o tema fica guardado no cofre', await soon(() => saved().theme === 'light' && saved().doFuturo?.x === 1), read('.mynotion/settings.json'))
   await show()
-  check('abrem numa página sobre a janela inteira, em Sobre', await run(`(() => { const r = document.querySelector('dialog.page').getBoundingClientRect(); return r.x === 0 && r.y === 0 && r.width === innerWidth && r.height === innerHeight && document.querySelector('.settings h2').textContent === 'Sobre' })()`))
+  check('abrem numa página sobre a janela inteira, em Sobre', await soon(() => run(`(() => { const r = document.querySelector('dialog[open].page').getBoundingClientRect(); return r.x === 0 && r.y === 0 && r.width === innerWidth && r.height === innerHeight && document.querySelector('.settings h2').textContent === 'Sobre' })()`)))
   check('a busca já está pronta para escrever', await run(`document.activeElement.getAttribute('aria-label') === 'Buscar configurações'`))
   await photo('sobre')
   await section('Aparência')
@@ -136,9 +135,6 @@ async function main() {
   // Ordem da lista e capas
   await hide()
   check('a lista começa em ordem alfabética', (await listed()) === 'Capa,Nota', await listed())
-  await press('Ordenar')
-  await click('Nome (Z a A)')
-  check('a ordem muda e fica no cofre', await soon(async () => (await listed()) === 'Nota,Capa' && saved().sort === 'nameDown'), await listed())
   await open('Capa')
   check('a capa aparece', await soon(hasCover))
   await click('Ocultar capas')
@@ -153,11 +149,6 @@ async function main() {
   check('grava no cofre e mantém o que não conhece', (await soon(() => saved().lineWidth === 'larga' && saved().font === 'serifa')) && saved().doFuturo?.x === 1, read('.mynotion/settings.json'))
   await section('Arquivos e links')
   await photo('arquivos')
-  check('a ordem da lista também está aqui', (await run(`${control('Ordem da lista')}.value`)) === 'nameDown')
-  await choose('Ordem da lista', 'name')
-  check('e muda daqui', await soon(async () => (await listed()) === 'Capa,Nota' && saved().sort === 'name'), await listed())
-  await choose('Ordem da lista', 'nameDown')
-  await soon(() => saved().sort === 'nameDown')
   await choose('Pasta de anexos', '/Pasta')
   await soon(() => saved().attachmentsFolder === 'Pasta')
   check('os anexos vão para a pasta escolhida', (await attach('a.bin')) === 'Pasta/a.bin' && existsSync(at('Pasta/a.bin')))
@@ -205,7 +196,7 @@ async function main() {
   const broken = await run(`Promise.all([window.mynotion.vaultSettings().then((s) => s.attachmentsFolder), window.mynotion.saveVaultSettings({ font: 'mono' }).then(() => 'gravou', (e) => e.message)])`)
   check('um arquivo com erro não é sobrescrito', broken[0] === 'Anexos' && /tem um erro/.test(broken[1]) && read('.mynotion/settings.json') === '{"font": "mono",', q(broken))
   await toggle('Atualizar links')
-  check('e a tela explica', await waitFor(`/tem um erro/.test(document.querySelector('dialog [role="alert"]')?.textContent)`, 'aviso').catch(() => false))
+  check('e a tela explica', await waitFor(`/tem um erro/.test(document.querySelector('dialog[open] [role="alert"]')?.textContent)`, 'aviso').catch(() => false))
   writeFileSync(at('.mynotion/settings.json'), kept)
   check('tema inválido é recusado', (await run(`window.mynotion.setTheme('rosa').then(() => 'aceitou', () => 'recusou')`)) === 'recusou')
 
@@ -246,9 +237,9 @@ async function main() {
   await fill('ctrl', false)
   await soon(async () => (await labels()) === 'Atalhos')
   await photo('busca')
-  await section('Cofre')
+  await section('Cofres')
   check('escolher uma seção limpa a busca', await run(`document.querySelector('.settings-search input').value === ''`))
-  await photo('cofre')
+  await photo('cofres')
   await click('Mudar')
   check('a aparência do cofre abre dali', await waitFor(`document.querySelector('.look') && !document.querySelector('dialog.page')`, 'aparência').catch(() => false))
   await hide()
@@ -271,6 +262,28 @@ async function main() {
   check('numa janela estreita, nada sai para o lado', await run(`(() => { const c = document.querySelector('.settings-content'); return c.scrollWidth <= c.clientWidth && c.getBoundingClientRect().right <= innerWidth })()`))
   check('a barra da página arrasta a janela', (await region('dialog.page > .window-bar')) === 'drag')
   await section('Sobre')
+  key('Escape')
+  // A animação, quadro a quadro
+  const frames = (start) => run(`(async () => {
+    const seen = []
+    ${start}
+    for (const end = performance.now() + 450; performance.now() < end; ) {
+      await new Promise(requestAnimationFrame)
+      const d = document.querySelector('dialog.page')
+      const css = d && getComputedStyle(d)
+      seen.push(d && css.display !== 'none' ? { o: +css.opacity, grid: css.display, top: d.querySelector('.settings-menu').offsetTop, clicks: css.pointerEvents } : null)
+    }
+    return seen
+  })()`)
+  await waitFor(`!document.querySelector('dialog')`, 'esc')
+  const steady = (list, up) => list.every((f, i) => !i || (up ? f.o >= list[i - 1].o : f.o <= list[i - 1].o))
+  const shown = (await frames(`document.querySelector('.ribbon-settings').click()`)).filter(Boolean)
+  check('a página aparece aos poucos, sem piscar', shown[0].o < 0.5 && shown.at(-1).o === 1 && shown.filter((f) => f.o > 0 && f.o < 1).length > 3 && steady(shown, true), q(shown.map((f) => f.o)))
+  const all = await frames(`document.querySelector('.settings-close').click()`)
+  const gone = all.filter(Boolean)
+  check('e some aos poucos, sem desmontar o desenho nem prender cliques', gone.filter((f) => f.o > 0 && f.o < 1).length > 3 && steady(gone, false) && gone.every((f) => f.grid === 'grid' && f.top === gone[0].top && f.clicks === 'none') && gone.at(-1).o < 0.3, q(gone))
+  check('sem voltar depois de sumir', all.at(-1) === null && all.slice(all.indexOf(null)).every((f) => f === null) && (await run(`!document.querySelector('dialog')`)))
+  await show()
   key('Escape')
   check('Esc volta para o app', await waitFor(`!document.querySelector('dialog')`, 'esc').catch(() => false))
   await press('Configurações')

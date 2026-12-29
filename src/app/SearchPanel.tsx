@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type RefObject, useEffect, useMemo, useState } from 'react'
 import { platform, type SearchResult } from '../platform'
 import { IconButton } from '../ui/IconButton'
-import { BackIcon, CloseIcon, FolderIcon } from '../ui/icons'
+import { CloseIcon, FolderIcon, QuickIcon } from '../ui/icons'
 import { Hint } from '../ui/messages'
 import { FilePicker } from '../ui/Picker'
+import { Presence } from '../ui/Presence'
 import { folderIn, readSearch, withFolder } from '../vault/search'
 
 const Snippet = ({ text }: { text: string }) => (
@@ -44,23 +45,68 @@ function FolderFilter({ query, folders, onFolder }: FilterProps) {
         )}
       </div>
       {missing && <Hint>A pasta {missing} não está no cofre.</Hint>}
-      {picking && <FilePicker label="Escolha a pasta da busca" files={choices} recent={[]} onPick={onFolder} onClose={() => setPicking(false)} />}
+      <Presence>
+        {picking && <FilePicker label="Escolha a pasta da busca" files={choices} recent={[]} onPick={onFolder} onClose={() => setPicking(false)} />}
+      </Presence>
     </>
   )
 }
 
+interface BoxProps {
+  input: RefObject<HTMLInputElement | null>
+  query: string
+  onQuery(query: string): void
+}
+
+/** A barra de busca, sempre no alto do painel. */
+export const SearchBox = ({ input, query, onQuery }: BoxProps) => (
+  <div className="search-top">
+    <div className="search-box">
+      <QuickIcon />
+      <input
+        ref={input}
+        type="search"
+        placeholder="Buscar…"
+        aria-label="Buscar no cofre"
+        title="Buscar texto ou #tag (Ctrl+Shift+F)"
+        value={query}
+        onChange={(event) => onQuery(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape') return
+          event.preventDefault()
+          onQuery('')
+          event.currentTarget.blur()
+        }}
+      />
+      {query ? (
+        <IconButton
+          label="Limpar busca"
+          shortcut="Esc"
+          onClick={() => {
+            onQuery('')
+            input.current?.focus()
+          }}
+        >
+          <CloseIcon />
+        </IconButton>
+      ) : (
+        <kbd aria-hidden="true">/</kbd>
+      )}
+    </div>
+  </div>
+)
+
 interface Props {
+  input: RefObject<HTMLInputElement | null>
   query: string
   folders: string[]
   onQuery(query: string): void
   indexing: boolean
   onOpen(path: string, newTab: boolean): void
-  /** Volta para os arquivos. */
-  onClose(): void
 }
 
-export function SearchPanel({ query, folders, onQuery, indexing, onOpen, onClose }: Props) {
-  const input = useRef<HTMLInputElement>(null)
+/** Os resultados, no lugar dos arquivos enquanto houver algo escrito na busca. */
+export function SearchResults({ input, query, folders, onQuery, indexing, onOpen }: Props) {
   const [result, setResult] = useState<SearchResult | null>(null)
 
   useEffect(() => {
@@ -79,26 +125,6 @@ export function SearchPanel({ query, folders, onQuery, indexing, onOpen, onClose
 
   return (
     <div className="search">
-      <div className="search-top">
-        <IconButton label="Voltar aos arquivos" shortcut="Esc" onClick={onClose}>
-          <BackIcon />
-        </IconButton>
-        <input
-          ref={input}
-          autoFocus
-          type="search"
-          placeholder="Buscar texto ou #tag"
-          aria-label="Buscar no cofre"
-          value={query}
-          onChange={(event) => onQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== 'Escape') return
-            // Sem isto, o Esc também apagaria o texto.
-            event.preventDefault()
-            onClose()
-          }}
-        />
-      </div>
       <FolderFilter
         query={query}
         folders={folders}

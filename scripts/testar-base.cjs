@@ -28,7 +28,7 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
     await frame()
   }
   const choose = (label, value, at = 0) =>
-    run(`(() => { const s = document.querySelectorAll('dialog [aria-label=${q(label)}]')[${at}]; Object.getOwnPropertyDescriptor(Object.getPrototypeOf(s), 'value').set.call(s, ${q(value)}); s.dispatchEvent(new Event(s.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })) })()`)
+    run(`(() => { const s = document.querySelectorAll('dialog[open] [aria-label=${q(label)}]')[${at}]; Object.getOwnPropertyDescriptor(Object.getPrototypeOf(s), 'value').set.call(s, ${q(value)}); s.dispatchEvent(new Event(s.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })) })()`)
   const close = async () => {
     await t.click('Fechar')
     await waitFor(`!document.querySelector('dialog')`)
@@ -145,7 +145,7 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   await drag(from, { x: from.x + 40, y: from.y })
   check('arrastar a borda muda a largura', await has('Livros.base', 'columnSize:\n      file.name: 3'), read('Livros.base'))
   await t.click('Exibir')
-  await waitFor(`document.querySelector('dialog')`)
+  await waitFor(`document.querySelector('dialog[open]')`)
   const choices = () => run(`[...document.querySelectorAll('.base-choice')].map((l) => (l.querySelector('input').checked ? '' : '-') + l.innerText.replace(/\\n/g, ' ')).join(' | ')`)
   check(
     'Exibir lista só as propriedades da base e as de qualquer página',
@@ -159,7 +159,7 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   check('desmarcar oculta, e ela continua na lista', (await soon(async () => !(await heads()).includes('quando'))) && (await choices()).includes('| -quando'), await choices())
   await close()
   await t.click('Exibir')
-  await waitFor(`document.querySelector('dialog')`)
+  await waitFor(`document.querySelector('dialog[open]')`)
   check('também depois de fechar a janela', (await choices()).includes('| -quando'), await choices())
   await toggle('quando')
   await close()
@@ -224,8 +224,8 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   check('tirar da base esquece a propriedade', (await soon(async () => !(await heads()).includes('nascimento'))) && (await soon(() => !read('Livros.base').includes('nascimento'))), read('Livros.base'))
 
   // Fórmulas
-  const dialogSays = (text) => soon(() => run(`!!document.querySelector('.base-trial, dialog .problem')?.closest('dialog').innerText.replace(/\\s+/g, ' ').includes(${q(text)})`))
-  const dialogText = () => run(`document.querySelector('dialog')?.innerText`)
+  const dialogSays = (text) => soon(() => run(`!!document.querySelector('.base-trial, dialog .problem')?.closest('dialog[open]').innerText.replace(/\\s+/g, ' ').includes(${q(text)})`))
+  const dialogText = () => run(`document.querySelector('dialog[open]')?.innerText`)
   const canSave = () => run(`!document.querySelector('.base-formula .primary').disabled`)
   check('uma fórmula oculta não avisa', (await notices()) === '' && !(await heads()).includes('ruim'), await notices())
   await t.press('Nova propriedade')
@@ -268,9 +268,9 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
 
   // Filtros
   await t.click('Filtrar')
-  await waitFor(`document.querySelector('dialog')`)
+  await waitFor(`document.querySelector('dialog[open]')`)
   await t.click('Adicionar condição')
-  await waitFor(`document.querySelector('dialog select')`)
+  await waitFor(`document.querySelector('dialog[open] select')`)
   await sleep(100)
   check('uma condição sem valor não esconde nada', await namesAre('Duna | Emma | Quebrada | Sem nada'))
   await choose('Propriedade', 'note.nota')
@@ -311,9 +311,9 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
 
   // Páginas novas
   await t.click('Filtrar')
-  await waitFor(`document.querySelector('dialog')`)
+  await waitFor(`document.querySelector('dialog[open]')`)
   await t.click('Adicionar condição')
-  await waitFor(`document.querySelector('dialog select')`)
+  await waitFor(`document.querySelector('dialog[open] select')`)
   await choose('Propriedade', 'note.autor')
   await frame()
   await choose('Condição', 'is')
@@ -413,7 +413,7 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   await t.fill('Estante')
   await waitFor(`document.querySelector('.base-conflicts')`, 'propriedades diferentes')
   check('importar mostra o que só algumas páginas têm', /quando em 1 de \d/.test(await conflicts()) && !(await conflicts()).includes('tags'), await conflicts())
-  check('e avisa da página com erro', await run(`document.querySelector('dialog').textContent.includes('Quebrada')`))
+  check('e avisa da página com erro', await run(`document.querySelector('dialog[open]').textContent.includes('Quebrada')`))
   await t.click('Fechar')
   check('desistir deixa a base vazia e as páginas como estavam', (await noDialog()) && (await blank()) && read('Tudo.base') === '' && read('Estante/Duna.md') === dunaBefore)
   await t.click('Importar uma pasta…')
@@ -525,10 +525,10 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   check('uma fórmula também tem formato', await shows('Duna', 'dobro', `US$ ${duna * 2}`), await textOf('Duna', 'dobro'))
   await openFormat('nota')
   await choose('Formato', 'percent')
-  await waitFor(`document.querySelector('dialog .base-choice')`, 'oferta de dividir')
+  await waitFor(`document.querySelector('dialog[open] .base-choice')`, 'oferta de dividir')
   await sleep(200)
   await t.page.capturePage().then((image) => process.env.MYNOTION_FOTO2 && writeFileSync(process.env.MYNOTION_FOTO2, image.toPNG()))
-  await run(`document.querySelector('dialog .base-choice input').click()`)
+  await run(`document.querySelector('dialog[open] .base-choice input').click()`)
   await t.click('Salvar')
   check('dividir por 100 ajusta as páginas', (await has('Estante/Duna.md', `nota: ${duna / 100}\n`)) && (await shows('Duna', 'nota', `${duna}%`)), read('Estante/Duna.md'))
   await tapCell('Duna', 'nota')
@@ -537,8 +537,8 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   await t.fill('25')
   check('digitar 25 grava 0.25', (await has('Estante/Duna.md', 'nota: 0.25\n')) && (await shows('Duna', 'nota', '25%')), read('Estante/Duna.md'))
   await t.click('Filtrar (1)')
-  await waitFor(`document.querySelector('dialog .base-rule')`, 'filtros')
-  check('o filtro também é em porcentagem', await run(`[...document.querySelectorAll('dialog .base-rule')].some((r) => r.textContent.includes('%'))`))
+  await waitFor(`document.querySelector('dialog[open] .base-rule')`, 'filtros')
+  check('o filtro também é em porcentagem', await run(`[...document.querySelectorAll('dialog[open] .base-rule')].some((r) => r.textContent.includes('%'))`))
   await close()
   await undo()
   await undo()
@@ -550,7 +550,7 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   await choose('Formato', 'EUR')
   await sleep(200)
   await t.page.capturePage().then((image) => process.env.MYNOTION_FOTO && writeFileSync(process.env.MYNOTION_FOTO, image.toPNG()))
-  await run(`document.querySelector('dialog .prop-name').focus()`)
+  await run(`document.querySelector('dialog[open] .prop-name').focus()`)
   await t.fill('custo')
   await noDialog()
   await tapCell('Duna', 'custo')
@@ -582,7 +582,7 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   check('e as vazias não', await run(`${card('Quebrada')}.querySelectorAll('dl > div').length === 0`))
   check('as alturas de Cards.tsx são as do CSS', await run(`[...document.querySelectorAll('.base-card')].every((c) => { const dl = c.querySelector('dl'); return c.scrollHeight <= c.clientHeight && dl.getBoundingClientRect().bottom <= c.getBoundingClientRect().bottom - 8 })`))
   await t.click('Exibir')
-  await waitFor(`document.querySelector('dialog')`)
+  await waitFor(`document.querySelector('dialog[open]')`)
   check('o nome não pode ser ocultado num card', !(await choices()).includes('Nome') && (await choices()).startsWith('autor | nota'), await choices())
   await close()
   const inCard = async (name, part = '') => {
