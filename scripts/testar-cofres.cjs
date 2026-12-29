@@ -173,7 +173,7 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   check('copiar traz um e mantém a pasta antiga', (await soon(async () => (await waiting()) === 'Estudos')) && readFileSync(join(mine, 'Casa', 'Mercado.md'), 'utf8') === 'texto\n' && existsSync(join(casa, 'Mercado.md')), await waiting())
   await click('Mover')
   check('mover o cofre aberto leva a pasta e continua nele', (await soon(async () => (await names()) === '*Estudos,Casa' && !(await run(`!!${outside}`)))) && existsSync(join(mine, 'Estudos', 'Aula.md')) && !existsSync(estudos), await names())
-  check('sem sobras na pasta dos cofres', readdirSync(mine).sort().join() === 'Casa,Estudos,my-notes.json', readdirSync(mine))
+  check('sem sobras na pasta dos cofres', await soon(() => readdirSync(mine).sort().join() === 'Casa,Estudos,my-notes.json'), readdirSync(mine))
   check('a lista guarda só os lugares novos', JSON.parse(readFileSync(listed, 'utf8')).every((path) => path.startsWith(mine)), readFileSync(listed, 'utf8'))
   if (await run(`!!document.querySelector('dialog[open]')`)) await click('Fechar')
   await closed()
@@ -319,11 +319,19 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   await rename('Viagens', 'Férias 2026')
   check('renomear o cofre aberto muda a pasta e o mantém no lugar', (await soon(async () => (await names()) === order.replace('Viagens', 'Férias 2026') && !(await box()))) && (await run(`document.querySelector('.vault-title').textContent`)) === 'Férias 2026' && existsSync(join(home, 'Férias 2026', 'Sem título.md')) && !existsSync(join(home, 'Viagens')), `${await names()} ${await box()}`)
   check('com a mesma aparência', (await back('Férias 2026')) === color)
+  check('o arquivo da pasta dos cofres acompanha o nome novo', (await soon(async () => inFile() === (await shownOrder()))) && inFile().includes('Férias 2026') && !inFile().includes('Viagens'), inFile())
   check('e as mesmas abas', await soon(() => run(`[...document.querySelectorAll('[role=tab]')].some((t) => t.textContent.includes('Sem título'))`)))
   writeFileSync(join(home, 'Férias 2026', 'De fora.md'), 'x')
   check('e continua atento à pasta', await soon(() => run(`[...document.querySelectorAll('.row')].some((r) => r.textContent.includes('De fora'))`)))
   await rename('Receitas', 'Cozinha')
   check('também um que está fechado', (await soon(async () => (await names()).includes('Cozinha'))) && existsSync(join(home, 'Cozinha')) && (await names()).includes('*Férias 2026'), await names())
+  check('e o arquivo também', (await soon(async () => inFile() === (await shownOrder()))) && inFile().includes('Cozinha') && !inFile().includes('Receitas'), inFile())
+  renameSync(join(home, 'Cozinha'), join(home, 'Pelo Explorador'))
+  await run(`dispatchEvent(new Event('focus'))`)
+  check('renomeado fora do app, o arquivo acompanha', await soon(() => inFile().includes('Pelo Explorador') && !inFile().includes('Cozinha')), `${inFile()} | ${await names()}`)
+  renameSync(join(home, 'Pelo Explorador'), join(home, 'Cozinha'))
+  await run(`dispatchEvent(new Event('focus'))`)
+  check('e de volta', await soon(() => inFile().includes('Cozinha') && !inFile().includes('Pelo Explorador')), `${inFile()} | ${await names()}`)
 
   // O nome, na janela de aparência
   const inLook = async (to) => {

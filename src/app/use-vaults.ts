@@ -60,7 +60,11 @@ export function useVaults(current: string | null, onError: (error: unknown) => v
       /** O cofre renomeado fica no mesmo lugar da barra, com as mesmas abas. */
       renamed: (from: string, to: string) => {
         const order = readSetting(ORDER)
-        if (Array.isArray(order)) saveSetting(ORDER, order.map((path) => (typeof path === 'string' && same(path, from) ? to : path)))
+        if (Array.isArray(order)) {
+          const next = order.filter((path) => typeof path === 'string').map((path) => (same(path, from) ? to : path))
+          saveSetting(ORDER, next)
+          platform.saveVaultOrder(next, true).catch(() => {})
+        }
         for (const kind of ['cofre', 'modos']) {
           const saved = readSetting(`${kind}:${from}`)
           localStorage.removeItem(`${kind}:${from}`)

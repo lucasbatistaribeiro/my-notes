@@ -73,36 +73,52 @@ export async function vaultsHome(): Promise<VaultsHome | null> {
   }
 }
 
-/** O que o arquivo da pasta dos cofres diz. null: não há arquivo. Um com erro ainda marca a pasta. */
-async function readHomeFile(home: string): Promise<{ ordem?: unknown } | null> {
-  const data = await readIfExists(join(home, HOME_FILE)).catch(() => null)
-  if (!data) return null
+type HomeFile = { ordem?: unknown }
+/** O que o arquivo da pasta dos cofres diz. Um com erro ainda marca a pasta. */
+function parseHomeFile(data: Buffer): HomeFile {
   try {
     const saved: unknown = JSON.parse(data.toString('utf8'))
-    return saved && typeof saved === 'object' ? saved : {}
+    return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}
   } catch {
     return {}
   }
 }
-/** Numa pasta em que não dá para gravar, tudo funciona, menos encontrá-la depois de reinstalar. */
-const writeHomeFile = (home: string, more: object) =>
-  writeJson(join(home, HOME_FILE), { sobre: 'O My Notes usa este arquivo para reconhecer a pasta dos cofres, também depois de reinstalado. Não apague.', versao: 1, ...more }).catch(() => {})
+const homeFileData = (home: string) => readIfExists(join(home, HOME_FILE))
+
+let homeWrites: Promise<unknown> = Promise.resolve()
+/**
+ * Muda o arquivo da pasta dos cofres. Uma mudança por vez, para uma não apagar a outra. change devolve null para deixar
+ * como está. Numa pasta em que não dá para gravar, tudo funciona, menos encontrá-la depois de reinstalar.
+ */
+function changeHomeFile(change: (saved: HomeFile | null, home: string) => HomeFile | null): Promise<void> {
+  const run = homeWrites.then(async () => {
+    const home = await vaultsHome()
+    if (!home?.available) return
+    // Outro computador pode gravar no meio, numa pasta do OneDrive. Aí vale ler de novo.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const data = await homeFileData(home.path)
+      const next = change(data && parseHomeFile(data), home.path)
+      if (!next) return
+      const text = JSON.stringify({ sobre: 'O My Notes usa este arquivo para reconhecer a pasta dos cofres, também depois de reinstalado. Não apague.', versao: 1, ...next }, null, 2)
+      if (await replaceFile(join(home.path, HOME_FILE), Buffer.from(text), data && sha(data))) return
+    }
+  }).catch(() => {})
+  homeWrites = run
+  return run
+}
 
 /** Marca a pasta dos cofres de quem já a usava antes de o arquivo existir. */
-export async function markHome() {
-  const home = await vaultsHome()
-  if (home?.available && !(await readHomeFile(home.path))) await writeHomeFile(home.path, {})
-}
-export const isMarked = async (path: string) => (await readHomeFile(path)) !== null
+export const markHome = () => changeHomeFile((saved) => (saved ? null : {}))
+export const isMarked = async (path: string) => !!(await homeFileData(path).catch(() => null))
 
 /** Guarda a ordem da barra na pasta dos cofres. Sem changed, só se ainda não houver uma. */
 export async function saveVaultOrder(paths: unknown, changed: boolean) {
-  const home = await vaultsHome()
-  if (!home?.available || !Array.isArray(paths)) return
-  const names = paths.filter((path) => typeof path === 'string' && vaultIn(home.path, path)).map((path) => basename(path))
-  const saved = await readHomeFile(home.path)
-  if (!names.length || (saved?.ordem && (!changed || JSON.stringify(saved.ordem) === JSON.stringify(names)))) return
-  await writeHomeFile(home.path, { ...saved, ordem: names })
+  if (!Array.isArray(paths)) return
+  await changeHomeFile((saved, home) => {
+    const names = paths.filter((path) => typeof path === 'string' && vaultIn(home, path)).map((path) => basename(path))
+    const keep = saved?.ordem && (!changed || JSON.stringify(saved.ordem) === JSON.stringify(names))
+    return !names.length || keep ? null : { ...saved, ordem: names }
+  })
 }
 
 const isVaultFolder = (entry: { name: string; isDirectory(): boolean }) => entry.isDirectory() && !/^[.$]/.test(entry.name)
@@ -163,7 +179,7 @@ export async function knownVaults(): Promise<string[]> {
   if (!home?.available) return opened
   const entries = await readdir(home.path, { withFileTypes: true }).catch(() => null)
   if (!entries) return opened
-  const order = (await readHomeFile(home.path))?.ordem
+  const order = (await homeFileData(home.path).then((data) => data && parseHomeFile(data), () => null))?.ordem
   const at = (name: string) => {
     const place = Array.isArray(order) ? order.findIndex((other) => typeof other === 'string' && same(other, name)) : -1
     return place < 0 ? Infinity : place
