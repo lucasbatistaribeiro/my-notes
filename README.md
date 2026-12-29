@@ -29,11 +29,17 @@ Um app de notas livre e gratuito para **Windows**. Suas notas são arquivos Mark
 | ![Base com seis páginas em cards](docs/imagens/base.png) | ![Cartões ligados por setas](docs/imagens/canvas.png) |
 | Suas páginas em tabela ou em cards, com filtros, ordem e fórmulas. | Um quadro infinito com páginas, textos, post-its, imagens, setas e grupos. |
 
+### Grifos e comentários
+
+![Página com trechos grifados e uma coluna de comentários à direita](docs/imagens/anotacoes.png)
+
+No modo **Anotações**, você grifa em cinco cores e comenta sem mexer no texto. Os comentários da página ficam numa coluna à direita, com a data, e podem ter `#tags` e links para outras páginas. No modo **Visualização**, a página fica só para leitura.
+
 E também:
 
 - **Busca** por nome e no texto, com filtro por pasta e tag
-- **Grifos e comentários** nas páginas, e um modo só para leitura
 - **Links inversos**, sumário, anotações e tags no painel direito
+- **Vários cofres** numa barra lateral, cada um com nome, cor ou imagem
 - **Abas**, histórico e paleta de comandos
 - **PDFs e imagens** abertos no próprio app
 - **Lixeira** em cada cofre
