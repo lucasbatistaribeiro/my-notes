@@ -1,3 +1,5 @@
+import { withoutNotes } from './annotations'
+
 export interface Heading {
   level: number
   text: string
@@ -32,14 +34,16 @@ export function outline(text: string): Heading[] {
   return found
 }
 
-const plainText = (text: string) =>
-  text
+/** Sem as marcas do Markdown. */
+export const plainText = (text: string) =>
+  withoutNotes(text)
     .replace(/!?\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1')
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/(\*\*|__|~~|`|\*)(.+?)\1/g, '$2')
 
 /** Palavras e caracteres do texto, sem as propriedades. */
-export function countWords(text: string) {
+export function countWords(source: string) {
+  const text = withoutNotes(source)
   const start = /^---\n[\s\S]*?\n---[ \t]*(?:\n|$)/.exec(text)?.[0].length ?? 0
   let words = 0
   let inside = false

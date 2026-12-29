@@ -7,6 +7,7 @@ import { cardImageOf, colorName, type Cover, coverOf, type NoteImage, setCardIma
 import { type Property, readProperties, removeProperty } from '../vault/properties'
 import { type Attach, pickFiles } from './attachments'
 import { frontmatterEnd } from './live-preview'
+import { fromApp } from './lock'
 import type { PageHead } from './PageTitle'
 import { Properties } from './Properties'
 
@@ -54,7 +55,7 @@ class PanelWidget extends WidgetType {
   }
   eq(other: PanelWidget) {
     const [page, old] = [this.page, other.page]
-    return page?.name === old?.name && page?.editing === old?.editing && page?.coversHidden === old?.coversHidden && !other.items === !this.items && other.yaml === this.yaml && other.adding === this.adding && other.cover?.url === this.cover?.url && other.image?.url === this.image?.url
+    return page?.name === old?.name && page?.editing === old?.editing && page?.coversHidden === old?.coversHidden && page?.locked === old?.locked && !other.items === !this.items && other.yaml === this.yaml && other.adding === this.adding && other.cover?.url === this.cover?.url && other.image?.url === this.image?.url
   }
   get estimatedHeight() {
     return (this.page ? 140 : 40) + (this.items?.length ?? 0) * 38 + ((this.page ? this.cover && !this.page.coversHidden : this.image) ? 220 : 0)
@@ -132,7 +133,7 @@ function difference(old: string, next: string, at = 0) {
 export function editText(view: EditorView, change: (text: string) => string | null): string | null {
   const text = view.state.doc.toString()
   const next = change(text)
-  if (next !== null && next !== text) view.dispatch({ changes: difference(text, next), annotations: fromPanel.of(true), userEvent: 'input.property' })
+  if (next !== null && next !== text) view.dispatch({ changes: difference(text, next), annotations: [fromPanel.of(true), fromApp.of(true)], userEvent: 'input.property' })
   return next
 }
 

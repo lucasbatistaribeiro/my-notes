@@ -8,7 +8,9 @@ import { ImageView } from '../image/ImageView'
 import { TimelineOrError } from '../timeline/Timeline'
 import type { Suggestions } from '../editor/complete'
 import { Editor, type EditorHandle } from '../editor/Editor'
+import type { PageMode } from '../editor/lock'
 import { type FileEntry, platform, type RecentVault, type UpdateState, type VaultsHome } from '../platform'
+import { type Note, notesOf } from '../vault/annotations'
 import { LinkResolver } from '../vault/links'
 import { baseOf, canOpen, folderOf, isBase, isImage, isPdf, joinPath, kindOf, movedPath, opensInApp, plain, plural, titleOf, vaultIn, vaultName, viewOnly } from '../vault/names'
 import { toEditor } from '../vault/text'
@@ -32,7 +34,7 @@ import { RIGHT_VIEWS, RightPanel, type RightView } from './RightPanel'
 import { SearchBox, SearchResults } from './SearchPanel'
 import { readSetting, saveSetting, useSetting } from '../ui/settings'
 import { FileToolbar, Sidebar } from './Sidebar'
-import { PathBar } from './PathBar'
+import { MODES, PathBar } from './PathBar'
 import { Ribbon } from './Ribbon'
 import { StatusBar } from './StatusBar'
 import { ThemeButton } from './ThemeButton'
@@ -99,7 +101,13 @@ export function App() {
   const [localCovers, setLocalCovers] = useSetting<boolean>('capas-ocultas', false)
   const coversHidden = settings.hideCovers ?? localCovers
   const [recent, setRecent] = useState<string[]>([])
+  /** As páginas fora do modo de edição. Fica neste computador, uma lista por cofre. */
+  const [modes, setModes] = useState<Record<string, PageMode>>({})
+  useEffect(() => {
+    if (vault) saveSetting(`modos:${vault}`, modes)
+  }, [vault, modes])
   const [headings, setHeadings] = useState<Heading[]>([])
+  const [marked, setMarked] = useState<Note[]>([])
   const [size, setSize] = useState<{ words: number; characters: number } | null>(null)
   const [index, setIndex] = useState<{ busy: boolean; text: string }>({ busy: true, text: '' })
   const [backlinks, setBacklinks] = useState<string[]>([])
@@ -120,6 +128,8 @@ export function App() {
   const editingTitle = file !== null && titleOfFile === file
   /** O nome de uma página é escrito no topo dela. */
   const isPage = /\.md$/i.test(file?.path ?? '')
+  const mode: PageMode = (isPage && modes[file!.path]) || 'edit'
+  const setMode = (path: string, mode: PageMode) => setModes(({ [path]: _, ...others }) => (mode === 'edit' ? others : { ...others, [path]: mode }))
   const zoomPage = (direction: 1 | -1 | 0) => setPageZoom(direction ? Math.min(ZOOM.max, Math.max(ZOOM.min, pageZoom + direction * ZOOM.step)) : 100)
   const editTitle = useCallback(() => setTitleOfFile(shown.current), [shown])
   const editor = useRef<EditorHandle | null>(null)
@@ -164,6 +174,7 @@ export function App() {
       const saved = (readSetting(`cofre:${root}`) ?? {}) as { workspace?: unknown; recent?: unknown }
       setVault(root)
       setRecent(Array.isArray(saved.recent) ? saved.recent.filter((path) => typeof path === 'string') : [])
+      setModes((readSetting(`modos:${root}`) ?? {}) as Record<string, PageMode>)
       setIndex({ busy: true, text: '' })
       setError('')
       setOpenFolders(new Set())
@@ -198,6 +209,7 @@ export function App() {
       else if (event.type === 'moved') {
         const { from, to } = event
         moved(from, to)
+        setModes((modes) => Object.fromEntries(Object.entries(modes).map(([path, mode]) => [movedPath(path, from, to), mode])))
         setRecent((list) => list.map((path) => movedPath(path, from, to)))
         setOpenFolders((open) => new Set([...open].map((path) => movedPath(path, from, to))))
         setSelected((item) => item && { ...item, path: movedPath(item.path, from, to) })
@@ -264,11 +276,13 @@ export function App() {
   }, [path, index.busy, files])
 
   const showsOutline = rightOpen && rightView === 'outline'
+  const showsNotes = rightOpen && rightView === 'notes'
   const readText = useCallback(() => {
     const text = editor.current?.text()
     setSize(text === undefined ? null : countWords(text))
     setHeadings(text !== undefined && showsOutline ? outline(text) : [])
-  }, [showsOutline])
+    setMarked(text !== undefined && showsNotes ? notesOf(text) : [])
+  }, [showsOutline, showsNotes])
   useEffect(readText, [file, readText])
   const textTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const onEdit = useCallback(() => {
@@ -328,6 +342,8 @@ export function App() {
     (path: string, nameIt = true, newTab = false) =>
       run(async () => {
         const created = await platform.createFile(path)
+        // Um arquivo apagado pode ter tido o mesmo nome.
+        setMode(created, 'edit')
         reveal(folderOf(created))
         const opened = await go((ws) => tabs.openPath(ws, created, newTab))
         setSelected({ path: created, folder: false })
@@ -423,7 +439,7 @@ export function App() {
   /** Vale para todas as páginas. A Imagem do Card continua nos cartões. */
   const coversLabel = coversHidden ? 'Mostrar capas em todas as páginas' : 'Ocultar capas em todas as páginas'
   /** Só no menu da nota aberta. */
-  const pageMenu: MenuState['items'] = /\.md$/i.test(path ?? '')
+  const pageMenu: MenuState['items'] = isPage && mode === 'edit'
     ? [
         { label: 'Adicionar ou trocar a capa', run: () => editor.current?.addCover() },
         { label: 'Adicionar ou trocar a Imagem do Card', run: () => editor.current?.addCardImage() },
@@ -487,7 +503,8 @@ export function App() {
           { label: 'Renomear', shortcut: 'F2', run: editTitle },
           { label: 'Mover para…', run: () => setMoving(openItem) },
           { label: 'Duplicar', run: () => void run(async () => void (await platform.duplicate(openItem.path))) },
-          ...(/\.md$/i.test(openItem.path)
+          ...(isPage ? (Object.keys(MODES) as PageMode[]).filter((key) => key !== mode).map((key) => ({ label: `Modo de ${MODES[key].label.toLowerCase()}`, run: () => setMode(openItem.path, key) })) : []),
+          ...(isPage && mode === 'edit'
             ? [
                 { label: 'Adicionar propriedade', shortcut: 'Ctrl+;', run: () => editor.current?.addProperty() },
                 { label: 'Adicionar ou trocar a capa', run: () => editor.current?.addCover() },
@@ -514,6 +531,7 @@ export function App() {
     { label: 'Mostrar ou esconder o painel direito', run: () => setRightOpen(!rightOpen) },
     { label: 'Mostrar links inversos', run: () => showRight('links') },
     { label: 'Mostrar sumário', run: () => showRight('outline') },
+    { label: 'Mostrar anotações', run: () => showRight('notes') },
     { label: 'Mostrar tags', run: () => showRight('tags') },
     { label: 'Abrir a lixeira', run: () => setShowTrash(true) },
     { label: 'Criar cofre', run: () => setNewVault(true) },
@@ -925,6 +943,8 @@ export function App() {
             setTitleOfFile(null)
             document.querySelector<HTMLElement>('.cm-content')?.focus()
           }}
+          mode={isPage ? mode : null}
+          onMode={(next) => setMode(path!, next)}
           menu={() => [...pageMenu, ...itemMenu({ path: path!, folder: false }, editTitle)]}
           showMenu={setMenu}
         />
@@ -1001,8 +1021,10 @@ export function App() {
                 onSubmit: (name) => rename({ path: file.path, folder: false }, name),
                 onDone: () => setTitleOfFile(null),
                 coversHidden,
-                hideCovers: setCoversHidden
+                hideCovers: setCoversHidden,
+                locked: mode !== 'edit'
               }}
+              mode={mode}
               zoom={pageZoom}
               onZoom={zoomPage}
               preview={preview}
@@ -1036,6 +1058,8 @@ export function App() {
             path={file ? path : null}
             backlinks={backlinks}
             headings={headings}
+            notes={marked}
+            onNote={(note) => editor.current?.goTo(note.pos)}
             version={files}
             onOpen={openPath}
             onHeading={(heading) => editor.current?.goTo(heading.pos)}

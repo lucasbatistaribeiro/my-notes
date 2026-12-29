@@ -15,10 +15,12 @@ export interface PageHead extends PageName {
   /** Vale para todas as páginas. O arquivo não muda. */
   coversHidden: boolean
   hideCovers(hidden: boolean): void
+  /** Só leitura ou anotações: nada aqui muda com um clique. */
+  locked: boolean
 }
 
 /** O nome da página, grande, no topo. Escrever nele renomeia o arquivo. */
-export function PageTitle({ name, editing, onSubmit, onDone, onLeave }: PageName & { onLeave(): void }) {
+export function PageTitle({ name, editing, locked, onSubmit, onDone, onLeave }: PageName & { locked: boolean; onLeave(): void }) {
   const input = useRef<HTMLTextAreaElement>(null)
   const [focused, setFocused] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -58,7 +60,9 @@ export function PageTitle({ name, editing, onSubmit, onDone, onLeave }: PageName
         aria-invalid={problem !== null}
         placeholder="Sem título"
         spellCheck={false}
-        onFocus={() => setFocused(true)}
+        // Renomear pelo menu ou com F2 continua valendo.
+        readOnly={locked && !editing}
+        onFocus={() => setFocused(!locked || editing)}
         onBlur={() => {
           setFocused(false)
           void submit(true)

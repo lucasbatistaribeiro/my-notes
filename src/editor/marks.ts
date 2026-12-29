@@ -29,7 +29,7 @@ function marksOf(node: SyntaxNode, doc: Text): Marked | null {
     const marks = node.getChildren('LinkMark')
     return !node.getChild('URL') || marks.length < 2 || marks[0].to >= marks[1].from ? null : { name, open: [from, marks[0].to], close: [marks[1].from, to] }
   }
-  if (!Object.values(NODES).includes(name)) return null
+  if (name !== 'Highlight' && !Object.values(NODES).includes(name)) return null
   const [first, last] = [node.firstChild, node.lastChild]
   return first && last && first.to < last.from ? { name, open: [first.from, first.to], close: [last.from, last.to] } : null
 }
@@ -128,11 +128,11 @@ const repair = EditorState.transactionFilter.of((tr) => {
   items.forEach(({ name, opening, closing, ...at }, depth) => {
     const [start, end] = [strip.mapPos(at.start), strip.mapPos(at.end)]
     if (start >= end) return
-    const wrap = (from: number, to: number) => {
+    const wrap = (from: number, to: number, end = closing) => {
       // Dois trechos com o mesmo formato que se encostaram viram um só.
-      const beside = /Link|Code/.test(name) ? undefined : wraps.find((other) => other.name === name && other.from <= to && other.to >= from)
+      const beside = /Link|Code/.test(name) ? undefined : wraps.find((other) => other.name === name && other.from <= to && other.to >= from && (name !== 'Highlight' || other.closing === closing))
       if (beside) Object.assign(beside, { from: Math.min(beside.from, from), to: Math.max(beside.to, to) })
-      else wraps.push({ name, opening, closing, from, to, depth })
+      else wraps.push({ name, opening, closing: end, from, to, depth })
     }
     if (/Link|Code/.test(name)) return wrap(start, end)
     let pos = start
@@ -140,7 +140,8 @@ const repair = EditorState.transactionFilter.of((tr) => {
       const skip = i ? PREFIX.exec(text)![0].length : 0
       const lead = skip + /^\s*/.exec(text.slice(skip))![0].length
       const size = text.trimEnd().length
-      if (size > lead) wrap(pos + lead, pos + size)
+      // Um grifo partido em duas linhas não repete o comentário.
+      if (size > lead) wrap(pos + lead, pos + size, name === 'Highlight' && i ? closing.replace(/: .*(?=-->$)/, '') : closing)
       pos += text.length + 1
     }
   })

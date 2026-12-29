@@ -48,7 +48,8 @@ export function Properties({ page, items: given, adding, cover, image, chooseCov
   // Um número apagado continua sendo um número enquanto a nota está aberta.
   const [chosen, setChosen] = useState<Record<string, PropertyType>>({})
   const [problem, setProblem] = useState('')
-  const showForm = adding || form
+  const locked = !!page?.locked
+  const showForm = !locked && (adding || form)
   const items = given ?? []
   // O que já aparece no topo não se repete. Num cartão, a capa da página não aparece.
   const listed = items.filter((item) => item.key !== cover?.key && (page || item.key !== image?.key))
@@ -79,7 +80,7 @@ export function Properties({ page, items: given, adding, cover, image, chooseCov
       {page && cover && !page.coversHidden && (
         <div className="cover" style={{ background: cover.color }}>
           {cover.url ? <img src={cover.url} alt="Capa da página" draggable={false} /> : cover.target && <span>Imagem não encontrada: {cover.target}</span>}
-          <div className="cover-actions">
+          <div className="cover-actions" hidden={locked}>
             <button title="Esconde a capa de todas as páginas" onClick={() => page.hideCovers(true)}>
               Ocultar capas
             </button>
@@ -89,7 +90,7 @@ export function Properties({ page, items: given, adding, cover, image, chooseCov
         </div>
       )}
       {given && (
-        <div className="page-actions">
+        <div className="page-actions" data-locked={locked}>
           {page && !cover && (
             <button onClick={(event) => chooseCover(event.currentTarget)}>
               <CoverIcon /> Adicionar capa
@@ -127,7 +128,7 @@ export function Properties({ page, items: given, adding, cover, image, chooseCov
             </button>
           )}
           {(open || showForm) && (
-            <>
+            <fieldset disabled={locked}>
               {listed.map((item) => {
                 if (item.key === image?.key) {
                   return (
@@ -213,7 +214,7 @@ export function Properties({ page, items: given, adding, cover, image, chooseCov
                   <PlusIcon /> Adicionar propriedade
                 </button>
               )}
-            </>
+            </fieldset>
           )}
           {problem && <Problem>{problem}</Problem>}
         </div>

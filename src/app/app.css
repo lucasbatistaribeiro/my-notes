@@ -73,6 +73,13 @@ footer { justify-content: space-between; gap: 16px; padding: 6px 16px; font-size
 header .title { min-width: 0; padding: 2px 6px; color: var(--text); }
 header .name-input { max-width: 480px; }
 .header-end { display: flex; align-items: center; gap: 8px; flex: none; margin-left: auto; }
+.page-mode { height: 28px; padding-block: 0; color: var(--muted); }
+.page-mode:hover { color: var(--text); }
+.notes { flex: 1; min-height: 0; overflow-y: auto; }
+.item.note { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; height: auto; margin-bottom: 4px; padding: 6px 10px 6px 16px; position: relative; text-align: left; white-space: normal; }
+.item.note::before { content: ''; position: absolute; top: 8px; bottom: 8px; left: 6px; width: 3px; border-radius: 2px; background: var(--mark); }
+.item.note span, .item.note small { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; }
+.item.note small { color: var(--muted); white-space: pre-line; -webkit-line-clamp: 6; }
 .trash-item { display: flex; align-items: center; gap: 4px; padding: 4px 0; }
 .trash-item > span { flex: 1; }
 .trash-item > button { flex: none; }

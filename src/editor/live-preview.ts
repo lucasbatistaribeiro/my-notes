@@ -2,8 +2,11 @@ import { syntaxTree } from '@codemirror/language'
 import { type EditorState, type Range, StateEffect } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from '@codemirror/view'
 import type { SyntaxNodeRef } from '@lezer/common'
+import { highlightIn } from '../vault/annotations'
 import { isBase } from '../vault/names'
+import { svg } from '../ui/dom'
 import { cleanUrl } from './links'
+import type { PageMode } from './lock'
 import { RowWidget, type TableOptions, typingTable } from './table'
 import { cellsOf } from './table-text'
 
@@ -14,6 +17,7 @@ export interface PreviewOptions {
   /** Endereço de uma imagem do cofre, ou null se ela não existir. */
   imageUrl(target: string): string | null
   linkExists(target: string): boolean
+  mode?(): PageMode
   openLink(target: string, newTab: boolean): void
   /** O endereço de um [texto](nota.md) na forma que as funções acima usam. Sem source, vale o arquivo na tela. */
   fromMarkdown(url: string, source?: string): string
@@ -113,6 +117,23 @@ class BulletWidget extends WidgetType {
   }
 }
 
+/** Fica no fim de um grifo com comentário. */
+class CommentWidget extends WidgetType {
+  eq() {
+    return true
+  }
+  toDOM() {
+    const dom = document.createElement('span')
+    dom.className = 'lp-comment'
+    dom.innerHTML = svg(16, '<path d="M3 3.5h10a.5.5 0 0 1 .5.5v6.5a.5.5 0 0 1-.5.5H8l-3 2.5V11H3a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5z"/>')
+    return dom
+  }
+  ignoreEvent() {
+    return false
+  }
+}
+const commented = Decoration.replace({ widget: new CommentWidget() })
+
 const hide = Decoration.replace({})
 const line = (name: string) => Decoration.line({ class: name })
 const quoteLine = line('lp-quote')
@@ -180,6 +201,13 @@ function build(view: EditorView, options: TableOptions): { shown: DecorationSet;
       case 'StrikethroughMark':
         out.push(hide.range(from, to))
         return
+      case 'Highlight': {
+        const found = highlightIn(doc.sliceString(from, to))
+        if (!found) return
+        const end = from + 2 + found.text.length
+        out.push(hide.range(from, from + 2), Decoration.mark({ class: 'lp-mark', attributes: { 'data-mark': found.color } }).range(from + 2, end), (found.comment.trim() ? commented : hide).range(end, to))
+        return
+      }
       case 'Escape':
         out.push(hide.range(from, from + 1))
         atomic.push(whole.range(from, to))
@@ -328,8 +356,17 @@ export function livePreview(options: TableOptions) {
       mousedown(event) {
         const target = (event.target as HTMLElement).closest<HTMLElement>('[data-target]')?.dataset.target
         if (!target || event.button > 1) return false
+        // Ao anotar, o clique pode ser o começo de uma escolha de texto.
+        if (options.mode?.() === 'annotate' && !event.button && !event.ctrlKey) return false
         event.preventDefault()
         options.openLink(target, event.ctrlKey || event.button === 1)
+        return true
+      },
+      click(event, view) {
+        const at = event.target as HTMLElement
+        const target = at.closest<HTMLElement>('[data-target]')?.dataset.target
+        if (!target || event.ctrlKey || options.mode?.() !== 'annotate' || !view.state.selection.main.empty || at.closest('.lp-mark')) return false
+        options.openLink(target, false)
         return true
       }
     })

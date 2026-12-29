@@ -41,7 +41,7 @@ O que o My Notes faz hoje e como usar cada parte.
 - **Ao voltar para uma aba,** o cursor, a rolagem e o desfazer continuam como estavam. No canvas, a posição do quadro também.
 - **Texto não salvo:** a aba não fecha se a nota ainda tiver um conflito ou um erro ao gravar.
 - **Tema:** o botão ao lado do painel direito alterna entre claro e escuro. Para seguir o Windows, use as configurações.
-- **Painel direito:** links inversos, sumário e tags. Clicar numa tag busca as notas dela.
+- **Painel direito:** links inversos, sumário, anotações e tags. Clicar numa tag busca as notas dela.
 - **Busca rápida** (`Ctrl+O`): procura pelo nome, sem acentos nem maiúsculas. Sem texto, mostra as últimas notas abertas. Se nada tiver o nome digitado, oferece criar a nota.
 - **Paleta de comandos** (`Ctrl+P`): todas as ações do app, com os atalhos.
 - **Busca no cofre** (`Ctrl+Shift+F`, ou `/` fora de um texto): a barra fica sempre no alto do painel esquerdo. Ao escrever, os resultados tomam o lugar dos arquivos, e o X ou `Esc` volta para eles. Aceita palavras e `#tag`. `#projeto` também acha `#projeto/casa`. Mostra os 50 melhores resultados.
@@ -74,6 +74,10 @@ O que o My Notes faz hoje e como usar cada parte.
 - **Texto sem códigos:** as marcas do Markdown, como `**` e o endereço dos links, ficam escondidas também ao editar. O arquivo continua em Markdown, e digitar as marcas ainda funciona. Só as pontas de um bloco de código aparecem, com o cursor na linha delas.
 - **Tabelas:** clique numa célula para escrever nela, com a mesma formatação e os mesmos links do texto. `Tab` e as setas andam entre as células, `Enter` desce, `Shift+Enter` quebra a linha e `Esc` volta ao texto. `Tab` ou `Enter` no fim cria uma linha. O botão `⋮` da célula, ou o clique direito, insere, move e apaga linhas e colunas. Com o mouse na tabela, há um `+` à direita para colunas e um embaixo para linhas.
 - **Formatação:** escolher um texto mostra uma barra com negrito (`Ctrl+B`), itálico (`Ctrl+I`), riscado (`Ctrl+Shift+S`), código (`Ctrl+E`) e link (`Ctrl+K`).
+- **Modos da página:** o botão no alto da página escolhe entre Edição, Visualização e Anotações. O modo vale só para aquela página e fica guardado neste computador. Também dá para trocar pela paleta de comandos.
+- **Visualização:** nada na página muda: texto, título, propriedades, tarefas e tabelas. Dá para rolar, escolher, copiar e abrir links. Renomear pelo menu ou com `F2` continua valendo, e uma base mostrada dentro da página ainda pode ser editada, porque muda outros arquivos.
+- **Anotações:** o texto fica travado, mas dá para grifar e comentar. Escolher um texto mostra cinco cores e "Comentar". Clicar num grifo abre o comentário, as cores e a lixeira, que tira só o grifo. `Enter` ou `Esc` fecha e `Shift+Enter` quebra a linha. Desfazer só volta anotações. Nos outros modos, o comentário aparece com o mouse em cima do grifo. A aba "Anotações" do painel direito lista todos.
+- **Como as anotações são gravadas:** na própria página. `==texto==` é um grifo amarelo, e `==texto==<!--azul: comentário-->` guarda a cor e o comentário. Digitar assim na edição também funciona. Elas não entram na contagem de palavras nem no texto copiado nos modos travados.
 - **Mudar um link:** com o mouse em cima, aparecem o endereço e os botões Copiar, Editar e Remover. Colar um endereço sobre um texto escolhido também cria um link.
 - **Rodapé:** palavras, caracteres e links inversos.
 

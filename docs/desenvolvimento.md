@@ -29,7 +29,7 @@ O app pede a pasta de um cofre. Use uma pasta de teste, não as suas notas.
 
 ## Testes
 
-As baterias são `regras`, `app`, `arquivos`, `editor`, `escrita`, `zoom`, `tabela`, `canvas`, `grupo`, `base`, `imagem`, `pdf`, `timeline`, `config` e `interface`. Elas controlam o app de verdade, por teclado e mouse simulados.
+As baterias são `regras`, `app`, `arquivos`, `editor`, `escrita`, `anotacoes`, `zoom`, `tabela`, `canvas`, `grupo`, `base`, `imagem`, `pdf`, `timeline`, `config` e `interface`. Elas controlam o app de verdade, por teclado e mouse simulados.
 
 - A janela fica oculta e não tira o foco do que você está fazendo. Para ver o teste, use `MYNOTES_OCULTA=0`.
 - `MYNOTES_ZOOM=150` roda uma bateria com as páginas nesse zoom.

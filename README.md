@@ -32,7 +32,8 @@ Um app de notas livre e gratuito para **Windows**. Suas notas são arquivos Mark
 E também:
 
 - **Busca** por nome e no texto, com filtro por pasta e tag
-- **Links inversos**, sumário e tags no painel direito
+- **Grifos e comentários** nas páginas, e um modo só para leitura
+- **Links inversos**, sumário, anotações e tags no painel direito
 - **Abas**, histórico e paleta de comandos
 - **PDFs e imagens** abertos no próprio app
 - **Lixeira** em cada cofre

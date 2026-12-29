@@ -44,9 +44,11 @@ export function useVaults(current: string | null, onError: (error: unknown) => v
       renamed: (from: string, to: string) => {
         const order = readSetting(ORDER)
         if (Array.isArray(order)) saveSetting(ORDER, order.map((path) => (typeof path === 'string' && same(path, from) ? to : path)))
-        const tabs = readSetting(`cofre:${from}`)
-        localStorage.removeItem(`cofre:${from}`)
-        if (tabs) saveSetting(`cofre:${to}`, tabs)
+        for (const kind of ['cofre', 'modos']) {
+          const saved = readSetting(`${kind}:${from}`)
+          localStorage.removeItem(`${kind}:${from}`)
+          if (saved) saveSetting(`${kind}:${to}`, saved)
+        }
         // Na hora, para a janela aberta sobre ele não perder o cofre de vista.
         setVaults((list) => list.map((vault) => (vault.path === from ? { ...vault, path: to } : vault)))
         reload()

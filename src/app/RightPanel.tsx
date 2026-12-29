@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { platform, type TagCount } from '../platform'
 import { folderOf, isNote, titleOf } from '../vault/names'
-import type { Heading } from '../vault/outline'
+import type { Note } from '../vault/annotations'
+import { type Heading, plainText } from '../vault/outline'
 import { VirtualList } from '../ui/VirtualList'
 import { Hint } from '../ui/messages'
 
-export const RIGHT_VIEWS = { links: 'Links inversos', outline: 'Sumário', tags: 'Tags' }
+export const RIGHT_VIEWS = { links: 'Links', outline: 'Sumário', notes: 'Anotações', tags: 'Tags' }
 export type RightView = keyof typeof RIGHT_VIEWS
 
 const order = new Intl.Collator('pt-BR', { numeric: true })
@@ -17,14 +18,16 @@ interface Props {
   path: string | null
   backlinks: string[]
   headings: Heading[]
+  notes: Note[]
   /** Muda quando o índice muda. */
   version: unknown
   onOpen(path: string, newTab: boolean): void
   onHeading(heading: Heading): void
+  onNote(note: Note): void
   onTag(tag: string): void
 }
 
-export function RightPanel({ view, onView, path, backlinks, headings, version, onOpen, onHeading, onTag }: Props) {
+export function RightPanel({ view, onView, path, backlinks, headings, notes, version, onOpen, onHeading, onNote, onTag }: Props) {
   const [tags, setTags] = useState<TagCount[]>([])
   useEffect(() => {
     if (view !== 'tags') return
@@ -36,12 +39,12 @@ export function RightPanel({ view, onView, path, backlinks, headings, version, o
   }, [view, version])
 
   const top = headings.reduce((least, heading) => Math.min(least, heading.level), 6)
-  const onNote = isNote(path ?? '')
+  const isPage = isNote(path ?? '')
   return (
     <>
       <nav>
         {(Object.keys(RIGHT_VIEWS) as RightView[]).map((key) => (
-          <button key={key} aria-pressed={view === key} onClick={() => onView(key)}>
+          <button key={key} title={key === 'links' ? 'Links inversos' : undefined} aria-pressed={view === key} onClick={() => onView(key)}>
             {RIGHT_VIEWS[key]}
           </button>
         ))}
@@ -68,7 +71,7 @@ export function RightPanel({ view, onView, path, backlinks, headings, version, o
           <Hint>{path ? 'Nenhuma nota tem link para esta.' : 'Abra uma nota para ver quem tem link para ela.'}</Hint>
         ))}
       {view === 'outline' &&
-        (onNote && headings.length ? (
+        (isPage && headings.length ? (
           <VirtualList
             items={headings}
             rowHeight={28}
@@ -85,7 +88,20 @@ export function RightPanel({ view, onView, path, backlinks, headings, version, o
             )}
           />
         ) : (
-          <Hint>{onNote ? 'Esta nota não tem títulos.' : 'Abra uma nota para ver os títulos dela.'}</Hint>
+          <Hint>{isPage ? 'Esta nota não tem títulos.' : 'Abra uma nota para ver os títulos dela.'}</Hint>
+        ))}
+      {view === 'notes' &&
+        (isPage && notes.length ? (
+          <div className="notes">
+            {notes.map((note) => (
+              <button key={note.pos} className="item note" data-mark={note.color} onClick={() => onNote(note)}>
+                <span>{plainText(note.text)}</span>
+                {note.comment.trim() && <small>{note.comment}</small>}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <Hint>{isPage ? 'Nenhum grifo nesta página. Mude para o modo Anotações, no alto da página, e escolha um texto.' : 'Abra uma página para ver os grifos e comentários dela.'}</Hint>
         ))}
       {view === 'tags' &&
         (tags.length ? (
