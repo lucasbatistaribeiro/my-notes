@@ -82,6 +82,8 @@ export async function setVaultsHome(place: string, create: boolean): Promise<Vau
   await mkdir(path, { recursive: true }).catch(() => {
     throw new Error(`Não deu para criar a pasta ${path}. Escolha outro lugar.`)
   })
+  // Os da pasta de antes continuam na lista. Quem escolhe se eles saem é a pessoa.
+  await save((await knownVaults()).filter((other) => !same(other, path)))
   await writeJson(homeFile(), path)
   await rm(hiddenFile(), { force: true })
   return { path, available: true }

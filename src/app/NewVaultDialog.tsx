@@ -12,7 +12,7 @@ interface Props {
   /** Abre uma pasta que já existe, em vez de criar um cofre. */
   onPick(): void
   /** A pasta dos cofres mudou, e a barra pode ter outros. */
-  onHome(): void
+  onHome(home: VaultsHome): void
   onClose(): void
 }
 
@@ -30,7 +30,7 @@ export function NewVaultDialog({ others, onCreate, onPick, onHome, onClose }: Pr
       const next = await platform.pickVaultsHome(create)
       if (!next) return
       setHome(next)
-      onHome()
+      onHome(next)
     } catch (e) {
       setError(messageOf(e))
     }

@@ -8,9 +8,9 @@ import { ImageView } from '../image/ImageView'
 import { TimelineOrError } from '../timeline/Timeline'
 import type { Suggestions } from '../editor/complete'
 import { Editor, type EditorHandle } from '../editor/Editor'
-import { type FileEntry, platform, type RecentVault, type UpdateState } from '../platform'
+import { type FileEntry, platform, type RecentVault, type UpdateState, type VaultsHome } from '../platform'
 import { LinkResolver } from '../vault/links'
-import { baseOf, canOpen, folderOf, isBase, isImage, isPdf, joinPath, kindOf, movedPath, opensInApp, plain, plural, titleOf, viewOnly } from '../vault/names'
+import { baseOf, canOpen, folderOf, isBase, isImage, isPdf, joinPath, kindOf, movedPath, opensInApp, plain, plural, titleOf, vaultIn, viewOnly } from '../vault/names'
 import { toEditor } from '../vault/text'
 import type { OpenFile } from '../vault/open-file'
 import { DEFAULTS, FONTS, type Sort, SORTS, type VaultSettings, WIDTHS } from '../vault/vault-settings'
@@ -42,7 +42,7 @@ import { messageOf, useWorkspace } from './use-workspace'
 import { LookDialog } from './LookDialog'
 import { useVaults } from './use-vaults'
 import { NewVaultDialog } from './NewVaultDialog'
-import { DeleteVaultDialog, RenameVaultDialog } from './VaultDialogs'
+import { DeleteVaultDialog, OtherVaultsDialog, RenameVaultDialog } from './VaultDialogs'
 import { VaultList } from './VaultList'
 
 const TOAST_TIME = 8000
@@ -112,6 +112,8 @@ export function App() {
   const [looking, setLooking] = useState<string | null>(null)
   const lookingAt = known.vaults.find((other) => other.path === looking)
   const [newVault, setNewVault] = useState(false)
+  /** Os cofres fora da pasta escolhida agora, e o primeiro que fica nela. */
+  const [outside, setOutside] = useState<{ home: string; others: string[]; first: string } | null>(null)
   const [renamingVault, setRenamingVault] = useState<string | null>(null)
   const [deletingVault, setDeletingVault] = useState<string | null>(null)
   const editingTitle = file !== null && titleOfFile === file
@@ -712,6 +714,31 @@ export function App() {
     void restart(tabs.emptyWorkspace())
     return null
   }
+  /** Com uma pasta de cofres nova, pergunta o que fazer com os que ficam fora dela. */
+  const homeChosen = async (home: VaultsHome | null) => {
+    known.reload()
+    if (!home) return
+    try {
+      const list = await platform.listVaults()
+      const others = list.filter(({ path }) => !vaultIn(home.path, path)).map(({ path }) => path)
+      const first = list.find(({ path, available }) => available && vaultIn(home.path, path))
+      // Numa pasta vazia, tirar os outros deixaria o app sem nenhum.
+      if (first && others.length) setOutside({ home: home.path, others, first: first.path })
+    } catch (e) {
+      showError(e)
+    }
+  }
+  const keepOnlyHome = async () => {
+    const { others, first } = outside!
+    const problem = await act(async () => {
+      if (vault && others.includes(vault)) enter(await platform.openVault(first))
+      for (const path of others) await platform.forgetVault(path)
+    })
+    known.reload()
+    if (!problem) setOutside(null)
+    return problem
+  }
+  const outsideDialog = outside && <OtherVaultsDialog home={outside.home} others={outside.others} current={vault} onOnly={keepOnlyHome} onClose={() => setOutside(null)} />
   const newVaultDialog = newVault && (
     <NewVaultDialog
       others={known.vaults.length > 0}
@@ -720,7 +747,7 @@ export function App() {
         setNewVault(false)
         void change(platform.pickVault)
       }}
-      onHome={known.reload}
+      onHome={homeChosen}
       onClose={() => setNewVault(false)}
     />
   )
@@ -739,9 +766,9 @@ export function App() {
         const next = await change(platform.pickVault)
         if (next && instead && next !== instead) known.forget(instead)
       }}
-      onHome={vault ? undefined : () => void platform.pickVaultsHome(false).then(() => {
+      onHome={vault ? undefined : () => void platform.pickVaultsHome(false).then((home) => {
         setError('')
-        known.reload()
+        return homeChosen(home)
       }, showError)}
     />
   )
@@ -756,6 +783,7 @@ export function App() {
         {vaultList}
         {error && <Problem>{error}</Problem>}
         {newVaultDialog}
+        {outsideDialog}
       </main>
     )
   }
@@ -1030,7 +1058,7 @@ export function App() {
           onSort={setSort}
           onCoversHidden={setCoversHidden}
           onVaults={() => setPicker('vaults')}
-          onHome={known.reload}
+          onHome={homeChosen}
           onLook={() => {
             setPicker(null)
             setLooking(vault)
@@ -1038,6 +1066,7 @@ export function App() {
           onClose={closePicker}
         />
       )}
+      {outsideDialog}
       {menu && <Menu {...menu} onClose={closeMenu} />}
       {moving && (
         <MoveDialog

@@ -154,6 +154,9 @@ footer button { padding: 0 6px; margin: 0 -6px; color: inherit; }
 .new-vault-row > button { flex: none; }
 .new-vault-choices { display: flex; flex-wrap: wrap; gap: 8px; }
 .new-vault-choices > :not(.primary) { padding: 8px 14px; border: 1px solid var(--pop-line); }
+.other-vaults { margin: 0; padding: 0; max-height: 30vh; overflow-y: auto; list-style: none; }
+.other-vaults li { padding: 4px 0; }
+.other-vaults small { display: block; color: var(--muted); }
 .new-vault-open { margin-left: -10px; color: var(--muted); }
 .welcome .vaults { width: min(520px, 90vw); max-height: 60vh; }
 .vault-item { display: flex; align-items: center; gap: 4px; }

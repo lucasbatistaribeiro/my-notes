@@ -62,8 +62,8 @@ interface Props {
   onSort(sort: Sort, onError: (error: unknown) => void): void
   onCoversHidden(hidden: boolean, onError: (error: unknown) => void): void
   onVaults(): void
-  /** A pasta dos cofres mudou. */
-  onHome(): void
+  /** A pasta dos cofres mudou, ou deixou de existir. */
+  onHome(home: VaultsHome | null): void
   onLook(): void
   onClose(): void
 }
@@ -107,7 +107,7 @@ export function SettingsPage({ vault, folders, settings, sort, coversHidden, upd
 
   const homeChanged = (next: VaultsHome | null) => {
     setHome(next)
-    onHome()
+    onHome(next)
   }
   const name = vaultName(vault)
   const inVault = `Estas opções valem para o cofre ${name}, em qualquer computador.`
