@@ -3,7 +3,7 @@ import { type CloudDownload, type CloudState, type CloudVault, platform } from '
 import { Problem } from '../ui/messages'
 import { ProgressBar } from '../ui/ProgressBar'
 import { Setting } from '../ui/Setting'
-import { plural } from '../vault/names'
+import { conflictOf, folderOf, plural, titleOf } from '../vault/names'
 import { messageOf } from './use-workspace'
 
 /** Como está a sincronização do cofre aberto. */
@@ -11,6 +11,12 @@ export interface SyncInfo {
   text: string
   detail?: string
   percent?: number
+  /** Arquivos que ficaram de fora, com o motivo. */
+  problems?: { path: string; reason: string }[]
+  /** Quantos arquivos sumiram da pasta, à espera de uma escolha. */
+  gone?: number
+  /** O servidor recusou a senha. */
+  refused?: boolean
 }
 
 const percentOf = ({ done, total }: { done: number; total: number }) => (total ? Math.min(100, Math.floor((done / total) * 100)) : 0)
@@ -49,6 +55,86 @@ const Row = ({ title, children, buttons }: { title: ReactNode; children: ReactNo
 
 const SHARED = 'A pasta deste cofre já é sincronizada por outro programa, como o OneDrive. Com os dois ligados, podem aparecer cópias de conflito. Prefira tirar o cofre de lá antes.'
 
+/** Mais que isso só encheria a tela. */
+const SHOWN = 20
+
+function Missing({ count }: { count: number }) {
+  const [sure, setSure] = useState(false)
+  const [error, setError] = useState('')
+  const run = (task: Promise<void>) => void task.catch((error) => setError(messageOf(error)))
+  const files = plural(count, 'arquivo', 'arquivos')
+  return (
+    <Row
+      title={sure ? `Apagar ${files} do servidor?` : `${files} sumiram da pasta`}
+      buttons={
+        sure ? (
+          <>
+            <button onClick={() => setSure(false)}>Cancelar</button>
+            <button className="danger" onClick={() => run(platform.eraseMissing(count))}>
+              Apagar do servidor
+            </button>
+          </>
+        ) : (
+          <>
+            <button onClick={() => setSure(true)}>Apagar também lá…</button>
+            <button onClick={() => run(platform.restoreMissing())}>Trazer de volta</button>
+          </>
+        )
+      }
+    >
+      <small>
+        {sure
+          ? 'Não dá para desfazer no servidor. Nos outros computadores, eles vão para a lixeira do cofre.'
+          : 'Eles continuam no servidor. A sincronização espera a sua escolha, para uma falha na pasta não apagar tudo.'}
+      </small>
+      {error && <Problem>{error}</Problem>}
+    </Row>
+  )
+}
+
+/** As versões que não puderam ser juntadas, salvas ao lado do arquivo. */
+export function Conflicts({ copies, files, onOpen, onUse, onDiscard }: { copies: string[]; files: Set<string>; onOpen(path: string): void; onUse(copy: string): Promise<string | null>; onDiscard(copy: string): Promise<string | null> }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const run = async (task: Promise<string | null>) => {
+    setBusy(true)
+    setError((await task) ?? '')
+    setBusy(false)
+  }
+  return (
+    <div className="server-form">
+      {error && <Row title={<Problem>{error}</Problem>}>{null}</Row>}
+      {copies.slice(0, SHOWN).map((copy) => {
+        const { original, date } = conflictOf(copy)!
+        return (
+          <Row
+            key={copy}
+            title={titleOf(original)}
+            buttons={
+              <>
+                <button onClick={() => onOpen(copy)}>Abrir</button>
+                <button disabled={busy} onClick={() => void run(onDiscard(copy))}>
+                  Descartar
+                </button>
+                <button disabled={busy} onClick={() => void run(onUse(copy))}>
+                  Usar esta
+                </button>
+              </>
+            }
+          >
+            <small>
+              Outra versão, de {date.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}
+              {folderOf(original) && `, em ${folderOf(original)}`}
+              {!files.has(original) && '. O arquivo original não existe mais'}
+            </small>
+          </Row>
+        )
+      })}
+      {copies.length > SHOWN && <Row title={<small>E mais {copies.length - SHOWN}.</small>}>{null}</Row>}
+    </div>
+  )
+}
+
 /** Coloca o cofre aberto na nuvem, ou deixa de sincronizar. */
 export function OpenVaultCloud({ sync }: { sync: SyncInfo | null }) {
   const { state, error, setError } = useCloud()
@@ -76,22 +162,32 @@ export function OpenVaultCloud({ sync }: { sync: SyncInfo | null }) {
   }
 
   if (vault.cloud) {
+    const problems = (!vault.paused && sync?.problems) || []
     return (
-      <Row
-        title={vault.name}
-        buttons={
-          <button disabled={busy} onClick={() => run(() => platform.unlinkVault())}>
-            Deixar de sincronizar
-          </button>
-        }
-      >
-        <small role="status">{vault.paused ? `Pausado. ${vault.paused}` : (sync?.text ?? 'Sincronizando…')}</small>
-        {!vault.paused && sync?.percent !== undefined && <ProgressBar label={sync.text} percent={sync.percent} />}
-        {!vault.paused && sync?.detail && <small>{sync.detail}</small>}
-        <small>Se deixar de sincronizar, os arquivos continuam aqui e no servidor.</small>
-        {vault.shared && <small>{SHARED}</small>}
-        {error && <Problem>{error}</Problem>}
-      </Row>
+      <div className="server-form">
+        <Row
+          title={vault.name}
+          buttons={
+            <button disabled={busy} onClick={() => run(() => platform.unlinkVault())}>
+              Deixar de sincronizar
+            </button>
+          }
+        >
+          <small role="status">{vault.paused ? `Pausado. ${vault.paused}` : (sync?.text ?? 'Sincronizando…')}</small>
+          {!vault.paused && sync?.percent !== undefined && <ProgressBar label={sync.text} percent={sync.percent} />}
+          {!vault.paused && sync?.detail && !sync.gone && <Problem>{sync.detail}{sync.refused && ' Clique em Mudar, no servidor, e digite a senha de novo.'}</Problem>}
+          <small>Se deixar de sincronizar, os arquivos continuam aqui e no servidor.</small>
+          {vault.shared && <small>{SHARED}</small>}
+          {error && <Problem>{error}</Problem>}
+        </Row>
+        {!vault.paused && !!sync?.gone && <Missing key={sync.gone} count={sync.gone} />}
+        {problems.slice(0, SHOWN).map(({ path, reason }) => (
+          <Row key={`${path} ${reason}`} title={<span className="path">{path}</span>}>
+            <small>Ficou de fora: {reason}.</small>
+          </Row>
+        ))}
+        {problems.length > SHOWN && <Row title={<small>E mais {problems.length - SHOWN} de fora.</small>}>{null}</Row>}
+      </div>
     )
   }
   return (

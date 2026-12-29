@@ -12,7 +12,7 @@ import type { PageMode } from '../editor/lock'
 import { type FileEntry, platform, type RecentVault, type UpdateState, type VaultsHome } from '../platform'
 import { type Note, notesOf } from '../vault/annotations'
 import { LinkResolver } from '../vault/links'
-import { baseOf, canOpen, folderOf, isBase, isImage, isPdf, joinPath, kindOf, movedPath, opensInApp, plain, plural, titleOf, vaultIn, vaultName, viewOnly } from '../vault/names'
+import { baseOf, canOpen, conflictOf, folderOf, isBase, isImage, isPdf, joinPath, kindOf, movedPath, opensInApp, plain, plural, titleOf, vaultIn, vaultName, viewOnly } from '../vault/names'
 import { toEditor } from '../vault/text'
 import type { OpenFile } from '../vault/open-file'
 import { ORGANIZE, type Organize, type TreeOrder } from '../vault/order'
@@ -44,7 +44,7 @@ import { TabBar } from './TabBar'
 import * as tabs from './tabs'
 import { messageOf, useWorkspace } from './use-workspace'
 import { LookDialog } from './LookDialog'
-import { type SyncInfo, syncProgress } from './CloudSettings'
+import { Conflicts, type SyncInfo, syncProgress } from './CloudSettings'
 import { UpdateCard } from './UpdateCard'
 import { useVaults } from './use-vaults'
 import { NewVaultDialog } from './NewVaultDialog'
@@ -229,8 +229,12 @@ export function App() {
         setIndex({ busy: false, text: `${event.total} arquivos, ${event.indexed} lidos em ${event.ms} ms` })
       else if (event.type === 'sync') {
         if (event.state === 'off') setSync(null)
-        else setSync(event.progress ? syncProgress(event.progress) : { text: SYNC_TEXT[event.state], detail: event.message })
-        if (event.copies?.length) setError(`Duas versões mudaram o mesmo trecho. A outra foi salva em ${event.copies.map(titleOf).join(', ')}.`)
+        else if (event.progress) setSync(syncProgress(event.progress))
+        else {
+          const { problems, gone, message } = event
+          setSync({ text: gone ? 'À espera da sua escolha' : SYNC_TEXT[event.state] + (problems?.length ? `, ${problems.length} de fora` : ''), detail: message, problems, gone, refused: event.kind === 'auth' })
+        }
+        if (event.copies?.length) setError(`Duas versões mudaram o mesmo trecho. A outra foi salva em ${event.copies.map(titleOf).join(', ')}. Para escolher, abra Configurações, Sincronização.`)
       } else if (event.type === 'downloaded') setToast({ text: `O cofre ${vaultName(event.path)} foi baixado e está na barra.` })
       else if (event.type === 'error') setError(event.message)
       else if (event.type === 'changed') {
@@ -426,6 +430,31 @@ export function App() {
       setSelected(null)
       setToast({ text: `${titleOf(item.path)} foi para a lixeira.`, undo: () => void run(() => restore(id)) })
     })
+
+  /** As cópias de conflito do cofre, venham deste computador ou de outro. */
+  const copies = useMemo(() => files.map(({ path }) => path).filter((path) => conflictOf(path)), [files])
+  const discardCopy = (copy: string) =>
+    act(async () => {
+      await platform.trash(copy)
+      await go((ws) => tabs.pathRemoved(ws, copy))
+    })
+  /** A versão que estava no lugar vai para a lixeira. */
+  const applyCopy = (copy: string) =>
+    act(async () => {
+      const { original } = conflictOf(copy)!
+      const id = files.some(({ path }) => path === original) ? await platform.trash(original) : null
+      if (id) await go((ws) => tabs.pathRemoved(ws, original))
+      try {
+        await moveTo(copy, original)
+      } catch (error) {
+        if (id) await platform.restore(id)
+        throw error
+      }
+    })
+  const openSync = () => {
+    saveSetting('secao-configuracoes', 'sincronizacao')
+    setPicker('settings')
+  }
 
   const itemMenu = (item: TreeItem, renameIt: () => void): MenuState['items'] => [
     ...(item.folder
@@ -967,6 +996,11 @@ export function App() {
             <button onClick={() => setError('')}>Fechar</button>
           </Notice>
         )}
+        {!!sync?.gone && (
+          <Notice text={`${plural(sync.gone, 'arquivo', 'arquivos')} sumiram da pasta deste cofre. Nada foi apagado no servidor.`}>
+            <button onClick={openSync}>Ver o que fazer</button>
+          </Notice>
+        )}
         {status === 'conflict' && (
           <Notice text="Este arquivo mudou fora do app enquanto você editava.">
             <button onClick={() => void file?.keepMine()}>Manter a minha versão</button>
@@ -1053,6 +1087,7 @@ export function App() {
         <StatusBar
           index={index.text}
           sync={sync}
+          onSync={openSync}
           update={update}
           onInstall={installUpdate}
           size={file && size}
@@ -1122,6 +1157,20 @@ export function App() {
             coversHidden={coversHidden}
             update={update}
             sync={sync}
+            conflicts={
+              copies.length ? (
+                <Conflicts
+                  copies={copies}
+                  files={new Set(files.map(({ path }) => path))}
+                  onOpen={(path) => {
+                    setPicker(null)
+                    openPath(path)
+                  }}
+                  onUse={applyCopy}
+                  onDiscard={discardCopy}
+                />
+              ) : null
+            }
             onInstall={installUpdate}
             onSettings={setSettings}
             onCoversHidden={setCoversHidden}

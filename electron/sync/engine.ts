@@ -8,7 +8,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, readdir, rm, stat } from 'node:fs/promises'
 import { dirname, extname, join } from 'node:path'
-import { ATTACHMENT, type Couch, type FileKind, type RemoteFile, SyncError } from '../../src/sync/couch'
+import { ATTACHMENT, type Couch, type FileKind, type RemoteFile, SyncError, type SyncErrorKind } from '../../src/sync/couch'
 import { mergeCanvas, mergeText } from '../../src/sync/merge'
 import { invalidPath, isBase, isBoard, isNote } from '../../src/vault/names'
 import { isTemp, readIfExists, renameWithRetry, replaceFile, resolveInVault, sha } from '../files'
@@ -35,7 +35,8 @@ export type SyncStatus =
   | { state: 'syncing'; progress?: SyncProgress }
   | { state: 'offline' }
   | { state: 'synced'; report: SyncReport }
-  | { state: 'error'; message: string }
+  /** gone: quantos arquivos sumiram da pasta, à espera de uma escolha. */
+  | { state: 'error'; message: string; kind?: SyncErrorKind; gone?: number }
 
 interface Found {
   path: string
@@ -97,9 +98,9 @@ export class SyncEngine {
     this.state = new SyncState(stateFile)
   }
 
-  /** Uma rodada completa. Só roda uma por vez. */
-  syncOnce(options: { allowMassDelete?: boolean } = {}): Promise<SyncReport> {
-    const run = this.running.then(() => this.round(options.allowMassDelete ?? false))
+  /** Uma rodada completa. Só roda uma por vez. allowMassDelete: quantos arquivos podem ser apagados no servidor. */
+  syncOnce(options: { allowMassDelete?: boolean | number } = {}): Promise<SyncReport> {
+    const run = this.running.then(() => this.round(Number(options.allowMassDelete === true ? Infinity : options.allowMassDelete || 0)))
     this.running = run.catch(() => {})
     return run
   }
@@ -107,18 +108,24 @@ export class SyncEngine {
   /** Mantém o cofre sincronizado até stop(). */
   async start() {
     let delay = 1000
+    let failed = false
     while (!this.stopped) {
       this.poked = false
       let next: (signal: AbortSignal) => Promise<unknown>
       try {
-        this.onStatus({ state: 'syncing' })
-        const report = await this.syncOnce()
+        // Um erro continua na tela até dar certo.
+        if (!failed) this.onStatus({ state: 'syncing' })
+        const report = await this.syncOnce({ allowMassDelete: this.approved })
+        this.approved = 0
+        failed = false
         this.onStatus({ state: 'synced', report })
         delay = 1000
         next = (signal) => this.couch.waitForChange(this.state.get('seq') ?? '0', signal)
       } catch (error) {
         const offline = error instanceof SyncError && error.kind === 'offline'
-        this.onStatus(offline ? { state: 'offline' } : { state: 'error', message: error instanceof Error ? error.message : String(error) })
+        const { kind, count } = error instanceof SyncError ? error : { kind: undefined, count: 0 }
+        failed = true
+        this.onStatus(offline ? { state: 'offline' } : { state: 'error', message: error instanceof Error ? error.message : String(error), kind, gone: count })
         const pause = delay
         delay = Math.min(delay * 2, 30_000)
         next = (signal) =>
@@ -140,6 +147,30 @@ export class SyncEngine {
   poke() {
     this.poked = true
     this.wake?.()
+  }
+
+  private approved = 0
+
+  /** Aceita que até count arquivos que sumiram daqui sejam apagados no servidor. Se sumirem mais, pergunta de novo. */
+  approveDelete(count: number) {
+    this.approved = count
+    this.onStatus({ state: 'syncing' })
+    this.poke()
+  }
+
+  /** Traz de volta o que sumiu da pasta e continua no servidor. */
+  restoreMissing(): Promise<void> {
+    this.onStatus({ state: 'syncing' })
+    const run = this.running.then(async () => {
+      const { gone } = await this.scan()
+      // Sem registro, eles chegam como novos quando a lista do servidor é lida desde o começo.
+      this.state.transaction(() => {
+        for (const { id } of gone) this.state.remove(id)
+        this.state.set('seq', '0')
+      })
+    })
+    this.running = run.catch(() => {})
+    return run.finally(() => this.poke())
   }
 
   async stop() {
@@ -164,7 +195,7 @@ export class SyncEngine {
     this.onStatus({ state: 'syncing', progress: { ...progress } })
   }
 
-  private async round(allowMassDelete: boolean): Promise<SyncReport> {
+  private async round(allowed: number): Promise<SyncReport> {
     this.report = { sent: 0, received: 0, copies: [], problems: [] }
     if (!(await stat(this.root).catch(() => null))?.isDirectory()) throw new SyncError('vault', 'A pasta do cofre não foi encontrada')
     const instance = await this.couch.instance()
@@ -179,8 +210,8 @@ export class SyncEngine {
       await this.pull()
       const { gone, dirty } = await this.scan()
       const known = this.state.all().filter((row) => row.rev).length
-      if (!allowMassDelete && gone.length > 20 && gone.length > known / 2) {
-        throw new SyncError('mass-delete', `${gone.length} arquivos sumiram da pasta. Nada foi apagado no servidor`)
+      if (gone.length > allowed && gone.length > 20 && gone.length > known / 2) {
+        throw new SyncError('mass-delete', `${gone.length} arquivos sumiram da pasta. Nada foi apagado no servidor`, gone.length)
       }
       if (await this.push(gone, dirty)) return this.report
     }

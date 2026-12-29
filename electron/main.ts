@@ -234,7 +234,7 @@ function startSync(start: SyncRequest) {
     if (vault?.sync !== sync) return
     if (message.state === 'synced') {
       const { copies, problems } = message.report
-      emit({ type: 'sync', state: 'synced', copies, message: problems.map((p) => `${p.path}: ${p.reason}`).join('\n') })
+      emit({ type: 'sync', state: 'synced', copies, problems })
     } else emit({ type: 'sync', ...message })
   })
   sync.on('exit', (code) => {
@@ -533,6 +533,11 @@ function registerHandlers() {
     await dropLink(open.root)
     await connectSync()
     emit({ type: 'cloud' })
+  })
+  ipcMain.handle('cloud:missing', (_, erase: unknown) => {
+    const { sync } = currentVault()
+    if (!sync) throw new Error('A sincronização não está ligada.')
+    sync.postMessage((typeof erase === 'number' && erase > 0 ? { type: 'delete', count: erase } : { type: 'restore' }) satisfies SyncRequest)
   })
   ipcMain.handle('cloud:download', async (_, id: unknown) => {
     await downloadVault(id)

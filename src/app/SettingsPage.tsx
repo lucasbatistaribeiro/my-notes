@@ -61,6 +61,8 @@ interface Props {
   update: UpdateState
   /** null: o cofre aberto é só deste computador. */
   sync: SyncInfo | null
+  /** null: nenhuma cópia de conflito no cofre. */
+  conflicts: ReactNode
   onInstall(): void
   onSettings(settings: VaultSettings): void
   onCoversHidden(hidden: boolean, onError: (error: unknown) => void): void
@@ -72,7 +74,7 @@ interface Props {
 }
 
 /** As configurações, numa página sobre o app inteiro: as seções à esquerda e as opções à direita. */
-export function SettingsPage({ vault, folders, settings, coversHidden, update, sync, onInstall, onSettings, onCoversHidden, onVaults, onHome, onLook, onClose }: Props) {
+export function SettingsPage({ vault, folders, settings, coversHidden, update, sync, conflicts, onInstall, onSettings, onCoversHidden, onVaults, onHome, onLook, onClose }: Props) {
   const [theme, setTheme] = useState<Theme | null>(null)
   const [version, setVersion] = useState('')
   const [autoUpdate, setAutoUpdate] = useState<boolean | null>(null)
@@ -369,6 +371,7 @@ export function SettingsPage({ vault, folders, settings, coversHidden, update, s
       groups: [
         { title: 'Servidor', items: [{ text: 'servidor vps nuvem endereço usuário senha conectar testar conexão', view: <ServerSetting /> }] },
         { title: 'Cofre aberto', items: [{ text: 'cofre aberto colocar na nuvem enviar deixar de sincronizar', view: <OpenVaultCloud sync={sync} /> }] },
+        ...(conflicts ? [{ title: 'Versões em conflito', items: [{ text: 'versões em conflito cópias escolher', view: conflicts }] }] : []),
         { title: 'Cofres no servidor', items: [{ text: 'cofres no servidor baixar nuvem', view: <RemoteVaults /> }] }
       ]
     },

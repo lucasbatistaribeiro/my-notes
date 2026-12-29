@@ -48,6 +48,14 @@ export const canOpen = (path = '') => opensInApp(path) || viewOnly(path)
 export const movedPath = (path: string, from: string, to: string) =>
   path === from ? to : path.startsWith(`${from}/`) ? to + path.slice(from.length) : path
 
+/** De uma cópia de conflito, o arquivo que ela disputa e quando a versão foi escrita. null: não é uma cópia. */
+export function conflictOf(path: string): { original: string; date: Date } | null {
+  const match = /^(.*\S) \(conflito (\d{4})-(\d\d)-(\d\d) (\d\d)(\d\d)(?: \d+)?\)(\.[^./]*)?$/.exec(path)
+  if (!match) return null
+  const [year, month, day, hour, minute] = match.slice(2, 7).map(Number)
+  return { original: match[1] + (match[7] ?? ''), date: new Date(year, month - 1, day, hour, minute) }
+}
+
 /** '1 arquivo', '2 arquivos'. */
 export const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 /** O nome da pasta de um cofre, a partir do caminho no computador. */

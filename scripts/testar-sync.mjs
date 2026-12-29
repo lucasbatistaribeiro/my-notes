@@ -101,6 +101,15 @@ class Device {
   }
 }
 
+const until = async (test, limit = 8000) => {
+  const from = performance.now()
+  while (!test()) {
+    if (performance.now() - from > limit) return Infinity
+    await new Promise((done) => setTimeout(done, 5))
+  }
+  return performance.now() - from
+}
+
 let count = 0
 /** Um cofre novo com aparelhos ligados cada um por sua própria rede. */
 async function vault(names = ['pc', 'celular']) {
@@ -436,14 +445,6 @@ const tests = {
       device.engine = new SyncEngine(device.root, device.state, new Couch(device.url, couch.app.user, couch.app.password), (s) => (state[device.name] = s.state))
       void device.engine.start()
     }
-    const until = async (test, limit = 8000) => {
-      const from = performance.now()
-      while (!test()) {
-        if (performance.now() - from > limit) return Infinity
-        await new Promise((done) => setTimeout(done, 5))
-      }
-      return performance.now() - from
-    }
     await until(() => state.pc === 'synced' && state.celular === 'synced')
     const times = []
     for (let i = 0; i < 20; i++) {
@@ -729,6 +730,60 @@ const tests = {
     check('sem versão anterior, vale o servidor, e o que só existe aqui fica', JSON.stringify(mergeConfig({ a: 1, b: 2 }, null, { a: 9, c: 3 })) === '{"a":9,"b":2,"c":3}')
   },
 
+  async 'sumiço'() {
+    const [pc, cel] = await vault()
+    const all = Array.from({ length: 60 }, (_, i) => `n${i}.md`)
+    for (const name of all) pc.write(name, `nota ${name}`)
+    await settle([pc, cel])
+    await pc.engine.stop()
+    const seen = []
+    pc.engine = new SyncEngine(pc.root, pc.state, new Couch(pc.url, couch.app.user, couch.app.password), (status) => seen.push(status))
+    void pc.engine.start()
+    const last = (test) => until(() => test(seen.at(-1)))
+    await last((status) => status?.state === 'synced')
+    for (const name of all.slice(0, 50)) pc.remove(name)
+    pc.write('n55.md', 'editada depois')
+    pc.engine.poke()
+    await last((status) => status.gone === 50)
+    const at = seen.length
+    await new Promise((done) => setTimeout(done, 2500))
+    check('à espera da escolha, o aviso não pisca', seen.length > at && seen.slice(at).every(({ gone }) => gone === 50), seen.slice(at))
+    await cel.sync()
+    check('e nada some do outro aparelho', cel.names().length === 60)
+    await pc.engine.restoreMissing()
+    await last((status) => status.state === 'synced')
+    await cel.sync()
+    check('trazer de volta recupera tudo, mantém a edição e não cria cópias', !equal(pc, cel).length && pc.names().length === 60 && pc.read('n55.md') === 'editada depois', pc.names().length)
+    for (const name of all.slice(0, 40)) pc.remove(name)
+    pc.engine.poke()
+    await last((status) => status.gone === 40)
+    for (const name of all.slice(40, 45)) pc.remove(name)
+    pc.engine.approveDelete(40)
+    await last((status) => status.gone === 45)
+    await cel.sync()
+    check('se sumirem mais arquivos do que os confirmados, pergunta de novo', cel.names().length === 60, cel.names().length)
+    pc.engine.approveDelete(45)
+    await last((status) => status.state === 'synced')
+    await cel.sync()
+    check('confirmado, apaga no servidor e nos outros aparelhos', cel.names().length === 15 && pc.names().length === 15, cel.names().length)
+  },
+
+  async 'proteções'() {
+    const child = spawn(electron, [join(here, 'testar-protecoes.cjs')], {
+      stdio: 'inherit',
+      timeout: 90_000,
+      env: {
+        ...process.env,
+        MYNOTES_SYNC: '',
+        MYNOTES_COFRE: join(base, 'protecoes', 'Guardado'),
+        MYNOTES_DADOS: join(base, 'protecoes-dados'),
+        SERVIDOR: JSON.stringify({ base: join(base, 'protecoes-outro'), url: couch.url, app: { user: 'pessoa', password: 'senha-de-teste' }, admin: couch.admin })
+      }
+    })
+    const code = await new Promise((done) => child.on('exit', done))
+    check('proteções: todos os passos', code === 0, `código ${code}`)
+  },
+
   async 'progresso'() {
     const [pc, cel] = await vault()
     for (let i = 0; i < 450; i++) pc.write(`n${i}.md`, `nota ${i}`)
@@ -885,10 +940,10 @@ try {
   const wanted = Object.entries(tests).filter(([name]) => !only || name === only)
   if (!wanted.length && only !== 'aleatório') throw new Error(`Teste desconhecido: ${only}`)
   // Cada teste tem seu próprio cofre, então podem andar juntos. Os que dependem de tempo rodam depois.
-  const alone = ['tempo real', 'queda do app', 'app', 'lista de cofres', 'nuvem']
+  const alone = ['tempo real', 'queda do app', 'app', 'lista de cofres', 'nuvem', 'proteções']
   const run = async ([name, test]) => test().catch((error) => check(name, false, error.stack))
   await Promise.all(wanted.filter(([name]) => !alone.includes(name)).map(run))
-  for (const entry of wanted.filter(([name]) => alone.includes(name))) await run(entry)
+  for (const name of alone) for (const entry of wanted.filter(([other]) => other === name)) await run(entry)
   if (!only || only === 'aleatório') {
     const first = Number(process.argv[3] ?? 1)
     const total = Number(process.argv[4] ?? 24)

@@ -81,7 +81,7 @@ export type VaultEvent =
   /** O quadrado do cofre aberto mudou, aqui ou em outro computador. */
   | { type: 'look' }
   /** off: o cofre é só deste computador. */
-  | { type: 'sync'; state: 'syncing' | 'synced' | 'offline' | 'error' | 'paused' | 'off'; message?: string; copies?: string[]; progress?: { kind: 'send' | 'receive'; done: number; total: number } }
+  | { type: 'sync'; state: 'syncing' | 'synced' | 'offline' | 'error' | 'paused' | 'off'; message?: string; copies?: string[]; problems?: { path: string; reason: string }[]; kind?: string; gone?: number; progress?: { kind: 'send' | 'receive'; done: number; total: number } }
   /** Mudou algo em cloudState(). */
   | { type: 'cloud' }
   /** Um cofre terminou de ser baixado. */
@@ -237,6 +237,10 @@ export interface Platform {
   uploadVault(admin?: { user: string; password: string }): Promise<void>
   /** Para de sincronizar o cofre aberto. Os arquivos continuam aqui e no servidor. */
   unlinkVault(): Promise<void>
+  /** Traz do servidor os arquivos que sumiram da pasta. */
+  restoreMissing(): Promise<void>
+  /** Apaga no servidor os que sumiram daqui, até a quantidade dada. */
+  eraseMissing(count: number): Promise<void>
   /** Baixa para a pasta dos cofres. Continua em segundo plano. */
   downloadVault(id: string): Promise<void>
   cancelDownload(id: string): Promise<void>

@@ -23,7 +23,9 @@ export type SyncErrorKind = 'offline' | 'auth' | 'server' | 'mass-delete' | 'vau
 export class SyncError extends Error {
   constructor(
     readonly kind: SyncErrorKind,
-    message: string
+    message: string,
+    /** Em mass-delete, quantos arquivos sumiram. */
+    readonly count = 0
   ) {
     super(message)
   }

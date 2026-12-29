@@ -224,11 +224,13 @@ O motor fala com o CouchDB por HTTP, com `fetch`, sem o PouchDB: a pasta e o SQL
 
 ### Proteções
 
-- Se mais da metade dos arquivos (e mais de 20) sumir da pasta, nada é apagado no servidor sem confirmação.
+- Se mais da metade dos arquivos (e mais de 20) sumir da pasta, nada é apagado no servidor sem confirmação. O app avisa e oferece trazer tudo de volta ou apagar lá também. A confirmação vale só para a quantidade mostrada.
 - Se a pasta do cofre não for encontrada ou não puder ser lida, a sincronização para.
 - O que foi apagado em outro aparelho vai para a lixeira.
 - Um caminho recebido do servidor nunca é gravado fora do cofre nem em pastas com ponto.
 - Antes de gravar na pasta o que chegou, o aparelho anota no estado o que vai gravar. Se o app cair no meio, ele reconhece o arquivo ao voltar e não o confunde com uma edição feita ali.
+
+- Os arquivos que ficam de fora aparecem com o motivo em Configurações, Sincronização.
 
 ### Conflitos
 
@@ -242,6 +244,8 @@ Acontecem quando o mesmo arquivo muda em dois aparelhos antes de sincronizar.
 | Imagem ou outro binário | Mantém a mais recente e salva a outra como cópia |
 | Dois arquivos novos com o mesmo caminho | Mantém os dois e renomeia um deles |
 | Apagado num aparelho e editado no outro | O arquivo editado volta |
+
+As cópias aparecem em Configurações, Sincronização, e são reconhecidas pelo nome. Dá para abrir, descartar ou usar a cópia no lugar do arquivo. Nos dois últimos casos, a versão que sai vai para a lixeira.
 
 ## Regras de negócio
 
