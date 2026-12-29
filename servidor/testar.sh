@@ -42,9 +42,10 @@ confere 'e volta' "$(pede "$app" "$url/$V/file_1/conteudo")" 200
 base64 -d /tmp/grande | cmp -s - /tmp/corpo; confere 'igual' $? 0
 antes=$(date +%s)
 (sleep 3; pede "$app" -X PUT "${json[@]}" -d '{"path":"b.md","content":"oi"}' "$url/$V/file_2" >/dev/null) &
-seq=$(curl -sk -u "$app" "$url/$V/_changes?limit=0&descending=true" | sed 's/.*"last_seq":"\([^"]*\)".*/\1/')
+seq=$(curl -sk -u "$app" "$url/$V/_changes?limit=0&descending=true" | grep -o '"last_seq":"[^"]*' | cut -d'"' -f4)
 confere 'a espera por mudanças funciona' "$(pede "$app" "$url/$V/_changes?feed=longpoll&timeout=50000&since=$seq")" 200
 durou=$(($(date +%s) - antes)); [ "$durou" -ge 2 ] && [ "$durou" -lt 15 ]; confere "e responde quando algo muda (${durou}s)" $? 0
+wait
 
 confere 'as senhas só para o administrador da máquina' "$(stat -c %a /opt/my-notes /opt/my-notes/.env /opt/my-notes/senhas.txt | tr '\n' ' ')" '700 600 600 '
 ps aux >/tmp/processos; docker compose --project-directory /opt/my-notes logs >/tmp/registros 2>&1

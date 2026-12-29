@@ -108,6 +108,8 @@ gravar_arquivos() {
   (
     umask 077
     printf '%s=%s\n' DOMINIO "$DOMINIO" ADMIN_USUARIO "$ADMIN_USUARIO" ADMIN_SENHA "$ADMIN_SENHA" APP_USUARIO "$APP_USUARIO" APP_SENHA "$APP_SENHA" >"$PASTA/.env.novo"
+    # Uma regra da pasta (ACL) pode valer mais que o umask.
+    chmod 600 "$PASTA/.env.novo"
     mv "$PASTA/.env.novo" "$PASTA/.env"
   )
 
@@ -222,6 +224,7 @@ Só para colocar um cofre na nuvem pela primeira vez:
   Usuário administrador:  $ADMIN_USUARIO
   Senha de administrador: $ADMIN_SENHA
 FIM
+    chmod 600 "$PASTA/senhas.txt"
   )
   etapa 'Pronto!'
   cat "$PASTA/senhas.txt"
