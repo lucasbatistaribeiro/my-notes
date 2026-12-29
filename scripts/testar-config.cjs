@@ -41,7 +41,7 @@ async function main() {
   }
 
   /** Os nomes das páginas da raiz, na ordem da lista. */
-  const listed = () => run(`[...document.querySelectorAll('.row')].map((r) => r.textContent.replace(/^[▸▾]/, '')).filter((n) => ['Capa', 'Nota'].includes(n)).join()`)
+  const listed = () => run(`[...document.querySelectorAll('.row')].map((r) => r.textContent).filter((n) => ['Capa', 'Nota'].includes(n)).join()`)
   const hasCover = () => run(`!!document.querySelector('.cm-editor img[src*="Ponto.png"]')`)
 
   if (process.env.MYNOTION_ETAPA === '3') {

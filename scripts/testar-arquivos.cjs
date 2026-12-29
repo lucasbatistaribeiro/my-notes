@@ -19,7 +19,7 @@ async function main() {
   shownErrors = t.errors
   const { run, open, key, waitFor, click, fill, menuOf, press, type } = t
   const soon = (test, what = '') => until(async () => test(), what).then(() => true, () => false)
-  const rows = () => run(`[...document.querySelectorAll('.row')].map((r) => r.querySelector('input')?.value ?? r.textContent).join()`)
+  const rows = () => run(`[...document.querySelectorAll('.row')].map((r) => r.querySelector('input')?.value ?? ({ true: '▾', false: '▸' }[r.ariaExpanded] ?? '') + r.textContent).join()`)
   const title = () => run(`document.querySelector('header .title')?.textContent ?? ''`)
   const seen = (text) => soon(() => run(`document.body.textContent.includes(${JSON.stringify(text)})`))
   const call = (method, ...args) =>
@@ -129,7 +129,7 @@ async function main() {
   const inverse = async (path) => [await call('backlinks', path)].flat().join()
   check('links inversos contam os links Markdown', await soon(async () => (await inverse('Md/Md alvo.md')) === 'Md fora.md,Md quadro.canvas,Md/Md origem.md'), await inverse('Md/Md alvo.md'))
   check('e as imagens', (await inverse('Md/Sub/Md foto.png')) === 'Md/Md origem.md', await inverse('Md/Sub/Md foto.png'))
-  await waitFor(`[...document.querySelectorAll('.row')].some((r) => r.textContent === '▸Md')`, 'pasta Md')
+  await waitFor(`[...document.querySelectorAll('.row')].some((r) => r.textContent === 'Md' && r.ariaExpanded === 'false')`, 'pasta Md')
   await click('Md')
   await open('Md origem')
   check('a imagem relativa aparece', await soon(() => run(`document.querySelector('.lp-image')?.src.includes('Sub/Md%20foto.png') ?? false`)))
@@ -171,7 +171,7 @@ async function main() {
   // Arrastar
   const drag = (from, to) =>
     run(`(() => {
-      const row = (n) => [...document.querySelectorAll('.row')].find((b) => b.textContent.replace(/^[▸▾]/, '') === n)
+      const row = (n) => [...document.querySelectorAll('.row')].find((b) => b.textContent === n)
       const data = new DataTransfer()
       const fire = (el, type) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }))
       fire(row(${JSON.stringify(from)}), 'dragstart'); fire(row(${JSON.stringify(to)}), 'dragover'); fire(row(${JSON.stringify(to)}), 'drop')

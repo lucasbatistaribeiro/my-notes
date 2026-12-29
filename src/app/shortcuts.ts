@@ -7,6 +7,7 @@ export const SHORTCUTS: { title: string; items: [label: string, keys: string][] 
       ['Abrir nota', 'Ctrl+O'],
       ['Paleta de comandos', 'Ctrl+P'],
       ['Buscar no cofre', 'Ctrl+Shift+F'],
+      ['Buscar no cofre, fora de um texto', '/'],
       ['Configurações', 'Ctrl+,'],
       ['Nova aba', 'Ctrl+T'],
       ['Fechar aba', 'Ctrl+W'],

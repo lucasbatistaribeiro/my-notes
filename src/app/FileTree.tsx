@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import type { FileEntry } from '../platform'
-import { folderOf, kindOf, titleOf } from '../vault/names'
+import { folderOf, isImage, isNote, kindOf, titleOf } from '../vault/names'
 import type { Sort } from '../vault/vault-settings'
 import { NameInput } from '../ui/NameInput'
 import { DRAG } from '../ui/drag'
+import { ChevronIcon, FileIcon, FolderIcon, ImageIcon, NewBaseIcon, NewCanvasIcon, NewTimelineIcon, NoteIcon } from '../ui/icons'
 import { VirtualList } from '../ui/VirtualList'
 
 interface Folder {
@@ -49,6 +50,9 @@ function buildTree(files: FileEntry[], folders: string[], sort: Sort) {
   }
   return root
 }
+
+const KINDS: Record<string, typeof NoteIcon> = { CANVAS: NewCanvasIcon, TIMELINE: NewTimelineIcon, BASE: NewBaseIcon }
+const iconOf = (path: string) => KINDS[kindOf(path) ?? ''] ?? (isNote(path) ? NoteIcon : isImage(path) ? ImageIcon : FileIcon)
 
 interface Props {
   files: FileEntry[]
@@ -129,12 +133,23 @@ export function FileTree(props: Props) {
         rowHeight={28}
         show={show}
         render={(row) => {
-          const style = { paddingLeft: 10 + row.depth * 16 }
-          const chevron = <span className="chevron">{row.folder ? (row.open ? '▾' : '▸') : ''}</span>
+          const style = { '--depth': row.depth } as React.CSSProperties
+          const Icon = row.folder ? FolderIcon : iconOf(row.path)
+          // O ícone de um arquivo fica embaixo do ícone da pasta dele, por isso não há espaço para a seta.
+          const start = (
+            <>
+              {row.folder && (
+                <span className="chevron" data-open={row.open || undefined}>
+                  <ChevronIcon />
+                </span>
+              )}
+              <Icon />
+            </>
+          )
           if (row.path === renaming) {
             return (
               <div key={row.path} className="row" style={style}>
-                {chevron}
+                {start}
                 <NameInput
                   name={row.name}
                   label="Novo nome"
@@ -146,7 +161,7 @@ export function FileTree(props: Props) {
           }
           const kind = !row.folder && kindOf(row.path)
           const target = row.folder ? row.path : folderOf(row.path)
-          const classes = ['row', row.path === current && 'current', row.path === selected && 'selected', row.folder && dropOn === row.path && 'drop']
+          const classes = ['row', row.folder && 'folder', row.path === current && 'current', row.path === selected && 'selected', row.folder && dropOn === row.path && 'drop']
           return (
             <button
               key={row.path}
@@ -173,7 +188,7 @@ export function FileTree(props: Props) {
               onContextMenu={(event) => props.onMenu(event, row)}
               onKeyDown={(event) => onKeyDown(event, row)}
             >
-              {chevron}
+              {start}
               <span className="ellipsis">{row.name}</span>
               {kind && <span className="file-kind" data-kind={kind} />}
             </button>

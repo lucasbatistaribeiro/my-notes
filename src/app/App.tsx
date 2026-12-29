@@ -28,7 +28,7 @@ import { Empty, Notice, Problem, Toast } from '../ui/messages'
 import { type Command, CommandPalette, QuickOpen } from '../ui/Picker'
 import { Presence } from '../ui/Presence'
 import { RIGHT_VIEWS, RightPanel, type RightView } from './RightPanel'
-import { SearchPanel } from './SearchPanel'
+import { SearchBox, SearchResults } from './SearchPanel'
 import { readSetting, saveSetting, useSetting } from '../ui/settings'
 import { FileToolbar, Sidebar } from './Sidebar'
 import { PathBar } from './PathBar'
@@ -79,7 +79,7 @@ export function App() {
   const [moving, setMoving] = useState<TreeItem | null>(null)
   const [showTrash, setShowTrash] = useState(false)
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null)
-  const [panel, setPanel] = useState<'files' | 'search'>('files')
+  const searchInput = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   /** Vale para todas as páginas, e só neste computador: depende da tela. */
   const [savedZoom, setPageZoom] = useSetting<number>('zoom-paginas', 100)
@@ -344,24 +344,26 @@ export function App() {
   const createCanvas = (folder: string) => void create(joinPath(folder, 'Sem título.canvas'))
   const createTimeline = (folder: string) => void create(joinPath(folder, 'Sem título.timeline'))
   const createBase = (folder: string) => void create(joinPath(folder, 'Sem título.base'))
-  const showLeft = (view: 'files' | 'search') => {
+  /** Os arquivos aparecem quando não há nada escrito na busca. */
+  const showFiles = () => {
     setLeftOpen(true)
-    setPanel(view)
+    setQuery('')
   }
   /** A última busca volta selecionada, para escrever por cima. */
   const openSearch = () => {
-    flushSync(() => showLeft('search'))
-    document.querySelector<HTMLInputElement>('.search input')?.select()
+    flushSync(() => setLeftOpen(true))
+    searchInput.current?.select()
   }
   const searchIn = (folder: string) => {
     setQuery(withFolder('', folder))
-    showLeft('search')
+    setLeftOpen(true)
+    searchInput.current?.focus()
   }
   const createFolder = (folder: string) =>
     void run(async () => {
       const created = await platform.createFolder(folder)
       reveal(folder)
-      showLeft('files')
+      showFiles()
       setSelected({ path: created, folder: true })
       setRenaming(created)
     })
@@ -448,7 +450,7 @@ export function App() {
 
   const showInTree = (path: string) => {
     reveal(folderOf(path))
-    showLeft('files')
+    showFiles()
     setSelected({ path, folder: false })
   }
   const showRight = (view: RightView) => {
@@ -533,7 +535,9 @@ export function App() {
     if (!vault || target.closest('dialog, .name-input, .menu')) return
     // Na árvore e numa base, F2 renomeia o item em foco.
     if (shortcut === 'F2' && target.closest('.row, [role=gridcell]')) return
-    const command = commands.find((command) => command.shortcut === shortcut)
+    // A barra leva à busca, menos quando se está escrevendo.
+    const slash = event.key === '/' && !event.ctrlKey && !event.altKey && !event.metaKey && !target.isContentEditable && !target.closest('input, textarea, select')
+    const command = slash ? { run: openSearch } : commands.find((command) => command.shortcut === shortcut)
     if (!command) return
     event.preventDefault()
     event.stopPropagation()
@@ -834,7 +838,10 @@ export function App() {
             onWidth={setLeftWidth}
             onTrash={() => setShowTrash(true)}
           >
-            {panel === 'files' ? (
+            <SearchBox input={searchInput} query={query} onQuery={setQuery} />
+            {query ? (
+              <SearchResults input={searchInput} query={query} folders={folders} onQuery={setQuery} indexing={index.busy} onOpen={openPath} />
+            ) : (
               <>
                 <FileToolbar
                   sort={sort}
@@ -845,7 +852,6 @@ export function App() {
                   onBase={() => createBase(folderHere)}
                   onFolder={() => createFolder(folderHere)}
                   onCollapse={() => setOpenFolders(new Set())}
-                  onSearch={openSearch}
                   showMenu={setMenu}
                 />
                 <FileTree
@@ -872,8 +878,6 @@ export function App() {
                   onMove={moveInto}
                 />
               </>
-            ) : (
-              <SearchPanel query={query} folders={folders} onQuery={setQuery} indexing={index.busy} onOpen={openPath} onClose={() => setPanel('files')} />
             )}
           </Sidebar>
         </Reveal>
@@ -1033,7 +1037,7 @@ export function App() {
             onHeading={(heading) => editor.current?.goTo(heading.pos)}
             onTag={(tag) => {
               setQuery(`#${tag}`)
-              showLeft('search')
+              setLeftOpen(true)
             }}
           />
         </aside>

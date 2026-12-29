@@ -6,6 +6,8 @@ const icon = (paths: string) => () => (
 )
 
 export const NewNoteIcon = icon('M9 2H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V6zM9 2v4h4M8 8.5v3M6.5 10h3')
+export const NoteIcon = icon('M9 2H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V6zM9 2v4h4M5.5 9h5M5.5 11.3h3')
+export const FileIcon = icon('M9 2H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V6zM9 2v4h4')
 export const NewFolderIcon = icon('M2 12V4a1 1 0 0 1 1-1h3l1.5 2H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1zM8 7.5v3M6.5 9h3')
 export const NewCanvasIcon = icon('M2.5 3h5v4h-5zM9.5 9h4v4h-4zM5 7v4h4.5')
 export const NewTimelineIcon = icon('M2 13 6 3M14 13 10 3M8 4v1.5M8 7.5v2M8 11.5v2')

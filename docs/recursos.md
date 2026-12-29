@@ -20,7 +20,7 @@ O que o mynotion faz hoje e como usar cada parte.
 - **Excluir:** com `Delete` ou pelo menu. O aviso traz "Desfazer", e a lixeira fica no pé do painel esquerdo.
 - **Imagens:** PNG, JPG, GIF, WebP e SVG abrem numa aba, só para ver. A imagem aparece inteira. Dois cliques ou `1` mostram o tamanho real, e `0` volta. `Ctrl` + rolar muda o zoom, e arrastar move.
 - **PDF:** abre numa aba, só para ler. Dá para rolar, escrever o número da página, selecionar e copiar o texto e buscar com `Ctrl+F`, que não liga para acentos. `Ctrl` + rolar muda o zoom, `1` mostra o tamanho real e `0` ajusta à janela. Enquanto a aba existir, o app volta à página em que você parou. Sites abrem no navegador, e os scripts do PDF não são executados. Um PDF com senha ou com defeito mostra um aviso. As páginas têm sempre as cores do documento, também no tema escuro. Não dá para anotar, nem procurar o texto de um PDF pela busca do cofre.
-- **Pastas vazias** aparecem na árvore.
+- **Árvore:** cada tipo de arquivo tem um ícone, e uma linha liga a pasta aberta ao que está dentro dela. Pastas vazias também aparecem.
 
 ### Como os links são atualizados
 
@@ -43,7 +43,7 @@ O que o mynotion faz hoje e como usar cada parte.
 - **Painel direito:** links inversos, sumário e tags. Clicar numa tag busca as notas dela.
 - **Busca rápida** (`Ctrl+O`): procura pelo nome, sem acentos nem maiúsculas. Sem texto, mostra as últimas notas abertas. Se nada tiver o nome digitado, oferece criar a nota.
 - **Paleta de comandos** (`Ctrl+P`): todas as ações do app, com os atalhos.
-- **Busca no cofre** (`Ctrl+Shift+F`, ou a lupa no alto do painel esquerdo): a busca ocupa o painel, e a seta ou `Esc` volta para os arquivos. Aceita palavras e `#tag`. `#projeto` também acha `#projeto/casa`. Mostra os 50 melhores resultados.
+- **Busca no cofre** (`Ctrl+Shift+F`, ou `/` fora de um texto): a barra fica sempre no alto do painel esquerdo. Ao escrever, os resultados tomam o lugar dos arquivos, e o X ou `Esc` volta para eles. Aceita palavras e `#tag`. `#projeto` também acha `#projeto/casa`. Mostra os 50 melhores resultados.
 - **Filtro por pasta:** o botão abaixo do texto escolhe a pasta, e o `x` ao lado volta ao cofre todo. "Buscar nesta pasta", no botão direito da lista de arquivos, faz o mesmo. As subpastas entram, e dá para somar palavras e `#tag`. Só com a pasta, aparecem as notas dela, das mais novas para as mais antigas, e depois os anexos.
 - **`path:` na busca:** o botão e o texto são o mesmo filtro. Escolher uma pasta escreve `path:"/Projetos/"`, e escrever um `path:` muda o botão. Com `/` no começo, o caminho conta a partir da raiz do cofre e o nome é exato. Sem ela, como em `path:Projetos` ou `path:"Pasta com espaço"`, vale qualquer parte do caminho, sem acentos nem maiúsculas, então também acha `Projetos 2026` e arquivos com esse nome. Com mais de um `path:`, valem todos juntos.
 - **Cofres recentes:** o app abre no último cofre, com as abas de antes. "Trocar de cofre", na paleta e nas configurações, mostra a lista. Tirar um cofre da lista não apaga nada.
@@ -201,7 +201,7 @@ O app instalado se atualiza sozinho.
 |---|---|
 | `Ctrl+O` | Busca rápida |
 | `Ctrl+P` | Paleta de comandos |
-| `Ctrl+Shift+F` | Busca no cofre |
+| `Ctrl+Shift+F`, ou `/` fora de um texto | Busca no cofre |
 | `Ctrl+,` | Configurações |
 | `Ctrl+N` | Nova nota |
 | `Ctrl+T` / `Ctrl+W` | Nova aba / fechar aba |

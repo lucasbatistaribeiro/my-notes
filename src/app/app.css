@@ -16,14 +16,27 @@
 .reveal > aside { flex: none; width: var(--panel); }
 aside { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; margin-top: 8px; background: var(--side); border-radius: var(--radius-xl); }
 aside nav { display: flex; gap: 4px; padding: 8px; }
-.row { display: flex; align-items: center; gap: 4px; width: 100%; height: 28px; padding: 0 8px; text-align: left; }
+/* Cada nível anda 20px: a seta e o espaço dela. */
+.row { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; height: 28px; padding: 0 8px 0 calc(8px + var(--depth) * 20px); text-align: left; color: color-mix(in srgb, var(--text) 78%, var(--muted)); }
+.row.folder, .row.current { color: var(--text); }
 .row.current { background: var(--strong); }
-.chevron { width: 14px; flex: none; color: var(--muted); }
+.row svg { flex: none; color: var(--muted); }
+.row.current > svg { color: inherit; }
+/* Uma linha por pasta aberta em volta, embaixo da seta dela. */
+.row::before { content: ''; position: absolute; inset: 0 auto 0 15.5px; width: calc(var(--depth) * 20px); background: repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px 20px); pointer-events: none; }
+.chevron { display: flex; flex: none; margin-right: -4px; rotate: -90deg; transition: rotate 0.15s; }
+.chevron[data-open] { rotate: none; }
+@media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }
 .search { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.search > :not(.search-top) { margin-inline: 8px; }
-.search-top { flex: none; display: flex; align-items: center; gap: 4px; padding: 8px 8px 0; }
-.search-top > .icon { flex: none; }
-.search-top > input { flex: 1; min-width: 0; font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-m); padding: 7px 12px; }
+.search > * { margin-inline: 8px; }
+.search-top { flex: none; padding: 8px 8px 0; }
+.search-box { display: flex; align-items: center; height: 34px; padding: 0 4px 0 10px; border: 1px solid var(--line); border-radius: var(--radius-m); }
+.search-box:focus-within { border-color: var(--muted); }
+.search-box > svg { flex: none; color: var(--muted); }
+.search-box > input { flex: 1; min-width: 0; height: 100%; font: inherit; color: inherit; background: none; border: 0; outline: 0; padding: 0 8px; }
+.search-box > input::-webkit-search-cancel-button { display: none; }
+.search-box > .icon { flex: none; padding: 4px; }
+.search-box > kbd { flex: none; min-width: 22px; margin-right: 2px; text-align: center; font: inherit; font-size: 12px; color: var(--muted); background: var(--faint); border-radius: var(--radius-s); }
 .search-folder { display: flex; align-items: center; margin-top: 4px; }
 .search-folder > .labeled { min-width: 0; color: var(--muted); }
 .search-folder > .labeled[aria-pressed='true'] { color: var(--text); }
@@ -36,13 +49,13 @@ header, footer { display: flex; color: var(--muted); }
 header { align-items: center; gap: 4px; min-height: 40px; padding: 6px 16px 6px 10px; font-size: 13px; }
 footer { justify-content: space-between; gap: 16px; padding: 6px 16px; font-size: 12px; }
 .content { flex: 1; min-height: 0; position: relative; }
-.toolbar { display: flex; flex-wrap: wrap; gap: 2px; padding: 12px 8px 6px; }
-.toolbar-search { margin-left: auto; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 2px; padding: 8px 8px 6px; }
 .tree { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .row.selected:not(.current) { background: var(--faint); }
 .drop { background: var(--select) !important; }
 /* Vem do CSS para não fazer parte do nome do arquivo. */
-.file-kind::after { content: attr(data-kind); font-size: 9px; letter-spacing: 0.05em; color: var(--muted); border: 1px solid var(--line); border-radius: var(--radius-xs); padding: 1px 4px; }
+.file-kind::after { content: attr(data-kind); font-size: 11px; text-transform: lowercase; color: var(--muted); }
+.file-kind { flex: none; margin-left: auto; }
 .side-foot { display: flex; justify-content: flex-end; padding: 8px; }
 header .title { min-width: 0; padding: 2px 6px; color: var(--text); }
 header .name-input { max-width: 480px; }

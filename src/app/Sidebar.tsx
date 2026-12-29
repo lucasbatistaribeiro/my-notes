@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { IconButton } from '../ui/IconButton'
-import { CollapseIcon, NewBaseIcon, NewCanvasIcon, NewFolderIcon, NewNoteIcon, NewTimelineIcon, QuickIcon, SortIcon, TrashIcon } from '../ui/icons'
+import { CollapseIcon, NewBaseIcon, NewCanvasIcon, NewFolderIcon, NewNoteIcon, NewTimelineIcon, SortIcon, TrashIcon } from '../ui/icons'
 import type { MenuState } from '../ui/Menu'
 import { MenuButton } from '../ui/MenuButton'
 import { Splitter } from '../ui/Splitter'
@@ -13,7 +13,7 @@ interface SidebarProps {
   children: ReactNode
 }
 
-/** O painel esquerdo. O conteúdo é a árvore de arquivos ou a busca. */
+/** O painel esquerdo. O conteúdo é a busca e, embaixo dela, os arquivos ou os resultados. */
 export const Sidebar = ({ width, onWidth, onTrash, children }: SidebarProps) => (
   <aside>
     <Splitter side="left" width={width} onChange={onWidth} />
@@ -35,12 +35,11 @@ interface ToolbarProps {
   onBase(): void
   onFolder(): void
   onCollapse(): void
-  onSearch(): void
   showMenu(menu: MenuState): void
 }
 
 /** Os botões acima da árvore. */
-export const FileToolbar = ({ sort, onSort, onNote, onCanvas, onTimeline, onBase, onFolder, onCollapse, onSearch, showMenu }: ToolbarProps) => (
+export const FileToolbar = ({ sort, onSort, onNote, onCanvas, onTimeline, onBase, onFolder, onCollapse, showMenu }: ToolbarProps) => (
   <div className="toolbar">
     <IconButton label="Nova nota" shortcut="Ctrl+N" onClick={onNote}>
       <NewNoteIcon />
@@ -62,9 +61,6 @@ export const FileToolbar = ({ sort, onSort, onNote, onCanvas, onTimeline, onBase
     </MenuButton>
     <IconButton label="Recolher tudo" onClick={onCollapse}>
       <CollapseIcon />
-    </IconButton>
-    <IconButton className="toolbar-search" label="Buscar no cofre" shortcut="Ctrl+Shift+F" onClick={onSearch}>
-      <QuickIcon />
     </IconButton>
   </div>
 )
