@@ -150,7 +150,7 @@ async function main() {
   await noDialog()
   key('p', ['control'])
   await fill('abrir nota')
-  check('um comando pode abrir outra janela', await waitFor(`document.querySelector('dialog[aria-label="Abrir ou criar uma nota"]')`, 'busca').catch(() => false))
+  check('um comando pode abrir outra janela', await waitFor(`document.querySelector('dialog[open][aria-label="Abrir ou criar uma nota"]')`, 'busca').catch(() => false))
   key('Escape')
   await noDialog()
 
@@ -161,13 +161,13 @@ async function main() {
   await ctrlClick('.right .item', 'OrigemRaiz do cofre')
   check('Ctrl+clique abre o link inverso em outra aba', await titleIs('Origem'))
   await press('Painel esquerdo')
-  const slot = `document.querySelector('.reveal')?.getBoundingClientRect().width`
+  const slot = `document.querySelector('.reveal.left')?.getBoundingClientRect().width`
   /** Quadros em que o painel fechado apareceria inteiro, por cima da barra. */
   let flashes = 0
   const widths = async () => {
     const list = []
     for (let i = 0; i < 40; i++) {
-      const [width, bare] = await run(`new Promise((done) => requestAnimationFrame(() => done([${slot} ?? 0, !!document.querySelector('.reveal[inert]:not([data-moving])')])))`)
+      const [width, bare] = await run(`new Promise((done) => requestAnimationFrame(() => done([${slot} ?? 0, !!document.querySelector('.reveal.left[inert]:not([data-moving])')])))`)
       if (bare) flashes++
       list.push(width)
       if (i > 4 && list.at(-1) === list.at(-4)) break
@@ -185,7 +185,7 @@ async function main() {
   await press('Painel esquerdo')
   await sleep(80)
   await press('Painel esquerdo')
-  check('um clique no meio do caminho volta', await soon(() => run(`${slot} === 288 && !document.querySelector('.reveal[data-moving]')`)), await run(slot))
+  check('um clique no meio do caminho volta', await soon(() => run(`${slot} === 288 && !document.querySelector('.reveal.left[data-moving]')`)), await run(slot))
   await click('Sumário')
   check('sumário sem código nem marcação', await soon(async () => (await items()) === 'Um,Dois forte,Três link'), await items())
   await focused()
@@ -235,9 +235,9 @@ async function main() {
   key('Escape')
   check('e o Esc volta', await soon(() => run(`!!document.querySelector('.tree')`)))
   await press('Painel esquerdo')
-  await soon(() => run(`!document.querySelector('.reveal')`))
+  await soon(() => run(`!document.querySelector('.reveal.left')`))
   key('f', ['control', 'shift'])
-  check('com o painel fechado, o atalho abre a busca', await soon(() => run(`document.activeElement?.matches('.search input') && !document.querySelector('.reveal[data-moving]')`)))
+  check('com o painel fechado, o atalho abre a busca', await soon(() => run(`document.activeElement?.matches('.search input') && !document.querySelector('.reveal.left[data-moving]')`)))
   key('Escape')
   await waitFor(`document.querySelector('.tree')`, 'arquivos')
   const tools = await run(`[...document.querySelectorAll('.toolbar button')].map((b) => b.ariaLabel).join()`)

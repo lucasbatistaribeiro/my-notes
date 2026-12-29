@@ -9,6 +9,7 @@ import { MenuButton } from '../ui/MenuButton'
 import { Empty, Hint, Notice } from '../ui/messages'
 import { NameInput } from '../ui/NameInput'
 import { FilePicker } from '../ui/Picker'
+import { Presence } from '../ui/Presence'
 import { PropertyIcon } from '../ui/PropertyInput'
 import { VirtualList } from '../ui/VirtualList'
 import { changeNote } from '../vault/cover'
@@ -629,27 +630,37 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
 
   const startDialogs = (
     <>
-      {adding && <NewPropertyDialog type={adding} shown={view.columns} columns={columns} onAdd={addProperty} onClose={() => setAdding(null)} />}
-      {open === 'folder' && <FilePicker label="Escolha a pasta das páginas" files={asFiles(folders)} recent={[]} onPick={(folder) => (doc.blank && folder ? importPages({ folders: [folder], pages: [] }) : setSource({ folder }))} onClose={() => setOpen(null)} />}
-      {open === 'tag' && <FilePicker label="Escolha a tag das páginas" files={asFiles(tags)} recent={[]} onPick={(tag) => setSource({ tag })} onClose={() => setOpen(null)} />}
-      {open === 'pages' && (
-        <PagesDialog
-          paths={[...(pages?.keys() ?? [])].filter(isNote)}
-          folders={folders}
-          chosen={source.chosen ?? { folders: source.folders, pages: [] }}
-          action={doc.blank ? 'Importar' : 'Usar estas'}
-          onDone={(chosen) => (doc.blank ? importPages(chosen) : setSource({ chosen }))}
-          onClose={() => setOpen(null)}
-        />
-      )}
-      {conflicts &&
-        (conflicts.comparison.differences.length ? (
-          <ConflictsDialog {...conflicts} action={conflicts.chosen ? 'Importar' : 'Aplicar'} onDone={settle} onClose={() => setConflicts(null)} />
-        ) : (
-          <Dialog title="Propriedades diferentes" onClose={() => setConflicts(null)}>
-            <Hint>Todas as páginas desta base têm as mesmas propriedades.</Hint>
-          </Dialog>
-        ))}
+      <Presence>
+        {adding && <NewPropertyDialog type={adding} shown={view.columns} columns={columns} onAdd={addProperty} onClose={() => setAdding(null)} />}
+      </Presence>
+      <Presence>
+        {open === 'folder' && <FilePicker label="Escolha a pasta das páginas" files={asFiles(folders)} recent={[]} onPick={(folder) => (doc.blank && folder ? importPages({ folders: [folder], pages: [] }) : setSource({ folder }))} onClose={() => setOpen(null)} />}
+      </Presence>
+      <Presence>
+        {open === 'tag' && <FilePicker label="Escolha a tag das páginas" files={asFiles(tags)} recent={[]} onPick={(tag) => setSource({ tag })} onClose={() => setOpen(null)} />}
+      </Presence>
+      <Presence>
+        {open === 'pages' && (
+          <PagesDialog
+            paths={[...(pages?.keys() ?? [])].filter(isNote)}
+            folders={folders}
+            chosen={source.chosen ?? { folders: source.folders, pages: [] }}
+            action={doc.blank ? 'Importar' : 'Usar estas'}
+            onDone={(chosen) => (doc.blank ? importPages(chosen) : setSource({ chosen }))}
+            onClose={() => setOpen(null)}
+          />
+        )}
+      </Presence>
+      <Presence>
+        {conflicts &&
+          (conflicts.comparison.differences.length ? (
+            <ConflictsDialog {...conflicts} action={conflicts.chosen ? 'Importar' : 'Aplicar'} onDone={settle} onClose={() => setConflicts(null)} />
+          ) : (
+            <Dialog title="Propriedades diferentes" onClose={() => setConflicts(null)}>
+              <Hint>Todas as páginas desta base têm as mesmas propriedades.</Hint>
+            </Dialog>
+          ))}
+      </Presence>
     </>
   )
 
@@ -844,54 +855,64 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
         </div>
       )}
 
-      {open === 'filter' && (
-        <FilterDialog
-          // Aqui valem também as tags escritas no texto.
-          columns={listed.filter(({ id }) => id !== 'note.tags')}
-          kindOf={kindOf}
-          valuesOf={valuesOf}
-          isPercent={isPercent}
-          own={view.filter}
-          shared={shared}
-          onOwn={(group) => doc.setFilter(at, group, 'filtro da tabela')}
-          onShared={setShared}
-          onClose={() => setOpen(null)}
-        />
-      )}
-      {open === 'sort' && <SortDialog sort={view.sort} columns={listed.filter(({ id }) => id !== 'file.tags')} onChange={(sort) => doc.setSort(at, sort)} onClose={() => setOpen(null)} />}
-      {open === 'show' && (
-        <ShowDialog
-          shown={view.columns}
-          columns={known.filter(({ id }) => !cards || id !== NAME)}
-          required={!cards}
-          onToggle={(id, show) => (show ? doc.setColumns(at, [...view.columns, id]) : hide(id))}
-          onClose={() => setOpen(null)}
-        />
-      )}
-      {formatting && (
-        <FormatDialog
-          label={labelOf(formatting, data)}
-          format={data.formats.get(formatting) ?? PLAIN}
-          values={inBase.map((scope) => valueAt(formatting, scope)).filter((value) => typeof value === 'number')}
-          pages={keyOf(formatting) === null ? null : numbersOf(keyOf(formatting)!).length}
-          onSave={(format, divided) => saveFormat(formatting, format, divided)}
-          onClose={() => setFormatting(null)}
-        />
-      )}
-      {formula && (
-        <FormulaDialog
-          name={formula.name}
-          text={(formula.name !== null && data.formulaTexts.get(formula.name)) || ''}
-          taken={[...data.formulas.keys()]}
-          columns={listed.filter(({ id }) => id !== `formula.${formula.name}`)}
-          test={tryFormula}
-          onSave={(name, text) => {
-            doc.setFormula(at, name, text)
-            if (formula.name === null) showLast()
-          }}
-          onClose={() => setFormula(null)}
-        />
-      )}
+      <Presence>
+        {open === 'filter' && (
+          <FilterDialog
+            // Aqui valem também as tags escritas no texto.
+            columns={listed.filter(({ id }) => id !== 'note.tags')}
+            kindOf={kindOf}
+            valuesOf={valuesOf}
+            isPercent={isPercent}
+            own={view.filter}
+            shared={shared}
+            onOwn={(group) => doc.setFilter(at, group, 'filtro da tabela')}
+            onShared={setShared}
+            onClose={() => setOpen(null)}
+          />
+        )}
+      </Presence>
+      <Presence>
+        {open === 'sort' && <SortDialog sort={view.sort} columns={listed.filter(({ id }) => id !== 'file.tags')} onChange={(sort) => doc.setSort(at, sort)} onClose={() => setOpen(null)} />}
+      </Presence>
+      <Presence>
+        {open === 'show' && (
+          <ShowDialog
+            shown={view.columns}
+            columns={known.filter(({ id }) => !cards || id !== NAME)}
+            required={!cards}
+            onToggle={(id, show) => (show ? doc.setColumns(at, [...view.columns, id]) : hide(id))}
+            onClose={() => setOpen(null)}
+          />
+        )}
+      </Presence>
+      <Presence>
+        {formatting && (
+          <FormatDialog
+            label={labelOf(formatting, data)}
+            format={data.formats.get(formatting) ?? PLAIN}
+            values={inBase.map((scope) => valueAt(formatting, scope)).filter((value) => typeof value === 'number')}
+            pages={keyOf(formatting) === null ? null : numbersOf(keyOf(formatting)!).length}
+            onSave={(format, divided) => saveFormat(formatting, format, divided)}
+            onClose={() => setFormatting(null)}
+          />
+        )}
+      </Presence>
+      <Presence>
+        {formula && (
+          <FormulaDialog
+            name={formula.name}
+            text={(formula.name !== null && data.formulaTexts.get(formula.name)) || ''}
+            taken={[...data.formulas.keys()]}
+            columns={listed.filter(({ id }) => id !== `formula.${formula.name}`)}
+            test={tryFormula}
+            onSave={(name, text) => {
+              doc.setFormula(at, name, text)
+              if (formula.name === null) showLast()
+            }}
+            onClose={() => setFormula(null)}
+          />
+        )}
+      </Presence>
       {startDialogs}
     </div>
   )

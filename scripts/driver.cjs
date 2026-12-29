@@ -41,7 +41,7 @@ async function start() {
   const waitFor = (code, what, timeout) => until(() => run(`!!(${code})`), what ?? code, timeout)
   const click = (label) =>
     waitFor(
-      `(() => { const b = [...document.querySelectorAll('button')].find((b) => b.textContent.trim().replace(/^[▸▾]/, '') === ${JSON.stringify(label)}); b?.click(); return !!b })()`,
+      `(() => { const b = [...document.querySelectorAll('button')].find((b) => !b.closest('dialog:not([open]), [data-leaving]') && b.textContent.trim().replace(/^[▸▾]/, '') === ${JSON.stringify(label)}); b?.click(); return !!b })()`,
       `botão ${label}`
     )
   const key = (keyCode, modifiers = []) => {

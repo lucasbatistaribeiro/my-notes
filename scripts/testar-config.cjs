@@ -65,7 +65,7 @@ async function main() {
 
   const show = async () => {
     key(',', ['control'])
-    await waitFor(`document.querySelector('dialog[aria-label="Configurações"] .setting')`, 'configurações')
+    await waitFor(`document.querySelector('dialog[open][aria-label="Configurações"] .setting')`, 'configurações')
   }
   /** Vai para uma seção do menu. */
   const section = async (label) => {
@@ -73,7 +73,7 @@ async function main() {
     await waitFor(`document.querySelector('.settings h2')?.textContent === ${q(label)}`, label)
   }
   const hide = async () => {
-    await run(`document.querySelector('dialog').close()`)
+    await run(`document.querySelector('dialog[open]').close()`)
     await waitFor(`!document.querySelector('dialog')`, 'fechar')
   }
   const control = (label) => `document.getElementById([...document.querySelectorAll('.setting label')].find((l) => l.textContent === ${q(label)})?.htmlFor)`
@@ -99,7 +99,7 @@ async function main() {
   check('o botão muda para o tema claro', (await soon(async () => (await color('html')) === FRAME && (await themeButton()) === 'Usar o tema escuro')) && (await run('window.mynotion.theme()')) === 'light')
   check('o tema fica guardado no cofre', await soon(() => saved().theme === 'light' && saved().doFuturo?.x === 1), read('.mynotion/settings.json'))
   await show()
-  check('abrem numa página sobre a janela inteira, em Sobre', await soon(() => run(`(() => { const r = document.querySelector('dialog.page').getBoundingClientRect(); return r.x === 0 && r.y === 0 && r.width === innerWidth && r.height === innerHeight && document.querySelector('.settings h2').textContent === 'Sobre' })()`)))
+  check('abrem numa página sobre a janela inteira, em Sobre', await soon(() => run(`(() => { const r = document.querySelector('dialog[open].page').getBoundingClientRect(); return r.x === 0 && r.y === 0 && r.width === innerWidth && r.height === innerHeight && document.querySelector('.settings h2').textContent === 'Sobre' })()`)))
   check('a busca já está pronta para escrever', await run(`document.activeElement.getAttribute('aria-label') === 'Buscar configurações'`))
   await photo('sobre')
   await section('Aparência')
@@ -205,7 +205,7 @@ async function main() {
   const broken = await run(`Promise.all([window.mynotion.vaultSettings().then((s) => s.attachmentsFolder), window.mynotion.saveVaultSettings({ font: 'mono' }).then(() => 'gravou', (e) => e.message)])`)
   check('um arquivo com erro não é sobrescrito', broken[0] === 'Anexos' && /tem um erro/.test(broken[1]) && read('.mynotion/settings.json') === '{"font": "mono",', q(broken))
   await toggle('Atualizar links')
-  check('e a tela explica', await waitFor(`/tem um erro/.test(document.querySelector('dialog [role="alert"]')?.textContent)`, 'aviso').catch(() => false))
+  check('e a tela explica', await waitFor(`/tem um erro/.test(document.querySelector('dialog[open] [role="alert"]')?.textContent)`, 'aviso').catch(() => false))
   writeFileSync(at('.mynotion/settings.json'), kept)
   check('tema inválido é recusado', (await run(`window.mynotion.setTheme('rosa').then(() => 'aceitou', () => 'recusou')`)) === 'recusou')
 

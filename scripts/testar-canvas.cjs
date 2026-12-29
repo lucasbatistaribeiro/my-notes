@@ -249,7 +249,7 @@ testCanvas(async ({ t, run, key, type, waitFor, click, page, frame, mouse, down,
 
   // Configurações do canvas: editar páginas nos cartões
   const setOption = async (label, on) => {
-    const editBox = `[...document.querySelectorAll('dialog .setting')].find((s) => s.textContent.includes('${label}'))?.querySelector('input')`
+    const editBox = `[...document.querySelectorAll('dialog[open] .setting')].find((s) => s.textContent.includes('${label}'))?.querySelector('input')`
     await t.press('Configurações do canvas')
     await waitFor(editBox, 'configurações do canvas')
     const was = await run(`${editBox}.checked`)

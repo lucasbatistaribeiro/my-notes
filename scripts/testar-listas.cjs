@@ -47,10 +47,10 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf, node, at, can
   check('as setas e o Enter escolhem', (await closed()) && (await valueOf('Formato')) === 'grouped', await valueOf('Formato'))
   await show('Formato')
   key('Escape')
-  check('Esc fecha só a lista', (await closed()) && (await valueOf('Formato')) === 'grouped' && (await run(`!!document.querySelector('dialog[open]')`)))
+  check('Esc fecha só a lista', (await closed()) && (await valueOf('Formato')) === 'grouped' && (await run(`!!document.querySelector('dialog')`)))
   await show('Formato')
-  await tap(await middle(`document.querySelector('dialog h2')`))
-  check('um clique fora também', (await closed()) && (await run(`!!document.querySelector('dialog[open]')`)))
+  await tap(await middle(`document.querySelector('dialog[open] h2')`))
+  check('um clique fora também', (await closed()) && (await run(`!!document.querySelector('dialog')`)))
   await click('Fechar')
 
   // O tipo de uma propriedade, com o ícone no lugar do campo

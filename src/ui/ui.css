@@ -44,17 +44,31 @@ option { display: flex; align-items: center; gap: 16px; min-height: 29px; paddin
 option:enabled:hover, option:enabled:focus-visible { background: var(--hover); }
 option:disabled { color: var(--muted); cursor: default; }
 option::checkmark { content: '✓'; order: 1; margin-left: auto; }
-dialog { width: min(520px, 90vw); max-height: 70vh; padding: 0; color: inherit; background: var(--side); border: 1px solid var(--line); border-radius: var(--radius-xl); }
+dialog { position: fixed; inset: 0; width: min(520px, 90vw); max-height: 70vh; padding: 0; color: inherit; background: var(--side); border: 1px solid var(--line); border-radius: var(--radius-xl); }
 /* Uma página sobre a janela inteira. */
-dialog.page { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100vh; max-height: none; margin: 0; overflow: hidden; border: 0; border-radius: 0; background: var(--frame); }
+dialog.page { width: 100vw; max-width: none; height: 100vh; max-height: none; margin: 0; overflow: hidden; border: 0; border-radius: 0; background: var(--frame); }
 dialog.page::backdrop { background: none; }
-/* Ela cresce de leve ao entrar e faz o caminho contrário, mais rápido, ao sair. */
-dialog.page { opacity: 0; transform: scale(0.98); transition: opacity 0.15s ease-in, transform 0.15s ease-in, display 0.15s allow-discrete, overlay 0.15s allow-discrete; }
-dialog.page:not([open]) { pointer-events: none; }
-dialog.page[open] { opacity: 1; transform: none; transition-duration: 0.22s; transition-timing-function: cubic-bezier(0.3, 0, 0.1, 1); }
-@starting-style { dialog.page[open] { opacity: 0; transform: scale(0.98); } }
-@media (prefers-reduced-motion: reduce) { dialog.page, dialog.page[open] { transition: none; } }
-dialog::backdrop { background: light-dark(#0005, #0008); }
+/* Toda janela cresce de leve ao entrar e faz o caminho contrário, mais rápido, ao sair. */
+dialog { opacity: 0; transform: scale(0.98); transition: opacity 0.15s ease-in, transform 0.15s ease-in, display 0.15s allow-discrete, overlay 0.15s allow-discrete; }
+dialog:not([open]) { pointer-events: none; }
+dialog[open] { opacity: 1; transform: none; transition-duration: 0.2s; transition-timing-function: cubic-bezier(0.3, 0, 0.1, 1); }
+dialog::backdrop { background: light-dark(#0005, #0008); opacity: 0; transition: opacity 0.15s, display 0.15s allow-discrete, overlay 0.15s allow-discrete; }
+dialog[open]::backdrop { opacity: 1; }
+@starting-style {
+  dialog[open] { opacity: 0; transform: scale(0.98); }
+  dialog[open]::backdrop { opacity: 0; }
+}
+/* Menus e avisos. O menu mede o próprio tamanho ao abrir, então ele desliza em vez de crescer. */
+.menu { transition: opacity 0.12s, translate 0.12s; }
+.notice { transition: opacity 0.18s; }
+.toast { transition: opacity 0.18s, translate 0.18s; }
+.toast[data-leaving] { opacity: 0; translate: 0 8px; pointer-events: none; }
+@starting-style {
+  .menu { opacity: 0; translate: 0 -4px; }
+  .notice { opacity: 0; }
+  .toast { opacity: 0; translate: 0 8px; }
+}
+@media (prefers-reduced-motion: reduce) { dialog, dialog[open], dialog::backdrop, .menu, .notice, .toast { transition: none; } }
 .dialog { display: flex; flex-direction: column; gap: 10px; max-height: calc(70vh - 2px); padding: 16px; }
 .dialog-title { display: flex; align-items: center; justify-content: space-between; }
 .dialog h2 { margin: 0; font-size: 16px; }
@@ -86,7 +100,8 @@ dialog::backdrop { background: light-dark(#0005, #0008); }
 .splitter.right { left: -7px; }
 .splitter:hover, .splitter:active { background: var(--select); border-radius: 3px; }
 .picker { width: min(600px, 90vw); margin-top: 12vh; overflow: hidden; }
-.picker[open] { display: flex; flex-direction: column; }
+.picker { flex-direction: column; }
+.picker[open] { display: flex; }
 .picker input { font: inherit; font-size: 16px; color: inherit; background: none; border: 0; border-bottom: 1px solid var(--line); outline: none; padding: 14px 18px; }
 .picker-list { overflow-y: auto; padding: 6px; }
 .picker-list > button { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; width: 100%; padding: 6px 12px; text-align: left; }

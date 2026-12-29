@@ -44,7 +44,7 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   check('dá para mudar a ordem', await soon(async () => (await names()) === '*Estudos,Casa,Trabalho,sumiu'), await names())
   check('o cofre aberto não sai da lista', !(await menu('Estudos')).includes('Tirar'))
   await tap(await middle(vault('sumiu')))
-  check('um que sumiu abre a lista, para localizar', await soon(() => run(`document.querySelector('dialog .vaults')?.textContent.includes('Localizar')`)))
+  check('um que sumiu abre a lista, para localizar', await soon(() => run(`document.querySelector('dialog[open] .vaults')?.textContent.includes('Localizar')`)))
   await click('Fechar')
 
   // Aparência
@@ -71,7 +71,7 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   await send('Page.enable')
   await send('Page.setInterceptFileChooserDialog', { enabled: true })
   const chooser = new Promise((done) => page.debugger.on('message', (_, method, params) => method === 'Page.fileChooserOpened' && done(params)))
-  await tap(await middle(`[...document.querySelectorAll('dialog button')].find((b) => b.textContent === 'Escolher imagem…')`))
+  await tap(await middle(`[...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent === 'Escolher imagem…')`))
   const { backendNodeId } = await chooser
   await send('DOM.setFileInputFiles', { files: [process.env.MYNOTION_IMAGEM], backendNodeId })
   check('uma imagem do computador', (await soon(() => saved(estudos)?.type === 'image')) && (await back('Estudos')).startsWith('url("data:image/webp'), saved(estudos)?.type)
@@ -160,7 +160,7 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   await plus()
   await click('Mudar…')
   await soon(() => asked === 1)
-  const other = `document.querySelector('dialog[aria-label="Cofres fora dessa pasta"]')`
+  const other = `document.querySelector('dialog[open][aria-label="Cofres fora dessa pasta"]')`
   const noOther = () => waitFor(`!${other}`, 'pergunta fechada')
   await waitFor(other, 'pergunta')
   await click('Manter na barra')
@@ -176,11 +176,11 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
 
   // Renomear
   const home = join(places, 'mynotion')
-  const box = () => run(`document.querySelector('dialog')?.textContent ?? ''`)
+  const box = () => run(`document.querySelector('dialog[open]')?.textContent ?? ''`)
   const rename = async (from, to) => {
     await menu(from, 'Renomear…')
-    await waitFor(`document.querySelector('dialog[aria-label="Renomear cofre"] input')`, 'renomear')
-    await run(`document.querySelector('dialog input').select()`)
+    await waitFor(`document.querySelector('dialog[open][aria-label="Renomear cofre"] input')`, 'renomear')
+    await run(`document.querySelector('dialog[open] input').select()`)
     await page.insertText(to)
     await sleep(150)
     key('Return')
@@ -214,7 +214,7 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   shell.trashItem = async (path) => (renameSync(path, join(bin, `${sent.length}`)), sent.push(path))
   const remove = async (name) => {
     await menu(name, 'Excluir…')
-    await waitFor(`document.querySelector('dialog[aria-label="Excluir cofre"]')`, 'excluir')
+    await waitFor(`document.querySelector('dialog[open][aria-label="Excluir cofre"]')`, 'excluir')
   }
   await remove('Cozinha')
   check('excluir mostra a pasta e começa no Cancelar', (await box()).includes(join(home, 'Cozinha')) && (await run(`document.activeElement.textContent`)) === 'Cancelar', await box())
@@ -249,7 +249,7 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   const has = async (...wanted) => { const list = (await names()).replace('*', '').split(','); return wanted.every((name) => list.includes(name)) }
   const settingsHome = async () => {
     key(',', ['control'])
-    await waitFor(`document.querySelector('dialog.page')`, 'configurações')
+    await waitFor(`document.querySelector('dialog[open].page')`, 'configurações')
     await click('Cofres')
   }
   const text = () => run(`document.querySelector('.settings').textContent`)
@@ -316,14 +316,17 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   await click('Mudar…')
   await waitFor(other, 'pergunta')
   await click('Mostrar só os de ob')
-  await soon(() => has('Alfa 2', 'Beta', 'Delta'))
+  await soon(async () => (await names()) === '*Alfa 2,Beta,Delta')
+  mkdirSync(join(mother, 'Zeta'))
+  await run(`dispatchEvent(new Event('focus'))`)
+  await soon(() => has('Zeta'))
   await run(`${vault('Delta')}.click()`)
   await soon(async () => (await names()).includes('*Delta'))
   await run(`${vault('Beta')}.click()`)
   await soon(async () => (await names()).includes('*Beta'))
   await settingsHome()
   await click('Deixar de usar')
-  check('sem a pasta, ficam só os já abertos', (await soon(async () => !(await has('Alfa 2')))) && (await has('Beta', 'Delta')) && existsSync(join(mother, 'Alfa 2')), await names())
+  check('sem a pasta, ficam só os já abertos', (await soon(async () => !(await has('Zeta')))) && (await has('Beta', 'Delta')) && existsSync(join(mother, 'Zeta')), await names())
   key('Escape')
   await waitFor(`!document.querySelector('dialog')`, 'janela fechada')
 

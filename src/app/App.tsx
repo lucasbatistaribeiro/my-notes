@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { CanvasOrError } from '../canvas/Canvas'
 import { BaseOrError, type BaseProps } from '../base/Base'
@@ -26,6 +26,7 @@ import { Reveal } from '../ui/Reveal'
 import { Menu, type MenuState } from '../ui/Menu'
 import { Empty, Notice, Problem, Toast } from '../ui/messages'
 import { type Command, CommandPalette, QuickOpen } from '../ui/Picker'
+import { Presence } from '../ui/Presence'
 import { RIGHT_VIEWS, RightPanel, type RightView } from './RightPanel'
 import { SearchPanel } from './SearchPanel'
 import { readSetting, saveSetting, useSetting } from '../ui/settings'
@@ -122,6 +123,17 @@ export function App() {
   const zoomPage = (direction: 1 | -1 | 0) => setPageZoom(direction ? Math.min(ZOOM.max, Math.max(ZOOM.min, pageZoom + direction * ZOOM.step)) : 100)
   const editTitle = useCallback(() => setTitleOfFile(shown.current), [shown])
   const editor = useRef<EditorHandle | null>(null)
+  const content = useRef<HTMLElement>(null)
+  /** O que está na área de conteúdo. Mudar só o nome, ou reler do disco, não é abrir outro arquivo. */
+  const showing = useRef({ file, path })
+  useLayoutEffect(() => {
+    const before = showing.current
+    showing.current = { file, path }
+    if (before.file === file || before.path === path || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    // Um quadro mede a própria posição ao abrir, então só a transparência muda.
+    const board = !!content.current?.querySelector('.board')
+    content.current?.animate([{ opacity: 0, transform: board ? 'none' : 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(0.3, 0, 0.1, 1)' })
+  }, [file, path])
 
   const openPath = useCallback(
     (path: string, newTab = false) => {
@@ -782,8 +794,8 @@ export function App() {
         <p>Crie um cofre para as suas notas, abra um que você já tem ou escolha a pasta onde eles ficam.</p>
         {vaultList}
         {error && <Problem>{error}</Problem>}
-        {newVaultDialog}
-        {outsideDialog}
+        <Presence>{newVaultDialog}</Presence>
+        <Presence>{outsideDialog}</Presence>
       </main>
     )
   }
@@ -791,10 +803,10 @@ export function App() {
   return (
     <div
       className="shell"
+      data-right={rightOpen || undefined}
       spellCheck={false}
       style={
         {
-          gridTemplateColumns: `auto minmax(0, 1fr) ${rightOpen ? `${rightWidth}px` : ''}`,
           '--note-font': FONTS[settings.font].css,
           '--note-width': WIDTHS[settings.lineWidth].css
         } as React.CSSProperties
@@ -919,7 +931,7 @@ export function App() {
             <button onClick={() => file && void reload(file)}>Usar a versão de fora</button>
           </Notice>
         )}
-        <section className="content">
+        <section className="content" ref={content}>
           {!file ? (
             <Empty>
               <p>Abra uma nota, um canvas, uma timeline ou uma base.</p>
@@ -1006,7 +1018,7 @@ export function App() {
           onZoom={zoomPage}
         />
       </main>
-      {rightOpen && (
+      <Reveal side="right" open={rightOpen} width={rightWidth}>
         <aside className="right">
           <div className="window-bar" />
           <Splitter side="right" width={rightWidth} onChange={setRightWidth} />
@@ -1025,76 +1037,96 @@ export function App() {
             }}
           />
         </aside>
-      )}
-      {picker === 'quick' && (
-        <QuickOpen
-          files={files}
-          recent={recent}
-          onOpen={openPath}
-          onCreate={(name) => void create(joinPath(newNotes, `${name}.md`), false)}
-          onClose={closePicker}
-        />
-      )}
-      {picker === 'commands' && <CommandPalette commands={commands} onClose={closePicker} />}
-      {picker === 'vaults' && (
-        <Dialog title="Cofres" onClose={closePicker}>
-          {vaultList}
-        </Dialog>
-      )}
-      {newVaultDialog}
-      {renamingVault && <RenameVaultDialog path={renamingVault} onRename={renameVault(renamingVault)} onClose={() => setRenamingVault(null)} />}
-      {deletingVault && <DeleteVaultDialog path={deletingVault} current={deletingVault === vault} onDelete={deleteVault(deletingVault)} onClose={() => setDeletingVault(null)} />}
-      {lookingAt && <LookDialog vault={lookingAt} onChange={(look) => known.setLook(lookingAt.path, look)} onClose={() => setLooking(null)} />}
-      {picker === 'settings' && (
-        <SettingsPage
-          vault={vault}
-          folders={folders}
-          settings={settings}
-          sort={sort}
-          coversHidden={coversHidden}
-          update={update}
-          onInstall={installUpdate}
-          onSettings={setSettings}
-          onSort={setSort}
-          onCoversHidden={setCoversHidden}
-          onVaults={() => setPicker('vaults')}
-          onHome={homeChosen}
-          onLook={() => {
-            setPicker(null)
-            setLooking(vault)
-          }}
-          onClose={closePicker}
-        />
-      )}
-      {outsideDialog}
+      </Reveal>
+      <Presence>
+        {picker === 'quick' && (
+          <QuickOpen
+            files={files}
+            recent={recent}
+            onOpen={openPath}
+            onCreate={(name) => void create(joinPath(newNotes, `${name}.md`), false)}
+            onClose={closePicker}
+          />
+        )}
+      </Presence>
+      <Presence>
+        {picker === 'commands' && <CommandPalette commands={commands} onClose={closePicker} />}
+      </Presence>
+      <Presence>
+        {picker === 'vaults' && (
+          <Dialog title="Cofres" onClose={closePicker}>
+            {vaultList}
+          </Dialog>
+        )}
+      </Presence>
+      <Presence>{newVaultDialog}</Presence>
+      <Presence>
+        {renamingVault && <RenameVaultDialog path={renamingVault} onRename={renameVault(renamingVault)} onClose={() => setRenamingVault(null)} />}
+      </Presence>
+      <Presence>
+        {deletingVault && <DeleteVaultDialog path={deletingVault} current={deletingVault === vault} onDelete={deleteVault(deletingVault)} onClose={() => setDeletingVault(null)} />}
+      </Presence>
+      <Presence>
+        {lookingAt && <LookDialog vault={lookingAt} onChange={(look) => known.setLook(lookingAt.path, look)} onClose={() => setLooking(null)} />}
+      </Presence>
+      <Presence>
+        {picker === 'settings' && (
+          <SettingsPage
+            vault={vault}
+            folders={folders}
+            settings={settings}
+            sort={sort}
+            coversHidden={coversHidden}
+            update={update}
+            onInstall={installUpdate}
+            onSettings={setSettings}
+            onSort={setSort}
+            onCoversHidden={setCoversHidden}
+            onVaults={() => setPicker('vaults')}
+            onHome={homeChosen}
+            onLook={() => {
+              setPicker(null)
+              setLooking(vault)
+            }}
+            onClose={closePicker}
+          />
+        )}
+      </Presence>
+      <Presence>{outsideDialog}</Presence>
       {menu && <Menu {...menu} onClose={closeMenu} />}
-      {moving && (
-        <MoveDialog
-          item={moving}
-          folders={folders}
-          onClose={() => setMoving(null)}
-          onMove={(folder) => {
-            setMoving(null)
-            moveInto(moving.path, folder)
-          }}
-        />
-      )}
-      {showTrash && <TrashDialog onClose={() => setShowTrash(false)} onRestore={(item) => act(() => restore(item.id))} />}
-      {toast && (
-        <Toast text={toast.text}>
-          {toast.undo && (
-            <button
-              onClick={() => {
-                setToast(null)
-                toast.undo?.()
-              }}
-            >
-              Desfazer
-            </button>
-          )}
-          <button onClick={() => setToast(null)}>Fechar</button>
-        </Toast>
-      )}
+      <Presence>
+        {moving && (
+          <MoveDialog
+            item={moving}
+            folders={folders}
+            onClose={() => setMoving(null)}
+            onMove={(folder) => {
+              setMoving(null)
+              moveInto(moving.path, folder)
+            }}
+          />
+        )}
+      </Presence>
+      <Presence>
+        {showTrash && <TrashDialog onClose={() => setShowTrash(false)} onRestore={(item) => act(() => restore(item.id))} />}
+      </Presence>
+      <Presence>
+        {toast && (
+          <Toast text={toast.text}>
+            {toast.undo && (
+              <button
+                onClick={() => {
+                  setToast(null)
+                  toast.undo?.()
+                }}
+              >
+                Desfazer
+              </button>
+            )}
+            <button onClick={() => setToast(null)}>Fechar</button>
+          </Toast>
+        )}
+      </Presence>
     </div>
   )
 }

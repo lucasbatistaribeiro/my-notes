@@ -11,6 +11,7 @@ import { MenuButton } from '../ui/MenuButton'
 import { Empty, Hint } from '../ui/messages'
 import { type EditorTools, Note, ToolsContext } from '../ui/NoteCard'
 import { FilePicker } from '../ui/Picker'
+import { Presence } from '../ui/Presence'
 import { Setting } from '../ui/Setting'
 import { newId } from '../canvas/operations'
 import { type FileEntry, platform } from '../platform'
@@ -536,35 +537,41 @@ function Timeline({ file, files, recent, openFile, readNote, showMenu, onError, 
           ))}
         </div>
       </div>
-      {picking && <FilePicker label={picking.label} files={picking.files} recent={recent} onPick={picking.run} onClose={() => setPicking(null)} />}
-      {datingEntry && (
-        <DateDialog
-          key={datingEntry.id}
-          entry={datingEntry}
-          item={data.nodes.find((item) => item.id === datingEntry.id)!}
-          onSave={(date, end) => {
-            wanted.current = datingEntry.id
-            setSelected(datingEntry.id)
-            setDating(null)
-            doc.change(datingEntry.id, { date, end })
-          }}
-          onRemove={() => remove(datingEntry.id)}
-          onClose={() => setDating(null)}
-        />
-      )}
-      {settings && (
-        <Dialog title="Configurações da timeline" onClose={() => setSettings(false)}>
-          <div className="settings">
-            <Setting label="Propriedade do início" hint="Automática procura nomes como data, início, nascimento e ano.">
-              {(id) => keyPicker(id, 'startKey')}
-            </Setting>
-            <Setting label="Propriedade do fim" hint="Automática procura nomes como fim e morte.">
-              {(id) => keyPicker(id, 'endKey')}
-            </Setting>
-            <Hint>Vale só para esta timeline.</Hint>
-          </div>
-        </Dialog>
-      )}
+      <Presence>
+        {picking && <FilePicker label={picking.label} files={picking.files} recent={recent} onPick={picking.run} onClose={() => setPicking(null)} />}
+      </Presence>
+      <Presence>
+        {datingEntry && (
+          <DateDialog
+            key={datingEntry.id}
+            entry={datingEntry}
+            item={data.nodes.find((item) => item.id === datingEntry.id)!}
+            onSave={(date, end) => {
+              wanted.current = datingEntry.id
+              setSelected(datingEntry.id)
+              setDating(null)
+              doc.change(datingEntry.id, { date, end })
+            }}
+            onRemove={() => remove(datingEntry.id)}
+            onClose={() => setDating(null)}
+          />
+        )}
+      </Presence>
+      <Presence>
+        {settings && (
+          <Dialog title="Configurações da timeline" onClose={() => setSettings(false)}>
+            <div className="settings">
+              <Setting label="Propriedade do início" hint="Automática procura nomes como data, início, nascimento e ano.">
+                {(id) => keyPicker(id, 'startKey')}
+              </Setting>
+              <Setting label="Propriedade do fim" hint="Automática procura nomes como fim e morte.">
+                {(id) => keyPicker(id, 'endKey')}
+              </Setting>
+              <Hint>Vale só para esta timeline.</Hint>
+            </div>
+          </Dialog>
+        )}
+      </Presence>
     </ToolsContext>
   )
 }

@@ -4,6 +4,7 @@ import { IconButton } from '../ui/IconButton'
 import { BackIcon, CloseIcon, FolderIcon } from '../ui/icons'
 import { Hint } from '../ui/messages'
 import { FilePicker } from '../ui/Picker'
+import { Presence } from '../ui/Presence'
 import { folderIn, readSearch, withFolder } from '../vault/search'
 
 const Snippet = ({ text }: { text: string }) => (
@@ -44,7 +45,9 @@ function FolderFilter({ query, folders, onFolder }: FilterProps) {
         )}
       </div>
       {missing && <Hint>A pasta {missing} não está no cofre.</Hint>}
-      {picking && <FilePicker label="Escolha a pasta da busca" files={choices} recent={[]} onPick={onFolder} onClose={() => setPicking(false)} />}
+      <Presence>
+        {picking && <FilePicker label="Escolha a pasta da busca" files={choices} recent={[]} onPick={onFolder} onClose={() => setPicking(false)} />}
+      </Presence>
     </>
   )
 }

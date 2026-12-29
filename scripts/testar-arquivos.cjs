@@ -238,9 +238,9 @@ async function main() {
   await press('Lixeira')
   await click('Esvaziar lixeira')
   check('esvaziar pede confirmação', (await seen('Não dá para desfazer')) && (await call('listTrash')).length === 2, JSON.stringify(await call('listTrash')))
-  await run(`document.querySelector('dialog .danger').click()`)
+  await run(`document.querySelector('dialog[open] .danger').click()`)
   check('esvaziar apaga de vez', await soon(() => readdirSync(at('.mynotion/trash')).length === 0))
-  await run(`document.querySelector('dialog').close()`)
+  await run(`document.querySelector('dialog[open]').close()`)
 
   check('sem erros no console', t.errors.length === 0, t.errors.join(' | '))
   check('sem temporários', !readdirSync(vault, { recursive: true }).some((f) => f.endsWith('.tmp')))

@@ -1,5 +1,6 @@
 /** Os textos que o app mostra sozinho: dicas, avisos e erros. */
-import type { ComponentProps, ReactNode } from 'react'
+import { type ComponentProps, type ReactNode, useRef } from 'react'
+import { useLeaving } from './Presence'
 
 /** Uma dica, ou o que aparece no lugar de uma lista vazia. */
 export const Hint = (props: ComponentProps<'p'>) => <p className="hint" {...props} />
@@ -23,9 +24,12 @@ export const Notice = ({ text, children }: { text: string; children: ReactNode }
 )
 
 /** Um aviso que some sozinho. */
-export const Toast = ({ text, children }: { text: string; children: ReactNode }) => (
-  <div className="toast surface" role="status">
-    <span>{text}</span>
-    {children}
-  </div>
-)
+export function Toast({ text, children }: { text: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  return (
+    <div ref={box} className="toast surface" role="status" data-leaving={useLeaving(box) || undefined}>
+      <span>{text}</span>
+      {children}
+    </div>
+  )
+}
