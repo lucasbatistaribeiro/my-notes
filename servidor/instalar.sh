@@ -199,9 +199,9 @@ ligar() {
 
 conferir_https() {
   etapa 'Esperando o certificado HTTPS'
-  local opcoes=(-fsS -o /dev/null --max-time 10 --resolve "$DOMINIO:443:127.0.0.1") tentativa
+  local opcoes=(-fsS -o /dev/null --max-time 10 --resolve "$DOMINIO:443:127.0.0.1")
   [ -z "$CERTIFICADO" ] || opcoes+=(-k)
-  for tentativa in $(seq 1 45); do
+  for _ in $(seq 1 45); do
     if curl "${opcoes[@]}" "https://$DOMINIO/_up" 2>/dev/null; then return 0; fi
     sleep 2
   done

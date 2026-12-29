@@ -57,4 +57,5 @@ confere 'e os cofres' "$(pede "$app" "$url/$V/file_2")" 200
 systemctl restart docker; sleep 5
 for _ in $(seq 1 30); do [ "$(pede "$app" "$url/$V/file_2")" = 200 ] && break; sleep 2; done
 confere 'depois de reiniciar, volta sozinho' "$(pede "$app" "$url/$V/file_2")" 200
-[ "$falhas" = 0 ] && echo 'Tudo certo' || { echo "$falhas falha(s)"; exit 1; }
+if [ "$falhas" != 0 ]; then echo "$falhas falha(s)"; exit 1; fi
+echo 'Tudo certo'
