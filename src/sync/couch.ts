@@ -1,4 +1,6 @@
 /** Conversa com um banco do CouchDB por HTTP. Usa só fetch. */
+import { isLocal } from './connection'
+
 export type FileKind = 'text' | 'canvas' | 'binary'
 
 export interface RemoteFile {
@@ -47,7 +49,7 @@ export class Couch {
     password: string
   ) {
     const { protocol, hostname } = new URL(url)
-    if (protocol !== 'https:' && !['127.0.0.1', 'localhost'].includes(hostname)) {
+    if (protocol !== 'https:' && !isLocal(hostname)) {
       throw new SyncError('server', 'O servidor precisa usar HTTPS')
     }
     const bytes = new TextEncoder().encode(`${user}:${password}`)

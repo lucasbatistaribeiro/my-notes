@@ -101,6 +101,16 @@ export interface TrashItem {
 
 export type { Theme }
 
+/** O servidor de quem usa o app. A senha fica só no processo principal. */
+export interface SyncServer {
+  url: string
+  user: string
+  /** O usuário também administra o servidor. */
+  admin: boolean
+  /** A senha guardada não abre neste computador. */
+  locked: boolean
+}
+
 export type UpdateState =
   /** off: o app não está instalado. current: já é a versão mais nova. */
   | { step: 'off' | 'idle' | 'checking' | 'current' }
@@ -178,6 +188,14 @@ export interface Platform {
   installUpdate(): Promise<void>
   autoUpdate(): Promise<boolean>
   setAutoUpdate(on: boolean): Promise<boolean>
+  /** null: nenhum servidor conectado, como o app vem. */
+  syncServer(): Promise<SyncServer | null>
+  /** Testa e, se o servidor aceitar, guarda. */
+  connectServer(url: string, user: string, password: string): Promise<SyncServer>
+  /** Testa com a senha guardada. Falha se o servidor não aceitar. */
+  testServer(): Promise<void>
+  /** Apaga deste computador o endereço, o usuário e a senha. */
+  forgetServer(): Promise<void>
   /** As licenças dos componentes usados no app. */
   licenses(): Promise<string>
   onVaultEvent(listener: (event: VaultEvent) => void): () => void

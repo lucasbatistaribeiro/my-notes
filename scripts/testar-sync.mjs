@@ -693,6 +693,22 @@ const tests = {
     check('app: todos os passos', code === 0, `código ${code}`)
   },
 
+  async 'conexão'() {
+    const child = spawn(electron, [join(here, 'testar-conexao.cjs')], {
+      stdio: 'inherit',
+      timeout: 60_000,
+      env: {
+        ...process.env,
+        MYNOTES_SYNC: '',
+        MYNOTES_COFRE: (await vault())[0].root,
+        MYNOTES_DADOS: join(base, 'dados-conexao'),
+        SERVIDOR: JSON.stringify({ url: couch.url, app: couch.app, admin: couch.admin })
+      }
+    })
+    const code = await new Promise((done) => child.on('exit', done))
+    check('conexão: todos os passos', code === 0, `código ${code}`)
+  },
+
   async 'junção'() {
     check('texto: mudanças no começo e no fim', mergeText('X\nb\nc\n', 'a\nb\nc\n', 'a\nb\nY\n') === 'X\nb\nY\n')
     check('texto: mudança igual nos dois', mergeText('a\nN\nc', 'a\nb\nc', 'a\nN\nc') === 'a\nN\nc')

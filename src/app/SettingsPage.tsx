@@ -3,11 +3,12 @@ import { ProgressBar } from '../ui/ProgressBar'
 import { platform, type Theme, type UpdateState, type VaultsHome } from '../platform'
 import { DEFAULTS, FONTS, SPELLING, THEMES, type VaultSettings, WIDTHS } from '../vault/vault-settings'
 import { PageDialog } from '../ui/Dialog'
-import { BackIcon, CommandIcon, EditIcon, FolderIcon, InfoIcon, QuickIcon, SunIcon, VaultIcon } from '../ui/icons'
+import { BackIcon, CloudIcon, CommandIcon, EditIcon, FolderIcon, InfoIcon, QuickIcon, SunIcon, VaultIcon } from '../ui/icons'
 import { Problem } from '../ui/messages'
 import { CheckSetting, ChoiceSetting, Setting } from '../ui/Setting'
 import { useSetting } from '../ui/settings'
 import { plain, vaultName } from '../vault/names'
+import { ServerSetting } from './ServerSetting'
 import { SHORTCUTS } from './shortcuts'
 import { messageOf } from './use-workspace'
 
@@ -350,6 +351,31 @@ export function SettingsPage({ vault, folders, settings, coversHidden, update, o
                     <small>Abrir ou criar outro cofre, ou tirar um da lista.</small>
                   </div>
                   <button onClick={onVaults}>Trocar de cofre</button>
+                </div>
+              )
+            }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'sincronizacao',
+      label: 'Sincronização',
+      icon: <CloudIcon />,
+      hint: 'Opcional. Usa um servidor seu, e o app não vem com nenhum. Vale só neste computador.',
+      groups: [
+        { title: 'Servidor', items: [{ text: 'servidor vps nuvem endereço usuário senha conectar testar conexão', view: <ServerSetting /> }] },
+        {
+          title: 'Cofres na nuvem',
+          items: [
+            {
+              text: 'cofres na nuvem enviar baixar',
+              view: (
+                <div className="setting">
+                  <div>
+                    Ainda em construção
+                    <small>Por enquanto dá para conectar o servidor, mas nenhum cofre é enviado para ele.</small>
+                  </div>
                 </div>
               )
             }

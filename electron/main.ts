@@ -12,6 +12,7 @@ import type { SyncMessage, SyncRequest } from './sync'
 import { createVault, forgetVault, guardVault, isFolder, knownVaults, lastVault, leaveVaultsHome, listVaults, LOOK, patiently, rememberVault, renameVault, saveLook, setVaultsHome, vaultDeleted, vaultsHome } from './vaults'
 import { adoptOldData, adoptOldFolder } from './old-name'
 import { autoUpdate, currentTheme, loadTheme, rememberWindow, setAutoUpdate, setTheme, windowButtons, windowColor, windowPlace } from './preferences'
+import { connectServer, forgetServer, syncServer, testServer } from './server'
 import { setSpelling, textMenu } from './spelling'
 import { checkUpdates, installUpdate, startUpdates, updateState } from './updates'
 import { loadSettings, readSettings, saveSettings } from './vault-settings'
@@ -456,6 +457,10 @@ function registerHandlers() {
   })
   ipcMain.handle('update:auto', () => autoUpdate())
   ipcMain.handle('update:set-auto', (_, on: unknown) => setAutoUpdate(on))
+  ipcMain.handle('server:read', () => syncServer())
+  ipcMain.handle('server:connect', (_, url: unknown, user: unknown, password: unknown) => connectServer(url, user, password))
+  ipcMain.handle('server:test', () => testServer())
+  ipcMain.handle('server:forget', () => forgetServer())
   ipcMain.handle('app:licenses', () =>
     readFile(join(__dirname, '../licencas.txt'), 'utf8').catch(() => 'A lista é gerada ao compilar o app com npm run build.')
   )

@@ -158,7 +158,15 @@ Metas com um cofre de 10 mil notas, todas atingidas nas [medições](desenvolvim
 
 ## Sincronização experimental
 
-O repositório tem um motor que sincroniza um cofre com um banco [Apache CouchDB](https://couchdb.apache.org/). Ele está **desligado no app instalado**: não há telas para ele, e só os testes o usam. Cada cofre usa um banco próprio, com nome `vault_` seguido do identificador.
+O repositório tem um motor que sincroniza um cofre com um banco [Apache CouchDB](https://couchdb.apache.org/). Ele está **desligado no app instalado**: só os testes o usam. Em Configurações, Sincronização, já dá para conectar um servidor, mas nenhum cofre é enviado. Cada cofre usa um banco próprio, com nome `vault_` seguido do identificador.
+
+### Conexão com o servidor
+
+- O app não traz nenhum servidor. Cada pessoa digita o endereço, o usuário e a senha do seu.
+- Só aceita HTTPS. A exceção é um servidor no mesmo computador, usado nos testes.
+- Os dados são guardados depois que o servidor os aceita, em `servidor.json`, na pasta de dados do app. Eles ficam fora do cofre e valem só naquele computador.
+- A senha é criptografada com o `safeStorage` do Electron, que no Windows usa a conta de quem está logado. Ela não volta para a interface.
+- Se o endereço redirecionar para outro, o app para e avisa, sem enviar a senha ao destino.
 
 ### O que fica no banco
 

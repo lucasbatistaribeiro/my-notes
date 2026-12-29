@@ -53,6 +53,10 @@ contextBridge.exposeInMainWorld('mynotes', {
   installUpdate: () => ipcRenderer.invoke('update:install'),
   autoUpdate: () => ipcRenderer.invoke('update:auto'),
   setAutoUpdate: (on: boolean) => ipcRenderer.invoke('update:set-auto', on),
+  syncServer: () => ipcRenderer.invoke('server:read'),
+  connectServer: (url: string, user: string, password: string) => ipcRenderer.invoke('server:connect', url, user, password),
+  testServer: () => ipcRenderer.invoke('server:test'),
+  forgetServer: () => ipcRenderer.invoke('server:forget'),
   licenses: () => ipcRenderer.invoke('app:licenses'),
   onVaultEvent: (listener: (event: VaultEvent) => void) => {
     const handler = (_: unknown, event: VaultEvent) => listener(event)
