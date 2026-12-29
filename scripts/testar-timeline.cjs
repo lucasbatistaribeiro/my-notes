@@ -76,9 +76,24 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   const arrow = await run(`(() => {
     const face = document.querySelector('.time-card.selected .time-face')
     const [back, front] = ['::before', '::after'].map((p) => getComputedStyle(face, p))
-    return { line: back.borderTopColor, card: getComputedStyle(face.querySelector('.card')).outlineColor, spare: parseFloat(back.borderTopWidth) - parseFloat(front.borderTopWidth) }
+    return { line: back.borderTopColor, card: getComputedStyle(face.querySelector('.card')).outlineColor, spare: parseFloat(back.borderTopWidth) - (parseFloat(front.top) + parseFloat(front.height) - face.offsetHeight) }
   })()`)
   check('o contorno do cartão selecionado segue pela seta', arrow.line === arrow.card && arrow.spare >= 3, JSON.stringify(arrow))
+  // A cor não muda do cartão até a seta, em nenhum tamanho.
+  const seam = async () => {
+    const spots = await run(`[...document.querySelectorAll('.time-card')].map((card) => { const r = card.querySelector('.time-face').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.bottom, k: r.width / 400, top: document.elementFromPoint(r.x + r.width / 2, r.bottom - 3)?.closest('.time-card') === card } }).filter(({ top, k }) => top && k > 0.35)`)
+    const image = await t.page.capturePage()
+    const { width } = image.getSize()
+    const ratio = width / (await run('innerWidth'))
+    const pixels = image.toBitmap()
+    return spots.map(({ x, y, k }) => {
+      const column = []
+      for (let at = Math.floor((y - 2 * k) * ratio) - 1; at <= Math.floor((y + 6 * k) * ratio); at++) column.push(pixels[(at * width + Math.round(x * ratio)) * 4])
+      return Math.max(...column) - Math.min(...column)
+    })
+  }
+  const seams = await seam()
+  check('a seta faz parte do cartão, sem risco entre os dois', seams.length > 0 && seams.every((change) => change <= 1), seams.join(' '))
   if (process.env.MYNOTES_FOTOS) writeFileSync(join(process.env.MYNOTES_FOTOS, 'seta.png'), (await t.page.capturePage()).toPNG())
   const before = await tabs()
   await doubleTap(await middle('Ano'))

@@ -1,10 +1,13 @@
 import type { UpdateState } from '../platform'
+import { ProgressBar } from '../ui/ProgressBar'
 import { ZoomButtons } from '../ui/ZoomButtons'
 import { plural } from '../vault/names'
+import type { SyncInfo } from './CloudSettings'
 
 interface Props {
   index: string
-  sync: { text: string; detail?: string } | null
+  sync: SyncInfo | null
+  onSync(): void
   update: UpdateState
   onInstall(): void
   /** null: não há um texto aberto. */
@@ -18,13 +21,14 @@ interface Props {
 }
 
 /** A barra de baixo, igual em todo tipo de arquivo. */
-export const StatusBar = ({ index, sync, update, onInstall, size, links, onLinks, zoom, onZoom }: Props) => (
+export const StatusBar = ({ index, sync, onSync, update, onInstall, size, links, onLinks, zoom, onZoom }: Props) => (
   <footer>
     <span className="index-status">{index}</span>
     {sync && (
-      <span className="sync-status" title={sync.detail}>
+      <button className="sync-status" title={sync.detail ?? 'Ver a sincronização'} onClick={onSync}>
         {sync.text}
-      </span>
+        {sync.percent !== undefined && <ProgressBar label={sync.text} percent={sync.percent} />}
+      </button>
     )}
     {update.step === 'ready' && (
       <button className="update" title="Grava tudo, fecha, instala e abre de novo" onClick={onInstall}>

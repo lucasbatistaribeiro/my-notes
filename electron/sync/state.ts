@@ -28,6 +28,8 @@ export const keyOf = (path: string) => path.normalize('NFC').toLowerCase()
 const COLUMNS = 'id, path, remotePath, rev, hash, base, size, ctime, sentHash, sentBase'
 const LIGHT = COLUMNS.replace('base,', 'NULL AS base,').replace('sentBase', 'NULL AS sentBase')
 
+type MetaKey = 'instance' | 'seq' | `config:${string}`
+
 export class SyncState {
   private readonly db: Database.Database
   private readonly statements = new Map<string, Database.Statement>()
@@ -59,11 +61,11 @@ export class SyncState {
     return statement
   }
 
-  get(key: 'instance' | 'seq') {
+  get(key: MetaKey) {
     return this.prepare('SELECT value FROM meta WHERE key = ?').pluck().get(key) as string | undefined
   }
 
-  set(key: 'instance' | 'seq', value: string) {
+  set(key: MetaKey, value: string) {
     this.prepare('INSERT INTO meta VALUES (?, ?) ON CONFLICT DO UPDATE SET value = excluded.value').run(key, value)
   }
 

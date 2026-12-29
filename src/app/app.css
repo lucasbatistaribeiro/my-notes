@@ -109,6 +109,9 @@ dialog.page > .window-bar { grid-column: 1 / -1; display: flex; align-items: cen
 .settings-content > .settings > div > div + div > h3 { margin-top: 24px !important; }
 .setting-group { margin-top: 12px; padding: 0 16px; background: var(--faint); border-radius: var(--radius-l); }
 .setting-group > div + div { border-top: 1px solid var(--line); }
+.server-form > div + div { border-top: 1px solid var(--line); }
+.server-form input { width: 260px; font: inherit; color: inherit; background: var(--strong); border: 0; border-radius: var(--radius-m); padding: 7px 10px; }
+.server-form input:disabled { opacity: 0.5; }
 .setting-group .setting { min-height: 56px; margin: 0; padding: 12px 0; background: none; border-radius: 0; }
 .setting-group .setting.short { min-height: 40px; padding: 6px 0; }
 .settings-content .hint { margin-inline: 0; }
@@ -119,6 +122,26 @@ dialog.page > .window-bar { grid-column: 1 / -1; display: flex; align-items: cen
   .settings-content .setting { flex-wrap: wrap; }
   .settings-content .setting > :first-child { flex-basis: 180px; }
 }
+.sync-status { display: flex; align-items: center; gap: 8px; }
+.sync-status .progress { width: 80px; height: 4px; }
+.setting .progress { margin-top: 8px; }
+/* O download de uma versão nova, no canto da janela. */
+.update-card { position: fixed; z-index: 14; right: 20px; bottom: 52px; width: 320px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 12px 10px; padding: 14px; transition: opacity 0.25s, translate 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.update-card[data-leaving] { opacity: 0; translate: 0 12px; pointer-events: none; }
+@starting-style { .update-card { opacity: 0; translate: 0 16px; } }
+.update-card > .progress, .update-card > .primary { grid-column: 1 / -1; }
+.update-text strong, .update-text small { display: block; }
+.update-text small { margin-top: 2px; color: var(--muted); }
+.update-card > .icon { grid-column: 4; }
+.update-percent { font-variant-numeric: tabular-nums; color: var(--muted); }
+.update-mark { display: grid; place-content: center; width: 36px; height: 36px; overflow: hidden; border-radius: 50%; background: var(--strong); transition: background 0.3s, color 0.3s; }
+.update-card[data-ready] .update-mark { background: var(--accent); color: var(--on-accent); animation: update-pop 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.update-arrow { animation: update-fall 1.4s ease-in-out infinite; }
+.update-check { stroke-dasharray: 1; animation: update-draw 0.4s 0.1s ease-out backwards; }
+@keyframes update-fall { 0% { transform: translateY(-14px); opacity: 0; } 35%, 65% { transform: none; opacity: 1; } 100% { transform: translateY(8px); opacity: 0; } }
+@keyframes update-pop { 50% { transform: scale(1.12); } }
+@keyframes update-draw { from { stroke-dashoffset: 1; } }
+@media (prefers-reduced-motion: reduce) { .update-card, .update-mark { transition: none; } .update-card[data-ready] .update-mark, .update-arrow, .update-check { animation: none; } }
 .update { color: var(--accent) !important; font-weight: 600; }
 .licenses { margin: 0; overflow: auto; font: 12px/1.5 var(--mono); white-space: pre-wrap; }
 /* Os botões da janela ficam acima do painel, sobre a moldura. */

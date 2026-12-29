@@ -1,12 +1,15 @@
 import { type ReactNode, useEffect, useState } from 'react'
+import { ProgressBar } from '../ui/ProgressBar'
 import { platform, type Theme, type UpdateState, type VaultsHome } from '../platform'
 import { DEFAULTS, FONTS, SPELLING, THEMES, type VaultSettings, WIDTHS } from '../vault/vault-settings'
 import { PageDialog } from '../ui/Dialog'
-import { BackIcon, CommandIcon, EditIcon, FolderIcon, InfoIcon, QuickIcon, SunIcon, VaultIcon } from '../ui/icons'
+import { BackIcon, CloudIcon, CommandIcon, EditIcon, FolderIcon, InfoIcon, QuickIcon, SunIcon, VaultIcon } from '../ui/icons'
 import { Problem } from '../ui/messages'
 import { CheckSetting, ChoiceSetting, Setting } from '../ui/Setting'
 import { useSetting } from '../ui/settings'
 import { plain, vaultName } from '../vault/names'
+import { OpenVaultCloud, RemoteVaults, type SyncInfo } from './CloudSettings'
+import { ServerSetting } from './ServerSetting'
 import { SHORTCUTS } from './shortcuts'
 import { messageOf } from './use-workspace'
 
@@ -56,6 +59,10 @@ interface Props {
   settings: VaultSettings
   coversHidden: boolean
   update: UpdateState
+  /** null: o cofre aberto é só deste computador. */
+  sync: SyncInfo | null
+  /** null: nenhuma cópia de conflito no cofre. */
+  conflicts: ReactNode
   onInstall(): void
   onSettings(settings: VaultSettings): void
   onCoversHidden(hidden: boolean, onError: (error: unknown) => void): void
@@ -67,7 +74,7 @@ interface Props {
 }
 
 /** As configurações, numa página sobre o app inteiro: as seções à esquerda e as opções à direita. */
-export function SettingsPage({ vault, folders, settings, coversHidden, update, onInstall, onSettings, onCoversHidden, onVaults, onHome, onLook, onClose }: Props) {
+export function SettingsPage({ vault, folders, settings, coversHidden, update, sync, conflicts, onInstall, onSettings, onCoversHidden, onVaults, onHome, onLook, onClose }: Props) {
   const [theme, setTheme] = useState<Theme | null>(null)
   const [version, setVersion] = useState('')
   const [autoUpdate, setAutoUpdate] = useState<boolean | null>(null)
@@ -124,6 +131,7 @@ export function SettingsPage({ vault, folders, settings, coversHidden, update, o
                   <div>
                     Versão {version}
                     <small role="status">{updateText(update)}</small>
+                    {update.step === 'downloading' && <ProgressBar label={`Baixando a versão ${update.version}`} percent={update.percent} />}
                   </div>
                   <button onClick={() => window.open(RELEASES)}>Novidades</button>
                   {update.step === 'ready' ? (
@@ -355,6 +363,22 @@ export function SettingsPage({ vault, folders, settings, coversHidden, update, o
         }
       ]
     },
+    ...(platform.canSync
+      ? [
+          {
+            id: 'sincronizacao',
+            label: 'Sincronização',
+            icon: <CloudIcon />,
+            hint: 'Opcional. Usa um servidor seu, e o app não vem com nenhum. Vale só neste computador.',
+            groups: [
+              { title: 'Servidor', items: [{ text: 'servidor vps nuvem endereço usuário senha conectar testar conexão', view: <ServerSetting /> }] },
+              { title: 'Cofre aberto', items: [{ text: 'cofre aberto colocar na nuvem enviar deixar de sincronizar', view: <OpenVaultCloud sync={sync} /> }] },
+              ...(conflicts ? [{ title: 'Versões em conflito', items: [{ text: 'versões em conflito cópias escolher', view: conflicts }] }] : []),
+              { title: 'Cofres no servidor', items: [{ text: 'cofres no servidor baixar nuvem', view: <RemoteVaults /> }] }
+            ]
+          }
+        ]
+      : []),
     {
       id: 'atalhos',
       label: 'Atalhos',

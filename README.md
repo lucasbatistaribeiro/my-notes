@@ -1,5 +1,7 @@
 # My Notes
 
+**Português** · [English](README.en.md)
+
 [![Versão](https://img.shields.io/github/v/release/lucasbatistaribeiro/my-notes?label=vers%C3%A3o)](https://github.com/lucasbatistaribeiro/my-notes/releases/latest)
 [![Licença: Unlicense](https://img.shields.io/badge/licen%C3%A7a-Unlicense-blue)](LICENSE)
 

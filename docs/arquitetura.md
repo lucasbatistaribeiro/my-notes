@@ -158,7 +158,33 @@ Metas com um cofre de 10 mil notas, todas atingidas nas [medições](desenvolvim
 
 ## Sincronização experimental
 
-O repositório tem um motor que sincroniza um cofre com um banco [Apache CouchDB](https://couchdb.apache.org/). Ele está **desligado no app instalado**: não há telas para ele, e só os testes o usam. Cada cofre usa um banco próprio, com nome `vault_` seguido do identificador.
+O repositório tem um motor que sincroniza um cofre com um banco [Apache CouchDB](https://couchdb.apache.org/). Ele fica **desligado até a pessoa conectar um servidor próprio** e escolher o que vai para a nuvem, em Configurações, Sincronização. Essa parte só aparece rodando pelo código, até ser testada pela internet: o app instalado não a mostra. Só foi testado com um servidor no mesmo computador. Cada cofre usa um banco próprio, com nome `vault_` seguido do identificador.
+
+### Conexão com o servidor
+
+- O app não traz nenhum servidor. Cada pessoa digita o endereço, o usuário e a senha do seu.
+- Só aceita HTTPS. A exceção é um servidor no mesmo computador, usado nos testes.
+- Os dados são guardados depois que o servidor os aceita, em `servidor.json`, na pasta de dados do app. Eles ficam fora do cofre e valem só naquele computador.
+- A senha é criptografada com o `safeStorage` do Electron, que no Windows usa a conta de quem está logado. Ela não volta para a interface.
+- Se o endereço redirecionar para outro, o app para e avisa, sem enviar a senha ao destino.
+
+### Preparar o servidor
+
+O comando `servidor/instalar.sh` prepara uma VPS com Ubuntu ou Debian.
+
+- **CouchDB e Caddy** rodam no Docker, em `/opt/my-notes`. O CouchDB não abre porta para fora do Docker. Só o Caddy responde na internet, com o certificado HTTPS que ele mesmo pede e renova.
+- **Só passam os caminhos que o app usa:** `/_up`, `/_session`, `/my_notes` e `/vault_…`. Um caminho novo no app precisa entrar também no `Caddyfile`.
+- **Dois usuários**, com nome e senha sorteados: o administrador, que cria os cofres, e o do app, que só lê e grava os que foram liberados para ele. O nome é sorteado porque o CouchDB bloqueia um usuário depois de várias senhas erradas.
+- **Rodar de novo** atualiza tudo e mantém `.env`, onde ficam as senhas.
+- **Teste:** `servidor/testar.sh` instala de verdade numa máquina descartável do GitHub Actions, com e sem o Docker já instalado, sempre que a pasta `servidor` muda. O certificado do teste é interno. O da Let's Encrypt só é pedido numa VPS real.
+
+### Cofres na nuvem
+
+- **Lista:** o banco `my_notes` guarda o nome de cada cofre do servidor. Um usuário comum do CouchDB não pode listar os bancos, então a lista precisa de um lugar próprio.
+- **Colocar na nuvem:** só um administrador do CouchDB cria bancos. O app pede a senha dele, usa uma vez e não guarda. Depois, libera o banco para o usuário comum.
+- **Baixar:** o cofre vai para a pasta dos cofres e só aparece na barra quando chega inteiro. Aberto antes, cada arquivo que chegasse iria para o topo da árvore. Se o app fechar no meio, o download continua na próxima vez.
+- **Deixar de sincronizar:** apaga só a ligação e o estado guardado no aparelho. Os arquivos ficam nos dois lados. Para voltar, é preciso baixar o cofre de novo.
+- A ligação entre a pasta e o cofre do servidor fica em `nuvem.json`, na pasta de dados do app, e acompanha o cofre renomeado pelo app. Uma pasta movida por fora vira um cofre local.
 
 ### O que fica no banco
 
@@ -192,7 +218,8 @@ erDiagram
 
 - O identificador do arquivo não depende do caminho. Assim, renomear ou mover pelo app não vira "apagar e criar de novo".
 - A ligação entre caminho e identificador, junto com a última versão sincronizada de cada arquivo de texto, fica no aparelho.
-- Notas, canvas e anexos sincronizam. Lixeira, `settings.json` e pastas vazias não.
+- Notas, canvas, timelines, bases e anexos sincronizam. Lixeira e pastas vazias não.
+- As configurações, a ordem da árvore e a aparência do cofre vão em documentos próprios, com `_id` começado por `config_`. As duas primeiras se juntam campo a campo. Se o mesmo campo mudou nos dois lados, vale o que já está no servidor.
 - O limite é de 20 MB por arquivo. Acima disso, o arquivo fica só no aparelho.
 - Um cofre na nuvem ocupa mais espaço no aparelho, porque a última versão sincronizada das notas e dos canvas também é guardada. Imagens e outros binários não são duplicados.
 - Se o banco do servidor for recriado, o `instance` muda. O aparelho compara tudo de novo, sem apagar nada.
@@ -207,11 +234,13 @@ O motor fala com o CouchDB por HTTP, com `fetch`, sem o PouchDB: a pasta e o SQL
 
 ### Proteções
 
-- Se mais da metade dos arquivos (e mais de 20) sumir da pasta, nada é apagado no servidor sem confirmação.
+- Se mais da metade dos arquivos (e mais de 20) sumir da pasta, nada é apagado no servidor sem confirmação. O app avisa e oferece trazer tudo de volta ou apagar lá também. A confirmação vale só para a quantidade mostrada.
 - Se a pasta do cofre não for encontrada ou não puder ser lida, a sincronização para.
 - O que foi apagado em outro aparelho vai para a lixeira.
 - Um caminho recebido do servidor nunca é gravado fora do cofre nem em pastas com ponto.
 - Antes de gravar na pasta o que chegou, o aparelho anota no estado o que vai gravar. Se o app cair no meio, ele reconhece o arquivo ao voltar e não o confunde com uma edição feita ali.
+
+- Os arquivos que ficam de fora aparecem com o motivo em Configurações, Sincronização.
 
 ### Conflitos
 
@@ -225,6 +254,8 @@ Acontecem quando o mesmo arquivo muda em dois aparelhos antes de sincronizar.
 | Imagem ou outro binário | Mantém a mais recente e salva a outra como cópia |
 | Dois arquivos novos com o mesmo caminho | Mantém os dois e renomeia um deles |
 | Apagado num aparelho e editado no outro | O arquivo editado volta |
+
+As cópias aparecem em Configurações, Sincronização, e são reconhecidas pelo nome. Dá para abrir, descartar ou usar a cópia no lugar do arquivo. Nos dois últimos casos, a versão que sai vai para a lixeira.
 
 ## Regras de negócio
 

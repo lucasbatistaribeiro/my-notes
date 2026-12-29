@@ -42,6 +42,7 @@ contextBridge.exposeInMainWorld('mynotes', {
   zoomApp: (direction: 1 | -1 | 0) => ipcRenderer.invoke('app:zoom', direction),
   theme: () => ipcRenderer.invoke('theme:read'),
   setTheme: (theme: Theme) => ipcRenderer.invoke('theme:save', theme),
+  canSync: process.argv.includes('--sincronizacao'),
   version: () => ipcRenderer.invoke('app:version'),
   updateState: () => ipcRenderer.invoke('update:state'),
   onUpdate: (listener: (state: UpdateState) => void) => {
@@ -53,6 +54,18 @@ contextBridge.exposeInMainWorld('mynotes', {
   installUpdate: () => ipcRenderer.invoke('update:install'),
   autoUpdate: () => ipcRenderer.invoke('update:auto'),
   setAutoUpdate: (on: boolean) => ipcRenderer.invoke('update:set-auto', on),
+  syncServer: () => ipcRenderer.invoke('server:read'),
+  connectServer: (url: string, user: string, password: string) => ipcRenderer.invoke('server:connect', url, user, password),
+  testServer: () => ipcRenderer.invoke('server:test'),
+  forgetServer: () => ipcRenderer.invoke('server:forget'),
+  cloudState: () => ipcRenderer.invoke('cloud:state'),
+  cloudVaults: () => ipcRenderer.invoke('cloud:vaults'),
+  uploadVault: (admin?: { user: string; password: string }) => ipcRenderer.invoke('cloud:upload', admin),
+  unlinkVault: () => ipcRenderer.invoke('cloud:unlink'),
+  restoreMissing: () => ipcRenderer.invoke('cloud:missing', 0),
+  eraseMissing: (count: number) => ipcRenderer.invoke('cloud:missing', count),
+  downloadVault: (id: string) => ipcRenderer.invoke('cloud:download', id),
+  cancelDownload: (id: string) => ipcRenderer.invoke('cloud:cancel', id),
   licenses: () => ipcRenderer.invoke('app:licenses'),
   onVaultEvent: (listener: (event: VaultEvent) => void) => {
     const handler = (_: unknown, event: VaultEvent) => listener(event)

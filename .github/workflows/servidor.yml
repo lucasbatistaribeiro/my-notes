@@ -1,0 +1,28 @@
+# Instala o servidor de sincronização numa máquina descartável e confere. Só roda quando ele muda.
+name: Servidor
+on:
+  push:
+    paths: ['servidor/**', '.github/workflows/servidor.yml']
+permissions:
+  contents: read
+jobs:
+  instalar:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { sistema: ubuntu-24.04, docker: pronto }
+          - { sistema: ubuntu-22.04, docker: ausente }
+    name: ${{ matrix.sistema }}, Docker ${{ matrix.docker }}
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck servidor/*.sh
+      - if: matrix.docker == 'ausente'
+        run: |
+          sudo systemctl stop docker.socket docker containerd || true
+          sudo apt-get purge -y -q 'docker*' 'moby*' containerd.io || true
+          sudo rm -rf /usr/libexec/docker /usr/local/lib/docker /usr/lib/docker ~/.docker /etc/apt/sources.list.d/docker*
+          ! docker compose version
+      - run: sudo --preserve-env=CI bash servidor/testar.sh

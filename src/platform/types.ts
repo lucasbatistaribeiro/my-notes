@@ -80,7 +80,12 @@ export type VaultEvent =
   | { type: 'settings'; settings: VaultSettings }
   /** O quadrado do cofre aberto mudou, aqui ou em outro computador. */
   | { type: 'look' }
-  | { type: 'sync'; state: 'syncing' | 'synced' | 'offline' | 'error'; message?: string; copies?: string[] }
+  /** off: o cofre é só deste computador. */
+  | { type: 'sync'; state: 'syncing' | 'synced' | 'offline' | 'error' | 'paused' | 'off'; message?: string; copies?: string[]; problems?: { path: string; reason: string }[]; kind?: string; gone?: number; progress?: { kind: 'send' | 'receive'; done: number; total: number } }
+  /** Mudou algo em cloudState(). */
+  | { type: 'cloud' }
+  /** Um cofre terminou de ser baixado. */
+  | { type: 'downloaded'; path: string }
   | { type: 'error'; message: string }
 
 export interface MoveResult {
@@ -100,6 +105,45 @@ export interface TrashItem {
 }
 
 export type { Theme }
+
+/** Um cofre que está no servidor. */
+export interface CloudVault {
+  id: string
+  name: string
+  /** Já está neste computador, ou chegando. */
+  here: boolean
+}
+
+export interface CloudDownload {
+  id: string
+  name: string
+  path: string
+  /** Em arquivos. Com total 0, ainda não se sabe. */
+  done: number
+  total: number
+  message: string
+}
+
+export interface CloudState {
+  /** Há um servidor conectado e com a senha certa para este computador. */
+  server: boolean
+  admin: boolean
+  /** Há uma pasta dos cofres, onde os baixados ficam. */
+  home: boolean
+  /** O cofre aberto. shared: outro programa, como o OneDrive, também sincroniza a pasta dele. */
+  vault: { name: string; cloud: boolean; paused: string | null; shared: boolean } | null
+  downloads: CloudDownload[]
+}
+
+/** O servidor de quem usa o app. A senha fica só no processo principal. */
+export interface SyncServer {
+  url: string
+  user: string
+  /** O usuário também administra o servidor. */
+  admin: boolean
+  /** A senha guardada não abre neste computador. */
+  locked: boolean
+}
 
 export type UpdateState =
   /** off: o app não está instalado. current: já é a versão mais nova. */
@@ -170,6 +214,8 @@ export interface Platform {
   theme(): Promise<Theme>
   /** Vale na hora e fica guardado no cofre aberto. */
   setTheme(theme: Theme): Promise<Theme>
+  /** false: a sincronização com um servidor não aparece. */
+  canSync: boolean
   version(): Promise<string>
   updateState(): Promise<UpdateState>
   onUpdate(listener: (state: UpdateState) => void): () => void
@@ -178,6 +224,28 @@ export interface Platform {
   installUpdate(): Promise<void>
   autoUpdate(): Promise<boolean>
   setAutoUpdate(on: boolean): Promise<boolean>
+  /** null: nenhum servidor conectado, como o app vem. */
+  syncServer(): Promise<SyncServer | null>
+  /** Testa e, se o servidor aceitar, guarda. */
+  connectServer(url: string, user: string, password: string): Promise<SyncServer>
+  /** Testa com a senha guardada. Falha se o servidor não aceitar. */
+  testServer(): Promise<void>
+  /** Apaga deste computador o endereço, o usuário e a senha. */
+  forgetServer(): Promise<void>
+  cloudState(): Promise<CloudState>
+  /** Pergunta ao servidor. */
+  cloudVaults(): Promise<CloudVault[]>
+  /** Coloca o cofre aberto no servidor. admin só é preciso se o usuário conectado não for administrador, e não fica guardado. */
+  uploadVault(admin?: { user: string; password: string }): Promise<void>
+  /** Para de sincronizar o cofre aberto. Os arquivos continuam aqui e no servidor. */
+  unlinkVault(): Promise<void>
+  /** Traz do servidor os arquivos que sumiram da pasta. */
+  restoreMissing(): Promise<void>
+  /** Apaga no servidor os que sumiram daqui, até a quantidade dada. */
+  eraseMissing(count: number): Promise<void>
+  /** Baixa para a pasta dos cofres. Continua em segundo plano. */
+  downloadVault(id: string): Promise<void>
+  cancelDownload(id: string): Promise<void>
   /** As licenças dos componentes usados no app. */
   licenses(): Promise<string>
   onVaultEvent(listener: (event: VaultEvent) => void): () => void

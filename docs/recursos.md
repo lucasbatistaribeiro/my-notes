@@ -200,7 +200,7 @@ A janela não tem a barra do Windows. Minimizar, maximizar e fechar ficam na lin
 O app instalado se atualiza sozinho.
 
 - Ele procura versões ao abrir e a cada 4 horas, nas [releases do GitHub](https://github.com/lucasbatistaribeiro/my-notes/releases). Nenhuma nota é enviada.
-- A versão nova é baixada em segundo plano e entra quando o app fecha. O rodapé também mostra um botão para reiniciar na hora. Antes de reiniciar, o app grava o que estiver aberto.
+- A versão nova é baixada em segundo plano e entra quando o app fecha. Durante o download, um cartão no canto da janela mostra uma barra de progresso, que também aparece em Configurações, Sobre. Dá para fechar o cartão sem parar o download. O rodapé também mostra um botão para reiniciar na hora. Antes de reiniciar, o app grava o que estiver aberto.
 - O arquivo baixado só é instalado se a soma SHA-512 bater com a publicada.
 - Nas configurações, dá para desligar a atualização ou procurar na hora.
 

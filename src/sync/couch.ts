@@ -1,4 +1,6 @@
 /** Conversa com um banco do CouchDB por HTTP. Usa só fetch. */
+import { isLocal } from './connection'
+
 export type FileKind = 'text' | 'canvas' | 'binary'
 
 export interface RemoteFile {
@@ -21,7 +23,9 @@ export type SyncErrorKind = 'offline' | 'auth' | 'server' | 'mass-delete' | 'vau
 export class SyncError extends Error {
   constructor(
     readonly kind: SyncErrorKind,
-    message: string
+    message: string,
+    /** Em mass-delete, quantos arquivos sumiram. */
+    readonly count = 0
   ) {
     super(message)
   }
@@ -47,14 +51,15 @@ export class Couch {
     password: string
   ) {
     const { protocol, hostname } = new URL(url)
-    if (protocol !== 'https:' && !['127.0.0.1', 'localhost'].includes(hostname)) {
+    if (protocol !== 'https:' && !isLocal(hostname)) {
       throw new SyncError('server', 'O servidor precisa usar HTTPS')
     }
     const bytes = new TextEncoder().encode(`${user}:${password}`)
     this.authorization = `Basic ${btoa(String.fromCharCode(...bytes))}`
   }
 
-  private async send<T>(
+  /** Um pedido ao servidor. Os códigos em accept não viram erro. */
+  async send<T>(
     method: string,
     path: string,
     options: { body?: unknown; signal?: AbortSignal; read?: 'json' | 'bytes'; accept?: number[] } = {}
@@ -101,6 +106,17 @@ export class Couch {
     }
     if (!found.body.instance) throw new SyncError('server', 'Este banco não é de um cofre')
     return found.body.instance
+  }
+
+  /** Configurações, ordem e aparência do cofre. */
+  async configs(ids: string[]): Promise<Map<string, { rev: string; value: unknown }>> {
+    const { body } = await this.send<{ rows: { doc?: { _id: string; _rev: string; value?: unknown } | null }[] }>('POST', '/_all_docs?include_docs=true', { body: { keys: ids } })
+    return new Map(body.rows.flatMap(({ doc }) => (doc ? [[doc._id, { rev: doc._rev, value: doc.value }]] : [])))
+  }
+
+  /** Devolve false se outro aparelho gravou antes. */
+  async saveConfig(id: string, value: unknown, rev?: string): Promise<boolean> {
+    return (await this.send('PUT', `/${id}`, { body: { ...(rev && { _rev: rev }), value }, accept: [409] })).status !== 409
   }
 
   async changes(since: string, limit: number): Promise<ChangesPage> {
