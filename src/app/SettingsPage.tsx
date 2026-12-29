@@ -281,6 +281,17 @@ export function SettingsPage({ vault, folders, settings, coversHidden, update, s
               )
             },
             {
+              text: 'organizar anexos em subpastas tipo imagens imgs pdf epub word videos powerpoint audio',
+              view: (
+                <CheckSetting
+                  label="Organizar anexos em subpastas"
+                  hint="Separa os próximos anexos por tipo: imgs, PDF, EPUB, word, videos, powerpoint e audio. Os outros tipos ficam direto na pasta."
+                  checked={settings.organizeAttachments}
+                  onChange={(organizeAttachments) => change({ organizeAttachments })}
+                />
+              )
+            },
+            {
               text: 'atualizar links renomear mover',
               view: (
                 <CheckSetting

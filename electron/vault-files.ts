@@ -4,7 +4,7 @@ import { constants } from 'node:fs'
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { TrashItem } from '../src/platform/types'
-import { baseOf, joinPath, nameProblem, opensInApp } from '../src/vault/names'
+import { attachmentFolder, baseOf, joinPath, nameProblem, opensInApp } from '../src/vault/names'
 import { renameWithRetry, resolveInVault } from './files'
 
 const exists = (file: string) => stat(file).then(() => true, () => false)
@@ -49,14 +49,26 @@ export function createFile(root: string, path: string): Promise<string> {
 
 const MAX_ATTACHMENT = 200 * 1024 * 1024
 
-export function attach(root: string, folder: string, name: string, data: unknown): Promise<string> {
+/** A subpasta do tipo do arquivo. Se já houver uma com outras maiúsculas, vale a que existe. */
+async function folderFor(root: string, folder: string, name: string): Promise<string> {
+  const kind = attachmentFolder(name)
+  if (!kind) return folder
+  const entries = await readdir(await resolveInVault(root, folder), { withFileTypes: true }).catch(() => [])
+  const found = entries.find((entry) => entry.name.toLowerCase() === kind.toLowerCase())
+  // Um arquivo com o nome da subpasta não deixa criá-la.
+  if (found && !found.isDirectory()) return folder
+  return joinPath(folder, found?.name ?? kind)
+}
+
+export async function attach(root: string, folder: string, organize: boolean, name: string, data: unknown): Promise<string> {
   if (!(data instanceof ArrayBuffer)) throw new Error('Arquivo inválido')
   if (data.byteLength > MAX_ATTACHMENT) throw new Error('O arquivo passa de 200 MB. Copie-o direto para a pasta do cofre.')
   // Estes caracteres são aceitos pelo Windows, mas quebrariam o link.
   const safe = name.replace(/[#^[\]|]/g, '-').replace(/^\.+/, '')
   const problem = nameProblem(safe)
   if (problem) throw new Error(problem)
-  return firstFree(root, candidates(joinPath(folder, safe)), async (file) => {
+  const place = organize ? await folderFor(root, folder, safe) : folder
+  return firstFree(root, candidates(joinPath(place, safe)), async (file) => {
     await mkdir(dirname(file), { recursive: true })
     await writeFile(file, Buffer.from(data), { flag: 'wx' })
   })

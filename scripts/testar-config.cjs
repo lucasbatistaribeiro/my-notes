@@ -1,5 +1,5 @@
 // Tema, configurações do cofre e posição da janela. Rodado por scripts/testar.mjs.
-const { existsSync, readFileSync, writeFileSync } = require('node:fs')
+const { existsSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { session } = require('electron')
 const { start, sleep, until } = require('./driver.cjs')
@@ -157,6 +157,26 @@ async function main() {
   await choose('Pasta de anexos', '/')
   await soon(() => saved().attachmentsFolder === '')
   check('ou para a raiz do cofre', (await attach('b.bin')) === 'b.bin')
+  // Subpastas por tipo
+  const kinds = { 'f.PNG': 'imgs', 'a.pdf': 'PDF', 'l.epub': 'EPUB', 't.docx': 'word', 'v.mp4': 'videos', 's.pptx': 'powerpoint', 'm.mp3': 'audio' }
+  await choose('Pasta de anexos', '/Anexos')
+  await soon(() => saved().attachmentsFolder === 'Anexos')
+  const placed = []
+  for (const name of [...Object.keys(kinds), 'x.zip', 'sem extensão']) placed.push(await attach(name))
+  check('cada tipo de anexo vai para a sua subpasta', q(placed) === q([...Object.entries(kinds).map(([name, folder]) => `Anexos/${folder}/${name}`), 'Anexos/x.zip', 'Anexos/sem extensão']) && placed.every((path) => existsSync(at(path))), q(placed))
+  check('um nome repetido ganha um número na subpasta', (await attach('a.pdf')) === 'Anexos/PDF/a 1.pdf')
+  mkdirSync(at('Outros/Pdf'), { recursive: true })
+  writeFileSync(at('Outros/word'), 'um arquivo')
+  await run(`window.mynotes.saveVaultSettings({ attachmentsFolder: 'Outros' })`)
+  check('usa a subpasta que já existe, com outras maiúsculas', (await attach('a.pdf')) === 'Outros/Pdf/a.pdf')
+  check('um arquivo no lugar da subpasta não atrapalha', (await attach('t.docx')) === 'Outros/t.docx')
+  await photo('subpastas')
+  await toggle('Organizar anexos em subpastas')
+  await soon(() => saved().organizeAttachments === false)
+  check('desligado, tudo fica direto na pasta', (await attach('b.pdf')) === 'Outros/b.pdf' && (await attach('f.png')) === 'Outros/f.png')
+  check('e o que já existia não muda de lugar', placed.every((path) => existsSync(at(path))))
+  await toggle('Organizar anexos em subpastas')
+  await soon(() => saved().organizeAttachments === true)
   await choose('Pasta de anexos', '/Pasta')
   await choose('Criar notas novas', '/Pasta/Entrada')
   await soon(() => saved().newNotesFolder === 'Pasta/Entrada' && saved().attachmentsFolder === 'Pasta')

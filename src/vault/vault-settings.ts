@@ -30,6 +30,8 @@ export interface VaultSettings {
   hideCovers: boolean | null
   /** Vazio: a raiz do cofre. */
   attachmentsFolder: string
+  /** Separar os anexos em subpastas por tipo. */
+  organizeAttachments: boolean
   /** null: na pasta em uso. Vazio: a raiz do cofre. */
   newNotesFolder: string | null
   /** Atualizar os links ao renomear ou mover. */
@@ -43,6 +45,7 @@ export const DEFAULTS: VaultSettings = {
   theme: null,
   hideCovers: null,
   attachmentsFolder: 'Anexos',
+  organizeAttachments: true,
   newNotesFolder: null,
   updateLinks: true,
   font: 'padrao',
@@ -64,6 +67,7 @@ const VALID: { [K in keyof VaultSettings]: (value: unknown) => boolean } = {
   theme: (value) => typeof value === 'string' && Object.hasOwn(THEMES, value),
   hideCovers: (value) => typeof value === 'boolean',
   attachmentsFolder: (value) => typeof value === 'string' && !folderProblem(value),
+  organizeAttachments: (value) => typeof value === 'boolean',
   newNotesFolder: (value) => value === null || (typeof value === 'string' && !folderProblem(value)),
   updateLinks: (value) => typeof value === 'boolean',
   font: (value) => typeof value === 'string' && Object.hasOwn(FONTS, value),

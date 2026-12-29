@@ -501,7 +501,8 @@ function registerHandlers() {
   ipcMain.handle('file:create', (_, path: unknown) => change((root) => createFile(root, String(path))))
   ipcMain.handle('file:attach', (_, name: unknown, data: unknown) =>
     change(async (root) => {
-      const path = await attach(root, (await loadSettings(root)).attachmentsFolder, String(name), data)
+      const { attachmentsFolder, organizeAttachments } = await loadSettings(root)
+      const path = await attach(root, attachmentsFolder, organizeAttachments, String(name), data)
       vault?.indexer.postMessage({ type: 'paths', paths: [path] } satisfies IndexerRequest)
       return path
     })
