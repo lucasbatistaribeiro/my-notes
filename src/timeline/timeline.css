@@ -13,7 +13,8 @@
 .time-face { position: absolute; bottom: 20px; left: -200px; width: 400px; }
 /* O reflexo pesa para desenhar, e de longe quase não aparece. */
 .mirrored .time-face { -webkit-box-reflect: below 24px linear-gradient(transparent 62%, #0000004d); }
-.time-face::after { content: ''; position: absolute; top: 100%; left: 50%; border: solid transparent; border-width: 12px 14px 0; border-top-color: var(--card); translate: -50% 0; }
+/* A seta nasce 3px dentro do cartão. Só encostada, a escala deixaria uma fresta entre os dois. */
+.time-face::after { content: ''; position: absolute; top: calc(100% - 3px); left: 50%; width: 28px; height: 15px; background: var(--card); clip-path: polygon(0 0, 100% 0, 100% 3px, 50% 100%, 0 3px); translate: -50% 0; }
 /* O contorno da seta: uma seta maior, atrás, que sobra 3px de cada lado. */
 .selected .time-face::before { content: ''; position: absolute; top: 100%; left: 50%; border: solid transparent; border-width: 16px 19px 0; border-top-color: var(--accent); translate: -50% 0; }
 .time-card .card { height: auto; max-height: 420px; box-shadow: 0 2px 14px var(--shadow); }
