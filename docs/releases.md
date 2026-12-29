@@ -1,6 +1,6 @@
 # Releases
 
-Cada versão instalável vira uma [release no GitHub](https://github.com/lucasbatistaribeiro/mynotion/releases), onde o app procura atualizações. Para isso, o repositório precisa ser público. O formato segue a ideia do changelog do Obsidian: primeiro o que é novo, depois melhorias e correções.
+Cada versão instalável vira uma [release no GitHub](https://github.com/lucasbatistaribeiro/my-notes/releases), onde o app procura atualizações. Para isso, o repositório precisa ser público. O formato segue a ideia do changelog do Obsidian: primeiro o que é novo, depois melhorias e correções.
 
 ## Regras
 
@@ -14,11 +14,11 @@ Cada versão instalável vira uma [release no GitHub](https://github.com/lucasba
 
 1. Com o PR já na `main`, rode `npm test` e `npm run instalador`.
 2. Confira com `node scripts/testar-pacote.mjs` e `node scripts/testar-atualizacao.mjs`.
-3. Calcule o SHA-256 do instalador: `Get-FileHash dist\mynotion-<versão>-instalador.exe`.
+3. Calcule o SHA-256 do instalador: `Get-FileHash dist\my-notes-<versão>-instalador.exe`.
 4. Copie o modelo abaixo para um arquivo e preencha. Crie a release como rascunho, para o app não achar uma versão pela metade, e publique depois do envio:
 
 ```bash
-gh release create v<versão> dist/mynotion-<versão>-instalador.exe dist/mynotion-<versão>-instalador.exe.blockmap dist/latest.yml --target main --draft --title v<versão> --notes-file notas.md
+gh release create v<versão> dist/my-notes-<versão>-instalador.exe dist/my-notes-<versão>-instalador.exe.blockmap dist/latest.yml --target main --draft --title v<versão> --notes-file notas.md
 gh release edit v<versão> --draft=false
 ```
 
@@ -42,7 +42,7 @@ O que dá para fazer agora e onde encontrar.
 - O que ainda não funciona ou exige cuidado.
 
 ## Instalar
-Baixe `mynotion-<versão>-instalador.exe` e execute. Quem já tem a 0.2.0 ou mais nova recebe a atualização sozinho.
+Baixe `my-notes-<versão>-instalador.exe` e execute. Quem já tem a 0.2.0 ou mais nova recebe a atualização sozinho.
 O Windows pode avisar que o programa não tem assinatura. Clique em "Mais informações" e em "Executar assim mesmo".
 
 SHA-256: `<soma>`

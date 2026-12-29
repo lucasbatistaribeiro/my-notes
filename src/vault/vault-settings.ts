@@ -1,4 +1,4 @@
-/** Configurações que valem para um cofre, em qualquer aparelho. Ficam em .mynotion/settings.json. */
+/** Configurações que valem para um cofre, em qualquer aparelho. Ficam em .mynotes/settings.json. */
 import { nameProblem } from './names'
 
 export const FONTS = {

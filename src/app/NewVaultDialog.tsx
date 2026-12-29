@@ -85,7 +85,7 @@ export function NewVaultDialog({ others, onCreate, onPick, onHome, onClose }: Pr
               <button className="primary" onClick={() => void chooseHome(false)}>
                 Usar uma pasta que já tenho…
               </button>
-              <button onClick={() => void chooseHome(true)}>Criar a pasta mynotion…</button>
+              <button onClick={() => void chooseHome(true)}>Criar a pasta My Notes…</button>
             </div>
             <div>{openInstead}</div>
           </>

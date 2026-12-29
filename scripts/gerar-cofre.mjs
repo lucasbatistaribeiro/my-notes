@@ -5,7 +5,7 @@ import { crc32, deflateSync } from 'node:zlib'
 
 const root = resolve(process.argv[2] ?? '.tmp/cofre-teste')
 const total = Number(process.argv[3] ?? 10_000)
-const marker = join(root, '.gerado-pelo-mynotion')
+const marker = join(root, '.gerado-pelo-my-notes')
 if (existsSync(root)) {
   if (existsSync(marker) && readFileSync(marker, 'utf8') === String(total)) {
     console.log(`Cofre de teste já existe: ${root}`)

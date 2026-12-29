@@ -3,7 +3,7 @@ const { existsSync, readdirSync, readFileSync, writeFileSync } = require('node:f
 const { join } = require('node:path')
 const { start, sleep, until } = require('./driver.cjs')
 
-const vault = process.env.MYNOTION_COFRE
+const vault = process.env.MYNOTES_COFRE
 const at = (name) => join(vault, name)
 const read = (name) => (existsSync(at(name)) ? readFileSync(at(name), 'utf8') : null)
 let failed = 0
@@ -234,7 +234,7 @@ async function main() {
   await body()
   await send('paste', ['image.png'], 'texto da planilha')
   check('se vem texto junto, cola o texto', (await soon(() => read('Anexo.md').includes('texto da planilha'))) && readdirSync(at('Anexos')).length === 3)
-  const refused = await run(`Promise.all(['../fora.png', 'a/b.png', '..', ''].map((n) => window.mynotion.attach(n, new ArrayBuffer(1)).then(() => n, () => null))).then((r) => r.filter((x) => x !== null).join('|'))`)
+  const refused = await run(`Promise.all(['../fora.png', 'a/b.png', '..', ''].map((n) => window.mynotes.attach(n, new ArrayBuffer(1)).then(() => n, () => null))).then((r) => r.filter((x) => x !== null).join('|'))`)
   check('anexos não saem da pasta', refused === '' && !existsSync(join(vault, '../fora.png')), refused)
 
   // Capa da página
@@ -268,7 +268,7 @@ async function main() {
   await chooseImage('praia.png', () => inMenu('Escolher imagem…'))
   await fileIs('ou por uma imagem', 'Capa.md', '---\ncapa da página: "[[praia.png]]"\n---\ntexto\n')
   check('que também ocupa a largura toda', await cover(`c?.querySelector('img')?.naturalWidth === 1 && Math.abs(c.offsetWidth - document.querySelector('.cm-scroller').clientWidth) < 2 && document.querySelector('.cm-scroller').scrollWidth <= document.querySelector('.cm-scroller').clientWidth`))
-  await run(`window.mynotion.move('Anexos/praia.png', 'Anexos/monte.png')`)
+  await run(`window.mynotes.move('Anexos/praia.png', 'Anexos/monte.png')`)
   await fileIs('renomear a imagem corrige a capa', 'Capa.md', '---\ncapa da página: "[[monte.png]]"\n---\ntexto\n')
   check('e ela continua na tela', await cover(`c?.querySelector('img')?.src.endsWith('monte.png')`))
   await click('Remover capa')
@@ -310,7 +310,7 @@ async function main() {
   await sleep(200)
   check('e a das outras páginas', await cover(`!c && document.querySelector('.page-title textarea')?.value === 'Capa'`))
   check('sem mudar o arquivo', read('Capa antiga.md') === saved && read('Capa.md').includes('lago.png'))
-  check('a escolha fica guardada no cofre', await soon(() => JSON.parse(read('.mynotion/settings.json') || '{}').hideCovers === true))
+  check('a escolha fica guardada no cofre', await soon(() => JSON.parse(read('.mynotes/settings.json') || '{}').hideCovers === true))
   await click('Mostrar capas')
   check('mostrar traz de volta', await cover(`!!c`))
   await run(`document.querySelector('[aria-label="Mais opções"]').click()`)

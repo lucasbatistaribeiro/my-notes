@@ -4,7 +4,7 @@ const { join } = require('node:path')
 const { dialog, shell } = require('electron')
 const { start, sleep, until } = require('./driver.cjs')
 
-const place = join(process.env.MYNOTION_DADOS, '..', 'documentos')
+const place = join(process.env.MYNOTES_DADOS, '..', 'documentos')
 let failed = 0
 const check = (name, ok, detail = '') => {
   if (!ok) failed++
@@ -16,26 +16,26 @@ async function main() {
   const t = await start()
   const photo = async (name) => {
     await sleep(200)
-    if (process.env.MYNOTION_FOTOS) writeFileSync(join(process.env.MYNOTION_FOTOS, `primeiro-${name}.png`), (await t.page.capturePage()).toPNG())
+    if (process.env.MYNOTES_FOTOS) writeFileSync(join(process.env.MYNOTES_FOTOS, `primeiro-${name}.png`), (await t.page.capturePage()).toPNG())
   }
   await t.waitFor(`document.querySelector('.welcome')`, 'boas-vindas')
   await photo('boas-vindas')
   dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [place] })
   await t.click('Criar cofre')
-  await t.click('Criar a pasta mynotion…')
+  await t.click('Criar a pasta My Notes…')
   await t.waitFor(`document.activeElement?.ariaLabel === 'Nome do cofre'`, 'nome')
   await t.page.insertText('Pessoal')
   await sleep(150)
   t.key('Return')
   await t.waitFor(`document.querySelector('.ribbon-vault[aria-current]')`, 'cofre aberto')
-  check('o primeiro cofre nasce na pasta mynotion e abre', (await t.run(`document.querySelector('.ribbon-vault').ariaLabel`)) === 'Cofre Pessoal' && existsSync(join(place, 'mynotion', 'Pessoal')))
+  check('o primeiro cofre nasce na pasta My Notes e abre', (await t.run(`document.querySelector('.ribbon-vault').ariaLabel`)) === 'Cofre Pessoal' && existsSync(join(place, 'My Notes', 'Pessoal')))
   check('a janela de criar fecha', await until(() => t.run(`!document.querySelector('dialog')`), 'janela fechada'))
   await photo('aberto')
   shell.trashItem = async (path) => renameSync(path, join(place, 'lixo'))
   await t.run(`document.querySelector('.ribbon-vault').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 40, clientY: 80 }))`)
   await t.click('Excluir…')
   await t.click('Excluir cofre')
-  check('excluir o último cofre volta para o começo', !!(await until(() => t.run(`!!document.querySelector('.welcome') && !document.querySelector('.vault-item')`), 'boas-vindas de novo')) && !existsSync(join(place, 'mynotion', 'Pessoal')))
+  check('excluir o último cofre volta para o começo', !!(await until(() => t.run(`!!document.querySelector('.welcome') && !document.querySelector('.vault-item')`), 'boas-vindas de novo')) && !existsSync(join(place, 'My Notes', 'Pessoal')))
   // Quem já tem cofres: basta apontar a pasta deles.
   mkdirSync(join(place, 'ob', 'Casa'), { recursive: true })
   mkdirSync(join(place, 'ob', 'Trabalho'))

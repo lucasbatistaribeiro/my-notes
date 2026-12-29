@@ -3,7 +3,7 @@ const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { start, sleep, until } = require('./driver.cjs')
 
-const file = join(process.env.MYNOTION_COFRE, 'Texto.md')
+const file = join(process.env.MYNOTES_COFRE, 'Texto.md')
 const read = () => readFileSync(file, 'utf8')
 let failed = 0
 const check = (name, ok, detail = '') => {

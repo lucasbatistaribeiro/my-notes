@@ -1,9 +1,9 @@
-/** Lê e grava .mynotion/settings.json. Campos que o app não conhece são mantidos. */
+/** Lê e grava .mynotes/settings.json. Campos que o app não conhece são mantidos. */
 import { join } from 'node:path'
 import { DEFAULTS, validSettings, type VaultSettings } from '../src/vault/vault-settings'
 import { readIfExists, replaceFile, sha } from './files'
 
-const fileOf = (root: string) => join(root, '.mynotion', 'settings.json')
+const fileOf = (root: string) => join(root, '.mynotes', 'settings.json')
 
 async function read(root: string): Promise<{ saved: Record<string, unknown>; hash: string | null }> {
   const data = await readIfExists(fileOf(root))
@@ -23,7 +23,7 @@ export const loadSettings = (root: string): Promise<VaultSettings> => readSettin
 
 export async function saveSettings(root: string, changes: unknown): Promise<VaultSettings> {
   const current = await read(root).catch((error) => {
-    if (error instanceof SyntaxError) throw new Error('O arquivo .mynotion/settings.json do cofre tem um erro. Corrija ou apague o arquivo para mudar as configurações.')
+    if (error instanceof SyntaxError) throw new Error('O arquivo .mynotes/settings.json do cofre tem um erro. Corrija ou apague o arquivo para mudar as configurações.')
     throw error
   })
   const next = { ...current.saved, ...validSettings(changes) }

@@ -1,11 +1,11 @@
-# mynotion
+# My Notes
 
-[![Versão](https://img.shields.io/github/v/release/lucasbatistaribeiro/mynotion?label=vers%C3%A3o)](https://github.com/lucasbatistaribeiro/mynotion/releases/latest)
+[![Versão](https://img.shields.io/github/v/release/lucasbatistaribeiro/my-notes?label=vers%C3%A3o)](https://github.com/lucasbatistaribeiro/my-notes/releases/latest)
 [![Licença: Unlicense](https://img.shields.io/badge/licen%C3%A7a-Unlicense-blue)](LICENSE)
 
 Um app de notas livre e gratuito para **Windows**. Suas notas são arquivos Markdown comuns, numa pasta do seu computador, com links entre páginas, canvas, linha do tempo e bases de dados.
 
-**[Baixar para Windows](https://github.com/lucasbatistaribeiro/mynotion/releases/latest)** · [Recursos](docs/recursos.md) · [Relatar um problema](https://github.com/lucasbatistaribeiro/mynotion/issues)
+**[Baixar para Windows](https://github.com/lucasbatistaribeiro/my-notes/releases/latest)** · [Recursos](docs/recursos.md) · [Relatar um problema](https://github.com/lucasbatistaribeiro/my-notes/issues)
 
 ![Canvas com biografias em cartões, post-its, setas e um grupo](docs/imagens/canvas.png)
 
@@ -43,9 +43,9 @@ A lista completa, com os atalhos, está em [Recursos](docs/recursos.md).
 
 ## Instalar
 
-1. Baixe o `mynotion-<versão>-instalador.exe` na [última versão](https://github.com/lucasbatistaribeiro/mynotion/releases/latest).
+1. Baixe o `my-notes-<versão>-instalador.exe` na [última versão](https://github.com/lucasbatistaribeiro/my-notes/releases/latest).
 2. Execute o arquivo. A instalação é só para o seu usuário e não pede senha de administrador.
-3. Crie o seu primeiro **cofre**. O app pergunta onde fica a pasta `mynotion`, que guarda todos eles. Se você já tem uma pasta com notas em Markdown, abra-a em vez disso.
+3. Crie o seu primeiro **cofre**. O app pergunta onde fica a pasta `My Notes`, que guarda todos eles. Se você já tem uma pasta com notas em Markdown, abra-a em vez disso.
 
 O instalador não tem assinatura digital, então o Windows pode mostrar um aviso. Clique em "Mais informações" e em "Executar assim mesmo". A soma SHA-256 de cada versão está na descrição dela, para você conferir o arquivo.
 
@@ -65,10 +65,10 @@ Tudo fica no seu computador. O app só usa a internet para:
 ## Perguntas comuns
 
 **Posso usar com o OneDrive, o Google Drive ou o Dropbox?**
-Sim, se a pasta do cofre ficar guardada no computador. Quem sincroniza os arquivos é o serviço, não o mynotion. Evite editar a mesma página em dois computadores ao mesmo tempo.
+Sim, se a pasta do cofre ficar guardada no computador. Quem sincroniza os arquivos é o serviço, não o My Notes. Evite editar a mesma página em dois computadores ao mesmo tempo.
 
 **Posso abrir os arquivos em outro programa?**
-As páginas, sim: são Markdown e abrem em qualquer editor de texto. Canvas, linhas do tempo e bases são feitos para o mynotion, e o formato deles pode mudar sem seguir o de outros apps.
+As páginas, sim: são Markdown e abrem em qualquer editor de texto. Canvas, linhas do tempo e bases são feitos para o My Notes, e o formato deles pode mudar sem seguir o de outros apps.
 
 **O que acontece com minhas notas se eu desinstalar?**
 Nada. Os cofres são pastas suas, e o desinstalador não toca neles.
@@ -78,8 +78,8 @@ Nada. Os cofres são pastas suas, e o desinstalador não toca neles.
 É preciso ter Windows e o [Node.js](https://nodejs.org/) 22 ou mais novo.
 
 ```bash
-git clone https://github.com/lucasbatistaribeiro/mynotion.git
-cd mynotion
+git clone https://github.com/lucasbatistaribeiro/my-notes.git
+cd my-notes
 npm install
 npm run dev
 ```
@@ -97,14 +97,14 @@ O app é feito com Electron, React, TypeScript, CodeMirror, React Flow e SQLite.
 
 Problemas, ideias e correções são bem-vindos.
 
-- **Achou um problema?** Abra uma [issue](https://github.com/lucasbatistaribeiro/mynotion/issues) com a versão do app, o que você fez e o que aconteceu. Não envie notas pessoais.
+- **Achou um problema?** Abra uma [issue](https://github.com/lucasbatistaribeiro/my-notes/issues) com a versão do app, o que você fez e o que aconteceu. Não envie notas pessoais.
 - **Quer mudar o código?** Para algo grande, abra uma issue antes, para combinarmos o caminho. Depois, siga o guia de [desenvolvimento](docs/desenvolvimento.md) e envie um pull request.
 
 Ao contribuir, você concorda em colocar sua contribuição em domínio público, como o resto do projeto.
 
 ## Créditos
 
-A organização da interface e o conceito de cofres têm o [Obsidian](https://obsidian.md/) como referência, e a escrita em blocos, o [Notion](https://www.notion.com/). O mynotion é um projeto independente, sem ligação com nenhum dos dois.
+A organização da interface e o conceito de cofres têm o [Obsidian](https://obsidian.md/) como referência, e a escrita em blocos, o [Notion](https://www.notion.com/). O My Notes é um projeto independente, sem ligação com nenhum dos dois.
 
 Os canvas usam o formato aberto [JSON Canvas](https://jsoncanvas.org/). O [obsidian-livesync](https://github.com/vrtmrz/obsidian-livesync) e o [notion-clone](https://github.com/adityaphasu/notion-clone), ambos MIT, serviram de estudo. As licenças dos componentes usados estão no próprio app, em Configurações.
 

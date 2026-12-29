@@ -4,7 +4,7 @@ import { IconButton } from '../ui/IconButton'
 import { CloseIcon, PlusIcon } from '../ui/icons'
 import type { Tab } from './tabs'
 
-const DRAG = 'application/x-mynotion-aba'
+const DRAG = 'application/x-mynotes-aba'
 
 interface Props {
   tabs: Tab[]

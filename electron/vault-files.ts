@@ -87,9 +87,9 @@ export async function moveItem(root: string, from: string, to: string) {
   await renameWithRetry(source, target)
 }
 
-// Lixeira: .mynotion/trash/<id>/<caminho de origem>, com os dados ao lado em <id>.json.
+// Lixeira: .mynotes/trash/<id>/<caminho de origem>, com os dados ao lado em <id>.json.
 
-const trashOf = (root: string) => join(root, '.mynotion', 'trash')
+const trashOf = (root: string) => join(root, '.mynotes', 'trash')
 const isId = (id: unknown): id is string => typeof id === 'string' && /^[\w -]+$/.test(id)
 
 export async function moveToTrash(root: string, path: string): Promise<string> {

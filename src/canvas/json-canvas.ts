@@ -42,6 +42,13 @@ export interface CanvasData {
   [extra: string]: unknown
 }
 
+/** O app já se chamou mynotion, e o campo dele nos arquivos também. Se houver os dois, vale o novo. */
+function newName<T extends object>(item: T): T {
+  if (!('mynotion' in item)) return item
+  const { mynotion, ...rest } = item
+  return { mynotes: mynotion, ...rest } as unknown as T
+}
+
 export function parseCanvas(text: string): CanvasData {
   const data = text.trim() ? JSON.parse(text) : {}
   if (typeof data !== 'object' || data === null || Array.isArray(data)) throw new Error('O arquivo não é um canvas')
@@ -53,19 +60,19 @@ export function parseCanvas(text: string): CanvasData {
     nodes.every((node) => typeof node?.id === 'string' && [node.x, node.y, node.width, node.height].every(Number.isFinite)) &&
     edges.every((edge) => typeof edge?.id === 'string')
   if (!valid) throw new Error('O arquivo não é um canvas')
-  return { ...data, nodes, edges }
+  return { ...newName(data), nodes: nodes.map(newName), edges }
 }
 
 /** Como um texto aparece: solto no quadro ou num post-it. Sem o campo, é um cartão, como nos outros programas. */
 export type Look = 'free' | 'sticky'
-export const withLook = (look: Look) => ({ mynotion: { look } })
-export function lookOf({ type, mynotion }: CanvasNode): Look | undefined {
-  const look = type === 'text' ? (mynotion as { look?: unknown } | null | undefined)?.look : undefined
+export const withLook = (look: Look) => ({ mynotes: { look } })
+export function lookOf({ type, mynotes }: CanvasNode): Look | undefined {
+  const look = type === 'text' ? (mynotes as { look?: unknown } | null | undefined)?.look : undefined
   return look === 'free' || look === 'sticky' ? look : undefined
 }
 
 /** Um texto livre tem a largura do que está escrito, até alguém puxar a lateral. */
-export const isAutoWidth = (card: CanvasNode) => lookOf(card) === 'free' && (card.mynotion as { wrap?: unknown }).wrap !== true
+export const isAutoWidth = (card: CanvasNode) => lookOf(card) === 'free' && (card.mynotes as { wrap?: unknown }).wrap !== true
 
 export const TEXT_FONTS = { ...FONTS, manuscrita: { label: 'Manuscrita', css: "'Segoe Print', 'Comic Sans MS', cursive" } }
 export interface TextStyle {
@@ -77,9 +84,9 @@ const defaultStyle = (card: CanvasNode): TextStyle => ({ font: 'padrao', size: l
 
 /** O estilo de um texto livre ou de um post-it. Um valor estranho no arquivo vira o padrão. */
 export function textStyleOf(card: CanvasNode): TextStyle {
-  const { mynotion } = card
+  const { mynotes } = card
   const other = defaultStyle(card)
-  const { font, size, weight } = (typeof mynotion === 'object' && mynotion !== null ? mynotion : {}) as Record<string, unknown>
+  const { font, size, weight } = (typeof mynotes === 'object' && mynotes !== null ? mynotes : {}) as Record<string, unknown>
   const number = (value: unknown, min: number, max: number, other: number) => (typeof value === 'number' && value >= min && value <= max ? value : other)
   return {
     font: typeof font === 'string' && Object.hasOwn(TEXT_FONTS, font) ? (font as TextStyle['font']) : other.font,
@@ -94,12 +101,12 @@ export function withTextStyle(card: CanvasNode, change: Partial<TextStyle>): Par
   const next = { ...before, ...change }
   const normal = defaultStyle(card)
   const own = Object.fromEntries(Object.entries(next).filter(([name, value]) => value !== normal[name as keyof TextStyle]))
-  const { font: _, size: __, weight: ___, ...others } = card.mynotion as Record<string, unknown>
+  const { font: _, size: __, weight: ___, ...others } = card.mynotes as Record<string, unknown>
   const width = lookOf(card) === 'free' && !isAutoWidth(card) ? Math.round((card.width * next.size) / before.size) : card.width
-  return { width, mynotion: { ...others, ...own } }
+  return { width, mynotes: { ...others, ...own } }
 }
 
-/** Configurações deste canvas, guardadas no campo mynotion do arquivo. Outros programas ignoram o campo. */
+/** Configurações deste canvas, guardadas no campo mynotes do arquivo. Outros programas ignoram o campo. */
 export interface CanvasSettings {
   /** Permite editar as páginas dentro dos cartões. */
   editNotes: boolean
@@ -109,7 +116,7 @@ export interface CanvasSettings {
 const SETTINGS = ['editNotes', 'statusBar'] as const
 
 const saved = (data: CanvasData): Record<string, unknown> => {
-  const value = data.mynotion
+  const value = data.mynotes
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
 }
 export const settingsOf = (data: CanvasData): CanvasSettings => ({
@@ -124,8 +131,8 @@ export function withSettings(data: CanvasData, settings: CanvasSettings): Canvas
     if (settings[name]) next[name] = true
     else delete next[name]
   }
-  const { mynotion: _, ...rest } = data
-  return (Object.keys(next).length ? { ...rest, mynotion: next } : rest) as CanvasData
+  const { mynotes: _, ...rest } = data
+  return (Object.keys(next).length ? { ...rest, mynotes: next } : rest) as CanvasData
 }
 
 export const serializeCanvas = (data: CanvasData) => JSON.stringify(data, null, '\t')

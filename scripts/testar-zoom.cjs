@@ -3,7 +3,7 @@ const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { start, sleep, until } = require('./driver.cjs')
 
-const read = (path) => readFileSync(join(process.env.MYNOTION_COFRE, path), 'utf8')
+const read = (path) => readFileSync(join(process.env.MYNOTES_COFRE, path), 'utf8')
 let failed = 0
 const check = (name, ok, detail = '') => {
   if (!ok) failed++
@@ -64,7 +64,7 @@ async function main() {
   check('o nome, a imagem e a coluna também', near(big.title.height / normal.title.height, 1.5, 0.05) && big.image.width > normal.image.width * 1.3 && big.column.width > normal.column.width * 1.2, q([normal, big]))
   check('nada passa da largura da página', await run(`(() => { const s = document.querySelector('.cm-scroller'); return s.scrollWidth <= s.clientWidth + 1 })()`))
   check('a barra de baixo continua do mesmo tamanho', (await box('footer')).height < 40)
-  await page.capturePage().then((image) => process.env.MYNOTION_FOTO && require('node:fs').writeFileSync(process.env.MYNOTION_FOTO, image.toPNG()))
+  await page.capturePage().then((image) => process.env.MYNOTES_FOTO && require('node:fs').writeFileSync(process.env.MYNOTES_FOTO, image.toPNG()))
 
   // O mouse acerta o lugar
   const word = await boxOf('segunda')

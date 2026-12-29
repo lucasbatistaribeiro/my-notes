@@ -1,5 +1,5 @@
-appId: app.mynotion
-productName: mynotion
+appId: app.mynotes
+productName: My Notes
 electronLanguages: [pt-BR, en-US]
 # O mesmo Electron dos testes, sem baixar outro.
 electronDist: node_modules/electron/dist
@@ -24,14 +24,17 @@ win:
     - target: nsis
       arch: x64
 nsis:
+  # O app já se chamou mynotion. Este é o identificador daquela instalação: sem ele, a atualização
+  # instalaria um segundo app em vez de trocar o antigo.
+  guid: 877cd603-ae73-5ddf-87ea-11192e3e3575
   # Só para este usuário do Windows, sem pedir senha de administrador.
   oneClick: true
   perMachine: false
-  artifactName: mynotion-${version}-instalador.${ext}
+  artifactName: my-notes-${version}-instalador.${ext}
   # Desinstalar não apaga os cofres nem as preferências.
   deleteAppDataOnUninstall: false
 # O app procura as versões novas nas releases deste repositório, que precisa ser público.
 publish:
   provider: github
   owner: lucasbatistaribeiro
-  repo: mynotion
+  repo: my-notes

@@ -47,7 +47,7 @@ ${admin.user} = ${admin.password}
   )
   // Um nome por execução, para duas poderem rodar ao mesmo tempo.
   const args = join(run, 'vm.args')
-  writeFileSync(args, readFileSync(join(server, 'etc/vm.args.dist'), 'utf8').replace(/^-name .*$/m, `-name mynotion${process.pid}@127.0.0.1`))
+  writeFileSync(args, readFileSync(join(server, 'etc/vm.args.dist'), 'utf8').replace(/^-name .*$/m, `-name mynotes${process.pid}@127.0.0.1`))
   const [erts] = readFileSync(join(server, 'releases/start_erl.data'), 'utf8').trim().split(/\s+/)
   const bin = join(server, `erts-${erts}`, 'bin')
   const child = spawn(
@@ -105,7 +105,7 @@ ${admin.user} = ${admin.password}
       await new Promise((done) => setTimeout(done, 100))
     }
     // Como num servidor de verdade: o app usa um usuário que não é administrador.
-    const app = { user: 'mynotion-app', password: randomUUID() }
+    const app = { user: 'my-notes-app', password: randomUUID() }
     await request('PUT', `/_users/org.couchdb.user:${app.user}`, { name: app.user, password: app.password, roles: [], type: 'user' })
     const createVault = async () => {
       const name = `vault_${randomUUID()}`

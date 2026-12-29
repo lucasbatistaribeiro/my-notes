@@ -269,13 +269,15 @@ writeFileSync(join(pdfVault, 'Nota.md'), 'primeira linha\n\nveja [[Livro.pdf]]\n
 
 // Cofre dos testes de configurações.
 const configVault = join(base, 'cofre-config')
-for (const folder of ['Pasta/Entrada', 'Vazia', '.mynotion']) mkdirSync(join(configVault, folder), { recursive: true })
+// A pasta tem o nome antigo do app, como nos cofres de quem já usava.
+for (const folder of ['Pasta/Entrada', 'Vazia', '.mynotion/trash']) mkdirSync(join(configVault, folder), { recursive: true })
 const configFiles = {
   'Nota.md': '# Título\n[[Pasta/Alvo]] e `código`\n',
   'Pasta/Alvo.md': 'alvo\n',
   'Alvo.md': 'outro com o mesmo nome\n',
   'Quadro.canvas': interfaceFiles['Quadro.canvas'],
   'Capa.md': '---\ncapa da página: "[[Ponto.png]]"\n---\ntexto\n',
+  '.mynotion/trash/antigo.json': '{}',
   '.mynotion/settings.json': '{"doFuturo": {"x": 1}, "font": "não existe"}'
 }
 for (const [name, content] of Object.entries(configFiles)) writeFileSync(join(configVault, name), content)
@@ -337,45 +339,45 @@ const moveFiles = {
 for (const [name, text] of Object.entries(moveFiles)) writeFileSync(join(moveVault, name), text)
 
 const suites = {
-  animacoes: () => play('testar-animacoes.cjs', { MYNOTION_COFRE: moveVault, MYNOTION_DADOS: data('animacoes') }),
-  primeiro: () => play('testar-primeiro.cjs', { MYNOTION_COFRE: '', MYNOTION_DADOS: data('primeiro') }),
-  cofres: () => play('testar-cofres.cjs', { MYNOTION_COFRE: manyVaults[0], MYNOTION_COFRES: JSON.stringify(manyVaults), MYNOTION_DADOS: manyData, MYNOTION_IMAGEM: resolve(here, '../build/icon.png') }),
-  listas: () => play('testar-listas.cjs', { MYNOTION_COFRE: listVault, MYNOTION_DADOS: data('listas') }),
-  app: () => play('testar-app.cjs', { MYNOTION_COFRE: vault, MYNOTION_DADOS: data('app') }),
-  arquivos: () => play('testar-arquivos.cjs', { MYNOTION_COFRE: organize, MYNOTION_DADOS: data('arquivos') }),
+  animacoes: () => play('testar-animacoes.cjs', { MYNOTES_COFRE: moveVault, MYNOTES_DADOS: data('animacoes') }),
+  primeiro: () => play('testar-primeiro.cjs', { MYNOTES_COFRE: '', MYNOTES_DADOS: data('primeiro') }),
+  cofres: () => play('testar-cofres.cjs', { MYNOTES_COFRE: manyVaults[0], MYNOTES_COFRES: JSON.stringify(manyVaults), MYNOTES_DADOS: manyData, MYNOTES_IMAGEM: resolve(here, '../build/icon.png') }),
+  listas: () => play('testar-listas.cjs', { MYNOTES_COFRE: listVault, MYNOTES_DADOS: data('listas') }),
+  app: () => play('testar-app.cjs', { MYNOTES_COFRE: vault, MYNOTES_DADOS: data('app') }),
+  arquivos: () => play('testar-arquivos.cjs', { MYNOTES_COFRE: organize, MYNOTES_DADOS: data('arquivos') }),
   async editor() {
     const parts = await Promise.all([
-      play('testar-editor.cjs', { MYNOTION_COFRE: editorVault, MYNOTION_DADOS: data('editor') }),
-      play('testar-base-pagina.cjs', { MYNOTION_COFRE: embedVault, MYNOTION_DADOS: data('pagina') })
+      play('testar-editor.cjs', { MYNOTES_COFRE: editorVault, MYNOTES_DADOS: data('editor') }),
+      play('testar-base-pagina.cjs', { MYNOTES_COFRE: embedVault, MYNOTES_DADOS: data('pagina') })
     ])
     return { text: parts.map(({ text }) => text).join('\n'), ok: parts.every(({ ok }) => ok) }
   },
-  escrita: () => play('testar-escrita.cjs', { MYNOTION_COFRE: writeVault, MYNOTION_DADOS: data('escrita') }),
-  zoom: () => play('testar-zoom.cjs', { MYNOTION_COFRE: zoomVault, MYNOTION_DADOS: data('zoom') }),
-  tabela: () => play('testar-tabela.cjs', { MYNOTION_COFRE: tableVault, MYNOTION_DADOS: data('tabela') }),
-  canvas: () => play('testar-canvas.cjs', { MYNOTION_COFRE: canvasVault, MYNOTION_DADOS: data('canvas') }),
-  grupo: () => play('testar-grupo.cjs', { MYNOTION_COFRE: groupVault, MYNOTION_DADOS: data('grupo') }),
+  escrita: () => play('testar-escrita.cjs', { MYNOTES_COFRE: writeVault, MYNOTES_DADOS: data('escrita') }),
+  zoom: () => play('testar-zoom.cjs', { MYNOTES_COFRE: zoomVault, MYNOTES_DADOS: data('zoom') }),
+  tabela: () => play('testar-tabela.cjs', { MYNOTES_COFRE: tableVault, MYNOTES_DADOS: data('tabela') }),
+  canvas: () => play('testar-canvas.cjs', { MYNOTES_COFRE: canvasVault, MYNOTES_DADOS: data('canvas') }),
+  grupo: () => play('testar-grupo.cjs', { MYNOTES_COFRE: groupVault, MYNOTES_DADOS: data('grupo') }),
   regras: () => play('testar-base-regras.mjs', {}, process.execPath),
-  base: () => play('testar-base.cjs', { MYNOTION_COFRE: baseVault, MYNOTION_DADOS: data('base') }),
-  imagem: () => play('testar-imagem.cjs', { MYNOTION_COFRE: imageVault, MYNOTION_DADOS: data('imagem') }),
-  pdf: () => play('testar-pdf.cjs', { MYNOTION_COFRE: pdfVault, MYNOTION_DADOS: data('pdf') }),
-  timeline: () => play('testar-timeline.cjs', { MYNOTION_COFRE: timeVault, MYNOTION_DADOS: data('timeline') }),
+  base: () => play('testar-base.cjs', { MYNOTES_COFRE: baseVault, MYNOTES_DADOS: data('base') }),
+  imagem: () => play('testar-imagem.cjs', { MYNOTES_COFRE: imageVault, MYNOTES_DADOS: data('imagem') }),
+  pdf: () => play('testar-pdf.cjs', { MYNOTES_COFRE: pdfVault, MYNOTES_DADOS: data('pdf') }),
+  timeline: () => play('testar-timeline.cjs', { MYNOTES_COFRE: timeVault, MYNOTES_DADOS: data('timeline') }),
   async config() {
-    const env = { MYNOTION_COFRE: configVault, MYNOTION_DADOS: data('config') }
+    const env = { MYNOTES_COFRE: configVault, MYNOTES_DADOS: data('config') }
     const first = await play('testar-config.cjs', env)
     if (!first.ok) return first
-    const second = await play('testar-config.cjs', { ...env, MYNOTION_ETAPA: '2' })
+    const second = await play('testar-config.cjs', { ...env, MYNOTES_ETAPA: '2' })
     if (!second.ok) return { text: first.text + second.text, ok: false }
     // O mesmo cofre em outro computador, que nunca abriu o app.
-    const third = await play('testar-config.cjs', { MYNOTION_COFRE: configVault, MYNOTION_DADOS: data('config-outro'), MYNOTION_ETAPA: '3' })
+    const third = await play('testar-config.cjs', { MYNOTES_COFRE: configVault, MYNOTES_DADOS: data('config-outro'), MYNOTES_ETAPA: '3' })
     return { text: first.text + second.text + third.text, ok: third.ok }
   },
   async interface() {
-    const env = { MYNOTION_OUTRO: otherVault, MYNOTION_DADOS: data('interface') }
-    const first = await play('testar-interface.cjs', { ...env, MYNOTION_COFRE: tabsVault })
+    const env = { MYNOTES_OUTRO: otherVault, MYNOTES_DADOS: data('interface') }
+    const first = await play('testar-interface.cjs', { ...env, MYNOTES_COFRE: tabsVault })
     if (!first.ok) return first
     // De novo, sem dizer qual é o cofre: o app precisa lembrar.
-    const second = await play('testar-interface.cjs', { ...env, MYNOTION_COFRE: '', MYNOTION_ETAPA: '2' })
+    const second = await play('testar-interface.cjs', { ...env, MYNOTES_COFRE: '', MYNOTES_ETAPA: '2' })
     return { text: first.text + second.text, ok: second.ok }
   }
 }

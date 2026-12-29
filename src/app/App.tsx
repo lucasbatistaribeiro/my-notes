@@ -797,7 +797,7 @@ export function App() {
     return (
       <main className="welcome">
         <div className="window-bar" />
-        <h1>mynotion</h1>
+        <h1>My Notes</h1>
         <p>Crie um cofre para as suas notas, abra um que você já tem ou escolha a pasta onde eles ficam.</p>
         {vaultList}
         {error && <Problem>{error}</Problem>}

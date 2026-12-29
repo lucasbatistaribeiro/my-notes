@@ -134,9 +134,9 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   // O que muda por fora
   writeFileSync(join(vault, 'Romano.md'), '---\ndata: 2001\n---\n')
   check('mudar a data na página muda a ordem', await soon(async () => (await marks()).endsWith('Romano, 2001')), await marks())
-  await run(`window.mynotion.move('Barra.md', 'Pasta/Barrada.md')`)
+  await run(`window.mynotes.move('Barra.md', 'Pasta/Barrada.md')`)
   check('renomear a página atualiza a timeline', (await line((d) => names(d).includes('Pasta/Barrada.md') && d.nodes[0].guardado === 1)) && (await soon(async () => (await marks()).includes('Barrada, 07/1901'))), read('Linha.timeline'))
-  check('a página mostra a timeline nos links inversos', (await run(`window.mynotion.backlinks('Pasta/Barrada.md').then((l) => l.join())`)).includes('Linha.timeline'))
+  check('a página mostra a timeline nos links inversos', (await run(`window.mynotes.backlinks('Pasta/Barrada.md').then((l) => l.join())`)).includes('Linha.timeline'))
 
   // A barra do caminho é a mesma em todo tipo de arquivo
   const bar = () => run(`(() => { const s = getComputedStyle(document.querySelector('.shell > main > header')); return [s.borderRadius, s.backgroundColor, s.height, s.padding].join(' ') })()`)

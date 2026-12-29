@@ -10,6 +10,7 @@ import { readPart, readStamp, readText, resolveInVault, writeText } from './file
 import type { IndexerMessage, IndexerRequest, Linking } from './indexer'
 import type { SyncMessage, SyncRequest } from './sync'
 import { createVault, forgetVault, guardVault, isFolder, knownVaults, lastVault, leaveVaultsHome, listVaults, LOOK, patiently, rememberVault, renameVault, saveLook, setVaultsHome, vaultDeleted, vaultsHome } from './vaults'
+import { adoptOldData, adoptOldFolder } from './old-name'
 import { autoUpdate, currentTheme, loadTheme, rememberWindow, setAutoUpdate, setTheme, windowButtons, windowColor, windowPlace } from './preferences'
 import { setSpelling, textMenu } from './spelling'
 import { checkUpdates, installUpdate, startUpdates, updateState } from './updates'
@@ -27,14 +28,17 @@ const IMAGES: Record<string, string> = {
   '.svg': 'image/svg+xml'
 }
 
+// Antes de qualquer leitura dos dados do app.
+if (app.isPackaged) adoptOldData()
+else if (process.env.MYNOTES_DADOS) app.setPath('userData', process.env.MYNOTES_DADOS)
+
 // Usados nos testes. O app instalado ignora.
-const testVault = app.isPackaged ? undefined : process.env.MYNOTION_COFRE
+const testVault = app.isPackaged ? undefined : process.env.MYNOTES_COFRE
 // Nos testes a janela não aparece, para não atrapalhar quem está usando o computador.
 // No app instalado, quem diz é um arquivo na pasta de dados do teste, que continua valendo quando a atualização reabre o app.
-const hidden = app.isPackaged ? existsSync(join(app.getPath('userData'), 'janela-oculta')) : process.env.MYNOTION_OCULTA === '1'
+const hidden = app.isPackaged ? existsSync(join(app.getPath('userData'), 'janela-oculta')) : process.env.MYNOTES_OCULTA === '1'
 // Sincronização experimental, só nos testes: {"url", "user", "password"}.
-const testSync = app.isPackaged ? undefined : process.env.MYNOTION_SYNC
-if (!app.isPackaged && process.env.MYNOTION_DADOS) app.setPath('userData', process.env.MYNOTION_DADOS)
+const testSync = app.isPackaged ? undefined : process.env.MYNOTES_SYNC
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'cofre', privileges: { standard: true, secure: true } }])
 
@@ -91,6 +95,8 @@ async function withFolder<T>(root: string, task: () => Promise<T>): Promise<T> {
 
 async function openVault(root: string) {
   if (!(await stat(root)).isDirectory()) throw new Error('O cofre precisa ser uma pasta')
+  // Numa pasta em que não dá para gravar, o cofre abre com as configurações padrão.
+  await adoptOldFolder(root).catch(() => {})
   const order = new VaultOrder(
     root,
     (saving) => {
@@ -138,7 +144,7 @@ async function openVault(root: string) {
   let orderTimer: NodeJS.Timeout | undefined
   const watcher = watch(root, { recursive: true }, (_, name) => {
     const path = name?.replaceAll('\\', '/')
-    if (path === '.mynotion/settings.json') {
+    if (path === '.mynotes/settings.json') {
       clearTimeout(settingsTimer)
       settingsTimer = setTimeout(async () => {
         const settings = await readSettings(root).catch(() => null)
@@ -352,7 +358,7 @@ function registerHandlers() {
   ipcMain.handle('vault:pick-home', async (_, create: unknown) => {
     const home = await vaultsHome()
     const result = await dialog.showOpenDialog(win!, {
-      ...(create === true ? { title: 'Onde criar a pasta mynotion', buttonLabel: 'Criar aqui' } : { title: 'Pasta dos cofres', buttonLabel: 'Usar esta pasta' }),
+      ...(create === true ? { title: 'Onde criar a pasta My Notes', buttonLabel: 'Criar aqui' } : { title: 'Pasta dos cofres', buttonLabel: 'Usar esta pasta' }),
       defaultPath: home?.available ? home.path : app.getPath('documents'),
       properties: ['openDirectory']
     })
@@ -477,7 +483,7 @@ function createWindow() {
     backgroundColor: windowColor(),
     autoHideMenuBar: true,
     // O nome só aparece na barra de tarefas.
-    title: 'mynotion',
+    title: 'My Notes',
     titleBarStyle: 'hidden',
     titleBarOverlay: windowButtons(),
     webPreferences: {

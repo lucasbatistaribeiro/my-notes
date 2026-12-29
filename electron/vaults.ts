@@ -6,6 +6,7 @@ import type { RecentVault, VaultsHome } from '../src/platform/types'
 import { fileNameProblem, vaultName } from '../src/vault/names'
 import { lookOf, validLook, type VaultLook } from '../src/vault/vault-look'
 import { readIfExists, replaceFile, sha } from './files'
+import { adoptOldFolder, OLD_FOLDER } from './old-name'
 
 const LIMIT = 30
 const file = () => join(app.getPath('userData'), 'cofres.json')
@@ -59,7 +60,8 @@ export const vaultDeleted = dropVault
 export const isFolder = (path: string) => stat(path).then((info) => info.isDirectory(), () => false)
 
 /** O nome da pasta dos cofres, quando é o app que cria. */
-const HOME = 'mynotion'
+const HOME = 'My Notes'
+const OLD_HOME = 'mynotion'
 const homeFile = () => join(app.getPath('userData'), 'pasta-dos-cofres.json')
 
 export async function vaultsHome(): Promise<VaultsHome | null> {
@@ -71,9 +73,9 @@ export async function vaultsHome(): Promise<VaultsHome | null> {
   }
 }
 
-/** Usa a pasta escolhida ou cria a mynotion dentro dela. Cada pasta de lá é um cofre. */
+/** Usa a pasta escolhida ou cria a My Notes dentro dela. Cada pasta de lá é um cofre. */
 export async function setVaultsHome(place: string, create: boolean): Promise<VaultsHome> {
-  const path = !create || same(basename(place), HOME) ? place : join(place, HOME)
+  const path = !create || [HOME, OLD_HOME].some((name) => same(basename(place), name)) ? place : join(place, HOME)
   const system = [...(['home', 'documents', 'desktop', 'downloads', 'pictures', 'music', 'videos', 'userData'] as const).map((name) => app.getPath(name)), process.env.OneDrive ?? '']
   if (dirname(path) === path || system.some((other) => other && same(other, path))) throw new Error('Essa pasta guarda outras coisas do Windows, e cada pasta dela viraria um cofre. Escolha uma só para os cofres.')
   // A própria pasta pode ter sido aberta como cofre antes: ela deixa de ser um.
@@ -123,10 +125,11 @@ export async function createVault(value: unknown): Promise<string> {
 }
 
 /** O caminho da aparência, dentro do cofre. */
-export const LOOK = '.mynotion/aparencia.json'
+export const LOOK = '.mynotes/aparencia.json'
 const readLook = async (root: string): Promise<VaultLook | null> => {
   try {
-    const data = await readIfExists(join(root, LOOK))
+    // O segundo é o de um cofre que ainda não foi aberto com o nome novo do app.
+    const data = (await readIfExists(join(root, LOOK))) ?? (await readIfExists(join(root, OLD_FOLDER, 'aparencia.json')))
     return data && validLook(JSON.parse(data.toString('utf8')))
   } catch {
     return null
@@ -140,6 +143,7 @@ export function saveLook(root: string, value: unknown): Promise<void> {
   if (!look) throw new Error('Aparência inválida')
   const result = saving.then(async () => {
     if (!(await isFolder(root))) throw new Error('A pasta do cofre não foi encontrada')
+    await adoptOldFolder(root)
     const file = join(root, LOOK)
     const before = await readIfExists(file)
     if (!(await replaceFile(file, Buffer.from(`${JSON.stringify(look, null, 2)}\n`), before && sha(before)))) throw new Error('A aparência mudou em outro lugar. Tente de novo.')

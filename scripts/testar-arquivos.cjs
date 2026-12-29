@@ -3,7 +3,7 @@ const { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, wr
 const { join } = require('node:path')
 const { start, sleep, until } = require('./driver.cjs')
 
-const vault = process.env.MYNOTION_COFRE
+const vault = process.env.MYNOTES_COFRE
 const at = (name) => join(vault, name)
 const read = (name) => (existsSync(at(name)) ? readFileSync(at(name), 'utf8') : null)
 const listing = (folder = '') => readdirSync(at(folder)).filter((name) => !name.startsWith('.')).sort().join()
@@ -23,7 +23,7 @@ async function main() {
   const title = () => run(`document.querySelector('header .title')?.textContent ?? ''`)
   const seen = (text) => soon(() => run(`document.body.textContent.includes(${JSON.stringify(text)})`))
   const call = (method, ...args) =>
-    run(`window.mynotion[${JSON.stringify(method)}](...${JSON.stringify(args)}).then((r) => r ?? 'ok', (e) => 'ERRO ' + e.message)`)
+    run(`window.mynotes[${JSON.stringify(method)}](...${JSON.stringify(args)}).then((r) => r ?? 'ok', (e) => 'ERRO ' + e.message)`)
   await t.ready()
 
   // Árvore
@@ -46,7 +46,7 @@ async function main() {
   check('os cartões do canvas mudam, sem reformatar o arquivo', read('Quadro.canvas') === canvas, read('Quadro.canvas'))
   check('a nota aberta mostra os links novos', await seen("D'Ávila#Parte") || (await seen('apelido')))
   check('links inversos acompanham o nome novo', (await soon(async () => (await call('backlinks', "D'Ávila.md")).length === 3)), JSON.stringify(await call('backlinks', "D'Ávila.md")))
-  const found = await run(`window.mynotion.search('avila').then((r) => r.hits.map((h) => h.path).join())`)
+  const found = await run(`window.mynotes.search('avila').then((r) => r.hits.map((h) => h.path).join())`)
   check('a busca acha pelo nome novo', found.includes("D'Ávila.md") && !found.includes('Alvo.md'), found)
 
   // Nomes recusados
@@ -215,7 +215,7 @@ async function main() {
     })()`)
     return all
   }
-  const order = () => JSON.parse(read('.mynotion/ordem.json') ?? '{}')
+  const order = () => JSON.parse(read('.mynotes/ordem.json') ?? '{}')
   const holds = async (name, folder, wanted) => check(name, await soon(async () => (await inside(folder)) === wanted), await inside(folder))
   await setOpen('Zona', false)
   await fire('Marca', 'dragstart')
@@ -226,9 +226,9 @@ async function main() {
   await shows('no meio de uma pasta, vai para o alto dela', 'Marca|Zona|before Dentro|Marca')
   await fire('Zebra', 'dragover', 0.2)
   await shows('entre dois arquivos, a linha mostra o lugar', 'Marca|Zona|before Zebra|Marca')
-  if (process.env.MYNOTION_FOTOS) {
+  if (process.env.MYNOTES_FOTOS) {
     await sleep(300)
-    writeFileSync(`${process.env.MYNOTION_FOTOS}/arrastar.png`, (await t.page.capturePage()).toPNG())
+    writeFileSync(`${process.env.MYNOTES_FOTOS}/arrastar.png`, (await t.page.capturePage()).toPNG())
   }
   await fire('Marca', 'dragover')
   await shows('em cima dele mesmo, não há destino', 'Marca|||Marca')
@@ -299,10 +299,10 @@ async function main() {
   await organize('Criação (mais antigas)')
   await soon(async () => /^Dentro.*Nova$/.test(await inside('Zona')))
   check('por data de criação', /^Dentro,Caixa,(Marca,Abelha,Zebra|Abelha,Marca,Zebra|Abelha,Zebra,Marca),Nova$/.test(await inside('Zona')), await inside('Zona'))
-  if (process.env.MYNOTION_FOTOS) {
+  if (process.env.MYNOTES_FOTOS) {
     await run(`${sortButton('Zona')}.focus(), ${sortButton('Zona')}.click()`)
     await sleep(400)
-    writeFileSync(`${process.env.MYNOTION_FOTOS}/organizar.png`, (await t.page.capturePage()).toPNG())
+    writeFileSync(`${process.env.MYNOTES_FOTOS}/organizar.png`, (await t.page.capturePage()).toPNG())
     key('Escape')
     await waitFor(`!document.querySelector('.menu')`, 'menu fechado')
   }
@@ -312,10 +312,10 @@ async function main() {
 
   // Outro computador
   const there = order()
-  writeFileSync(at('.mynotion/ordem.json'), '{"Zo')
+  writeFileSync(at('.mynotes/ordem.json'), '{"Zo')
   await sleep(400)
   check('um arquivo de ordem pela metade não muda nada', (await inside('Zona')) === 'Caixa,Dentro,Marca,Nova,Zebra,Abelha')
-  writeFileSync(at('.mynotion/ordem.json'), JSON.stringify({ ...there, Zona: ['Zebra.md', 'Caixa', 'Dentro', 'Marca.md', 'Nova.md', 'Abelha.md'], Outra: ['x'] }))
+  writeFileSync(at('.mynotes/ordem.json'), JSON.stringify({ ...there, Zona: ['Zebra.md', 'Caixa', 'Dentro', 'Marca.md', 'Nova.md', 'Abelha.md'], Outra: ['x'] }))
   await holds('a ordem mudada em outro computador vale na hora', 'Zona', 'Zebra,Caixa,Dentro,Marca,Nova,Abelha')
   await drop('Zebra', 'Abelha', 0.8)
   check('gravar mantém o que veio de fora', await soon(() => order().Zona?.at(-1) === 'Zebra.md' && order().Outra?.join() === 'x'), JSON.stringify(order()))
@@ -386,8 +386,8 @@ async function main() {
   await call('trash', 'Pasta/some.md')
   renameSync(at('Pasta'), at('Pasta antiga'))
   check('restaurar recria a pasta de origem', (await call('restore', (await call('listTrash')).find((i) => i.path === 'Pasta/some.md').id)) === 'Pasta/some.md' && read('Pasta/some.md') === 'segundo')
-  mkdirSync(at('.mynotion/trash/sem-dados/Um/Dois'), { recursive: true })
-  writeFileSync(at('.mynotion/trash/sem-dados/Um/Dois/n.md'), 'n')
+  mkdirSync(at('.mynotes/trash/sem-dados/Um/Dois'), { recursive: true })
+  writeFileSync(at('.mynotes/trash/sem-dados/Um/Dois/n.md'), 'n')
   check('item sem dados ainda mostra a origem', (await call('listTrash')).some((i) => i.path === 'Um/Dois/n.md'))
   await click('Fechar')
   await waitFor(`!document.querySelector('dialog')`, 'fechar lixeira')
@@ -395,7 +395,7 @@ async function main() {
   await click('Esvaziar lixeira')
   check('esvaziar pede confirmação', (await seen('Não dá para desfazer')) && (await call('listTrash')).length === 2, JSON.stringify(await call('listTrash')))
   await run(`document.querySelector('dialog[open] .danger').click()`)
-  check('esvaziar apaga de vez', await soon(() => readdirSync(at('.mynotion/trash')).length === 0))
+  check('esvaziar apaga de vez', await soon(() => readdirSync(at('.mynotes/trash')).length === 0))
   await run(`document.querySelector('dialog[open]').close()`)
 
   check('sem erros no console', t.errors.length === 0, t.errors.join(' | '))
