@@ -195,6 +195,19 @@ As seções ficam à esquerda: **Sobre**, **Aparência**, **Editor**, **Arquivos
 
 A janela não tem a barra do Windows. Minimizar, maximizar e fechar ficam na linha das abas, e a parte vazia dessa linha arrasta a janela. O app também lembra o tamanho e a posição dela. Abrir o app de novo traz a janela que já existe, para dois programas não gravarem no mesmo cofre.
 
+## Sincronização
+
+Opcional e experimental. Mantém o mesmo cofre em mais de um computador, por um [servidor seu](servidor.md). Fica em Configurações, Sincronização.
+
+- **Servidor:** endereço, usuário e senha, guardados só neste computador. A senha é cifrada pelo Windows.
+- **Cofre aberto:** coloca o cofre na nuvem ou deixa de sincronizar. Ao deixar, os arquivos continuam nos dois lugares.
+- **Cofres no servidor:** baixa os que ainda não estão neste computador.
+- **Sem internet**, você continua escrevendo. As mudanças vão quando a conexão volta.
+- **O mesmo trecho mudado em dois lugares** gera uma cópia ao lado do arquivo. A lista em Versões em conflito deixa abrir, usar ou descartar cada uma.
+- **Se muitos arquivos sumirem da pasta**, nada é apagado no servidor até você escolher entre trazer de volta e apagar lá também.
+- Arquivos com mais de 20 MB ficam de fora, e a lista mostra quais.
+- O rodapé mostra o estado, e um clique nele abre esta parte.
+
 ## Atualização
 
 O app instalado se atualiza sozinho.

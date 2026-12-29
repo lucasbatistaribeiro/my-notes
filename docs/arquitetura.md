@@ -168,6 +168,16 @@ O repositório tem um motor que sincroniza um cofre com um banco [Apache CouchDB
 - A senha é criptografada com o `safeStorage` do Electron, que no Windows usa a conta de quem está logado. Ela não volta para a interface.
 - Se o endereço redirecionar para outro, o app para e avisa, sem enviar a senha ao destino.
 
+### Preparar o servidor
+
+O comando `servidor/instalar.sh` prepara uma VPS com Ubuntu ou Debian. O [guia](servidor.md) explica o uso.
+
+- **CouchDB e Caddy** rodam no Docker, em `/opt/my-notes`. O CouchDB não abre porta para fora do Docker. Só o Caddy responde na internet, com o certificado HTTPS que ele mesmo pede e renova.
+- **Só passam os caminhos que o app usa:** `/_up`, `/_session`, `/my_notes` e `/vault_…`. Um caminho novo no app precisa entrar também no `Caddyfile`.
+- **Dois usuários**, com nome e senha sorteados: o administrador, que cria os cofres, e o do app, que só lê e grava os que foram liberados para ele. O nome é sorteado porque o CouchDB bloqueia um usuário depois de várias senhas erradas.
+- **Rodar de novo** atualiza tudo e mantém `.env`, onde ficam as senhas.
+- **Teste:** `servidor/testar.sh` instala de verdade numa máquina descartável do GitHub Actions, com e sem o Docker já instalado, sempre que a pasta `servidor` muda. O certificado do teste é interno. O da Let's Encrypt só é pedido numa VPS real.
+
 ### Cofres na nuvem
 
 - **Lista:** o banco `my_notes` guarda o nome de cada cofre do servidor. Um usuário comum do CouchDB não pode listar os bancos, então a lista precisa de um lugar próprio.
