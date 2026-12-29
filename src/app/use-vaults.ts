@@ -47,6 +47,8 @@ export function useVaults(current: string | null, onError: (error: unknown) => v
         const tabs = readSetting(`cofre:${from}`)
         localStorage.removeItem(`cofre:${from}`)
         if (tabs) saveSetting(`cofre:${to}`, tabs)
+        // Na hora, para a janela aberta sobre ele não perder o cofre de vista.
+        setVaults((list) => list.map((vault) => (vault.path === from ? { ...vault, path: to } : vault)))
         reload()
       },
       /** Vale na hora, antes de ser gravado no cofre. */

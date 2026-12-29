@@ -215,6 +215,37 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   await rename('Receitas', 'Cozinha')
   check('também um que está fechado', (await soon(async () => (await names()).includes('Cozinha'))) && existsSync(join(home, 'Cozinha')) && (await names()).includes('*Férias 2026'), await names())
 
+  // O nome, na janela de aparência
+  const inLook = async (to) => {
+    await run(`document.querySelector('.look-name').click()`)
+    await waitFor(`document.querySelector('.look-now input')`, 'campo do nome')
+    await page.insertText(to)
+    await sleep(150)
+  }
+  const lookName = () => run(`document.querySelector('.look-name')?.textContent`)
+  await menu('Férias 2026', 'Mudar a aparência…')
+  await waitFor(`document.querySelector('.look-name')`, 'aparência')
+  await photo('nome')
+  await inLook('Desisti')
+  key('Escape')
+  check('na aparência, Esc desiste do nome sem fechar a janela', (await soon(async () => (await lookName()) === 'Férias 2026')) && existsSync(join(home, 'Férias 2026')))
+  await inLook('Cozinha')
+  key('Return')
+  check('um nome repetido é explicado no campo', (await soon(async () => (await box()).includes('Já existe Cozinha'))) && existsSync(join(home, 'Férias 2026')), await box())
+  await photo('nome-repetido')
+  await run(`document.querySelector('.look-now input').select()`)
+  await page.insertText('Viagem ao Sul')
+  await sleep(150)
+  await run(`document.querySelector('dialog[open]').marca = 1`)
+  key('Return')
+  check('o nome novo muda a pasta, e a mesma janela continua aberta', (await soon(async () => (await lookName()) === 'Viagem ao Sul')) && (await run(`document.querySelector('dialog[open]').marca`)) === 1 && existsSync(join(home, 'Viagem ao Sul', 'Sem título.md')) && !existsSync(join(home, 'Férias 2026')), await box())
+  check('na barra e no painel também', await soon(async () => (await names()).includes('*Viagem ao Sul') && (await run(`document.querySelector('.vault-title').textContent`)) === 'Viagem ao Sul'), await names())
+  await press('Cor', 2)
+  check('e a aparência continua valendo para ele', await soon(() => saved(join(home, 'Viagem ao Sul'))?.type === 'color'), saved(join(home, 'Viagem ao Sul')))
+  await inLook('Férias 2026')
+  await click('Fechar')
+  check('fechar a janela grava o nome digitado', await soon(async () => (await names()).includes('*Férias 2026') && existsSync(join(home, 'Férias 2026')) && !(await box())), await names())
+
   // Excluir. Nos testes, a Lixeira do Windows é outra pasta.
   const bin = join(places, 'lixo')
   mkdirSync(bin)

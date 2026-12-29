@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { pickFiles } from '../editor/attachments'
 import type { RecentVault } from '../platform'
 import { Dialog } from '../ui/Dialog'
+import { EditIcon } from '../ui/icons'
 import { Problem } from '../ui/messages'
+import { NameInput } from '../ui/NameInput'
 import { squareOf } from '../ui/square-image'
 import { PAPERS } from '../vault/colors'
-import { vaultName } from '../vault/names'
+import { fileNameProblem, vaultName } from '../vault/names'
 import { LOOK_SIZE, lookCss, lookOf, makeGradient, type VaultLook } from '../vault/vault-look'
 import { VaultSquare } from './VaultSquare'
 
@@ -14,14 +16,18 @@ const some = () => Array.from({ length: 12 }, () => makeGradient())
 interface Props {
   vault: RecentVault
   onChange(look: VaultLook): void
+  /** Muda o nome da pasta do cofre. Devolve o motivo se não deu certo. */
+  onRename(name: string): Promise<string | null>
   onClose(): void
 }
 
-/** Escolhe o degradê, a cor ou a imagem de um cofre. Cada escolha vale na hora. */
-export function LookDialog({ vault, onChange, onClose }: Props) {
+/** O nome de um cofre e o degradê, a cor ou a imagem dele. Cada escolha vale na hora. */
+export function LookDialog({ vault, onChange, onRename, onClose }: Props) {
   const [gradients, setGradients] = useState(some)
   const [error, setError] = useState('')
+  const [naming, setNaming] = useState(false)
   const look = lookOf(vault)
+  const name = vaultName(vault.path)
   const choose = (look: VaultLook) => {
     setError('')
     onChange(look)
@@ -35,7 +41,14 @@ export function LookDialog({ vault, onChange, onClose }: Props) {
       <div className="look">
         <div className="look-now">
           <VaultSquare vault={vault} />
-          <strong className="ellipsis">{vaultName(vault.path)}</strong>
+          {naming ? (
+            <NameInput name={name} label="Nome do cofre" check={fileNameProblem} onSubmit={onRename} onClose={() => setNaming(false)} />
+          ) : (
+            <button className="look-name" title="Renomear o cofre e a pasta dele" onClick={() => setNaming(true)}>
+              <strong className="ellipsis">{name}</strong>
+              <EditIcon />
+            </button>
+          )}
           <button className="look-action" onClick={chooseImage}>
             Escolher imagem…
           </button>

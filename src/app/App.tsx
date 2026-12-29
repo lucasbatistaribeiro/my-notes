@@ -706,6 +706,7 @@ export function App() {
     setRenamingVault(null)
     if (next !== from) {
       known.renamed(from, next)
+      setLooking((path) => (path === from ? next : path))
       if (from === vault) enter(next)
     }
     return null
@@ -1074,7 +1075,7 @@ export function App() {
         {deletingVault && <DeleteVaultDialog path={deletingVault} current={deletingVault === vault} onDelete={deleteVault(deletingVault)} onClose={() => setDeletingVault(null)} />}
       </Presence>
       <Presence>
-        {lookingAt && <LookDialog vault={lookingAt} onChange={(look) => known.setLook(lookingAt.path, look)} onClose={() => setLooking(null)} />}
+        {lookingAt && <LookDialog vault={lookingAt} onChange={(look) => known.setLook(lookingAt.path, look)} onRename={renameVault(lookingAt.path)} onClose={() => setLooking(null)} />}
       </Presence>
       <Presence>
         {picker === 'settings' && (

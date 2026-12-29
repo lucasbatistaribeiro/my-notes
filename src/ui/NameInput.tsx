@@ -58,6 +58,7 @@ export function NameInput({ name, label, onSubmit, onClose, check = nameProblem,
           event.stopPropagation()
           if (event.key === 'Enter') void submit(false)
           if (event.key === 'Escape') {
+            event.preventDefault() // numa janela, Esc fecharia ela também
             busy.current = true
             onClose(false)
           }
