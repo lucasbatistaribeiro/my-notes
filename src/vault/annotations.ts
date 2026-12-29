@@ -1,6 +1,6 @@
 /**
  * Grifos e comentários de uma página. Eles ficam no próprio texto: ==trecho== é um grifo amarelo, e um comentário de HTML
- * encostado nele guarda a cor e o que foi anotado, como em ==trecho==<!--azul: conferir a data-->. Outros programas não o mostram.
+ * encostado nele guarda a cor, quando foi comentado e o comentário, como em ==trecho==<!--azul 2026-12-29 14:30: ver #datas-->. Outros programas não o mostram.
  */
 export const MARKS = [
   { value: 'amarelo', label: 'Amarelo', css: '#fbd767' },
@@ -11,7 +11,7 @@ export const MARKS = [
 ]
 
 const NAMES = MARKS.map(({ value }) => value).join('|')
-const PATTERN = `(?<!=)==(?![\\s=])((?:(?!==)[^\\n])*?[^\\s=])==(?!=)(?:<!--(${NAMES})(?:: ([^\\n]*?))?-->)?`
+const PATTERN = `(?<!=)==(?![\\s=])((?:(?!==)[^\\n])*?[^\\s=])==(?!=)(?:<!--(${NAMES})(?: (\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d))?(?:: ([^\\n]*?))?-->)?`
 const START = new RegExp(`^${PATTERN}`)
 
 export interface Highlight {
@@ -20,9 +20,11 @@ export interface Highlight {
   /** O trecho, ainda com as marcas de dentro. */
   text: string
   color: string
+  /** Quando o comentário foi escrito, ou vazio. */
+  date: string
   comment: string
 }
-const read = (match: RegExpMatchArray): Highlight => ({ length: match[0].length, text: match[1], color: match[2] ?? 'amarelo', comment: (match[3] ?? '').replaceAll('<br>', '\n') })
+const read = (match: RegExpMatchArray): Highlight => ({ length: match[0].length, text: match[1], color: match[2] ?? 'amarelo', date: match[3] ?? '', comment: (match[4] ?? '').replaceAll('<br>', '\n') })
 
 /** O grifo que começa no começo do texto. */
 export function highlightIn(text: string): Highlight | null {
@@ -31,20 +33,49 @@ export function highlightIn(text: string): Highlight | null {
 }
 
 /** O que vem depois do trecho: fecha o grifo e guarda a cor e o comentário. Um comentário fica sempre em uma linha. */
-export function closing(color: string, comment = '') {
-  const note = comment.replace(/--+/g, '—').replace(/\r?\n/g, '<br>')
-  return color === 'amarelo' && !note.trim() ? '==' : `==<!--${color}${note.trim() ? `: ${note}` : ''}-->`
+export function closing(color: string, comment = '', date = '') {
+  if (!comment.trim()) return color === 'amarelo' ? '==' : `==<!--${color}-->`
+  // Só o que fecharia o comentário antes da hora é trocado.
+  const note = comment.replace(/--(!?)>/g, '—$1>').replace(/\r?\n/g, '<br>')
+  return `==<!--${color} ${date || stamp()}: ${note}-->`
 }
 
 /** O texto como era antes de qualquer anotação. */
 export const withoutNotes = (text: string) => (text.includes('==') ? text.replace(new RegExp(PATTERN, 'g'), '$1') : text)
 
-/** Um trecho de busca pode cortar uma anotação ao meio. */
-export const readableNotes = (text: string) =>
-  text
-    .replace(new RegExp(`<!--(?:${NAMES})-->`, 'g'), '')
-    .replace(new RegExp(`<!--(?:${NAMES}): ([^\\n]*?)-->`, 'g'), ' ($1)')
-    .replace(/(?<!=)==(?!=)/g, '')
+/** O texto para a busca: o comentário vem depois do trecho, sem os sinais. */
+export const withComments = (text: string) =>
+  text.includes('==') ? text.replace(new RegExp(PATTERN, 'g'), (_, marked, _color, _date, note) => (note ? `${marked} — ${note.replaceAll('<br>', ' ')} ` : marked)) : text
+
+export type Part = { kind: 'text'; text: string } | { kind: 'tag'; text: string } | { kind: 'link'; text: string; target: string }
+const PARTS = /\[\[([^[\]|\n]+)(?:\|([^[\]\n]+))?\]\]|(?<!\S)#([\p{L}\p{N}_/-]*[\p{L}_/-][\p{L}\p{N}_/-]*)|https?:\/\/[^\s<>]+/gu
+/** Um comentário em pedaços: textos, #tags e links para páginas ou sites. */
+export function partsOf(comment: string): Part[] {
+  const out: Part[] = []
+  let end = 0
+  for (const match of comment.matchAll(PARTS)) {
+    const [all, target, label, tag] = match
+    if (match.index > end) out.push({ kind: 'text', text: comment.slice(end, match.index) })
+    out.push(tag ? { kind: 'tag', text: tag } : { kind: 'link', text: label ?? target ?? all, target: target ?? all })
+    end = match.index + all.length
+  }
+  if (end < comment.length) out.push({ kind: 'text', text: comment.slice(end) })
+  return out
+}
+
+const pad = (value: number) => String(value).padStart(2, '0')
+const dayOf = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+/** A data de agora, como fica no arquivo: 2026-12-29 14:30. */
+export const stamp = (now = new Date()) => `${dayOf(now)} ${pad(now.getHours())}:${pad(now.getMinutes())}`
+/** Hoje, 14:30 · Ontem, 14:30 · 29 de dez., 14:30 · 29 de dez. de 2025, 14:30 */
+export function readDate(date: string, now = new Date()) {
+  const [day, time] = date.split(' ')
+  if (day === dayOf(now)) return `Hoje, ${time}`
+  if (day === dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) return `Ontem, ${time}`
+  const [year, month, dayNumber] = day.split('-').map(Number)
+  const short = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: year === now.getFullYear() ? undefined : 'numeric' })
+  return `${short.format(new Date(year, month - 1, dayNumber))}, ${time}`
+}
 
 export interface Note extends Highlight {
   pos: number

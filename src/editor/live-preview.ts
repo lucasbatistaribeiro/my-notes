@@ -19,6 +19,7 @@ export interface PreviewOptions {
   linkExists(target: string): boolean
   mode?(): PageMode
   openLink(target: string, newTab: boolean): void
+  openTag(tag: string): void
   /** O endereço de um [texto](nota.md) na forma que as funções acima usam. Sem source, vale o arquivo na tela. */
   fromMarkdown(url: string, source?: string): string
   /** Sem ele, uma base dentro do texto aparece como um link. */

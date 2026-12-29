@@ -1,11 +1,12 @@
 /** O modo de anotações: grifar o texto escolhido, comentar, mudar a cor e tirar o grifo. O texto em si não muda. */
+import { defaultKeymap, history, historyKeymap, insertNewline } from '@codemirror/commands'
 import { syntaxTree } from '@codemirror/language'
-import { type ChangeSpec, type EditorState, type Extension, Prec, StateEffect, StateField } from '@codemirror/state'
-import { EditorView, hoverTooltip, keymap, showTooltip, type TooltipView } from '@codemirror/view'
+import { Annotation, type ChangeSpec, EditorState, type Extension, Facet, Prec, StateEffect, StateField } from '@codemirror/state'
+import { EditorView, hoverTooltip, keymap, placeholder, showTooltip, tooltips, type TooltipView } from '@codemirror/view'
 import { domButton, svg } from '../ui/dom'
-import { closing, type Highlight, highlightIn, MARKS, withoutNotes } from '../vault/annotations'
+import { closing, type Highlight, highlightIn, MARKS, partsOf, readDate, withoutNotes } from '../vault/annotations'
 import { selectionBar } from './format-bar'
-import { frontmatterEnd } from './live-preview'
+import { frontmatterEnd, type PreviewOptions } from './live-preview'
 import { redoNotes, undoNotes } from './lock'
 import { prefixOf } from './marks'
 
@@ -68,7 +69,7 @@ function canMark(state: EditorState, pos: number) {
 }
 
 const send = (view: EditorView, changes: ChangeSpec, more: { selection?: { anchor: number }; effects?: StateEffect<unknown> } = {}) => view.dispatch({ changes, userEvent: 'input.annotation', ...more })
-const recolor = (view: EditorView, { end, to, comment }: Found, color: string) => send(view, { from: end, to, insert: closing(color, comment) })
+const recolor = (view: EditorView, { end, to, comment, date }: Found, color: string) => send(view, { from: end, to, insert: closing(color, comment, date) })
 function remove(view: EditorView, found: Found[]) {
   send(view, found.flatMap(({ from, start, end, to }) => [{ from, to: start }, { from: end, to }]), { effects: setCard.of(null) })
 }
@@ -100,7 +101,7 @@ function mark(view: EditorView, color: string | null, comment: boolean) {
     const [a, b] = [start + part.length - part.trimStart().length, start + part.trimEnd().length]
     const old = covered.filter((other) => other.from >= a && other.to <= b)
     const note = old.map((other) => other.comment).filter(Boolean).join('\n')
-    const end = closing(color ?? old[0]?.color ?? 'amarelo', note)
+    const end = closing(color ?? old[0]?.color ?? 'amarelo', note, old.find((other) => other.date)?.date)
     const whole = `==${withoutNotes(state.sliceDoc(a, b))}${end}`
     // Um texto com sinais de = nas pontas ou no meio não formaria um grifo.
     if (highlightIn(whole)?.length !== whole.length) continue
@@ -148,10 +149,12 @@ function bar(view: EditorView): TooltipView {
 interface Card {
   /** Onde o grifo começa. */
   at: number
-  create(view: EditorView): TooltipView
+  focus: boolean
 }
+/** O que o campo do comentário tem além do texto: links, tags e sugestões. */
+const commentField = Facet.define<Extension, Extension>({ combine: ([first]) => first ?? [] })
 const setCard = StateEffect.define<Card | null>()
-const newCard = (at: number, focus: boolean): Card => ({ at, create: (view) => drawCard(view, focus) })
+const newCard = (at: number, focus: boolean): Card => ({ at, focus })
 const cardField = StateField.define<Card | null>({
   create: () => null,
   update(old, tr) {
@@ -164,8 +167,12 @@ const cardField = StateField.define<Card | null>({
     for (const effect of tr.effects) if (effect.is(setCard)) now = effect.value
     return now && tr.docChanged && !tr.state.sliceDoc(now.at, now.at + 2).startsWith('==') ? null : now
   },
-  provide: (field) => showTooltip.from(field, (card) => card && { pos: card.at, create: card.create })
+  provide: (field) => showTooltip.from(field, (card) => card && { pos: card.at, create: card.focus ? openCard : showCard })
 })
+
+// Sempre as mesmas funções: a caixa não é refeita enquanto se escreve.
+const openCard = (view: EditorView) => drawCard(view, true)
+const showCard = (view: EditorView) => drawCard(view, false)
 
 /** A anotação de um grifo. O que se escreve vai na hora para a página. */
 function drawCard(view: EditorView, focus: boolean): TooltipView {
@@ -187,36 +194,57 @@ function drawCard(view: EditorView, focus: boolean): TooltipView {
     if (found) remove(view, [found])
   } })
   row.append(...colors, erase)
-  const text = document.createElement('textarea')
-  Object.assign(text, { rows: 1, placeholder: 'Escreva um comentário…', value: current()?.comment ?? '' })
-  text.setAttribute('aria-label', 'Comentário')
-  text.oninput = () => {
-    const found = current()
-    if (found) send(view, { from: found.end, to: found.to, insert: closing(found.color, text.value) })
-  }
-  text.onkeydown = (event) => {
-    event.stopPropagation()
-    if (event.isComposing || (event.key !== 'Escape' && !(event.key === 'Enter' && !event.shiftKey))) return
-    event.preventDefault()
+  const date = document.createElement('small')
+  const close = () => {
     view.dispatch({ effects: setCard.of(null) })
     view.focus()
+    return true
   }
-  dom.append(row, text)
-  press(colors, current()?.color)
+  const fromPage = Annotation.define<boolean>()
+  const text = new EditorView({
+    state: EditorState.create({
+      doc: current()?.comment ?? '',
+      extensions: [
+        view.state.facet(commentField),
+        keymap.of([{ key: 'Enter', run: close, shift: insertNewline }, { key: 'Escape', run: close }, ...historyKeymap, ...defaultKeymap]),
+        history(),
+        EditorView.lineWrapping,
+        placeholder('Comente. Use # para tags e páginas'),
+        EditorView.contentAttributes.of({ 'aria-label': 'Comentário', spellcheck: 'true' }),
+        tooltips({ parent: document.body }),
+        EditorView.updateListener.of((update) => {
+          if (!update.docChanged || update.transactions.some((tr) => tr.annotation(fromPage))) return
+          const found = current()
+          if (found) send(view, { from: found.end, to: found.to, insert: closing(found.color, update.state.doc.toString(), found.date) })
+        })
+      ]
+    })
+  })
+  // Os atalhos do app e da página não valem enquanto se escreve aqui.
+  text.dom.addEventListener('keydown', (event) => event.stopPropagation())
+  dom.append(row, text.dom, date)
+  const show = () => {
+    const found = current()
+    press(colors, found?.color)
+    date.textContent = found?.date ? readDate(found.date) : ''
+    // Desfazer, por exemplo.
+    if (found && !text.hasFocus && found.comment !== text.state.doc.toString()) text.dispatch({ changes: { from: 0, to: text.state.doc.length, insert: found.comment }, annotations: fromPage.of(true) })
+  }
+  show()
   return {
     dom,
-    mount: () => focus && text.focus(),
-    update(update) {
-      if (!update.docChanged) return
-      const found = current()
-      press(colors, found?.color)
-      // Desfazer, por exemplo.
-      if (found && document.activeElement !== text) text.value = found.comment
-    }
+    mount() {
+      if (!focus) return
+      text.focus()
+      text.dispatch({ selection: { anchor: text.state.doc.length } })
+    },
+    update: (update) => update.docChanged && show(),
+    destroy: () => text.destroy()
   }
 }
 
-export const annotating = (): Extension => [
+export const annotating = (field: Extension): Extension => [
+  commentField.of(field),
   selectionBar(bar),
   cardField,
   Prec.highest(
@@ -229,21 +257,27 @@ export const annotating = (): Extension => [
 ]
 
 /** Nos outros modos, o comentário aparece com o mouse em cima do grifo. */
-export const showComments: Extension = hoverTooltip(
-  (view, pos) => {
-    const found = highlights(view.state, pos).find(({ comment }) => comment)
-    if (!found) return null
-    return {
-      pos: found.from,
-      end: found.to,
-      above: true,
-      create() {
-        const dom = document.createElement('div')
-        dom.className = 'note-text'
-        dom.textContent = found.comment
-        return { dom }
+export const showComments = (options: Pick<PreviewOptions, 'openLink' | 'openTag'>): Extension =>
+  hoverTooltip(
+    (view, pos) => {
+      const found = highlights(view.state, pos).find(({ comment }) => comment)
+      if (!found) return null
+      return {
+        pos: found.from,
+        end: found.to,
+        above: true,
+        create() {
+          const dom = document.createElement('div')
+          dom.className = 'note-text'
+          for (const part of partsOf(found.comment)) {
+            if (part.kind === 'text') dom.append(part.text)
+            else if (part.kind === 'tag') dom.append(domButton({ label: `#${part.text}`, className: 'note-tag', run: () => options.openTag(part.text) }))
+            else dom.append(domButton({ label: part.text, className: 'note-link', run: (event) => options.openLink(part.target, event.ctrlKey) }))
+          }
+          if (found.date) dom.append(Object.assign(document.createElement('small'), { textContent: readDate(found.date) }))
+          return { dom }
+        }
       }
-    }
-  },
-  { hideOnChange: true, hoverTime: 200 }
-)
+    },
+    { hideOnChange: true, hoverTime: 200 }
+  )

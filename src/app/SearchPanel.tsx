@@ -5,12 +5,11 @@ import { CloseIcon, FolderIcon, QuickIcon } from '../ui/icons'
 import { Hint } from '../ui/messages'
 import { FilePicker } from '../ui/Picker'
 import { Presence } from '../ui/Presence'
-import { readableNotes } from '../vault/annotations'
 import { folderIn, readSearch, withFolder } from '../vault/search'
 
 const Snippet = ({ text }: { text: string }) => (
   <span className="snippet">
-    {readableNotes(text).split(/(\u0001[^\u0002]*\u0002)/).map((part, i) =>
+    {text.split(/(\u0001[^\u0002]*\u0002)/).map((part, i) =>
       part.startsWith('\u0001') ? <mark key={i}>{part.slice(1, -1)}</mark> : part
     )}
   </span>

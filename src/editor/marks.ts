@@ -141,7 +141,7 @@ const repair = EditorState.transactionFilter.of((tr) => {
       const lead = skip + /^\s*/.exec(text.slice(skip))![0].length
       const size = text.trimEnd().length
       // Um grifo partido em duas linhas não repete o comentário.
-      if (size > lead) wrap(pos + lead, pos + size, name === 'Highlight' && i ? closing.replace(/: .*(?=-->$)/, '') : closing)
+      if (size > lead) wrap(pos + lead, pos + size, name === 'Highlight' && i ? closing.replace(/( \d{4}-\S+ \S+)?: .*(?=-->$)/, '') : closing)
       pos += text.length + 1
     }
   })

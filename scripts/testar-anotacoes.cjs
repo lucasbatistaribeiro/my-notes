@@ -4,7 +4,9 @@ const { join } = require('node:path')
 const { start, sleep, until } = require('./driver.cjs')
 
 const at = (name) => join(process.env.MYNOTES_COFRE, name)
-const read = (name = 'Lida.md') => readFileSync(at(name), 'utf8')
+const DATE = /(<!--[a-z]+) (\d{4}-\d\d-\d\d \d\d:\d\d)(?=: )/g
+/** O arquivo sem as datas, que mudam a cada vez. */
+const read = (name = 'Lida.md') => readFileSync(at(name), 'utf8').replace(DATE, '$1')
 let failed = 0
 const check = (name, ok, detail = '') => {
   if (!ok) failed++
@@ -131,16 +133,20 @@ async function main() {
   await select('um link')
   await soon(() => has('.format-bar'))
   await run(`document.querySelector('.mark-comment').click()`)
-  check('comentar abre o campo, já com o foco', await soon(() => run(`document.activeElement?.matches('.note-card textarea')`)))
+  check('comentar abre o campo, já com o foco', await soon(() => run(`document.activeElement?.matches('.note-card .cm-content')`)))
+  check('o campo ocupa a caixa toda', await run(`(() => { const c = document.querySelector('.note-card .cm-content'); const s = c.closest('.cm-scroller'); return c.offsetWidth > 240 && s.scrollHeight <= s.clientHeight })()`))
+  await photo('campo')
   await t.page.insertText('conferir -- o endereço')
-  await change('o comentário fica ao lado do grifo', '[um link](https://exemplo.com)', '==[um link](https://exemplo.com)==<!--amarelo: conferir — o endereço-->')
+  await change('o comentário fica ao lado do grifo', '[um link](https://exemplo.com)', '==[um link](https://exemplo.com)==<!--amarelo: conferir -- o endereço-->')
   await photo('comentario')
+  const dated = [...readFileSync(at('Lida.md'), 'utf8').matchAll(DATE)].map((m) => new Date(m[2].replace(' ', 'T')))
+  check('com a data em que foi escrito', dated.length === 1 && Math.abs(Date.now() - dated[0]) < 130000, String(dated))
   key('Return')
   check('Enter fecha a anotação', await soon(async () => !(await has('.note-card'))))
   check('e um balão marca o comentário', await run(`document.querySelectorAll('.lp-comment').length`) === 1)
   await clickAt('Uma frase', 4)
   check('clicar num grifo abre a anotação', await soon(() => has('.note-card')))
-  await run(`document.querySelector('.note-card textarea').focus()`)
+  await run(`document.querySelector('.note-card .cm-content').focus()`)
   await t.page.insertText('primeira')
   key('Return', ['shift'])
   await t.page.insertText('segunda')
@@ -169,14 +175,35 @@ async function main() {
   await run(`document.querySelector('.note-card [aria-label="Tirar o grifo"]').click()`)
   await change('tirar o grifo devolve o texto', '==tarefa==<!--roxo-->', 'tarefa')
 
+  // Tags e links
+  await select('item dois')
+  await soon(() => has('.format-bar'))
+  await run(`document.querySelector('.mark-comment').click()`)
+  await soon(() => run(`document.activeElement?.matches('.note-card .cm-content')`))
+  await t.page.insertText('ver ')
+  await t.page.insertText('#')
+  const offered = () => run(`[...document.querySelectorAll('.cm-tooltip-autocomplete li')].map((e) => e.textContent).join('|')`)
+  check('# mostra páginas do cofre', await soon(async () => (await offered()).includes('Outra')), await offered())
+  await photo('sugestoes')
+  await t.page.insertText('Out')
+  await soon(async () => (await offered()) === 'Outra')
+  await sleep(120)
+  key('Return')
+  await change('e escolher uma põe o link no comentário', 'item dois', '==item dois==<!--amarelo: ver [[Outra]]-->')
+  await t.page.insertText(' #ideia')
+  await change('uma tag também fica no comentário', '[[Outra]]-->', '[[Outra]] #ideia-->')
+  key('Escape')
+  if (await has('.note-card')) key('Escape')
+  await soon(async () => !(await has('.note-card')))
+  check('a tag do comentário entra na lista de tags do cofre', await soon(async () => (await run(`window.mynotes.tags().then((l) => l.map((t) => t.tag).join())`)) === 'ideia'), await run(`window.mynotes.tags().then((l) => l.map((t) => t.tag).join())`))
+  check('e o link conta nos links inversos', (await run(`window.mynotes.backlinks('Outra.md').then(String)`)).includes('Lida.md'))
+
   // Painel
-  await t.press('Painel direito')
-  await run(`[...document.querySelectorAll('aside.right nav button')].find((b) => b.textContent === 'Anotações').click()`)
-  const listed = () => run(`[...document.querySelectorAll('.item.note')].map((e) => e.dataset.mark + ':' + e.innerText.replace(/\\n+/g, '/')).join('|')`)
-  const wanted = 'rosa:Uma frase/primeira/segunda|amarelo:com negrito no meio|amarelo:um link/conferir — o endereço|verde:célula'
+  const listed = () => run(`[...document.querySelectorAll('.note')].map((e) => e.dataset.mark + ':' + e.innerText.replace(/\\d\\d:\\d\\d/, 'hora').replace(/\\n+/g, '/')).join('|')`)
+  const wanted = 'rosa:Uma frase/primeira/segunda/Hoje, hora|amarelo:com negrito no meio|amarelo:um link/conferir -- o endereço/Hoje, hora|amarelo:item dois/ver Outra #ideia/Hoje, hora|verde:célula'
   check('o painel lista os grifos e comentários', await soon(async () => (await listed()) === wanted), await listed())
-  await run(`document.querySelectorAll('.item.note')[2].click()`)
-  check('e clicar em um abre a anotação dele', await soon(() => run(`document.querySelector('.note-card textarea')?.value === 'conferir — o endereço'`)))
+  await run(`document.querySelectorAll('.note')[2].click()`)
+  check('e clicar em um abre a anotação dele', await soon(() => run(`document.querySelector('.note-card .cm-content')?.textContent === 'conferir -- o endereço'`)))
   check('as abas do painel cabem', await run(`(() => { const nav = document.querySelector('aside.right nav'); return nav.scrollWidth <= nav.clientWidth && [...nav.children].every((b) => b.offsetHeight < 40) })()`))
   await photo('painel')
   if (process.env.MYNOTES_FOTOS) {
@@ -186,6 +213,15 @@ async function main() {
     await run(`window.mynotes.setTheme('dark')`)
   }
   key('Escape')
+
+  await run(`document.querySelector('.note .note-tag').click()`)
+  check('clicar na tag busca as páginas com ela', await soon(() => run(`document.querySelector('.search-top input, .search input, input[type=search]')?.value === '#ideia' && document.querySelector('aside').innerText.includes('Lida')`)))
+  await run(`(() => { const i = [...document.querySelectorAll('input')].find((e) => e.value === '#ideia'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ''); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await run(`document.querySelector('.note .note-link').click()`)
+  check('clicar no link abre a página', await titled('Outra'))
+  await open('Lida')
+  await titled('Lida')
+  await sleep(200)
 
   // De volta à edição
   await setMode('Edição')

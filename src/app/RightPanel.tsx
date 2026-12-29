@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { platform, type TagCount } from '../platform'
 import { folderOf, isNote, titleOf } from '../vault/names'
-import type { Note } from '../vault/annotations'
+import { type Note, partsOf, readDate } from '../vault/annotations'
 import { type Heading, plainText } from '../vault/outline'
 import { VirtualList } from '../ui/VirtualList'
 import { Hint } from '../ui/messages'
@@ -25,9 +25,40 @@ interface Props {
   onHeading(heading: Heading): void
   onNote(note: Note): void
   onTag(tag: string): void
+  onLink(target: string, newTab: boolean): void
 }
 
-export function RightPanel({ view, onView, path, backlinks, headings, notes, version, onOpen, onHeading, onNote, onTag }: Props) {
+/** Um grifo com o comentário e a data. O trecho leva até ele; as tags e os links levam a outros lugares. */
+const NoteCard = ({ note, onNote, onTag, onLink }: { note: Note } & Pick<Props, 'onNote' | 'onTag' | 'onLink'>) => (
+  <div className="note" data-mark={note.color} onClick={() => onNote(note)}>
+    <button className="note-quote">{plainText(note.text)}</button>
+    {note.comment.trim() && (
+      <p>
+        {partsOf(note.comment).map((part, i) =>
+          part.kind === 'text' ? (
+            part.text
+          ) : (
+            <button
+              key={i}
+              className={part.kind === 'tag' ? 'note-tag' : 'note-link'}
+              title={part.kind === 'tag' ? `Buscar #${part.text}` : part.target}
+              onClick={(event) => {
+                event.stopPropagation()
+                if (part.kind === 'tag') onTag(part.text)
+                else onLink(part.target, event.ctrlKey)
+              }}
+            >
+              {part.kind === 'tag' ? `#${part.text}` : part.text}
+            </button>
+          )
+        )}
+      </p>
+    )}
+    {note.date && <small title={note.date}>{readDate(note.date)}</small>}
+  </div>
+)
+
+export function RightPanel({ view, onView, path, backlinks, headings, notes, version, onOpen, onHeading, onNote, onTag, onLink }: Props) {
   const [tags, setTags] = useState<TagCount[]>([])
   useEffect(() => {
     if (view !== 'tags') return
@@ -94,10 +125,7 @@ export function RightPanel({ view, onView, path, backlinks, headings, notes, ver
         (isPage && notes.length ? (
           <div className="notes">
             {notes.map((note) => (
-              <button key={note.pos} className="item note" data-mark={note.color} onClick={() => onNote(note)}>
-                <span>{plainText(note.text)}</span>
-                {note.comment.trim() && <small>{note.comment}</small>}
-              </button>
+              <NoteCard key={note.pos} note={note} onNote={onNote} onTag={onTag} onLink={onLink} />
             ))}
           </div>
         ) : (

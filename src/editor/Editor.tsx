@@ -12,7 +12,7 @@ import type { Editable } from '../vault/open-file'
 import { addBlock } from './add-block'
 import { annotating, showComments } from './annotate'
 import { type Attach, attachments, chooseFiles } from './attachments'
-import { type Suggestions, suggestions } from './complete'
+import { commentSuggestions, type Suggestions, suggestions } from './complete'
 import { formatBar } from './format-bar'
 import { highlight } from './highlight'
 import { links } from './links'
@@ -21,7 +21,7 @@ import { locked, type PageMode } from './lock'
 import { marks } from './marks'
 import type { PageHead } from './PageTitle'
 import { chooseCardImage, chooseCover, editText, propertiesPanel, refreshPage, startAdding, withBody } from './properties-panel'
-import { tables } from './table'
+import { inline, tables } from './table'
 import { wikiLink } from './wiki-link'
 
 const style = HighlightStyle.define([
@@ -155,6 +155,7 @@ export function Editor({ file, page, mode = 'edit', zoom = 100, onZoom, preview,
       imageUrl: (target) => latest.current.imageUrl(target),
       linkExists: (target) => latest.current.linkExists(target),
       openLink: (target, newTab) => latest.current.openLink(target, newTab),
+      openTag: (tag) => latest.current.openTag(tag),
       fromMarkdown: (url) => latest.current.fromMarkdown(url, file.path)
     }
     const watchers = new Map<HTMLElement, ResizeObserver>()
@@ -181,8 +182,9 @@ export function Editor({ file, page, mode = 'edit', zoom = 100, onZoom, preview,
       }
     }
     /** O que vale para a nota e para cada célula de tabela. */
-    const writing: Extension = [marks, formatBar, links(preview), attachments(attachFile), showComments]
-    const reading = (mode: 'view' | 'annotate'): Extension => [locked(mode), mode === 'annotate' ? annotating() : showComments]
+    const writing: Extension = [marks, formatBar, links(preview), attachments(attachFile), showComments(preview)]
+    const comment: Extension = [commentSuggestions(suggest), inline, syntaxHighlighting(style), livePreview({ ...preview, cell: [] })]
+    const reading = (mode: 'view' | 'annotate'): Extension => [locked(mode), mode === 'annotate' ? annotating(comment) : showComments(preview)]
     const mode = () => latest.current.mode
     const options = {
       ...preview,

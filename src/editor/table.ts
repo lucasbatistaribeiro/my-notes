@@ -21,7 +21,7 @@ import { type Cell, cellsOf, changeTable, fromCell, setCell, type TableChange, t
 import { wikiLink } from './wiki-link'
 
 /** Numa célula só há texto corrido: nada de títulos, listas ou outros blocos. */
-const inline = markdown({
+export const inline = markdown({
   base: markdownLanguage,
   addKeymap: false,
   completeHTMLTags: false,

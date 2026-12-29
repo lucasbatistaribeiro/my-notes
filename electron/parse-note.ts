@@ -1,4 +1,5 @@
 import { parse } from 'yaml'
+import { withComments } from '../src/vault/annotations'
 import { wikiLinks } from '../src/vault/links'
 import { markdownLinks } from '../src/vault/markdown-links'
 
@@ -16,7 +17,7 @@ const asText = (value: unknown) => (typeof value === 'object' && value !== null 
 export function parseNote(raw: string): ParsedNote {
   const text = raw.replace(/^\uFEFF/, '')
   const front = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(text)
-  const body = front ? text.slice(front[0].length) : text
+  const body = withComments(front ? text.slice(front[0].length) : text)
   const props: [string, string][] = []
   const tags = new Set<string>()
 
@@ -58,5 +59,5 @@ export function parseCanvasFile(raw: string): ParsedNote {
   } catch {
     // Um canvas com erro entra no índice só pelo nome.
   }
-  return { body: texts.join('\n\n'), links, addresses, tags: new Set(), props: [] }
+  return { body: withComments(texts.join('\n\n')), links, addresses, tags: new Set(), props: [] }
 }

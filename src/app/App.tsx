@@ -130,6 +130,11 @@ export function App() {
   const isPage = /\.md$/i.test(file?.path ?? '')
   const mode: PageMode = (isPage && modes[file!.path]) || 'edit'
   const setMode = (path: string, mode: PageMode) => setModes(({ [path]: _, ...others }) => (mode === 'edit' ? others : { ...others, [path]: mode }))
+  /** Quem vai anotar já vê a coluna dos comentários. */
+  const chooseMode = (path: string, mode: PageMode) => {
+    setMode(path, mode)
+    if (mode === 'annotate') showRight('notes')
+  }
   const zoomPage = (direction: 1 | -1 | 0) => setPageZoom(direction ? Math.min(ZOOM.max, Math.max(ZOOM.min, pageZoom + direction * ZOOM.step)) : 100)
   const editTitle = useCallback(() => setTitleOfFile(shown.current), [shown])
   const editor = useRef<EditorHandle | null>(null)
@@ -503,7 +508,7 @@ export function App() {
           { label: 'Renomear', shortcut: 'F2', run: editTitle },
           { label: 'Mover para…', run: () => setMoving(openItem) },
           { label: 'Duplicar', run: () => void run(async () => void (await platform.duplicate(openItem.path))) },
-          ...(isPage ? (Object.keys(MODES) as PageMode[]).filter((key) => key !== mode).map((key) => ({ label: `Modo de ${MODES[key].label.toLowerCase()}`, run: () => setMode(openItem.path, key) })) : []),
+          ...(isPage ? (Object.keys(MODES) as PageMode[]).filter((key) => key !== mode).map((key) => ({ label: `Modo de ${MODES[key].label.toLowerCase()}`, run: () => chooseMode(openItem.path, key) })) : []),
           ...(isPage && mode === 'edit'
             ? [
                 { label: 'Adicionar propriedade', shortcut: 'Ctrl+;', run: () => editor.current?.addProperty() },
@@ -593,6 +598,10 @@ export function App() {
       // Um cartão de texto não tem caminho próprio: vale o do canvas.
       fromMarkdown: (url: string, source?: string) => links.target(url, source || shown.current?.path || ''),
       linkExists: (target: string) => target.trim().startsWith('#') || links.resolve(target) !== null,
+      openTag: (tag: string) => {
+        setQuery(`#${tag}`)
+        setLeftOpen(true)
+      },
       openLink: (target: string, newTab: boolean) => {
         if (/^https?:\/\//i.test(target)) return void window.open(target)
         const [name, heading] = [target.split('#')[0], target.split('#').at(-1)!.trim()]
@@ -944,7 +953,7 @@ export function App() {
             document.querySelector<HTMLElement>('.cm-content')?.focus()
           }}
           mode={isPage ? mode : null}
-          onMode={(next) => setMode(path!, next)}
+          onMode={(next) => chooseMode(path!, next)}
           menu={() => [...pageMenu, ...itemMenu({ path: path!, folder: false }, editTitle)]}
           showMenu={setMenu}
         />
@@ -1063,10 +1072,8 @@ export function App() {
             version={files}
             onOpen={openPath}
             onHeading={(heading) => editor.current?.goTo(heading.pos)}
-            onTag={(tag) => {
-              setQuery(`#${tag}`)
-              setLeftOpen(true)
-            }}
+            onTag={preview.openTag}
+            onLink={preview.openLink}
           />
         </aside>
       </Reveal>
