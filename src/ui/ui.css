@@ -96,6 +96,12 @@ dialog[open]::backdrop { opacity: 1; }
 .setting input[type='checkbox']:checked { background: var(--accent); }
 .setting input[type='checkbox']:checked::before { transform: translateX(16px); }
 .setting input[type='checkbox']:focus-visible { outline-offset: 2px; }
+.progress { position: relative; height: 6px; overflow: hidden; border-radius: 3px; background: var(--strong); }
+.progress > span { position: absolute; inset: 0; border-radius: 3px; background: var(--accent); transform-origin: left; transition: transform 0.4s ease-out; }
+.progress::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--muted) 75%, transparent), transparent); transform: translateX(-100%); animation: progress-shine 1.4s ease-in-out infinite; }
+.progress[data-state='done']::after { animation: none; }
+@keyframes progress-shine { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .progress > span { transition: none; } .progress::after { animation: none; } }
 .toast { position: fixed; z-index: 15; bottom: 40px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: 80vw; padding: 8px 8px 8px 16px; }
 .toast button { color: var(--accent); }
 .board, .canvas { border-radius: 0 0 var(--radius-xl) var(--radius-xl); }

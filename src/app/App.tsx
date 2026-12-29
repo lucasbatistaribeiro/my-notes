@@ -44,6 +44,7 @@ import { TabBar } from './TabBar'
 import * as tabs from './tabs'
 import { messageOf, useWorkspace } from './use-workspace'
 import { LookDialog } from './LookDialog'
+import { UpdateCard } from './UpdateCard'
 import { useVaults } from './use-vaults'
 import { NewVaultDialog } from './NewVaultDialog'
 import { DeleteVaultDialog, OtherVaultsDialog, RenameVaultDialog } from './VaultDialogs'
@@ -1148,6 +1149,7 @@ export function App() {
       <Presence>
         {showTrash && <TrashDialog onClose={() => setShowTrash(false)} onRestore={(item) => act(() => restore(item.id))} />}
       </Presence>
+      <UpdateCard update={update} onInstall={installUpdate} />
       <Presence>
         {toast && (
           <Toast text={toast.text}>

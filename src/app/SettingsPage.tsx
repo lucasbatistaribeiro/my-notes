@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react'
+import { ProgressBar } from '../ui/ProgressBar'
 import { platform, type Theme, type UpdateState, type VaultsHome } from '../platform'
 import { DEFAULTS, FONTS, SPELLING, THEMES, type VaultSettings, WIDTHS } from '../vault/vault-settings'
 import { PageDialog } from '../ui/Dialog'
@@ -124,6 +125,7 @@ export function SettingsPage({ vault, folders, settings, coversHidden, update, o
                   <div>
                     Versão {version}
                     <small role="status">{updateText(update)}</small>
+                    {update.step === 'downloading' && <ProgressBar label={`Baixando a versão ${update.version}`} percent={update.percent} />}
                   </div>
                   <button onClick={() => window.open(RELEASES)}>Novidades</button>
                   {update.step === 'ready' ? (
