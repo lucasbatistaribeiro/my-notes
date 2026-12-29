@@ -69,16 +69,32 @@ const linkSource =
     }
   }
 
+const TAGS = { name: 'Tags', rank: 0 }
+const PAGES = { name: 'Páginas', rank: 1 }
+/** Com pages, o # também leva a páginas. */
 const tagSource =
-  (options: Suggestions) =>
+  (options: Suggestions, pages = false) =>
   async (context: CompletionContext): Promise<CompletionResult | null> => {
-    const match = context.matchBefore(/(?:^|\s)#[\p{L}\p{N}_/-]+/u)
+    const match = context.matchBefore(pages ? /(?:^|\s)#[\p{L}\p{N}_/-]*/u : /(?:^|\s)#[\p{L}\p{N}_/-]+/u)
     if (!match || inCode(context.state, context.pos)) return null
     const typed = match.text.slice(match.text.indexOf('#') + 1)
     const wanted = plain(typed)
     const found = (await options.tags()).filter((tag) => plain(tag).includes(wanted) && tag !== typed.toLowerCase())
     found.sort((a, b) => Number(plain(b).startsWith(wanted)) - Number(plain(a).startsWith(wanted)))
-    return { from: context.pos - typed.length, filter: false, options: found.slice(0, 50).map((label) => ({ label })) }
+    const from = context.pos - typed.length
+    const tags: Completion[] = found.slice(0, pages ? 6 : 50).map((label) => ({ label, section: pages ? TAGS : undefined }))
+    if (!pages) return { from, filter: false, options: tags }
+    const links = options.paths(typed, false).slice(0, 20).map((path) => ({
+      label: kindOf(path) ? path.replace(/^.*\//, '') : titleOf(path),
+      detail: folderOf(path),
+      section: PAGES,
+      apply: (view: EditorView, _: Completion, at: number, to: number) => {
+        const insert = `[[${options.linkTo(path)}]]`
+        // O # que abriu a lista também sai.
+        view.dispatch({ changes: { from: at - 1, to, insert }, selection: { anchor: at - 1 + insert.length }, userEvent: 'input.complete' })
+      }
+    }))
+    return { from, filter: false, options: [...tags, ...links] }
   }
 
 const PREFIX = /^(\s*)(?:#{1,6} |[-*+] (?:\[[ xX]\] )?|\d+[.)] |> )?/
@@ -231,6 +247,12 @@ const slashSource = (actions: SlashActions) => {
     }
   }
 }
+
+/** Num comentário: [[ para páginas e # para tags e páginas. */
+export const commentSuggestions = (options: Suggestions): Extension => [
+  autocompletion({ override: [linkSource(options), tagSource(options, true)], icons: false, maxRenderedOptions: 50 }),
+  keymap.of([{ key: 'Tab', run: acceptCompletion }])
+]
 
 export const suggestions = (options: Suggestions, actions?: SlashActions): Extension => [
   autocompletion({ override: [...(actions ? [slashSource(actions)] : []), linkSource(options), tagSource(options)], icons: false, maxRenderedOptions: 50, ...addMenu }),

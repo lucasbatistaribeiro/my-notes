@@ -11,6 +11,7 @@
 /* A base das páginas em quadro, como o canvas e a timeline. */
 .board { position: relative; height: 100%; outline: none; background: var(--board); }
 .menu .swatches.many { display: grid; grid-template-columns: repeat(6, 24px); gap: 8px; }
+.menu .swatches.many:not(:has(:nth-child(11))) { grid-template-columns: repeat(5, 24px); justify-content: space-between; }
 .menu .swatches.many button { width: 24px; height: 24px; }
 .bar { display: flex; align-items: center; gap: 2px; padding: 4px; }
 .bar.surface { box-shadow: var(--shadow-bar); }

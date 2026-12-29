@@ -459,6 +459,8 @@ async function main() {
   const dragged = (name, to) => fileIs(name, 'Arrastar.md', (text = to(text)))
   await open('Arrastar')
   await hover('segunda')
+  // A página se abre crescendo um pouco. A medida vale depois disso.
+  await waitFor(`!document.getAnimations().some((a) => a.playState === 'running' && a.effect.target?.contains(document.querySelector('.add-block')))`, 'fim da animação')
   const drawn = await run(`['.add-block path', '.drag-block svg'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return Math.min(r.height, 99) })`)
   check('os ícones têm pelo menos 16 px', drawn.every((size) => size >= 16), q(drawn))
   const first = await drag('segunda', 'primeira', { after: false })

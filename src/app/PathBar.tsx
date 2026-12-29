@@ -1,5 +1,6 @@
+import type { PageMode } from '../editor/lock'
 import { IconButton } from '../ui/IconButton'
-import { BackIcon, ForwardIcon, MoreIcon } from '../ui/icons'
+import { BackIcon, ChevronIcon, EditIcon, EyeIcon, ForwardIcon, MarkerIcon, MoreIcon } from '../ui/icons'
 import type { MenuItem, MenuState } from '../ui/Menu'
 import { MenuButton } from '../ui/MenuButton'
 import { NameInput } from '../ui/NameInput'
@@ -18,14 +19,36 @@ interface Props {
   onEdit(): void
   onRename(name: string): Promise<string | null>
   onDone(): void
+  /** Só numa página. */
+  mode: PageMode | null
+  onMode(mode: PageMode): void
   menu(): MenuItem[]
   showMenu(menu: MenuState): void
+}
+
+export const MODES: Record<PageMode, { label: string; Icon: () => React.ReactNode }> = {
+  edit: { label: 'Edição', Icon: EditIcon },
+  view: { label: 'Visualização', Icon: EyeIcon },
+  annotate: { label: 'Anotações', Icon: MarkerIcon }
+}
+/** Mostra o modo da página e troca por outro. */
+function ModeButton({ mode, onMode, showMenu }: { mode: PageMode; onMode(mode: PageMode): void; showMenu(menu: MenuState): void }) {
+  const { label, Icon } = MODES[mode]
+  return (
+    <MenuButton
+      className="labeled page-mode"
+      showMenu={showMenu}
+      items={(Object.keys(MODES) as PageMode[]).map((key) => ({ label: MODES[key].label, checked: key === mode, run: () => onMode(key) }))}
+    >
+      <Icon /> {label} <ChevronIcon />
+    </MenuButton>
+  )
 }
 
 const textOf = (status: SaveStatus) => (status === 'saved' ? 'Salvo' : status === 'pending' ? 'Salvando…' : status === 'conflict' ? 'Não salvo' : status.error)
 
 /** A barra de cima, igual em todo tipo de arquivo: voltar, avançar, o caminho e as opções. */
-export const PathBar = ({ path, status, back, forward, editing, onEdit, onRename, onDone, menu, showMenu }: Props) => (
+export const PathBar = ({ path, status, back, forward, editing, onEdit, onRename, onDone, mode, onMode, menu, showMenu }: Props) => (
   <header>
     <IconButton label="Voltar" shortcut="Alt+←" disabled={!back} onClick={() => back && back()}>
       <BackIcon />
@@ -45,6 +68,7 @@ export const PathBar = ({ path, status, back, forward, editing, onEdit, onRename
         )}
         <span className="header-end">
           <span className="save-status">{textOf(status)}</span>
+          {mode && <ModeButton mode={mode} onMode={onMode} showMenu={showMenu} />}
           <MenuButton label="Mais opções" showMenu={showMenu} items={menu}>
             <MoreIcon />
           </MenuButton>

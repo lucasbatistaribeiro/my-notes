@@ -1,5 +1,5 @@
 /** Formato JSON Canvas 1.0 (https://jsoncanvas.org). Campos desconhecidos são mantidos. */
-import { PAPERS } from '../vault/colors'
+import { PAPERS, STICKIES } from '../vault/colors'
 import { FONTS } from '../vault/vault-settings'
 
 export type Side = 'top' | 'right' | 'bottom' | 'left'
@@ -147,9 +147,9 @@ export const COLORS = [
   { value: '6', label: 'Roxo', css: '#8e6cd9' }
 ]
 
-/** Uma cor escolhida em outro programa também é suavizada. */
+/** As cores que saíram da lista continuam valendo no que já existe. Uma escolhida em outro programa é suavizada. */
 export function paperOf(color?: string) {
-  const known = PAPERS.find(({ value }) => value === (color ?? '#ffffff').toLowerCase())
+  const known = [...STICKIES, ...PAPERS].find(({ value }) => value === (color ?? '#ffffff').toLowerCase())
   const other = colorOf(color) ?? '#ffffff'
   return known?.css ?? `light-dark(color-mix(in srgb, ${other} 45%, white), color-mix(in srgb, ${other} 30%, #b4b4b4))`
 }

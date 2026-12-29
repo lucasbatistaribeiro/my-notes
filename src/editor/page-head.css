@@ -7,7 +7,8 @@
 .cover:hover .cover-actions, .cover-actions:focus-within { opacity: 1; }
 .cover-actions button { font-size: 12px; }
 .card-editor .cover { height: auto; aspect-ratio: 3 / 2; margin-top: -6px; margin-bottom: 12px; }
-.page-head { font: 14px/1.5 var(--ui); }
+/* flow-root: a margem de baixo fica dentro da caixa, senão o editor não a mede e os cliques erram a linha. */
+.page-head { display: flow-root; font: 14px/1.5 var(--ui); }
 .page-actions { display: flex; flex-wrap: wrap; gap: 2px; min-height: 28px; margin-left: -4px; color: var(--muted); opacity: 0; }
 .page-head:hover .page-actions, .page-actions:focus-within { opacity: 1; }
 .page-actions button { display: inline-flex; align-items: center; gap: 6px; color: inherit; }
@@ -19,6 +20,10 @@
 .page-title .problem { position: static; margin-top: 4px; font: 13px var(--ui); background: none; border: 0; padding: 0; }
 .props { margin: 4px 0 12px; padding-left: 6px; }
 .page .props { margin-bottom: 20px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.props > fieldset { display: contents; }
+/* Fora da edição os botões somem, mas o lugar deles fica: a página não pula ao trocar de modo. */
+.props > fieldset:disabled :is(.icon, .props-add), .page-actions[data-locked='true'] { visibility: hidden; }
+.cover-actions[hidden] { display: none; }
 .props-raw { color: var(--muted); }
 .prop { display: flex; align-items: flex-start; gap: 0; min-height: 34px; margin-bottom: 4px; }
 /* O ícone é a lista de tipos. */

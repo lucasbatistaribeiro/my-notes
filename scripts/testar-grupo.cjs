@@ -16,7 +16,7 @@ testCanvas(async ({ t, run, key, type, waitFor, frame, tap, node, at, canvas, me
   check('escolher um grupo mostra a barra com os seis comandos', await soon(async () => (await run(`[...document.querySelectorAll('.item-bar button')].map((b) => b.getAttribute('aria-label')).join()`)) === 'Cor,Mudar o nome,Alinhar o conteúdo,Imagem de fundo,Aproximar do grupo,Remover o grupo'))
   check('a barra não cobre o nome', await run(`document.querySelector('.item-bar').getBoundingClientRect().bottom <= document.querySelector('.group > span').getBoundingClientRect().top`))
   await t.press('Cor')
-  check('o grupo tem as doze cores do post-it', await soon(async () => (await run(`document.querySelectorAll('.menu .swatches button').length`)) === 12))
+  check('o grupo tem as dez cores do post-it', await soon(async () => (await run(`document.querySelectorAll('.menu .swatches button').length`)) === 10))
   key('Escape')
   await soon(() => run(`!document.querySelector('.menu')`))
   await fromBar('Cor', 'Azul')

@@ -113,6 +113,13 @@ writeFileSync(
   '# Título\nO **Charles Eames** foi *um* designer. Veja [o site dele](https://exemplo.com/um/endereco/bem/longo?a=1) e [[Texto|a memória]].\n- item\n- [ ] tarefa\n> citação\n'
 )
 
+// Cofre dos testes de visualização e anotações.
+const notesVault = join(base, 'cofre-anotacoes')
+mkdirSync(notesVault)
+writeFileSync(join(notesVault, 'Lida.md'), '---\ntipo: teste\n---\n# Um título\nUma frase com **negrito no meio** e [um link](https://exemplo.com) aqui.\n- [ ] tarefa\n- item dois\n\n| A | B |\n| --- | --- |\n| célula um | dois |\n\nif a==b e c ==d\nveja [[Outra]]\n')
+writeFileSync(join(notesVault, 'Outra.md'), 'outra\n')
+writeFileSync(join(notesVault, 'Quadro.canvas'), JSON.stringify({ nodes: [{ id: 'a', type: 'text', text: 'um ==grifo **forte**==<!--azul: segredo--> e a==b', x: 0, y: 0, width: 300, height: 120 }], edges: [] }))
+
 // Cofre dos testes de tabela.
 const tableVault = join(base, 'cofre-tabela')
 mkdirSync(tableVault)
@@ -353,6 +360,7 @@ const suites = {
     return { text: parts.map(({ text }) => text).join('\n'), ok: parts.every(({ ok }) => ok) }
   },
   escrita: () => play('testar-escrita.cjs', { MYNOTES_COFRE: writeVault, MYNOTES_DADOS: data('escrita') }),
+  anotacoes: () => play('testar-anotacoes.cjs', { MYNOTES_COFRE: notesVault, MYNOTES_DADOS: data('anotacoes') }),
   zoom: () => play('testar-zoom.cjs', { MYNOTES_COFRE: zoomVault, MYNOTES_DADOS: data('zoom') }),
   tabela: () => play('testar-tabela.cjs', { MYNOTES_COFRE: tableVault, MYNOTES_DADOS: data('tabela') }),
   canvas: () => play('testar-canvas.cjs', { MYNOTES_COFRE: canvasVault, MYNOTES_DADOS: data('canvas') }),

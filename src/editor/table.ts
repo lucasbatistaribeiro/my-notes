@@ -12,18 +12,22 @@ import type { SyntaxNode, Tree } from '@lezer/common'
 import { domButton, svg } from '../ui/dom'
 import type { MenuItem } from '../ui/Menu'
 import { openMenu } from '../ui/open-menu'
+import { highlightIn } from '../vault/annotations'
+import { highlight } from './highlight'
 import { cleanUrl } from './links'
+import { type PageMode, redoNotes, undoNotes } from './lock'
 import type { PreviewOptions } from './live-preview'
 import { type Cell, cellsOf, changeTable, fromCell, setCell, type TableChange, toCell } from './table-text'
 import { wikiLink } from './wiki-link'
 
 /** Numa célula só há texto corrido: nada de títulos, listas ou outros blocos. */
-const inline = markdown({
+export const inline = markdown({
   base: markdownLanguage,
   addKeymap: false,
   completeHTMLTags: false,
   extensions: [
     wikiLink,
+    highlight,
     { remove: ['LinkReference', 'IndentedCode', 'FencedCode', 'Blockquote', 'HorizontalRule', 'BulletList', 'OrderedList', 'ATXHeading', 'HTMLBlock', 'SetextHeading', 'Table', 'TaskList'] }
   ]
 })
@@ -34,6 +38,8 @@ const fromTable = Annotation.define<boolean>()
 export interface TableOptions extends PreviewOptions {
   /** O que o editor de uma célula tem em comum com o da nota. */
   cell: Extension
+  /** Sem ele, dá para escrever. */
+  mode?(): PageMode
 }
 
 export function tableAt(state: EditorState, pos: number, tree: Tree = syntaxTree(state)): SyntaxNode | null {
@@ -75,7 +81,7 @@ function draw(into: HTMLElement, text: string, options: PreviewOptions) {
   }
   const visit = (node: SyntaxNode, parent: HTMLElement) => {
     const { name, from, to } = node
-    if (/^(EmphasisMark|StrikethroughMark|CodeMark)$/.test(name)) return
+    if (/^(EmphasisMark|StrikethroughMark|CodeMark|HighlightMark)$/.test(name)) return
     if (name === 'Escape') return parent.append(text.slice(from + 1, to))
     if (name === 'WikiLink' || name === 'WikiEmbed') {
       const inner = text.slice(from + (name === 'WikiLink' ? 2 : 3), to - 2)
@@ -93,6 +99,15 @@ function draw(into: HTMLElement, text: string, options: PreviewOptions) {
       const url = node.getChild('URL')
       const marks = node.getChildren('LinkMark')
       if (url && marks.length > 1) return inside(node, link(parent, options.fromMarkdown(cleanUrl(text.slice(url.from, url.to))), false), marks[0].to, marks[1].from)
+    }
+    if (name === 'Highlight') {
+      const found = highlightIn(text.slice(from, to))
+      const dom = document.createElement('span')
+      dom.className = 'lp-mark'
+      dom.dataset.mark = found?.color
+      if (found?.comment) dom.title = found.comment
+      parent.append(dom)
+      return inside(node, dom)
     }
     const tag = TAGS[name] ?? (name === 'InlineCode' ? 'code' : null)
     if (!tag) return inside(node, parent)
@@ -122,6 +137,7 @@ const rows = new WeakMap<HTMLElement, Row>()
 export class RowWidget extends WidgetType {
   /** Os links e imagens que existem mudam o desenho. */
   private readonly found: string
+  private readonly mode: PageMode
   constructor(
     readonly cells: string[],
     readonly header: boolean,
@@ -129,13 +145,14 @@ export class RowWidget extends WidgetType {
     readonly options: TableOptions
   ) {
     super()
+    this.mode = options.mode?.() ?? 'edit'
     this.found = cells
       .flatMap((text) => [...text.matchAll(/(!?)\[\[([^\]|\\]+)|\]\(<?([^)>]+)/g)])
       .map(([, embed, target, url]) => (url ? options.imageUrl(options.fromMarkdown(url)) + options.fromMarkdown(url) : embed ? options.imageUrl(target) : options.linkExists(target)))
       .join()
   }
   private same(other: RowWidget) {
-    return other.header === this.header && other.last === this.last && other.found === this.found && other.cells.length === this.cells.length
+    return other.mode === this.mode && other.header === this.header && other.last === this.last && other.found === this.found && other.cells.length === this.cells.length
   }
   eq(other: RowWidget) {
     return this.same(other) && other.cells.join('\0') === this.cells.join('\0')
@@ -156,6 +173,7 @@ export class RowWidget extends WidgetType {
       cell.append(box, tool('lp-cell-menu', 'Opções da linha e da coluna', DOTS, (event) => menuOf(dom, column, event)))
       cell.onmousedown = (event) => pressCell(dom, column, event)
       cell.oncontextmenu = (event) => {
+        if (this.mode !== 'edit') return
         event.preventDefault()
         event.stopPropagation()
         menuOf(dom, column, event)
@@ -211,6 +229,9 @@ function pressCell(dom: HTMLElement, column: number, event: MouseEvent) {
   const row = rows.get(dom)!
   if (row.active?.column === column || event.button > 1) return
   const target = (event.target as HTMLElement).closest<HTMLElement>('[data-target]')?.dataset.target
+  const mode = row.widget.options.mode?.()
+  // Só para ler: o próprio navegador cuida de escolher o texto.
+  if (mode === 'view' && !target) return
   event.preventDefault()
   event.stopPropagation()
   if (target) return row.widget.options.openLink(target, event.ctrlKey || event.button === 1)
@@ -240,7 +261,7 @@ function edit(dom: HTMLElement, column: number): EditorView {
       doc: toCell(written),
       extensions: [
         row.widget.options.cell,
-        Prec.highest(cellKeys(dom, column)),
+        Prec.highest(row.widget.options.mode?.() === 'annotate' ? noteKeys(view) : cellKeys(dom, column)),
         keymap.of(defaultKeymap),
         inline,
         drawSelection(),
@@ -275,7 +296,7 @@ function write(dom: HTMLElement, editor: EditorView) {
   const { from, to, insert } = setCell(line.text, active.column, text)
   row.view.dispatch({ changes: { from: line.from + from, to: line.from + to, insert }, annotations: fromTable.of(true), userEvent: 'input.type.cell' })
   // Redesenhar a linha pode ter tirado o foco.
-  if (dom.isConnected && !editor.hasFocus) editor.focus()
+  if (dom.isConnected && !editor.hasFocus && !document.activeElement?.closest('.note-card')) editor.focus()
 }
 
 function close(dom: HTMLElement) {
@@ -342,6 +363,13 @@ function leave(view: EditorView, { first, last }: { first: number; last: number 
   }
   view.focus()
 }
+
+/** Quem só anota não anda nem cria linhas pela tabela. O histórico é o da nota. */
+const noteKeys = (view: EditorView) =>
+  keymap.of([
+    { key: 'Mod-z', run: () => undoNotes(view), shift: () => redoNotes(view) },
+    { key: 'Mod-y', run: () => redoNotes(view) }
+  ])
 
 function cellKeys(dom: HTMLElement, column: number): Extension {
   const { view } = rows.get(dom)!

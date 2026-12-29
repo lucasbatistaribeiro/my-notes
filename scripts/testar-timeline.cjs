@@ -73,6 +73,13 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   await tap(await middle('Ano'))
   check('clicar num cartão o traz para a frente', await isAt('1900 2 de 4'), await now())
   await sleep(600)
+  const arrow = await run(`(() => {
+    const face = document.querySelector('.time-card.selected .time-face')
+    const [back, front] = ['::before', '::after'].map((p) => getComputedStyle(face, p))
+    return { line: back.borderTopColor, card: getComputedStyle(face.querySelector('.card')).outlineColor, spare: parseFloat(back.borderTopWidth) - parseFloat(front.borderTopWidth) }
+  })()`)
+  check('o contorno do cartão selecionado segue pela seta', arrow.line === arrow.card && arrow.spare >= 3, JSON.stringify(arrow))
+  if (process.env.MYNOTES_FOTOS) writeFileSync(join(process.env.MYNOTES_FOTOS, 'seta.png'), (await t.page.capturePage()).toPNG())
   const before = await tabs()
   await doubleTap(await middle('Ano'))
   check('dois cliques abrem a página em outra aba', await soon(async () => (await tabs()) === before + 1 && (await run(`document.querySelector('header .title')?.textContent`)) === 'Ano'))

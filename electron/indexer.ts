@@ -36,7 +36,7 @@ interface Found {
   ctime: number
 }
 
-const SCHEMA_VERSION = 5
+const SCHEMA_VERSION = 6
 const BATCH = 200
 
 let root = ''

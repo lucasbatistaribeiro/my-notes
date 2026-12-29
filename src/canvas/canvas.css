@@ -32,12 +32,18 @@
 .card.free .cm-scroller { container-type: normal; }
 .card.free .card-body { padding: 6px; }
 .card.free .cm-content { padding: 0 6px !important; }
-/* O papel muda com o tema, e o texto é sempre escuro. */
-.card.sticky { height: auto; min-height: 100%; border: 0; border-radius: var(--radius-xs); box-shadow: 0 6px 16px var(--shadow); }
+/* O papel é reto, com a ponta de baixo dobrada. Ele fica atrás do texto, que é sempre escuro. */
+.card.sticky { --fold: 22px; position: relative; isolation: isolate; height: auto; min-height: 100%; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.card.sticky::before {
+  content: ''; position: absolute; z-index: -1; inset: 0; filter: drop-shadow(0 3px 5px var(--shadow));
+  background:
+    linear-gradient(to top left, transparent 50%, oklch(from var(--paper) calc(l - 0.14) calc(c * 1.15) h) 50%) right bottom / var(--fold) var(--fold) no-repeat,
+    linear-gradient(to top left, transparent calc(var(--fold) * 0.7071), var(--paper) 0);
+}
 .card.sticky > * { flex: 1 0 auto; color-scheme: light; color: var(--text); }
 .card.sticky > .card-far { flex: none; }
-.card.sticky .card-body { padding: 14px; }
-.card.sticky .cm-scroller { padding: 14px 0; }
+.card.sticky .card-body { padding: 14px 14px 22px; }
+.card.sticky .cm-scroller { padding: 14px 0 22px; }
 .card.sticky .cm-content { padding: 0 14px !important; }
 .text-editor { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .text-style select { min-height: 0; padding: 5px 6px; font-size: 13px; background: none; }

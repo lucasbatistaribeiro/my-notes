@@ -4,21 +4,24 @@ import { currentCompletions } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyField, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
-import { EditorState, type Extension, Prec, type StateEffect } from '@codemirror/state'
+import { Compartment, EditorState, type Extension, Prec, type StateEffect } from '@codemirror/state'
 import { drawSelection, EditorView, keymap, tooltips } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import { splitNote } from '../vault/cover'
 import type { Editable } from '../vault/open-file'
 import { addBlock } from './add-block'
+import { annotating, showComments } from './annotate'
 import { type Attach, attachments, chooseFiles } from './attachments'
-import { type Suggestions, suggestions } from './complete'
+import { commentSuggestions, type Suggestions, suggestions } from './complete'
 import { formatBar } from './format-bar'
+import { highlight } from './highlight'
 import { links } from './links'
 import { type Embeds, livePreview, type PreviewOptions, refresh } from './live-preview'
+import { locked, type PageMode } from './lock'
 import { marks } from './marks'
 import type { PageHead } from './PageTitle'
 import { chooseCardImage, chooseCover, editText, propertiesPanel, refreshPage, startAdding, withBody } from './properties-panel'
-import { tables } from './table'
+import { inline, tables } from './table'
 import { wikiLink } from './wiki-link'
 
 const style = HighlightStyle.define([
@@ -90,6 +93,7 @@ interface Props {
   file: Editable
   /** O nome no topo da página. */
   page?: PageHead
+  mode?: PageMode
   /** Em porcentagem. O texto, o topo e as imagens mudam juntos; os menus, não. */
   zoom?: number
   /** Ctrl e rolar: 1 aumenta, -1 diminui. */
@@ -105,12 +109,13 @@ interface Props {
   onLeave?(): void
 }
 
-export function Editor({ file, page, zoom = 100, onZoom, preview, suggest, attach, embed, onReady, onEdit, onLeave }: Props) {
+export function Editor({ file, page, mode = 'edit', zoom = 100, onZoom, preview, suggest, attach, embed, onReady, onEdit, onLeave }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const current = useRef<EditorView | null>(null)
   const [embedded, setEmbedded] = useState<Embed[]>([])
-  const latest = useRef({ ...preview, page, onZoom, suggest, attach, onReady, onEdit, onLeave })
-  latest.current = { ...preview, page, onZoom, suggest, attach, onReady, onEdit, onLeave }
+  const modes = useRef({ box: new Compartment(), extensions: (_: PageMode): Extension => [] })
+  const latest = useRef({ ...preview, mode, page, onZoom, suggest, attach, onReady, onEdit, onLeave })
+  latest.current = { ...preview, mode, page, onZoom, suggest, attach, onReady, onEdit, onLeave }
   /** A altura do mouse, quando é a roda que muda o zoom. */
   const wheelAt = useRef<number | null>(null)
 
@@ -150,6 +155,7 @@ export function Editor({ file, page, zoom = 100, onZoom, preview, suggest, attac
       imageUrl: (target) => latest.current.imageUrl(target),
       linkExists: (target) => latest.current.linkExists(target),
       openLink: (target, newTab) => latest.current.openLink(target, newTab),
+      openTag: (tag) => latest.current.openTag(tag),
       fromMarkdown: (url) => latest.current.fromMarkdown(url, file.path)
     }
     const watchers = new Map<HTMLElement, ResizeObserver>()
@@ -176,9 +182,33 @@ export function Editor({ file, page, zoom = 100, onZoom, preview, suggest, attac
       }
     }
     /** O que vale para a nota e para cada célula de tabela. */
-    const writing: Extension = [marks, formatBar, links(preview), syntaxHighlighting(style), attachments(attachFile)]
-    // Numa célula não há outros blocos, então não há menu /.
-    const cell: Extension = [suggestions(suggest), writing, livePreview({ ...preview, cell: [] })]
+    const writing: Extension = [marks, formatBar, links(preview), attachments(attachFile), showComments(preview)]
+    const comment: Extension = [commentSuggestions(suggest), inline, syntaxHighlighting(style), livePreview({ ...preview, cell: [] })]
+    const reading = (mode: 'view' | 'annotate'): Extension => [locked(mode), mode === 'annotate' ? annotating(comment) : showComments(preview)]
+    const mode = () => latest.current.mode
+    const options = {
+      ...preview,
+      embeds: embed && embeds,
+      mode,
+      get cell(): Extension {
+        const now = mode()
+        // Numa célula não há outros blocos, então não há menu /.
+        return [now === 'edit' ? [suggestions(suggest), writing] : reading(now), syntaxHighlighting(style), livePreview({ ...preview, mode, cell: [] })]
+      }
+    }
+    modes.current.extensions = (mode) =>
+      mode !== 'edit'
+        ? reading(mode)
+        : [
+            onLeave ? [] : addBlock,
+            // Antes dos atalhos padrão, que usam Tab e Ctrl+I para outras coisas.
+            suggestions(
+              suggest,
+              { attach: (view) => chooseFiles(view, attachFile), addProperty: startAdding, addCover: onLeave ? undefined : chooseCover, addCardImage: chooseCardImage }
+            ),
+            tables,
+            writing
+          ]
     const state = restoreState(file, [
       history(),
       drawSelection(),
@@ -203,21 +233,16 @@ export function Editor({ file, page, zoom = 100, onZoom, preview, suggest, attac
               ])
             )
           ]
-        : addBlock,
-      // Antes dos atalhos padrão, que usam Tab e Ctrl+I para outras coisas.
-      suggestions(
-        suggest,
-        { attach: (view) => chooseFiles(view, attachFile), addProperty: startAdding, addCover: onLeave ? undefined : chooseCover, addCardImage: chooseCardImage }
-      ),
-      tables,
-      writing,
+        : [],
+      modes.current.box.of(modes.current.extensions(mode())),
+      syntaxHighlighting(style),
       keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
-      markdown({ base: markdownLanguage, extensions: wikiLink }),
+      markdown({ base: markdownLanguage, extensions: [wikiLink, highlight] }),
       propertiesPanel({
         page: page && (() => latest.current.page!),
         tags: () => latest.current.suggest.tags(), imageUrl: (target) => latest.current.imageUrl(target), attach: attachFile
       }),
-      livePreview({ ...preview, cell, embeds: embed && embeds }),
+      livePreview(options),
       EditorView.updateListener.of((update) => {
         if (!update.docChanged) return
         file.edit(() => update.view.state.doc.toString())
@@ -241,7 +266,7 @@ export function Editor({ file, page, zoom = 100, onZoom, preview, suggest, attac
       },
       goTo(pos) {
         const anchor = Math.min(pos, view.state.doc.length)
-        view.dispatch({ selection: { anchor }, effects: EditorView.scrollIntoView(anchor, { y: 'start' }) })
+        view.dispatch({ selection: { anchor }, effects: EditorView.scrollIntoView(anchor, { y: 'start' }), userEvent: 'select' })
         view.focus()
       },
       addProperty: () => startAdding(view),
@@ -260,11 +285,18 @@ export function Editor({ file, page, zoom = 100, onZoom, preview, suggest, attac
     }
   }, [file])
   useEffect(() => current.current?.dispatch({ effects: refresh.of(null) }), [preview])
-  useEffect(() => current.current?.dispatch({ effects: refreshPage.of(null) }), [page?.name, page?.editing, page?.coversHidden])
+  useEffect(() => current.current?.dispatch({ effects: refreshPage.of(null) }), [page?.name, page?.editing, page?.coversHidden, page?.locked])
+  const lastMode = useRef(mode)
+  useEffect(() => {
+    if (lastMode.current === mode) return
+    lastMode.current = mode
+    const { box, extensions } = modes.current
+    current.current?.dispatch({ effects: [box.reconfigure(extensions(mode)), refresh.of(null)] })
+  }, [mode])
 
   return (
     <>
-      <div className={page ? 'editor page' : 'editor'} ref={host} />
+      <div className={page ? 'editor page' : 'editor'} data-mode={mode} ref={host} />
       {embed && embedded.map(({ key, box, target, onReady }) => createPortal(embed(target, onReady), box, key))}
     </>
   )

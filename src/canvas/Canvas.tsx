@@ -47,7 +47,7 @@ import {
 } from './cards'
 import { GroupBar } from './GroupBar'
 import { type BackgroundStyle, BACKGROUND_STYLES, backgroundStyleOf, type CanvasData, type CanvasEdge, type CanvasNode, COLORS, colorOf, isAutoWidth, lookOf, parseCanvas, type Side, type TextStyle, withLook, withTextStyle } from './json-canvas'
-import { PAPERS } from '../vault/colors'
+import { STICKIES } from '../vault/colors'
 import {
   addItems,
   align,
@@ -495,7 +495,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
       paint(ids, color)
       if (editing) focusBack()
     }
-    const list: MenuItem = { label: 'Cor', colors: papers ? PAPERS : COLORS, required: papers, current, choose }
+    const list: MenuItem = { label: 'Cor', colors: papers ? STICKIES : COLORS, required: papers, current, choose }
     return groups ? [list, { label: 'Sem cor', checked: current === undefined, run: () => choose(undefined) }] : [list]
   }
   /** Um grupo alinha o que tem dentro. Vários itens são alinhados entre si. */

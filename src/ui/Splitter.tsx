@@ -2,10 +2,10 @@ import { useRef } from 'react'
 
 export const MIN_WIDTH = 180
 export const MAX_WIDTH = 560
-const clamp = (width: number) => Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(width)))
 
 /** Borda que muda a largura de um painel, com o mouse ou com as setas. */
-export function Splitter({ side, width, onChange }: { side: 'left' | 'right'; width: number; onChange(width: number): void }) {
+export function Splitter({ side, width, min = MIN_WIDTH, onChange }: { side: 'left' | 'right'; width: number; min?: number; onChange(width: number): void }) {
+  const clamp = (width: number) => Math.min(MAX_WIDTH, Math.max(min, Math.round(width)))
   const start = useRef<{ x: number; width: number } | null>(null)
   const direction = side === 'left' ? 1 : -1
   return (
@@ -15,7 +15,7 @@ export function Splitter({ side, width, onChange }: { side: 'left' | 'right'; wi
       aria-orientation="vertical"
       aria-label="Largura do painel"
       aria-valuenow={width}
-      aria-valuemin={MIN_WIDTH}
+      aria-valuemin={min}
       aria-valuemax={MAX_WIDTH}
       tabIndex={0}
       onPointerDown={(event) => {
