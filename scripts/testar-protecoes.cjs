@@ -104,6 +104,9 @@ async function main() {
 
   // Senha trocada no servidor
   await setPassword('senha-nova-de-teste')
+  // O servidor ainda aceita a senha antiga por cerca de um segundo.
+  const old = new Couch(`${server.url}/${id}`, server.app.user, server.app.password)
+  await until(() => old.instance().then(() => false, ({ kind }) => kind === 'auth'), 'senha antiga recusada')
   writeFileSync(join(vault, 'Nota.md'), 'depois da senha\n')
   check('com a senha trocada, diz o que fazer', await soon(`/recusou o usuário ou a senha.*Clique em Mudar/.test(${settings}.textContent)`), await run(`${settings}.textContent`))
   await photo('senha')
