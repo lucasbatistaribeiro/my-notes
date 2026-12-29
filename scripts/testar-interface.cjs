@@ -3,8 +3,8 @@ const { existsSync, readFileSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { start, sleep, until } = require('./driver.cjs')
 
-const vault = process.env.MYNOTION_COFRE
-const other = process.env.MYNOTION_OUTRO
+const vault = process.env.MYNOTES_COFRE
+const other = process.env.MYNOTES_OUTRO
 const at = (name) => join(vault, name)
 const read = (name) => (existsSync(at(name)) ? readFileSync(at(name), 'utf8') : null)
 let failed = 0
@@ -35,7 +35,7 @@ async function main() {
   const focused = () => waitFor(`document.activeElement?.classList.contains('cm-content')`, 'foco no texto')
   const noDialog = () => waitFor(`!document.querySelector('dialog')`, 'janela fechada')
 
-  if (process.env.MYNOTION_ETAPA === '2') return second()
+  if (process.env.MYNOTES_ETAPA === '2') return second()
   await t.ready()
 
   // Abas e histórico
@@ -202,9 +202,9 @@ async function main() {
   check('tags com a contagem', await soon(async () => (await items()) === '#projeto2,#projeto/casa1'), await items())
   await ctrlClick('.right .item', '#projeto2')
   check('clicar numa tag busca as notas dela', await soon(async () => (await run(`[...document.querySelectorAll('.result strong')].map((e) => e.textContent).sort().join()`)) === 'Alvo,Memória da água,Origem'), await list('.result strong'))
-  const search = (text) => run(`window.mynotion.search(${q(text)}).then((r) => r.hits.map((h) => h.path).join())`)
+  const search = (text) => run(`window.mynotes.search(${q(text)}).then((r) => r.hits.map((h) => h.path).join())`)
   check('tag e palavra juntas', (await search('#projeto rio')) === 'Pasta/Memória da água.md', await search('#projeto rio'))
-  check('links inversos com nomes repetidos', (await run(`Promise.all([window.mynotion.backlinks('Igual.md'), window.mynotion.backlinks('Pasta/Igual.md')]).then((r) => r.join('|'))`)) === 'Origem.md|Alvo.md')
+  check('links inversos com nomes repetidos', (await run(`Promise.all([window.mynotes.backlinks('Igual.md'), window.mynotes.backlinks('Pasta/Igual.md')]).then((r) => r.join('|'))`)) === 'Origem.md|Alvo.md')
   key('f', ['control', 'shift'])
   check('Ctrl+Shift+F vai para a busca', await waitFor(`document.activeElement?.type === 'search'`, 'foco').catch(() => false))
 
@@ -254,7 +254,7 @@ async function main() {
   const tools = await run(`[...document.querySelectorAll('.toolbar button')].map((b) => b.ariaLabel).join()`)
   check('o painel tem todas as ações', tools === 'Nova nota,Novo canvas,Nova timeline,Nova base,Nova pasta,Recolher tudo', tools)
   check('numa linha só', await run(`new Set([...document.querySelectorAll('.toolbar button')].map((b) => b.getBoundingClientRect().top)).size === 1`))
-  if (process.env.MYNOTION_FOTOS) writeFileSync(join(process.env.MYNOTION_FOTOS, 'arquivos.png'), (await t.page.capturePage()).toPNG())
+  if (process.env.MYNOTES_FOTOS) writeFileSync(join(process.env.MYNOTES_FOTOS, 'arquivos.png'), (await t.page.capturePage()).toPNG())
   await menuOf('Pasta')
   await click('Buscar nesta pasta')
   check('"Buscar nesta pasta" abre a busca filtrada', await soon(async () => (await typed()) === 'path:"/Pasta/" ' && (await filter()) === 'Pasta'))
@@ -267,7 +267,7 @@ async function main() {
   const wide = await width()
   await run(`document.querySelector('.splitter.right').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))`)
   check('a largura do painel muda', await soon(async () => (await width()) === wide + 16), await width())
-  if (process.env.MYNOTION_FOTOS) writeFileSync(join(process.env.MYNOTION_FOTOS, 'busca.png'), (await t.page.capturePage()).toPNG())
+  if (process.env.MYNOTES_FOTOS) writeFileSync(join(process.env.MYNOTES_FOTOS, 'busca.png'), (await t.page.capturePage()).toPNG())
   await press('Limpar busca')
 
   // Canvas volta onde estava
@@ -285,9 +285,9 @@ async function main() {
   check('o canvas volta na mesma posição', (await view()) === place, `${await view()} em vez de ${place}`)
 
   // Cofres
-  check('só abre cofres da lista', (await run(`window.mynotion.openVault(${q(join(vault, 'Pasta'))}).then(() => 'abriu', () => 'recusou')`)) === 'recusou')
+  check('só abre cofres da lista', (await run(`window.mynotes.openVault(${q(join(vault, 'Pasta'))}).then(() => 'abriu', () => 'recusou')`)) === 'recusou')
   const before = await tabs()
-  writeFileSync(join(process.env.MYNOTION_DADOS, 'cofres.json'), JSON.stringify([vault, other, join(vault, 'sumiu')]))
+  writeFileSync(join(process.env.MYNOTES_DADOS, 'cofres.json'), JSON.stringify([vault, other, join(vault, 'sumiu')]))
   await vaultList()
   await waitFor(`document.querySelectorAll('.vault-item').length === 3`, 'lista de cofres')
   check('pasta que sumiu aparece como não encontrada', (await list('.vault-open:disabled small')).startsWith('Pasta não encontrada'))
@@ -299,7 +299,7 @@ async function main() {
   await waitFor(`document.querySelectorAll('.vault-item').length === 3`, 'lista de cofres')
   await run(`document.querySelectorAll('.vault-open')[0].click()`)
   await tabsAre('as abas voltam com o cofre', before)
-  writeFileSync(join(process.env.MYNOTION_DADOS, 'abas-esperadas.txt'), before)
+  writeFileSync(join(process.env.MYNOTES_DADOS, 'abas-esperadas.txt'), before)
 
   check('sem erros no console', t.errors.length === 0, t.errors.join(' | '))
   finish()
@@ -307,7 +307,7 @@ async function main() {
   /** O app aberto de novo, sem dizer qual é o cofre. */
   async function second() {
     await t.ready()
-    await tabsAre('ao abrir o app, voltam o último cofre e as abas', readFileSync(join(process.env.MYNOTION_DADOS, 'abas-esperadas.txt'), 'utf8'))
+    await tabsAre('ao abrir o app, voltam o último cofre e as abas', readFileSync(join(process.env.MYNOTES_DADOS, 'abas-esperadas.txt'), 'utf8'))
     check('o painel direito continua aberto', await run(`!!document.querySelector('aside.right')`))
     await vaultList()
     await waitFor(`document.querySelectorAll('.vault-item').length === 3`, 'lista de cofres')

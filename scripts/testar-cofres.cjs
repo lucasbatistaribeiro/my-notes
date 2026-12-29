@@ -1,17 +1,17 @@
-/** A barra dos cofres e a aparência deles. MYNOTION_FOTOS guarda imagens numa pasta. */
+/** A barra dos cofres e a aparência deles. MYNOTES_FOTOS guarda imagens numa pasta. */
 const { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { dialog, shell } = require('electron')
 const { testCanvas, check, soon, sleep, q } = require('./canvas-driver.cjs')
 
-const [casa, estudos, trabalho] = JSON.parse(process.env.MYNOTION_COFRES)
-const lookFile = (vault) => join(vault, '.mynotion', 'aparencia.json')
+const [casa, estudos, trabalho] = JSON.parse(process.env.MYNOTES_COFRES)
+const lookFile = (vault) => join(vault, '.mynotes', 'aparencia.json')
 const saved = (vault) => existsSync(lookFile(vault)) && JSON.parse(readFileSync(lookFile(vault), 'utf8'))
 
 testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   const photo = async (name) => {
     await sleep(200)
-    if (process.env.MYNOTION_FOTOS) writeFileSync(join(process.env.MYNOTION_FOTOS, `cofres-${name}.png`), (await page.capturePage()).toPNG())
+    if (process.env.MYNOTES_FOTOS) writeFileSync(join(process.env.MYNOTES_FOTOS, `cofres-${name}.png`), (await page.capturePage()).toPNG())
   }
   const names = () => run(`[...document.querySelectorAll('.ribbon-vault')].map((b) => (b.ariaCurrent ? '*' : '') + b.ariaLabel.slice(6)).join(',')`)
   const vault = (name) => `document.querySelector('.ribbon-vault[aria-label="Cofre ${name}"]')`
@@ -40,7 +40,7 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   await tap(await middle(vault('Estudos')))
   check('um clique troca de cofre, e a ordem não muda', await soon(async () => (await names()) === 'Casa,*Estudos,Trabalho,sumiu' && (await run(`[...document.querySelectorAll('.row')].some((r) => r.title === 'Aula.md')`))), await names())
   check('o painel mostra o nome do cofre em cima da busca', await run(`(() => { const t = document.querySelector('.vault-title'); return t.textContent === 'Estudos' && t.getBoundingClientRect().bottom <= document.querySelector('.search-box').getBoundingClientRect().top })()`))
-  check('abrir não grava nada no cofre', !existsSync(join(estudos, '.mynotion')))
+  check('abrir não grava nada no cofre', !existsSync(join(estudos, '.mynotes')))
   await menu('Estudos', 'Mover para cima')
   check('dá para mudar a ordem', await soon(async () => (await names()) === '*Estudos,Casa,Trabalho,sumiu'), await names())
   check('o cofre aberto não sai da lista', !(await menu('Estudos')).includes('Tirar'))
@@ -74,14 +74,21 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   const chooser = new Promise((done) => page.debugger.on('message', (_, method, params) => method === 'Page.fileChooserOpened' && done(params)))
   await tap(await middle(`[...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent === 'Escolher imagem…')`))
   const { backendNodeId } = await chooser
-  await send('DOM.setFileInputFiles', { files: [process.env.MYNOTION_IMAGEM], backendNodeId })
+  await send('DOM.setFileInputFiles', { files: [process.env.MYNOTES_IMAGEM], backendNodeId })
   check('uma imagem do computador', (await soon(() => saved(estudos)?.type === 'image')) && (await back('Estudos')).startsWith('url("data:image/webp'), saved(estudos)?.type)
   check('cortada e pequena', saved(estudos).data.length < 60_000, saved(estudos).data?.length)
   await click('Fechar')
+  // Um cofre que ainda não foi aberto com o nome novo do app.
+  const oldFolder = join(trabalho, '.mynotion')
+  mkdirSync(oldFolder)
+  writeFileSync(join(oldFolder, 'aparencia.json'), JSON.stringify({ type: 'color', color: '1' }))
+  writeFileSync(join(oldFolder, 'settings.json'), '{"font": "mono"}')
+  check('a aparência com o nome antigo do app continua valendo', (await run(`window.mynotes.listVaults().then((l) => l.find((v) => v.path === ${q(trabalho)}).look?.color)`)) === '1')
   await menu('Trabalho', 'Mudar a aparência…')
   await waitFor(`document.querySelector('.look')`, 'aparência')
   await press('Cor', 0)
   check('também de um cofre fechado', (await soon(() => saved(trabalho)?.color === '3')) && (await names()).includes('*Estudos'))
+  check('e as configurações dele vão junto para a pasta nova', !existsSync(oldFolder) && readFileSync(join(trabalho, '.mynotes', 'settings.json'), 'utf8').includes('mono'))
   await click('Fechar')
 
   // Mudanças de fora
@@ -89,14 +96,14 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   check('uma mudança de outro computador aparece', await soon(async () => (await back('Estudos')) === 'none'))
   writeFileSync(lookFile(estudos), JSON.stringify({ type: 'image', data: 'https://exemplo.com/a.png' }))
   check('um arquivo estranho é ignorado', await soon(async () => (await back('Estudos')) === born[1]), await back('Estudos'))
-  check('só muda cofres da lista', (await run(`window.mynotion.setVaultLook(${q(join(casa, 'Pasta'))}, { type: 'color', color: '1' }).then(() => 'mudou', () => 'recusou')`)) === 'recusou')
+  check('só muda cofres da lista', (await run(`window.mynotes.setVaultLook(${q(join(casa, 'Pasta'))}, { type: 'color', color: '1' }).then(() => 'mudou', () => 'recusou')`)) === 'recusou')
   await menu('sumiu', 'Tirar da lista')
   check('tirar da lista tira da barra', await soon(async () => (await names()) === '*Estudos,Casa,Trabalho'), await names())
 
   // Janela baixa, com muitos cofres
   const more = ['Um', 'Dois', 'Três', 'Quatro', 'Cinco', 'Seis'].map((name) => join(casa, '..', name))
   for (const path of more) mkdirSync(path)
-  const listed = join(process.env.MYNOTION_DADOS, 'cofres.json')
+  const listed = join(process.env.MYNOTES_DADOS, 'cofres.json')
   writeFileSync(listed, JSON.stringify([...JSON.parse(readFileSync(listed, 'utf8')), ...more]))
   await run(`dispatchEvent(new Event('focus'))`)
   await waitFor(`document.querySelectorAll('.ribbon-vault').length === 9`, 'muitos cofres')
@@ -135,29 +142,29 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   await plus()
   check('na primeira vez, o + pergunta qual é a pasta dos cofres', await soon(async () => (await inDialog()).includes('Qual é a pasta dos seus cofres?')), await inDialog())
   await photo('onde')
-  await click('Criar a pasta mynotion…')
+  await click('Criar a pasta My Notes…')
   await soon(() => asked === 1)
   await sleep(200)
-  check('desistir não cria nada', asked === 1 && (await inDialog()).includes('Qual é a pasta') && !existsSync(join(places, 'mynotion')))
+  check('desistir não cria nada', asked === 1 && (await inDialog()).includes('Qual é a pasta') && !existsSync(join(places, 'My Notes')))
   answer(estudos)
-  await click('Criar a pasta mynotion…')
-  check('um lugar dentro de um cofre é recusado', (await soon(async () => (await inDialog()).includes('faz parte do cofre Estudos'))) && !existsSync(join(estudos, 'mynotion')), await inDialog())
+  await click('Criar a pasta My Notes…')
+  check('um lugar dentro de um cofre é recusado', (await soon(async () => (await inDialog()).includes('faz parte do cofre Estudos'))) && !existsSync(join(estudos, 'My Notes')), await inDialog())
   answer(places)
-  await click('Criar a pasta mynotion…')
-  check('a pasta mynotion é criada no lugar escolhido', (await soon(async () => (await inDialog()).includes(join(places, 'mynotion')))) && existsSync(join(places, 'mynotion')), await inDialog())
+  await click('Criar a pasta My Notes…')
+  check('a pasta My Notes é criada no lugar escolhido', (await soon(async () => (await inDialog()).includes(join(places, 'My Notes')))) && existsSync(join(places, 'My Notes')), await inDialog())
   check('o nome já recebe o texto', await run(`document.activeElement === document.querySelector('.new-vault input')`))
   await photo('nome')
   await nameIt('a:b')
   check('um nome que o Windows recusa é explicado', await soon(async () => (await inDialog()).includes('O nome não pode ter')), await inDialog())
   await nameIt('Viagens')
-  check('o cofre novo é criado e abre', (await soon(async () => (await names()).endsWith('*Viagens') && !(await inDialog()))) && existsSync(join(places, 'mynotion', 'Viagens')), await names())
+  check('o cofre novo é criado e abre', (await soon(async () => (await names()).endsWith('*Viagens') && !(await inDialog()))) && existsSync(join(places, 'My Notes', 'Viagens')), await names())
   asked = 0
   await plus()
   await nameIt('viagens')
   check('nome repetido é recusado, sem perguntar o lugar de novo', (await soon(async () => (await inDialog()).includes('Já existe'))) && asked === 0, await inDialog())
   await nameIt('Receitas')
-  check('o segundo cofre só pede o nome', (await soon(async () => (await names()).endsWith('*Receitas'))) && existsSync(join(places, 'mynotion', 'Receitas')) && asked === 0, await names())
-  answer(join(places, 'mynotion'))
+  check('o segundo cofre só pede o nome', (await soon(async () => (await names()).endsWith('*Receitas'))) && existsSync(join(places, 'My Notes', 'Receitas')) && asked === 0, await names())
+  answer(join(places, 'My Notes'))
   await plus()
   await click('Mudar…')
   await soon(() => asked === 1)
@@ -166,9 +173,9 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   await waitFor(other, 'pergunta')
   await click('Manter na barra')
   await noOther()
-  check('escolher a própria pasta mynotion não cria outra dentro', !existsSync(join(places, 'mynotion', 'mynotion')) && !(await inDialog()).includes(join('mynotion', 'mynotion')), await inDialog())
+  check('escolher a própria pasta My Notes não cria outra dentro', !existsSync(join(places, 'My Notes', 'My Notes')) && !(await inDialog()).includes(join('My Notes', 'My Notes')), await inDialog())
   await click('Fechar')
-  writeFileSync(join(process.env.MYNOTION_DADOS, 'pasta-dos-cofres.json'), JSON.stringify(join(places, 'sumiu', 'mynotion')))
+  writeFileSync(join(process.env.MYNOTES_DADOS, 'pasta-dos-cofres.json'), JSON.stringify(join(places, 'sumiu', 'My Notes')))
   await plus()
   check('se a pasta sumiu, pergunta de novo', await soon(async () => (await inDialog()).includes('não foi encontrada. Qual usar agora?')), await inDialog())
   answer(join(places, 'outro'))
@@ -176,7 +183,7 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   check('uma pasta que já existe ainda pode ser aberta', await soon(async () => (await names()).endsWith('*outro')), await names())
 
   // Renomear
-  const home = join(places, 'mynotion')
+  const home = join(places, 'My Notes')
   const box = () => run(`document.querySelector('dialog[open]')?.textContent ?? ''`)
   const rename = async (from, to) => {
     await menu(from, 'Renomear…')
@@ -226,7 +233,7 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   await remove('Cozinha')
   await click('Excluir cofre')
   check('excluir manda a pasta para a lixeira e tira da barra', (await soon(async () => !(await names()).includes('Cozinha'))) && sent.join() === join(home, 'Cozinha'), `${sent} ${await names()}`)
-  const indexes = () => readdirSync(join(process.env.MYNOTION_DADOS, 'indices')).filter((name) => name.endsWith('.db')).length
+  const indexes = () => readdirSync(join(process.env.MYNOTES_DADOS, 'indices')).filter((name) => name.endsWith('.db')).length
   const indexed = indexes()
   await remove('Férias 2026')
   await click('Excluir cofre')
@@ -239,7 +246,7 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   check('se a lixeira falhar, o cofre continua aberto', (await soon(async () => (await box()).includes('Não deu para mandar a pasta'))) && (await names()).includes(`*${now}`), await box())
   key('Escape')
   await waitFor(`!document.querySelector('dialog')`, 'janela fechada')
-  check('e funcionando', (await run(`window.mynotion.vaultSettings().then(() => 'sim', (e) => e.message)`)) === 'sim')
+  check('e funcionando', (await run(`window.mynotes.vaultSettings().then(() => 'sim', (e) => e.message)`)) === 'sim')
 
   // A pasta dos cofres, com pastas que o app nunca abriu
   const mother = join(places, 'ob')
@@ -260,7 +267,7 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   check('uma pasta do Windows é recusada', await soon(async () => (await text()).includes('Escolha uma só para os cofres')), await text())
   answer(mother)
   await click('Mudar…')
-  check('a pasta escolhida é usada como está', (await soon(async () => (await text()).includes(mother))) && !existsSync(join(mother, 'mynotion')) && readdirSync(join(mother, 'Alfa')).length === 0, await text())
+  check('a pasta escolhida é usada como está', (await soon(async () => (await text()).includes(mother))) && !existsSync(join(mother, 'My Notes')) && readdirSync(join(mother, 'Alfa')).length === 0, await text())
   await waitFor(other, 'pergunta')
   check('pergunta sobre os cofres de fora', await run(`(() => { const list = [...${other}.querySelectorAll('li')].map((l) => l.firstChild.data); return list.includes('Estudos') && !list.includes('Alfa') && !list.includes('ob') && document.activeElement.textContent === 'Manter na barra' })()`), await run(`${other}.textContent`))
   await photo('fora')
@@ -337,7 +344,7 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   writeFileSync(listed, JSON.stringify([...JSON.parse(readFileSync(listed, 'utf8')), casa, around]))
   const before = sent.length
   const refused = (call) => run(`${call}.then(() => 'aceitou', (e) => e.message)`)
-  check('uma pasta com outro cofre dentro não pode ser excluída', (await refused(`window.mynotion.deleteVault(${q(around)})`)).includes('fica dentro dessa pasta') && sent.length === before)
-  check('nem renomeada', (await refused(`window.mynotion.renameVault(${q(around)}, 'x')`)).includes('fica dentro dessa pasta'))
-  check('nem uma pasta fora da lista', (await refused(`window.mynotion.deleteVault(${q(places)})`)).includes('não está na lista') && sent.length === before)
+  check('uma pasta com outro cofre dentro não pode ser excluída', (await refused(`window.mynotes.deleteVault(${q(around)})`)).includes('fica dentro dessa pasta') && sent.length === before)
+  check('nem renomeada', (await refused(`window.mynotes.renameVault(${q(around)}, 'x')`)).includes('fica dentro dessa pasta'))
+  check('nem uma pasta fora da lista', (await refused(`window.mynotes.deleteVault(${q(places)})`)).includes('não está na lista') && sent.length === before)
 })

@@ -31,8 +31,8 @@ O app pede a pasta de um cofre. Use uma pasta de teste, não as suas notas.
 
 As baterias são `regras`, `app`, `arquivos`, `editor`, `escrita`, `zoom`, `tabela`, `canvas`, `grupo`, `base`, `imagem`, `pdf`, `timeline`, `config` e `interface`. Elas controlam o app de verdade, por teclado e mouse simulados.
 
-- A janela fica oculta e não tira o foco do que você está fazendo. Para ver o teste, use `MYNOTION_OCULTA=0`.
-- `MYNOTION_ZOOM=150` roda uma bateria com as páginas nesse zoom.
+- A janela fica oculta e não tira o foco do que você está fazendo. Para ver o teste, use `MYNOTES_OCULTA=0`.
+- `MYNOTES_ZOOM=150` roda uma bateria com as páginas nesse zoom.
 - Cada bateria usa um cofre e uma pasta de dados temporários, em `.tmp/`.
 
 Entre outras coisas, elas conferem:
@@ -55,7 +55,7 @@ Entre outras coisas, elas conferem:
 
 ## Instalador
 
-`npm run instalador` cria `dist/mynotion-<versão>-instalador.exe`, com cerca de 115 MB.
+`npm run instalador` cria `dist/my-notes-<versão>-instalador.exe`, com cerca de 115 MB.
 
 - Instala só para o seu usuário do Windows, sem pedir senha de administrador, e cria os atalhos.
 - **Aviso do Windows:** o instalador não tem assinatura digital, que é paga. Por isso o SmartScreen pode avisar na primeira vez. Clique em "Mais informações" e em "Executar assim mesmo".
@@ -63,7 +63,7 @@ Entre outras coisas, elas conferem:
 
 `node scripts/testar-pacote.mjs` confere o programa empacotado.
 
-`node scripts/testar-atualizacao.mjs` atualiza de verdade uma cópia chamada `mynotion-teste`, sem tocar no app instalado. Leva cerca de 2 minutos.
+`node scripts/testar-atualizacao.mjs` instala uma cópia de teste com o nome antigo do app, `mynotion-teste`, e a atualiza de verdade para `My Notes Teste`, sem tocar no app instalado. Leva cerca de 2 minutos.
 
 O passo a passo para publicar está em [Releases](releases.md).
 

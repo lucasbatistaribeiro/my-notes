@@ -112,7 +112,7 @@ export interface Platform {
   pickVault(): Promise<string | null>
   /** null se ainda não foi definida. */
   vaultsHome(): Promise<VaultsHome | null>
-  /** Escolhe a pasta dos cofres, ou o lugar onde criar uma, chamada mynotion. null se a pessoa desistir. */
+  /** Escolhe a pasta dos cofres, ou o lugar onde criar uma, chamada My Notes. null se a pessoa desistir. */
   pickVaultsHome(create: boolean): Promise<VaultsHome | null>
   /** Deixa de procurar cofres nela. Não apaga nada. */
   leaveVaultsHome(): Promise<void>

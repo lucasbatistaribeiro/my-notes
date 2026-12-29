@@ -1,6 +1,6 @@
 # Recursos
 
-O que o mynotion faz hoje e como usar cada parte.
+O que o My Notes faz hoje e como usar cada parte.
 
 - [Arquivos](#arquivos)
 - [Interface](#interface)
@@ -17,7 +17,7 @@ O que o mynotion faz hoje e como usar cada parte.
 - **Criar:** botões acima da árvore, menu do botão direito ou `Ctrl+N`. A nota nova já pede o título. Clicar num link sem nota cria a nota.
 - **Renomear:** com duplo clique na lista de arquivos, clicando no título, com `F2` ou pelo menu. Vale para páginas, canvas, timelines, bases, imagens, PDFs e pastas.
 - **Mover:** arrastando ou em "Mover para…". Ao arrastar, a pasta de destino fica contornada, e uma linha mostra onde o item vai ficar. Parar em cima de uma pasta fechada a abre. No fim de uma pasta, levar o mouse para a esquerda põe o item fora dela.
-- **Ordem:** é livre. Arraste arquivos e pastas para qualquer posição. O que é novo fica no topo da pasta em que está. O botão à direita de uma pasta organiza o que está direto nela por nome, data de modificação ou data de criação, e dá para desfazer. Depois, a ordem continua livre. Ela fica no cofre, em `.mynotion/ordem.json`.
+- **Ordem:** é livre. Arraste arquivos e pastas para qualquer posição. O que é novo fica no topo da pasta em que está. O botão à direita de uma pasta organiza o que está direto nela por nome, data de modificação ou data de criação, e dá para desfazer. Depois, a ordem continua livre. Ela fica no cofre, em `.mynotes/ordem.json`.
 - **Excluir:** com `Delete` ou pelo menu. O aviso traz "Desfazer", e a lixeira fica no pé do painel esquerdo.
 - **Imagens:** PNG, JPG, GIF, WebP e SVG abrem numa aba, só para ver. A imagem aparece inteira. Dois cliques ou `1` mostram o tamanho real, e `0` volta. `Ctrl` + rolar muda o zoom, e arrastar move.
 - **PDF:** abre numa aba, só para ler. Dá para rolar, escrever o número da página, selecionar e copiar o texto e buscar com `Ctrl+F`, que não liga para acentos. `Ctrl` + rolar muda o zoom, `1` mostra o tamanho real e `0` ajusta à janela. Enquanto a aba existir, o app volta à página em que você parou. Sites abrem no navegador, e os scripts do PDF não são executados. Um PDF com senha ou com defeito mostra um aviso. As páginas têm sempre as cores do documento, também no tema escuro. Não dá para anotar, nem procurar o texto de um PDF pela busca do cofre.
@@ -55,7 +55,7 @@ O que o mynotion faz hoje e como usar cada parte.
 - **Aparência do cofre:** clique no quadrado do cofre aberto, ou use o botão direito em qualquer um. Dá para gerar degradês, escolher uma cor da paleta ou uma imagem, que é cortada num quadrado. Fica guardada no cofre e aparece igual em outro computador. Sem escolha, o degradê vem do nome do cofre.
 - **Links inversos** distinguem notas com o mesmo nome em pastas diferentes.
 
-**Criar um cofre:** clique no `+` e escreva o nome. Na primeira vez, o app pergunta qual é a pasta dos cofres: uma que você já tem ou uma nova, chamada `mynotion`. Dá para mudar essa escolha na mesma janela. Para abrir um só cofre, em qualquer lugar, use "Abrir um cofre que já existe".
+**Criar um cofre:** clique no `+` e escreva o nome. Na primeira vez, o app pergunta qual é a pasta dos cofres: uma que você já tem ou uma nova, chamada `My Notes`. Dá para mudar essa escolha na mesma janela. Para abrir um só cofre, em qualquer lugar, use "Abrir um cofre que já existe".
 
 ## Editor
 
@@ -89,8 +89,8 @@ A pasta de anexos começa como `Anexos/` e muda nas [configurações](#configura
 ## Canvas
 
 - **Cartões de nota:** mostram a Imagem do Card, o nome, as propriedades e o começo do texto. O nome também fica acima do cartão.
-- **Configurações do canvas:** pela barra da direita. Cada canvas tem as suas, guardadas no campo `mynotion` do próprio arquivo. **Editar páginas nos cartões** começa desligada. Ligada, `Enter` ou Editar no botão direito editam a nota ali mesmo, e dois cliques continuam abrindo a página. **Barra de status** também começa desligada, e nas páginas de texto ela sempre aparece.
-- **Barra de ferramentas:** embaixo, no jeito do Figma. Grupo (`F`), texto livre (`T`), post-it (`S`), seta (`L`), página (`P`) e imagem ou arquivo (`I`). Grupo, texto e post-it aceitam um clique ou o desenho do tamanho. O texto livre fica sem fundo, com o tamanho do que foi escrito. Puxar a lateral fixa a largura, e o botão direito a devolve ao texto. Ele some se ficar vazio. Ao escrever ou escolher um deles, uma barra acima muda cor, fonte, tamanho e peso. O post-it tem doze cores, mais apagadas no tema escuro, e cresce se o texto não couber. No arquivo, os dois são cartões de texto com o campo `mynotion`, e em outros programas aparecem como cartões comuns. A seta vai de um cartão a outro, ou ao vazio, onde cria um cartão já ligado. Depois de usar, a ferramenta é solta. `Esc`, ou clicar nela de novo, também solta.
+- **Configurações do canvas:** pela barra da direita. Cada canvas tem as suas, guardadas no campo `mynotes` do próprio arquivo. **Editar páginas nos cartões** começa desligada. Ligada, `Enter` ou Editar no botão direito editam a nota ali mesmo, e dois cliques continuam abrindo a página. **Barra de status** também começa desligada, e nas páginas de texto ela sempre aparece.
+- **Barra de ferramentas:** embaixo, no jeito do Figma. Grupo (`F`), texto livre (`T`), post-it (`S`), seta (`L`), página (`P`) e imagem ou arquivo (`I`). Grupo, texto e post-it aceitam um clique ou o desenho do tamanho. O texto livre fica sem fundo, com o tamanho do que foi escrito. Puxar a lateral fixa a largura, e o botão direito a devolve ao texto. Ele some se ficar vazio. Ao escrever ou escolher um deles, uma barra acima muda cor, fonte, tamanho e peso. O post-it tem doze cores, mais apagadas no tema escuro, e cresce se o texto não couber. No arquivo, os dois são cartões de texto com o campo `mynotes`, e em outros programas aparecem como cartões comuns. A seta vai de um cartão a outro, ou ao vazio, onde cria um cartão já ligado. Depois de usar, a ferramenta é solta. `Esc`, ou clicar nela de novo, também solta.
 - **Cartões de texto:** dois cliques no quadro. Dois cliques no cartão, ou `Enter`, editam o texto, que usa o mesmo editor das notas, com menu `/` e sugestões.
 - **Cartões de nota:** pela barra, pelo botão direito ou arrastando da árvore. Dois cliques abrem a nota em outra aba, ou vão para a aba em que ela já está. `Enter` faz o mesmo. O cartão só mostra a nota. Com o cartão escolhido, a roda do mouse rola o conteúdo.
 - **Imagens e arquivos:** arraste do computador, cole ou escolha pela barra. Uma cópia vai para a pasta de anexos.
@@ -176,7 +176,7 @@ As seções ficam à esquerda: **Sobre**, **Aparência**, **Editor**, **Arquivos
 | **Atualizar links** | Corrigir ou não os links ao renomear | No cofre |
 | **Verificar a ortografia** | Desligada, português, inglês ou os dois | No cofre |
 
-- As do cofre ficam em `.mynotion/settings.json`. Se esse arquivo tiver um erro, valem os valores padrão e o app não grava por cima.
+- As do cofre ficam em `.mynotes/settings.json`. Se esse arquivo tiver um erro, valem os valores padrão e o app não grava por cima.
 - **Tema e capas ocultas** também acompanham o cofre. Abrir um cofre não grava nada nele: enquanto você não muda uma dessas opções ali, vale a última escolha do computador.
 - Uma configuração mudada em outro computador, por exemplo com o cofre no OneDrive, vale assim que o arquivo chega, sem reabrir o cofre.
 - Painéis, abas abertas, páginas recentes, zoom das páginas e posição da janela ficam em cada computador.
@@ -190,7 +190,7 @@ A janela não tem a barra do Windows. Minimizar, maximizar e fechar ficam na lin
 
 O app instalado se atualiza sozinho.
 
-- Ele procura versões ao abrir e a cada 4 horas, nas [releases do GitHub](https://github.com/lucasbatistaribeiro/mynotion/releases). Nenhuma nota é enviada.
+- Ele procura versões ao abrir e a cada 4 horas, nas [releases do GitHub](https://github.com/lucasbatistaribeiro/my-notes/releases). Nenhuma nota é enviada.
 - A versão nova é baixada em segundo plano e entra quando o app fecha. O rodapé também mostra um botão para reiniciar na hora. Antes de reiniciar, o app grava o que estiver aberto.
 - O arquivo baixado só é instalado se a soma SHA-512 bater com a publicada.
 - Nas configurações, dá para desligar a atualização ou procurar na hora.

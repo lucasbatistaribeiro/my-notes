@@ -245,7 +245,7 @@ export const Card = memo(function Card({ id, selected, data: { card } }: NodePro
     const height = box.current!.offsetHeight
     // Puxar a lateral fixa a largura, e o texto passa a quebrar linha nela.
     const wrap = isAutoWidth(card) && Math.abs(size.width - card.width) > 1
-    if (look === 'free') resize(id, { ...size, y: card.y, height }, wrap ? { mynotion: { ...(card.mynotion as object), wrap: true } } : undefined)
+    if (look === 'free') resize(id, { ...size, y: card.y, height }, wrap ? { mynotes: { ...(card.mynotes as object), wrap: true } } : undefined)
     else resize(id, { ...size, height })
     setResizing(false)
   }

@@ -74,7 +74,7 @@ async function usage(t) {
     const times = []
     let hits = 0
     for (let i = 0; i < 15; i++) {
-      const r = await t.run(`(async () => { const s = performance.now(); const r = await window.mynotion.search(${JSON.stringify(query)}); return [performance.now() - s, r.hits.length] })()`)
+      const r = await t.run(`(async () => { const s = performance.now(); const r = await window.mynotes.search(${JSON.stringify(query)}); return [performance.now() - s, r.hits.length] })()`)
       times.push(r[0])
       hits = r[1]
     }
@@ -88,7 +88,7 @@ async function usage(t) {
   await sleep(300)
   writeFileSync(join(__dirname, '../.tmp/editor-fim.png'), (await t.page.capturePage()).toPNG())
 
-  const file = join(process.env.MYNOTION_COFRE, 'Nota de 5 MB.md')
+  const file = join(process.env.MYNOTES_COFRE, 'Nota de 5 MB.md')
   const original = readFileSync(file)
   let s = Date.now()
   await t.open('Nota de 5 MB')
@@ -114,7 +114,7 @@ async function usage(t) {
 
 /** O canvas de 500 cartões: mover, zoom, arrastar um grupo e escrever. */
 async function board(t) {
-  const file = join(process.env.MYNOTION_COFRE, 'Canvas de 500.canvas')
+  const file = join(process.env.MYNOTES_COFRE, 'Canvas de 500.canvas')
   const original = readFileSync(file)
   try {
     await useBoard(t)
@@ -163,7 +163,7 @@ async function main() {
   if (phase === 'uso') await usage(t)
   if (phase === 'canvas') await board(t)
   if (phase === 'primeira') {
-    const folder = join(process.env.MYNOTION_DADOS, 'indices')
+    const folder = join(process.env.MYNOTES_DADOS, 'indices')
     const size = readdirSync(folder).reduce((sum, f) => sum + statSync(join(folder, f)).size, 0)
     report('  tamanho do índice', `${(size / 1048576).toFixed(0)} MB`)
   }

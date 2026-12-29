@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { rolldown } from 'rolldown'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const out = mkdtempSync(join(tmpdir(), 'mynotion-regras-'))
+const out = mkdtempSync(join(tmpdir(), 'my-notes-regras-'))
 const entry = 'regras'
 const src = (name) => JSON.stringify(join(here, '../src', name).replaceAll('\\', '/'))
 const bundle = await rolldown({
@@ -88,7 +88,7 @@ all('datas', {
 })
 all('links', { 'autor == link("Frank Herbert")': true, 'autor.asFile().país': 'EUA', 'autor.contains("Frank")': true, 'link("x", "y")': 'y', 'autor == file("Pessoas/Frank Herbert.md")': true })
 all('if e fórmulas', { 'if(nota > 5, "bom", "ruim")': 'bom', 'if(sumiu, 1)': null, 'formula.quatro': 36, 'formula.laço': 'erro: A fórmula "laço" depende dela mesma', 'formula.errada': 'erro: A expressão está incompleta', 'formula.outra': 'erro: A fórmula "outra" não existe' })
-all('o que não existe avisa', { 'html("a")': 'erro: html() ainda não funciona no mynotion', 'file.backlinks': 'erro: file.backlinks ainda não funciona no mynotion', 'nota +': 'erro: A expressão está incompleta', 'nota ==== 1': 'erro: Não esperava "=="', 'constructor.constructor("return 1")()': 'erro: Isso não é uma função', '"a".constructor': null, 'file.__proto__': null })
+all('o que não existe avisa', { 'html("a")': 'erro: html() ainda não funciona no My Notes', 'file.backlinks': 'erro: file.backlinks ainda não funciona no My Notes', 'nota +': 'erro: A expressão está incompleta', 'nota ==== 1': 'erro: Não esperava "=="', 'constructor.constructor("return 1")()': 'erro: Isso não é uma função', '"a".constructor': null, 'file.__proto__': null })
 check('uma expressão funda demais avisa', value(`${'('.repeat(5000)}1${')'.repeat(5000)}`) === 'erro: A expressão é longa demais', value(`${'('.repeat(5000)}1${')'.repeat(5000)}`))
 
 // Filtros

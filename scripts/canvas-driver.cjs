@@ -3,7 +3,7 @@ const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { start, sleep, until } = require('./driver.cjs')
 
-const vault = process.env.MYNOTION_COFRE
+const vault = process.env.MYNOTES_COFRE
 const read = (name) => readFileSync(join(vault, name), 'utf8')
 const board = (name) => JSON.parse(read(name))
 const q = JSON.stringify

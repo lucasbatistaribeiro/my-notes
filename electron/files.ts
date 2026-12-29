@@ -101,14 +101,14 @@ export async function renameWithRetry(from: string, to: string) {
 }
 
 /** Arquivos temporários do app. Só sobram se ele for encerrado no meio de uma gravação. */
-export const isTemp = (name: string) => /^\.mynotion-[\da-f-]{36}\.tmp$/.test(name)
+export const isTemp = (name: string) => /^\.(mynotes|mynotion)-[\da-f-]{36}\.tmp$/.test(name)
 
 /**
  * Grava num arquivo temporário e troca, para uma queda no meio não corromper o arquivo.
  * Só troca se o arquivo ainda tiver o hash esperado. Com null, ele não pode existir.
  */
 export async function replaceFile(file: string, data: Buffer, expectedHash: string | null): Promise<boolean> {
-  const temp = join(dirname(file), `.mynotion-${randomUUID()}.tmp`)
+  const temp = join(dirname(file), `.mynotes-${randomUUID()}.tmp`)
   await mkdir(dirname(file), { recursive: true })
   try {
     const handle = await open(temp, 'wx')

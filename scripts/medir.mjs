@@ -8,7 +8,7 @@ import electron from 'electron'
 const here = dirname(fileURLToPath(import.meta.url))
 const tmp = resolve(here, '../.tmp')
 const vault = join(tmp, 'cofre-teste')
-if (!existsSync(join(vault, '.gerado-pelo-mynotion'))) {
+if (!existsSync(join(vault, '.gerado-pelo-my-notes'))) {
   console.error('Gere o cofre antes: npm run gerar-cofre')
   process.exit(1)
 }
@@ -19,7 +19,7 @@ for (const phase of phases) {
   const result = spawnSync(electron, [join(here, 'medir-app.cjs'), phase], {
     stdio: 'inherit',
     timeout: 120_000,
-    env: { ...process.env, MYNOTION_COFRE: vault, MYNOTION_DADOS: data, INICIO: String(Date.now()) }
+    env: { ...process.env, MYNOTES_COFRE: vault, MYNOTES_DADOS: data, INICIO: String(Date.now()) }
   })
   if (result.status !== 0) process.exit(result.status ?? 1)
 }

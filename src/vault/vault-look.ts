@@ -1,4 +1,4 @@
-/** O quadrado de um cofre na barra da esquerda: um degradê, uma cor ou uma imagem. Fica em .mynotion/aparencia.json. */
+/** O quadrado de um cofre na barra da esquerda: um degradê, uma cor ou uma imagem. Fica em .mynotes/aparencia.json. */
 import { PAPERS } from './colors'
 import { vaultName } from './names'
 

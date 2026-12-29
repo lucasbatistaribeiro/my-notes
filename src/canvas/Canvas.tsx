@@ -94,7 +94,7 @@ const IMAGE_SIDE = 400
 const GAP = 20
 const GROUP_SIZE = { width: 500, height: 400 }
 const COPY_SHIFT = { x: 30, y: 30 }
-const CLIPBOARD = 'application/x-mynotion-canvas'
+const CLIPBOARD = 'application/x-mynotes-canvas'
 
 function toNodes(data: CanvasData, old: CardNode[], select?: Ids): CardNode[] {
   const known = new Map(old.map((node) => [node.id, node]))
@@ -476,7 +476,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
       const path = await platform.createFile(joinPath(folderOf(file.path), `${nameProblem(clean) ? 'Sem título' : clean}.md`))
       const { hash } = await platform.readFile(path)
       if (!(await platform.writeFile(path, text, hash)).ok) throw new Error('A nota nova mudou antes de receber o texto. O cartão continua como estava.')
-      doc.apply((data) => patchNodes(data, (node) => (node.id === id ? { type: 'file', file: path, text: undefined, mynotion: undefined, ...(lookOf(node) && FILE_SIZE) } : undefined)))
+      doc.apply((data) => patchNodes(data, (node) => (node.id === id ? { type: 'file', file: path, text: undefined, mynotes: undefined, ...(lookOf(node) && FILE_SIZE) } : undefined)))
     } catch (error) {
       onError(error)
     }
@@ -550,7 +550,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
       if (lookOf(cards[0]) === 'free' && !isAutoWidth(cards[0]))
         own.push({
           label: 'Ajustar a largura ao texto',
-          run: () => doc.apply((data) => patchNodes(data, (node) => (node.id === id ? { mynotion: { ...(node.mynotion as object), wrap: undefined } } : undefined)))
+          run: () => doc.apply((data) => patchNodes(data, (node) => (node.id === id ? { mynotes: { ...(node.mynotes as object), wrap: undefined } } : undefined)))
         })
       if (type === 'group') {
         const alignments = alignItems(ids)
@@ -728,7 +728,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
         // O texto começa onde foi o clique, e a altura vem do que for escrito.
         const width = size?.width ?? FREE_SIZE.width
         const [left, top] = [Math.min(start.x, end.x), Math.min(start.y, end.y)]
-        addText({ x: left + width / 2, y: top + (dragged ? FREE_SIZE.height / 2 : 0) }, '', { ...FREE_SIZE, width }, { mynotion: { look: 'free', ...(dragged && { wrap: true }) } })
+        addText({ x: left + width / 2, y: top + (dragged ? FREE_SIZE.height / 2 : 0) }, '', { ...FREE_SIZE, width }, { mynotes: { look: 'free', ...(dragged && { wrap: true }) } })
       }
       else addGroup(middle, size)
     }

@@ -172,7 +172,7 @@ const tests = {
     check('renomear, mover e apagar chegam ao outro', !equal(pc, cel).length && report.sent === 3, { report, files: cel.names() })
     const { rows } = await couch.request('GET', `/${pc.vault}/_all_docs`)
     check('renomear não cria outro documento', rows.filter((r) => r.id.startsWith('file_')).length === 7, rows.length)
-    const trash = readdirSync(cel.path('.mynotion/trash'), { recursive: true })
+    const trash = readdirSync(cel.path('.mynotes/trash'), { recursive: true })
     check('o que foi apagado no outro vai para a lixeira', trash.some((f) => f.endsWith('Vazia.md')), trash)
     check('não sobra arquivo temporário', ![pc, cel].some((d) => readdirSync(d.root, { recursive: true }).some((f) => f.endsWith('.tmp'))))
   },
@@ -402,7 +402,7 @@ const tests = {
     check('o outro aparelho continua com tudo', cel.names().length === 30)
     await pc.sync({ allowMassDelete: true })
     await cel.sync()
-    check('com confirmação, apaga e guarda na lixeira', cel.names().length === 0 && readdirSync(cel.path('.mynotion/trash')).filter((f) => !f.endsWith('.json')).length === 30)
+    check('com confirmação, apaga e guarda na lixeira', cel.names().length === 0 && readdirSync(cel.path('.mynotes/trash')).filter((f) => !f.endsWith('.json')).length === 30)
 
     pc.write('Fica.md', 'fica\n')
     await pc.sync()
@@ -683,9 +683,9 @@ const tests = {
       timeout: 60_000,
       env: {
         ...process.env,
-        MYNOTION_COFRE: pc.root,
-        MYNOTION_DADOS: join(base, 'dados'),
-        MYNOTION_SYNC: JSON.stringify({ url: pc.url, user: couch.app.user, password: couch.app.password }),
+        MYNOTES_COFRE: pc.root,
+        MYNOTES_DADOS: join(base, 'dados'),
+        MYNOTES_SYNC: JSON.stringify({ url: pc.url, user: couch.app.user, password: couch.app.password }),
         OUTRO: JSON.stringify({ root: cel.root, state: `${cel.state}-app` })
       }
     })

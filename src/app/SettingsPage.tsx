@@ -10,7 +10,7 @@ import { plain, vaultName } from '../vault/names'
 import { SHORTCUTS } from './shortcuts'
 import { messageOf } from './use-workspace'
 
-const RELEASES = 'https://github.com/lucasbatistaribeiro/mynotion/releases'
+const RELEASES = 'https://github.com/lucasbatistaribeiro/my-notes/releases'
 
 function updateText(update: UpdateState) {
   switch (update.step) {
@@ -296,7 +296,7 @@ export function SettingsPage({ vault, folders, settings, coversHidden, update, o
           title: 'Pasta dos cofres',
           items: [
             {
-              text: 'escolher a pasta mãe dos cofres mudar mynotion',
+              text: 'escolher a pasta mãe dos cofres mudar my notes',
               view: (
                 <div className="setting">
                   <div>

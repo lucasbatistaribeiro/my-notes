@@ -18,8 +18,8 @@ async function start() {
   // Sem isto, a página para de desenhar quando outra janela cobre a do teste, e o mouse simulado falha.
   app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
   app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
-  // A janela não aparece nem tira o foco de outro programa. Para ver o teste: MYNOTION_OCULTA=0.
-  process.env.MYNOTION_OCULTA ??= '1'
+  // A janela não aparece nem tira o foco de outro programa. Para ver o teste: MYNOTES_OCULTA=0.
+  process.env.MYNOTES_OCULTA ??= '1'
   require(join(__dirname, '../out/main/main.js'))
   await app.whenReady()
   const win = await until(() => BrowserWindow.getAllWindows()[0], 'janela')
@@ -28,11 +28,11 @@ async function start() {
   page.on('console-message', (event) => event.level === 'error' && errors.push(event.message))
   if (page.isLoading()) await new Promise((done) => page.once('did-finish-load', done))
   const run = (code) => page.executeJavaScript(code)
-  // Roda qualquer teste com as páginas em outro zoom: MYNOTION_ZOOM=150.
-  if (process.env.MYNOTION_ZOOM) {
+  // Roda qualquer teste com as páginas em outro zoom: MYNOTES_ZOOM=150.
+  if (process.env.MYNOTES_ZOOM) {
     // Mais alta, para caber na tela o que os testes procuram.
     win.setBounds({ width: 1500, height: 1400 })
-    await run(`localStorage.setItem('zoom-paginas', ${Number(process.env.MYNOTION_ZOOM)})`)
+    await run(`localStorage.setItem('zoom-paginas', ${Number(process.env.MYNOTES_ZOOM)})`)
     const loaded = new Promise((done) => page.once('did-finish-load', done))
     page.reload()
     await loaded
@@ -91,7 +91,7 @@ async function start() {
   // A página se comporta como se tivesse o foco, sem a janela precisar dele.
   page.debugger.attach('1.3')
   await page.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
-  if (process.env.MYNOTION_OCULTA === '1') {
+  if (process.env.MYNOTES_OCULTA === '1') {
     win.on('show', () => errors.push('a janela do teste apareceu'))
     win.on('focus', () => errors.push('a janela do teste tomou o foco'))
   }

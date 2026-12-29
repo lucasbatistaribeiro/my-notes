@@ -2,7 +2,7 @@ const { mkdirSync, readFileSync, readdirSync, writeFileSync } = require('node:fs
 const { join } = require('node:path')
 const { start, sleep, until } = require('./driver.cjs')
 
-const vault = process.env.MYNOTION_COFRE
+const vault = process.env.MYNOTES_COFRE
 const read = (name) => readFileSync(join(vault, name), 'utf8')
 let failed = 0
 const check = (name, ok, detail = '') => {
@@ -14,8 +14,8 @@ async function main() {
   const t = await start()
   const { run, open, type, key, waitFor, click } = t
   const saved = () => waitFor(`document.querySelector('.save-status')?.textContent === 'Salvo'`, 'salvar')
-  const attempt = (path) => run(`window.mynotion.readFile(${JSON.stringify(path)}).then(() => 'leu', () => 'recusou')`)
-  const search = (query) => run(`window.mynotion.search(${JSON.stringify(query)}).then((r) => r.hits.map((h) => h.path).join())`)
+  const attempt = (path) => run(`window.mynotes.readFile(${JSON.stringify(path)}).then(() => 'leu', () => 'recusou')`)
+  const search = (query) => run(`window.mynotes.search(${JSON.stringify(query)}).then((r) => r.hits.map((h) => h.path).join())`)
   await t.ready()
 
   // Abrir não altera
@@ -61,7 +61,7 @@ async function main() {
   writeFileSync(join(vault, 'Pasta/Criada fora.md'), 'zebra listrada')
   const found = await until(async () => (await search('zebra')) === 'Pasta/Criada fora.md', 'arquivo novo').catch(() => false)
   check('arquivo criado fora do app entra na busca', found)
-  check('links inversos', (await run(`window.mynotion.backlinks('CRLF.md').then((p) => p.join())`)) === 'Organização.md')
+  check('links inversos', (await run(`window.mynotes.backlinks('CRLF.md').then((p) => p.join())`)) === 'Organização.md')
   check('sintaxe de busca digitada não quebra', (await search('"a* OR (')) !== null)
 
   // Filtro por pasta
@@ -80,7 +80,7 @@ async function main() {
     mkdirSync(join(vault, name, '..'), { recursive: true })
     writeFileSync(join(vault, name), text)
   }
-  await until(async () => (await run(`window.mynotion.pages().then((p) => p.length)`)) >= readdirSync(vault, { recursive: true }).filter((f) => /\.\w+$/.test(f) && !f.startsWith('.')).length, 'indexar as pastas', 20_000)
+  await until(async () => (await run(`window.mynotes.pages().then((p) => p.length)`)) >= readdirSync(vault, { recursive: true }).filter((f) => /\.\w+$/.test(f) && !f.startsWith('.')).length, 'indexar as pastas', 20_000)
   const finds = async (name, query, wanted) => {
     const got = (await search(query)).split(',').sort().join()
     check(name, got === [...wanted].sort().join(), got)

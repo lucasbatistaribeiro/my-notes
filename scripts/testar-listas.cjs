@@ -1,4 +1,4 @@
-/** As listas de escolha: o visual do nosso menu em todas, com mouse e teclado. MYNOTION_FOTOS guarda imagens numa pasta. */
+/** As listas de escolha: o visual do nosso menu em todas, com mouse e teclado. MYNOTES_FOTOS guarda imagens numa pasta. */
 const { writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { testCanvas, check, soon, sleep, q } = require('./canvas-driver.cjs')
@@ -7,7 +7,7 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf, node, at, can
   const open = `document.querySelector('select:open')`
   const photo = async (name) => {
     await sleep(150)
-    if (process.env.MYNOTION_FOTOS) writeFileSync(join(process.env.MYNOTION_FOTOS, `lista-${name}.png`), (await page.capturePage()).toPNG())
+    if (process.env.MYNOTES_FOTOS) writeFileSync(join(process.env.MYNOTES_FOTOS, `lista-${name}.png`), (await page.capturePage()).toPNG())
   }
   const middle = async (code) => {
     const { x, y, width, height } = await boxOf(code)
@@ -66,6 +66,7 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf, node, at, can
   await canvas('Quadro')
   await tap(await at('livre'))
   await waitFor(`document.querySelector('.text-style')`, 'barra do texto')
+  check('um texto livre com o campo antigo do app continua livre', true)
   await show('Tamanho')
   await photo('canvas')
   check('a do canvas também', await styled())

@@ -5,9 +5,9 @@ const { start, sleep, until } = require('./driver.cjs')
 const { Couch, SyncEngine } = require('../out/main/engine.js')
 
 const other = JSON.parse(process.env.OUTRO)
-const server = JSON.parse(process.env.MYNOTION_SYNC)
+const server = JSON.parse(process.env.MYNOTES_SYNC)
 const read = (root, name) => (existsSync(join(root, name)) ? readFileSync(join(root, name), 'utf8') : null)
-const vault = process.env.MYNOTION_COFRE
+const vault = process.env.MYNOTES_COFRE
 let failed = 0
 const check = (name, ok, detail = '') => {
   if (!ok) failed++

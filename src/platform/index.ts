@@ -2,12 +2,12 @@ import type { Platform } from './types'
 
 declare global {
   interface Window {
-    mynotion: Omit<Platform, 'assetUrl'>
+    mynotes: Omit<Platform, 'assetUrl'>
   }
 }
 
 export const platform: Platform = {
-  ...window.mynotion,
+  ...window.mynotes,
   assetUrl: (path, version) => `cofre://arquivo/${path.split('/').map(encodeURIComponent).join('/')}${version ? `?v=${version}` : ''}`
 }
 

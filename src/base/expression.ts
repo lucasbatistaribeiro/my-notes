@@ -422,7 +422,7 @@ function field(value: Value, name: string, scope: Scope): Value {
   if (value instanceof FileRef) {
     const found = fileField(value.page, name)
     if (found !== undefined) return found
-    if (name === 'embeds' || name === 'backlinks') throw new Error(`file.${name} ainda não funciona no mynotion`)
+    if (name === 'embeds' || name === 'backlinks') throw new Error(`file.${name} ainda não funciona no My Notes`)
     return propertyOf(value.page, name)
   }
   if (value instanceof Bag) return value.entries.get(name) ?? null
@@ -490,7 +490,7 @@ function globalCall(name: string, args: Value[], scope: Scope): Value {
     case 'escapeHTML':
       return toText(first).replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
   }
-  throw new Error(`${name}() ainda não funciona no mynotion`)
+  throw new Error(`${name}() ainda não funciona no My Notes`)
 }
 
 const fail = (message: string): never => {

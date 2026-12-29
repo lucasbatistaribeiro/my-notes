@@ -1,4 +1,4 @@
-/** Guarda a ordem da árvore em .mynotion/ordem.json. */
+/** Guarda a ordem da árvore em .mynotes/ordem.json. */
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { FileEntry } from '../src/platform/types'
@@ -6,7 +6,7 @@ import { baseOf, folderOf, joinPath, movedPath } from '../src/vault/names'
 import { byName, type Child, inOrder, ORGANIZE, type Organize, placeName, readOrder } from '../src/vault/order'
 import { readIfExists, replaceFile, resolveInVault, sha } from './files'
 
-export const ORDER = '.mynotion/ordem.json'
+export const ORDER = '.mynotes/ordem.json'
 
 export class VaultOrder {
   private order = new Map<string, string[]>()
@@ -59,7 +59,7 @@ export class VaultOrder {
     await new Promise((done) => setTimeout(done, 100))
     try {
       for (let attempt = 0; this.dirty.size; attempt++) {
-        if (attempt === 5) throw new Error('O arquivo .mynotion/ordem.json não para de mudar.')
+        if (attempt === 5) throw new Error('O arquivo .mynotes/ordem.json não para de mudar.')
         const { hash, order } = await this.read().catch(async (error) => {
           if (!(error instanceof SyntaxError)) throw error
           const data = await readIfExists(join(this.root, ORDER))

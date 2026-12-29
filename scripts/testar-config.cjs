@@ -4,10 +4,10 @@ const { join } = require('node:path')
 const { session } = require('electron')
 const { start, sleep, until } = require('./driver.cjs')
 
-const vault = process.env.MYNOTION_COFRE
+const vault = process.env.MYNOTES_COFRE
 const at = (path) => join(vault, path)
 const read = (path) => (existsSync(at(path)) ? readFileSync(at(path), 'utf8') : '')
-const saved = () => JSON.parse(read('.mynotion/settings.json') || '{}')
+const saved = () => JSON.parse(read('.mynotes/settings.json') || '{}')
 const soon = (test) => until(test, 'espera', 4_000).catch(() => false)
 let failures = 0
 const check = (name, ok, detail = '') => {
@@ -20,17 +20,17 @@ async function main() {
   const q = JSON.stringify
   const region = (selector) => run(`getComputedStyle(document.querySelector(${q(selector)})).webkitAppRegion`)
   const photo = async (name) => {
-    if (!process.env.MYNOTION_FOTOS) return
+    if (!process.env.MYNOTES_FOTOS) return
     // A foto precisa do quadro já desenhado.
     await sleep(200)
-    writeFileSync(join(process.env.MYNOTION_FOTOS, `config-${name}.png`), (await page.capturePage()).toPNG())
+    writeFileSync(join(process.env.MYNOTES_FOTOS, `config-${name}.png`), (await page.capturePage()).toPNG())
   }
   const color = (selector, property = 'backgroundColor') => run(`getComputedStyle(document.querySelector(${q(selector)})).${property}`)
   const WHITE = 'rgb(255, 255, 255)'
   const FRAME = 'rgb(235, 235, 235)'
   await ready()
 
-  if (process.env.MYNOTION_ETAPA === '2') {
+  if (process.env.MYNOTES_ETAPA === '2') {
     check('o tema continua claro ao reabrir', (await color('html')) === FRAME && win.getBackgroundColor().toLowerCase() === '#ebebeb', win.getBackgroundColor())
     const { width, height } = win.getNormalBounds()
     check('a janela volta com o mesmo tamanho', Math.abs(width - 900) <= 2 && Math.abs(height - 640) <= 2, `${width}x${height}`)
@@ -40,21 +40,23 @@ async function main() {
     return
   }
 
+  check('a pasta com o nome antigo do app vira a nova, com tudo dentro', !existsSync(at('.mynotion')) && saved().doFuturo?.x === 1 && existsSync(at('.mynotes/trash/antigo.json')))
+
   /** Os nomes das páginas da raiz, na ordem da lista. */
   const listed = () => run(`[...document.querySelectorAll('.row')].map((r) => r.textContent).filter((n) => ['Capa', 'Nota'].includes(n)).join()`)
   const hasCover = () => run(`!!document.querySelector('.cm-editor img[src*="Ponto.png"]')`)
 
-  if (process.env.MYNOTION_ETAPA === '3') {
+  if (process.env.MYNOTES_ETAPA === '3') {
     check('em outro computador, o tema vem do cofre', (await color('html')) === FRAME && win.getBackgroundColor().toLowerCase() === '#ebebeb', win.getBackgroundColor())
     await open('Capa')
     await sleep(300)
     check('e as capas continuam ocultas', !(await hasCover()) && (await run(`localStorage.getItem('capas-ocultas')`)) === null)
     // O OneDrive traz o arquivo de outro computador com o app aberto.
     const before = saved()
-    writeFileSync(at('.mynotion/settings.json'), '{"theme": "da')
+    writeFileSync(at('.mynotes/settings.json'), '{"theme": "da')
     await sleep(500)
     check('um arquivo pela metade não muda nada', (await color('html')) === FRAME)
-    writeFileSync(at('.mynotion/settings.json'), JSON.stringify({ ...before, theme: 'dark', hideCovers: false, sort: 'name', font: 'mono' }))
+    writeFileSync(at('.mynotes/settings.json'), JSON.stringify({ ...before, theme: 'dark', hideCovers: false, sort: 'name', font: 'mono' }))
     check('o tema mudado fora do app vale na hora', await soon(async () => (await color('html')) === 'rgb(22, 22, 22)'))
     check('as capas e a fonte também', await soon(async () => (await hasCover()) && !(await color('.cm-scroller', 'fontFamily')).startsWith('Georgia')), q([await listed(), await hasCover()]))
     check('sem gravar por cima', saved().theme === 'dark' && saved().sort === 'name' && saved().font === 'mono')
@@ -82,7 +84,7 @@ async function main() {
       `${label}: ${value}`
     )
   const toggle = (label) => waitFor(`(() => { const c = ${control(label)}; c?.click(); return !!c })()`, label)
-  const attach = (name) => run(`window.mynotion.attach(${q(name)}, new ArrayBuffer(3))`)
+  const attach = (name) => run(`window.mynotes.attach(${q(name)}, new ArrayBuffer(3))`)
 
   // Tema
   check('abrir um cofre não grava nada nele', !('theme' in saved()) && !('sort' in saved()) && !('hideCovers' in saved()))
@@ -95,8 +97,8 @@ async function main() {
   const themeButton = () => run(`document.querySelector('.tab-row [aria-label^="Usar o tema"]')?.getAttribute('aria-label')`)
   check('o botão de tema fica à esquerda do painel direito', await run(`document.querySelector('.tab-row [aria-label="Painel direito"]').previousElementSibling?.getAttribute('aria-label') === 'Usar o tema claro'`))
   await press('Usar o tema claro')
-  check('o botão muda para o tema claro', (await soon(async () => (await color('html')) === FRAME && (await themeButton()) === 'Usar o tema escuro')) && (await run('window.mynotion.theme()')) === 'light')
-  check('o tema fica guardado no cofre', await soon(() => saved().theme === 'light' && saved().doFuturo?.x === 1), read('.mynotion/settings.json'))
+  check('o botão muda para o tema claro', (await soon(async () => (await color('html')) === FRAME && (await themeButton()) === 'Usar o tema escuro')) && (await run('window.mynotes.theme()')) === 'light')
+  check('o tema fica guardado no cofre', await soon(() => saved().theme === 'light' && saved().doFuturo?.x === 1), read('.mynotes/settings.json'))
   await show()
   check('abrem numa página sobre a janela inteira, em Sobre', await soon(() => run(`(() => { const r = document.querySelector('dialog[open].page').getBoundingClientRect(); return r.x === 0 && r.y === 0 && r.width === innerWidth && r.height === innerHeight && document.querySelector('.settings h2').textContent === 'Sobre' })()`)))
   check('a busca já está pronta para escrever', await run(`document.activeElement.getAttribute('aria-label') === 'Buscar configurações'`))
@@ -146,7 +148,7 @@ async function main() {
   await choose('Fonte das notas', 'serifa')
   await section('Editor')
   await choose('Largura do texto', 'larga')
-  check('grava no cofre e mantém o que não conhece', (await soon(() => saved().lineWidth === 'larga' && saved().font === 'serifa')) && saved().doFuturo?.x === 1, read('.mynotion/settings.json'))
+  check('grava no cofre e mantém o que não conhece', (await soon(() => saved().lineWidth === 'larga' && saved().font === 'serifa')) && saved().doFuturo?.x === 1, read('.mynotes/settings.json'))
   await section('Arquivos e links')
   await photo('arquivos')
   await choose('Pasta de anexos', '/Pasta')
@@ -173,15 +175,15 @@ async function main() {
   check('mas pelo menu de uma pasta fica nela', await soon(() => existsSync(at('Vazia/Aqui.md'))))
 
   // Pastas renomeadas e links
-  await run(`window.mynotion.move('Pasta', 'Arquivo')`)
-  check('renomear a pasta corrige as configurações', saved().attachmentsFolder === 'Arquivo' && saved().newNotesFolder === 'Arquivo/Entrada', read('.mynotion/settings.json'))
+  await run(`window.mynotes.move('Pasta', 'Arquivo')`)
+  check('renomear a pasta corrige as configurações', saved().attachmentsFolder === 'Arquivo' && saved().newNotesFolder === 'Arquivo/Entrada', read('.mynotes/settings.json'))
   check('o link foi atualizado', await soon(() => read('Nota.md').includes('[[Arquivo/Alvo]]')), read('Nota.md'))
   await show()
   await section('Arquivos e links')
   check('a tela mostra a pasta renomeada', (await run(`${control('Pasta de anexos')}.value`)) === '/Arquivo')
   await toggle('Atualizar links')
   await soon(() => saved().updateLinks === false)
-  await run(`window.mynotion.move('Arquivo/Alvo.md', 'Alvo novo.md')`)
+  await run(`window.mynotes.move('Arquivo/Alvo.md', 'Alvo novo.md')`)
   await sleep(400)
   check('desligado, renomear não mexe nas notas', read('Nota.md').includes('[[Arquivo/Alvo]]') && existsSync(at('Alvo novo.md')))
 
@@ -189,25 +191,25 @@ async function main() {
   check('a ortografia começa desligada', !session.defaultSession.isSpellCheckerEnabled())
 
   // Valores e arquivos errados
-  const kept = read('.mynotion/settings.json')
-  await run(`window.mynotion.saveVaultSettings({ attachmentsFolder: '../fora', font: 'x', newNotesFolder: '.git', lineWidth: 'constructor', theme: 'rosa', sort: 'toString', hideCovers: 'sim', inventado: 1 })`)
-  check('valores inválidos são ignorados', q(saved()) === q(JSON.parse(kept)), read('.mynotion/settings.json'))
-  writeFileSync(at('.mynotion/settings.json'), '{"font": "mono",')
-  const broken = await run(`Promise.all([window.mynotion.vaultSettings().then((s) => s.attachmentsFolder), window.mynotion.saveVaultSettings({ font: 'mono' }).then(() => 'gravou', (e) => e.message)])`)
-  check('um arquivo com erro não é sobrescrito', broken[0] === 'Anexos' && /tem um erro/.test(broken[1]) && read('.mynotion/settings.json') === '{"font": "mono",', q(broken))
+  const kept = read('.mynotes/settings.json')
+  await run(`window.mynotes.saveVaultSettings({ attachmentsFolder: '../fora', font: 'x', newNotesFolder: '.git', lineWidth: 'constructor', theme: 'rosa', sort: 'toString', hideCovers: 'sim', inventado: 1 })`)
+  check('valores inválidos são ignorados', q(saved()) === q(JSON.parse(kept)), read('.mynotes/settings.json'))
+  writeFileSync(at('.mynotes/settings.json'), '{"font": "mono",')
+  const broken = await run(`Promise.all([window.mynotes.vaultSettings().then((s) => s.attachmentsFolder), window.mynotes.saveVaultSettings({ font: 'mono' }).then(() => 'gravou', (e) => e.message)])`)
+  check('um arquivo com erro não é sobrescrito', broken[0] === 'Anexos' && /tem um erro/.test(broken[1]) && read('.mynotes/settings.json') === '{"font": "mono",', q(broken))
   await toggle('Atualizar links')
   check('e a tela explica', await waitFor(`/tem um erro/.test(document.querySelector('dialog[open] [role="alert"]')?.textContent)`, 'aviso').catch(() => false))
-  writeFileSync(at('.mynotion/settings.json'), kept)
-  check('tema inválido é recusado', (await run(`window.mynotion.setTheme('rosa').then(() => 'aceitou', () => 'recusou')`)) === 'recusou')
+  writeFileSync(at('.mynotes/settings.json'), kept)
+  check('tema inválido é recusado', (await run(`window.mynotes.setTheme('rosa').then(() => 'aceitou', () => 'recusou')`)) === 'recusou')
 
   // Atualização. Aqui o app não está instalado, então os avisos são simulados.
   await section('Sobre')
   const about = () => run(`document.querySelector('.settings [role="status"]').textContent`)
   check('fora do app instalado, não procura versões', (await about()) === 'Só o app instalado se atualiza.', await about())
   await toggle('Atualizar o app sozinho')
-  check('dá para desligar a atualização', await soon(() => run(`window.mynotion.autoUpdate().then((on) => on === false)`)))
+  check('dá para desligar a atualização', await soon(() => run(`window.mynotes.autoUpdate().then((on) => on === false)`)))
   await toggle('Atualizar o app sozinho')
-  check('e ligar de novo', await soon(() => run(`window.mynotion.autoUpdate()`)))
+  check('e ligar de novo', await soon(() => run(`window.mynotes.autoUpdate()`)))
   page.send('update:event', { step: 'downloading', version: '9.9.9', percent: 42 })
   check('mostra o progresso', await soon(async () => (await about()) === 'Baixando a versão 9.9.9: 42%'))
   page.send('update:event', { step: 'ready', version: '9.9.9' })

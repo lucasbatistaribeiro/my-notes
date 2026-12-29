@@ -1,4 +1,4 @@
-// Confere o programa empacotado, sem as facilidades de teste. Uso: node scripts/testar-pacote.mjs [caminho do mynotion.exe]
+// Confere o programa empacotado, sem as facilidades de teste. Uso: node scripts/testar-pacote.mjs [caminho do My Notes.exe]
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { pdfFiles } from './pdf-de-teste.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const exe = resolve(process.argv[2] ?? join(here, '../dist/win-unpacked/mynotion.exe'))
+const exe = resolve(process.argv[2] ?? join(here, '../dist/win-unpacked/My Notes.exe'))
 const base = resolve(here, '../.tmp', `pacote-${process.pid}`)
 const [vault, data] = [join(base, 'cofre'), join(base, 'dados')]
 mkdirSync(vault, { recursive: true })
@@ -61,7 +61,7 @@ try {
   await send('Log.enable')
 
   check('abre o cofre e lê as notas', await until(() => run(`/4 arquivos, \\d lidos/.test(document.querySelector('.index-status')?.textContent)`), 'índice').catch(() => false))
-  check('busca com o SQLite', (await run(`window.mynotion.search('jabuticaba').then((r) => r.hits.map((h) => h.path).join())`)) === 'Primeira.md')
+  check('busca com o SQLite', (await run(`window.mynotes.search('jabuticaba').then((r) => r.hits.map((h) => h.path).join())`)) === 'Primeira.md')
   await run(`[...document.querySelectorAll('.row')].find((r) => r.textContent === 'Primeira').click()`)
   check('mostra a nota com a imagem do cofre', await until(() => run(`document.querySelector('.lp-image')?.naturalWidth === 1`), 'imagem').catch(() => false))
   await run(`[...document.querySelectorAll('.row')].find((r) => r.textContent === 'especial.pdf').click()`)
@@ -69,10 +69,10 @@ try {
   check('mostra um PDF', await until(() => run(`document.querySelector('.pdf-box .textLayer')?.textContent.includes('日本')`), 'PDF').catch(() => false))
   const fax = `(() => { const c = document.querySelector('.pdf-box canvas'), s = c.width / 595; return c.getContext('2d').getImageData(172 * s, 342 * s, 1, 1).data.join() })()`
   check('com a imagem dele', await until(async () => (await run(fax)) === '0,0,0,255', 'imagem do PDF').catch(() => false))
-  await run(`window.mynotion.readFile('Segunda.md').then((f) => window.mynotion.writeFile('Segunda.md', 'mudou\\n', f.hash))`)
+  await run(`window.mynotes.readFile('Segunda.md').then((f) => window.mynotes.writeFile('Segunda.md', 'mudou\\n', f.hash))`)
   check('grava no arquivo', readFileSync(join(vault, 'Segunda.md'), 'utf8') === 'mudou\n')
-  check('traz as licenças', /better-sqlite3 \d/.test(await run(`window.mynotion.licenses()`)) && existsSync(join(dirname(exe), 'LICENSES.chromium.html')))
-  check('mostra a versão', (await run(`window.mynotion.version()`)) === JSON.parse(readFileSync(join(here, '../package.json'), 'utf8')).version)
+  check('traz as licenças', /better-sqlite3 \d/.test(await run(`window.mynotes.licenses()`)) && existsSync(join(dirname(exe), 'LICENSES.chromium.html')))
+  check('mostra a versão', (await run(`window.mynotes.version()`)) === JSON.parse(readFileSync(join(here, '../package.json'), 'utf8')).version)
   const second = launch()
   const code = await Promise.race([new Promise((done) => second.on('exit', done)), sleep(10_000).then(() => 'aberto')])
   if (code === 'aberto') second.kill()

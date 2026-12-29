@@ -4,7 +4,7 @@ import type { Organize } from '../src/vault/order'
 import type { VaultLook } from '../src/vault/vault-look'
 import type { VaultSettings } from '../src/vault/vault-settings'
 
-contextBridge.exposeInMainWorld('mynotion', {
+contextBridge.exposeInMainWorld('mynotes', {
   pickVault: () => ipcRenderer.invoke('vault:pick'),
   vaultsHome: () => ipcRenderer.invoke('vault:home'),
   pickVaultsHome: (create: boolean) => ipcRenderer.invoke('vault:pick-home', create),

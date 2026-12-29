@@ -1,6 +1,6 @@
 # Arquitetura
 
-Como o mynotion funciona por dentro. Para rodar e testar, veja [Desenvolvimento](desenvolvimento.md).
+Como o My Notes funciona por dentro. Para rodar e testar, veja [Desenvolvimento](desenvolvimento.md).
 
 ## Princípios
 
@@ -31,7 +31,7 @@ Como o mynotion funciona por dentro. Para rodar e testar, veja [Desenvolvimento]
 - **SQLite e não um índice em memória:** o índice fica em disco, então o app não precisa carregar o texto do cofre inteiro para abrir ou buscar.
 - **CodeMirror 6 e não BlockNote ou Milkdown:** o CodeMirror edita o próprio texto Markdown, então o arquivo só muda onde você digitou. Editores de blocos convertem a nota para um formato interno e de volta. Nessa conversão, podem perder ou reformatar partes que não conhecem, o que seria ruim para um cofre também usado em outro editor.
 - **pdf.js e não o visualizador do Chromium:** o do Chromium exige ligar os plugins na janela, executa os scripts do PDF e tem uma barra própria, que não segue o tema nem os botões do app. O pdf.js roda na mesma janela isolada, sem mudar as regras de segurança, e funciona sem internet, porque as fontes e as tabelas de letras vão no app. O custo é um instalador uns 1,5 MB maior.
-- **JSON Canvas:** é um formato aberto (MIT) e simples, usado como ponto de partida. Seguir os formatos de outros apps não é um requisito: canvas e bases podem ganhar campos próprios, desde que os arquivos já criados no mynotion continuem abrindo.
+- **JSON Canvas:** é um formato aberto (MIT) e simples, usado como ponto de partida. Seguir os formatos de outros apps não é um requisito: canvas e bases podem ganhar campos próprios, desde que os arquivos já criados no My Notes continuem abrindo.
 
 ## Visão de componentes
 
@@ -72,14 +72,14 @@ Design/
 ├── Anexos/
 │   └── cadeira-14.jpg
 ├── Início.md
-└── .mynotion/
+└── .mynotes/
     ├── settings.json       # tema, fonte, pasta de anexos e outras preferências
     ├── aparencia.json      # o quadrado do cofre na barra: degradê, cor ou uma cópia pequena da imagem
     └── trash/              # lixeira do cofre
 ```
 
 - O app ignora outras pastas que começam com ponto, como `.obsidian` e `.git`: não mostra e não altera.
-- Os cofres criados no app ficam na pasta `mynotion`, no lugar que a pessoa escolheu. O caminho dela é de cada computador, em `pasta-dos-cofres.json`, nos dados do app. Um cofre também pode ser qualquer outra pasta.
+- Os cofres criados no app ficam na pasta `My Notes`, no lugar que a pessoa escolheu. O caminho dela é de cada computador, em `pasta-dos-cofres.json`, nos dados do app. Um cofre também pode ser qualquer outra pasta.
 - Abas abertas e tamanho dos painéis são de cada computador e ficam fora do cofre.
 
 ### Nota
@@ -232,13 +232,13 @@ Acontecem quando o mesmo arquivo muda em dois aparelhos antes de sincronizar.
 - **Arquivo mudou fora do app:** sem edição pendente, a tela atualiza. Com edição pendente, o app pergunta qual versão manter.
 - **Renomear ou mover:** atualiza os links `[[ ]]` e `[texto](nota.md)` e os cartões de canvas que apontam para o arquivo.
 - **Nomes repetidos:** `[[Nota]]` leva à nota mais perto da raiz do cofre e, se empatar, à primeira em ordem alfabética. Ao atualizar um link, o app usa o caminho completo quando o nome sozinho levaria a outra nota.
-- **Excluir:** move para `.mynotion/trash/<id>/`, com o caminho de origem e a data em `<id>.json`. Restaurar nunca passa por cima de outro arquivo. Links para a nota ficam sem destino, mas não são apagados.
+- **Excluir:** move para `.mynotes/trash/<id>/`, com o caminho de origem e a data em `<id>.json`. Restaurar nunca passa por cima de outro arquivo. Links para a nota ficam sem destino, mas não são apagados.
 - **Nomes inválidos:** o app bloqueia caracteres e nomes que o Windows não aceita, como `?` e `CON`.
 
 ## Estrutura de pastas
 
 ```text
-mynotion/
+my-notes/
 ├── src/
 │   ├── app/                 # layout, painéis e abas
 │   ├── vault/               # regras do cofre: nomes, links, propriedades e texto
