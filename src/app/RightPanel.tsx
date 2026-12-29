@@ -7,6 +7,8 @@ import { VirtualList } from '../ui/VirtualList'
 import { Hint } from '../ui/messages'
 
 export const RIGHT_VIEWS = { links: 'Links', outline: 'Sumário', notes: 'Anotações', tags: 'Tags' }
+/** As quatro abas cabem inteiras. */
+export const RIGHT_MIN = 288
 export type RightView = keyof typeof RIGHT_VIEWS
 
 const order = new Intl.Collator('pt-BR', { numeric: true })

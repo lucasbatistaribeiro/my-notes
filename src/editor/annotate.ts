@@ -2,7 +2,7 @@
 import { defaultKeymap, history, historyKeymap, insertNewline } from '@codemirror/commands'
 import { syntaxTree } from '@codemirror/language'
 import { Annotation, type ChangeSpec, EditorState, type Extension, Facet, Prec, StateEffect, StateField } from '@codemirror/state'
-import { EditorView, hoverTooltip, keymap, placeholder, showTooltip, tooltips, type TooltipView } from '@codemirror/view'
+import { drawSelection, EditorView, hoverTooltip, keymap, placeholder, showTooltip, tooltips, type TooltipView } from '@codemirror/view'
 import { domButton, svg } from '../ui/dom'
 import { closing, type Highlight, highlightIn, MARKS, partsOf, readDate, withoutNotes } from '../vault/annotations'
 import { selectionBar } from './format-bar'
@@ -208,6 +208,8 @@ function drawCard(view: EditorView, focus: boolean): TooltipView {
         view.state.facet(commentField),
         keymap.of([{ key: 'Enter', run: close, shift: insertNewline }, { key: 'Escape', run: close }, ...historyKeymap, ...defaultKeymap]),
         history(),
+        // O editor da página esconde o cursor do sistema também aqui dentro.
+        drawSelection(),
         EditorView.lineWrapping,
         placeholder('Comente. Use # para tags e páginas'),
         EditorView.contentAttributes.of({ 'aria-label': 'Comentário', spellcheck: 'true' }),

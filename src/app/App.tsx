@@ -30,7 +30,7 @@ import { Menu, type MenuState } from '../ui/Menu'
 import { Empty, Notice, Problem, Toast } from '../ui/messages'
 import { type Command, CommandPalette, QuickOpen } from '../ui/Picker'
 import { Presence } from '../ui/Presence'
-import { RIGHT_VIEWS, RightPanel, type RightView } from './RightPanel'
+import { RIGHT_MIN, RIGHT_VIEWS, RightPanel, type RightView } from './RightPanel'
 import { SearchBox, SearchResults } from './SearchPanel'
 import { readSetting, saveSetting, useSetting } from '../ui/settings'
 import { FileToolbar, Sidebar } from './Sidebar'
@@ -91,7 +91,8 @@ export function App() {
   const [leftOpen, setLeftOpen] = useSetting<boolean>('painel-esquerdo', true)
   const [leftWidth, setLeftWidth] = useSetting<number>('largura-esquerda', 280)
   const [rightOpen, setRightOpen] = useSetting<boolean>('painel-direito', false)
-  const [rightWidth, setRightWidth] = useSetting<number>('largura-direita', 280)
+  const [savedRight, setRightWidth] = useSetting<number>('largura-direita', RIGHT_MIN)
+  const rightWidth = Math.max(RIGHT_MIN, savedRight)
   const [savedView, setRightView] = useSetting<string>('vista-direita', 'links')
   const rightView: RightView = savedView in RIGHT_VIEWS ? (savedView as RightView) : 'links'
   const [picker, setPicker] = useState<'quick' | 'commands' | 'vaults' | 'settings' | null>(null)
@@ -1060,7 +1061,7 @@ export function App() {
       <Reveal side="right" open={rightOpen} width={rightWidth}>
         <aside className="right">
           <div className="window-bar" />
-          <Splitter side="right" width={rightWidth} onChange={setRightWidth} />
+          <Splitter side="right" min={RIGHT_MIN} width={rightWidth} onChange={setRightWidth} />
           <RightPanel
             view={rightView}
             onView={setRightView}
