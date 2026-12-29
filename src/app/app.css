@@ -50,7 +50,8 @@ header .name-input { max-width: 480px; }
 .confirm { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .confirm p { width: 100%; margin: 0 0 8px; }
 /* As configurações: o menu das seções à esquerda e as opções no meio do painel. */
-dialog.page[open] { display: grid; grid-template: var(--bar) minmax(0, 1fr) / 240px minmax(0, 1fr); column-gap: 8px; padding: 0 8px 8px; }
+dialog.page[open] { display: grid; }
+dialog.page { grid-template: var(--bar) minmax(0, 1fr) / 240px minmax(0, 1fr); column-gap: 8px; padding: 0 8px 8px; }
 dialog.page > .window-bar { grid-column: 1 / -1; display: flex; align-items: center; padding-left: 12px; color: var(--muted); font-size: 13px; }
 .settings-menu { display: flex; flex-direction: column; gap: 2px; min-height: 0; padding: 8px; overflow-y: auto; background: var(--side); border-radius: var(--radius-xl); }
 .settings-menu > .labeled { flex: none; gap: 10px; padding: 7px 10px; text-align: left; }
@@ -73,7 +74,7 @@ dialog.page > .window-bar { grid-column: 1 / -1; display: flex; align-items: cen
 .settings-content .hint { margin-inline: 0; }
 .settings-content .back { margin: 0 0 16px; }
 @media (max-width: 720px) {
-  dialog.page[open] { grid-template-columns: 180px minmax(0, 1fr); }
+  dialog.page { grid-template-columns: 180px minmax(0, 1fr); }
   .settings-content { padding: 20px 14px; }
   .settings-content .setting { flex-wrap: wrap; }
   .settings-content .setting > :first-child { flex-basis: 180px; }

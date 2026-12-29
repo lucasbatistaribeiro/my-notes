@@ -46,7 +46,14 @@ option:disabled { color: var(--muted); cursor: default; }
 option::checkmark { content: '✓'; order: 1; margin-left: auto; }
 dialog { width: min(520px, 90vw); max-height: 70vh; padding: 0; color: inherit; background: var(--side); border: 1px solid var(--line); border-radius: var(--radius-xl); }
 /* Uma página sobre a janela inteira. */
-dialog.page { width: 100vw; max-width: none; height: 100vh; max-height: none; border: 0; border-radius: 0; background: var(--frame); }
+dialog.page { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100vh; max-height: none; margin: 0; overflow: hidden; border: 0; border-radius: 0; background: var(--frame); }
+dialog.page::backdrop { background: none; }
+/* Ela cresce de leve ao entrar e faz o caminho contrário, mais rápido, ao sair. */
+dialog.page { opacity: 0; transform: scale(0.98); transition: opacity 0.15s ease-in, transform 0.15s ease-in, display 0.15s allow-discrete, overlay 0.15s allow-discrete; }
+dialog.page:not([open]) { pointer-events: none; }
+dialog.page[open] { opacity: 1; transform: none; transition-duration: 0.22s; transition-timing-function: cubic-bezier(0.3, 0, 0.1, 1); }
+@starting-style { dialog.page[open] { opacity: 0; transform: scale(0.98); } }
+@media (prefers-reduced-motion: reduce) { dialog.page, dialog.page[open] { transition: none; } }
 dialog::backdrop { background: light-dark(#0005, #0008); }
 .dialog { display: flex; flex-direction: column; gap: 10px; max-height: calc(70vh - 2px); padding: 16px; }
 .dialog-title { display: flex; align-items: center; justify-content: space-between; }

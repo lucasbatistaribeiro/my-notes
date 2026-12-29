@@ -99,7 +99,7 @@ async function main() {
   check('o botão muda para o tema claro', (await soon(async () => (await color('html')) === FRAME && (await themeButton()) === 'Usar o tema escuro')) && (await run('window.mynotion.theme()')) === 'light')
   check('o tema fica guardado no cofre', await soon(() => saved().theme === 'light' && saved().doFuturo?.x === 1), read('.mynotion/settings.json'))
   await show()
-  check('abrem numa página sobre a janela inteira, em Sobre', await run(`(() => { const r = document.querySelector('dialog.page').getBoundingClientRect(); return r.x === 0 && r.y === 0 && r.width === innerWidth && r.height === innerHeight && document.querySelector('.settings h2').textContent === 'Sobre' })()`))
+  check('abrem numa página sobre a janela inteira, em Sobre', await soon(() => run(`(() => { const r = document.querySelector('dialog.page').getBoundingClientRect(); return r.x === 0 && r.y === 0 && r.width === innerWidth && r.height === innerHeight && document.querySelector('.settings h2').textContent === 'Sobre' })()`)))
   check('a busca já está pronta para escrever', await run(`document.activeElement.getAttribute('aria-label') === 'Buscar configurações'`))
   await photo('sobre')
   await section('Aparência')
@@ -271,6 +271,28 @@ async function main() {
   check('numa janela estreita, nada sai para o lado', await run(`(() => { const c = document.querySelector('.settings-content'); return c.scrollWidth <= c.clientWidth && c.getBoundingClientRect().right <= innerWidth })()`))
   check('a barra da página arrasta a janela', (await region('dialog.page > .window-bar')) === 'drag')
   await section('Sobre')
+  key('Escape')
+  // A animação, quadro a quadro
+  const frames = (start) => run(`(async () => {
+    const seen = []
+    ${start}
+    for (const end = performance.now() + 450; performance.now() < end; ) {
+      await new Promise(requestAnimationFrame)
+      const d = document.querySelector('dialog.page')
+      const css = d && getComputedStyle(d)
+      seen.push(d && css.display !== 'none' ? { o: +css.opacity, grid: css.display, top: d.querySelector('.settings-menu').offsetTop, clicks: css.pointerEvents } : null)
+    }
+    return seen
+  })()`)
+  await waitFor(`!document.querySelector('dialog')`, 'esc')
+  const steady = (list, up) => list.every((f, i) => !i || (up ? f.o >= list[i - 1].o : f.o <= list[i - 1].o))
+  const shown = (await frames(`document.querySelector('.ribbon-settings').click()`)).filter(Boolean)
+  check('a página aparece aos poucos, sem piscar', shown[0].o < 0.5 && shown.at(-1).o === 1 && shown.filter((f) => f.o > 0 && f.o < 1).length > 3 && steady(shown, true), q(shown.map((f) => f.o)))
+  const all = await frames(`document.querySelector('.settings-close').click()`)
+  const gone = all.filter(Boolean)
+  check('e some aos poucos, sem desmontar o desenho nem prender cliques', gone.filter((f) => f.o > 0 && f.o < 1).length > 3 && steady(gone, false) && gone.every((f) => f.grid === 'grid' && f.top === gone[0].top && f.clicks === 'none') && gone.at(-1).o < 0.3, q(gone))
+  check('sem voltar depois de sumir', all.at(-1) === null && all.slice(all.indexOf(null)).every((f) => f === null) && (await run(`!document.querySelector('dialog')`)))
+  await show()
   key('Escape')
   check('Esc volta para o app', await waitFor(`!document.querySelector('dialog')`, 'esc').catch(() => false))
   await press('Configurações')

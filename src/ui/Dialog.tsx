@@ -16,13 +16,31 @@ function useModal() {
   return box
 }
 
+interface PageProps extends Omit<Props, 'children'> {
+  /** leave fecha com a animação. Com uma ação, ela acontece no lugar de onClose. */
+  children(leave: (then?: () => void) => void): ReactNode
+}
+
 /** Uma página sobre a janela inteira. Esc fecha. */
-export const PageDialog = ({ title, onClose, children }: Props) => (
-  <dialog ref={useModal()} className="page" aria-label={title} onClose={onClose}>
-    <div className="window-bar">{title}</div>
-    {children}
-  </dialog>
-)
+export function PageDialog({ title, onClose, children }: PageProps) {
+  const box = useModal()
+  const next = useRef<(() => void) | undefined>(undefined)
+  const leave = (then?: () => void) => {
+    next.current = then
+    box.current!.close()
+  }
+  // O CSS mantém a página na tela enquanto ela some, já sem receber cliques.
+  const closed = async () => {
+    await Promise.allSettled(box.current!.getAnimations().map((animation) => animation.finished))
+    ;(next.current ?? onClose)()
+  }
+  return (
+    <dialog ref={box} className="page" aria-label={title} onClose={() => void closed()}>
+      <div className="window-bar">{title}</div>
+      {children(leave)}
+    </dialog>
+  )
+}
 
 export function Dialog({ title, onClose, children }: Props) {
   const box = useModal()

@@ -36,10 +36,11 @@ const order = new Intl.Collator('pt-BR', { numeric: true })
 const labels = <T extends string>(options: Record<T, { label: string }>) =>
   Object.fromEntries(Object.entries<{ label: string }>(options).map(([key, { label }]) => [key, label])) as Record<T, string>
 
+type Leave = (then?: () => void) => void
 interface Item {
   /** O que a busca procura, além do nome da seção. */
   text: string
-  view: ReactNode
+  view: ReactNode | ((leave: Leave) => ReactNode)
 }
 interface Section {
   id: string
@@ -345,25 +346,25 @@ export function SettingsPage({ vault, folders, settings, sort, coversHidden, upd
             },
             {
               text: 'aparência do cofre cor gradiente imagem quadrado',
-              view: (
+              view: (leave) => (
                 <div className="setting">
                   <div>
                     Aparência do cofre
                     <small>O quadrado dele na barra lateral.</small>
                   </div>
-                  <button onClick={onLook}>Mudar</button>
+                  <button onClick={() => leave(onLook)}>Mudar</button>
                 </div>
               )
             },
             {
               text: 'trocar de cofre outros recentes',
-              view: (
+              view: (leave) => (
                 <div className="setting">
                   <div>
                     Outros cofres
                     <small>Abrir ou criar outro cofre, ou tirar um da lista.</small>
                   </div>
-                  <button onClick={onVaults}>Trocar de cofre</button>
+                  <button onClick={() => leave(onVaults)}>Trocar de cofre</button>
                 </div>
               )
             }
@@ -404,76 +405,80 @@ export function SettingsPage({ vault, folders, settings, sort, coversHidden, upd
 
   return (
     <PageDialog title="Configurações" onClose={onClose}>
-      <nav className="settings-menu" aria-label="Seções">
-        <button className="labeled settings-close" onClick={onClose}>
-          <BackIcon />
-          Voltar ao app
-        </button>
-        <div className="settings-search">
-          <QuickIcon />
-          <input
-            placeholder="Buscar configurações"
-            aria-label="Buscar configurações"
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value)
-              setLicenses(null)
-            }}
-          />
-        </div>
-        {sections.map((section) => (
-          <button
-            key={section.id}
-            className="labeled"
-            aria-current={(!words.length && section === current) || undefined}
-            onClick={() => {
-              setCurrent(section.id)
-              setQuery('')
-              setLicenses(null)
-              setError('')
-            }}
-          >
-            {section.icon}
-            <span className="ellipsis">{section.label}</span>
-          </button>
-        ))}
-      </nav>
-      {/* Outra seção começa do alto. */}
-      <section className="settings-content" key={words.length ? 'busca' : current.id} aria-label="Opções">
-        <div className="settings">
-          {error && <Problem>{error}</Problem>}
-          {licenses !== null ? (
-            <>
-              <button className="labeled back" onClick={() => setLicenses(null)}>
-                <BackIcon />
-                Voltar
+      {(leave) => (
+        <>
+          <nav className="settings-menu" aria-label="Seções">
+            <button className="labeled settings-close" onClick={() => leave()}>
+              <BackIcon />
+              Voltar ao app
+            </button>
+            <div className="settings-search">
+              <QuickIcon />
+              <input
+                placeholder="Buscar configurações"
+                aria-label="Buscar configurações"
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value)
+                  setLicenses(null)
+                }}
+              />
+            </div>
+            {sections.map((section) => (
+              <button
+                key={section.id}
+                className="labeled"
+                aria-current={(!words.length && section === current) || undefined}
+                onClick={() => {
+                  setCurrent(section.id)
+                  setQuery('')
+                  setLicenses(null)
+                  setError('')
+                }}
+              >
+                {section.icon}
+                <span className="ellipsis">{section.label}</span>
               </button>
-              <h2>Licenças</h2>
-              <pre className="licenses" tabIndex={0}>
-                {licenses}
-              </pre>
-            </>
-          ) : (
-            shown.map((section) => (
-              <div key={section.id}>
-                <h2>{section.label}</h2>
-                {section.hint && <p className="hint">{section.hint}</p>}
-                {section.groups.map((group, index) => (
-                  <div key={group.title ?? index}>
-                    {group.title && <h3>{group.title}</h3>}
-                    <div className="setting-group">
-                      {group.items.map((item) => (
-                        <div key={item.text}>{item.view}</div>
-                      ))}
-                    </div>
+            ))}
+          </nav>
+          {/* Outra seção começa do alto. */}
+          <section className="settings-content" key={words.length ? 'busca' : current.id} aria-label="Opções">
+            <div className="settings">
+              {error && <Problem>{error}</Problem>}
+              {licenses !== null ? (
+                <>
+                  <button className="labeled back" onClick={() => setLicenses(null)}>
+                    <BackIcon />
+                    Voltar
+                  </button>
+                  <h2>Licenças</h2>
+                  <pre className="licenses" tabIndex={0}>
+                    {licenses}
+                  </pre>
+                </>
+              ) : (
+                shown.map((section) => (
+                  <div key={section.id}>
+                    <h2>{section.label}</h2>
+                    {section.hint && <p className="hint">{section.hint}</p>}
+                    {section.groups.map((group, index) => (
+                      <div key={group.title ?? index}>
+                        {group.title && <h3>{group.title}</h3>}
+                        <div className="setting-group">
+                          {group.items.map((item) => (
+                            <div key={item.text}>{typeof item.view === 'function' ? item.view(leave) : item.view}</div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            ))
-          )}
-          {!shown.length && licenses === null && <p className="hint">Nada encontrado para “{query.trim()}”.</p>}
-        </div>
-      </section>
+                ))
+              )}
+              {!shown.length && licenses === null && <p className="hint">Nada encontrado para “{query.trim()}”.</p>}
+            </div>
+          </section>
+        </>
+      )}
     </PageDialog>
   )
 }
