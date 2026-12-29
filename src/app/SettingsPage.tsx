@@ -67,8 +67,8 @@ interface Props {
   onSettings(settings: VaultSettings): void
   onCoversHidden(hidden: boolean, onError: (error: unknown) => void): void
   onVaults(): void
-  /** A pasta dos cofres mudou, ou deixou de existir. */
-  onHome(home: VaultsHome | null): void
+  /** A pasta dos cofres mudou. */
+  onHome(home: VaultsHome): void
   onLook(): void
   onClose(): void
 }
@@ -110,7 +110,7 @@ export function SettingsPage({ vault, folders, settings, coversHidden, update, s
       </option>
     ))
 
-  const homeChanged = (next: VaultsHome | null) => {
+  const homeChanged = (next: VaultsHome) => {
     setHome(next)
     onHome(next)
   }
@@ -310,10 +310,9 @@ export function SettingsPage({ vault, folders, settings, coversHidden, update, s
                   <div>
                     {home ? <span className="path">{home.path}</span> : 'Nenhuma pasta escolhida'}
                     <small>
-                      {home && !home.available ? 'Essa pasta não foi encontrada.' : 'Cada pasta dentro dela vira um cofre na barra, e os novos são criados lá. Vale só neste computador.'}
+                      {home && !home.available ? 'Essa pasta não foi encontrada.' : 'Todos os cofres ficam nela: cada pasta dentro dela é um cofre, e os novos são criados lá. Vale só neste computador.'}
                     </small>
                   </div>
-                  {home && <button onClick={() => attempt(platform.leaveVaultsHome().then(() => homeChanged(null)))}>Deixar de usar</button>}
                   <button onClick={() => attempt(platform.pickVaultsHome(false).then((next) => void (next && homeChanged(next))))}>{home ? 'Mudar…' : 'Escolher…'}</button>
                 </div>
               )

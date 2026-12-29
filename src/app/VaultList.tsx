@@ -13,23 +13,21 @@ interface Props {
   onPick(instead?: string): void
   onForget(path: string): void
   onNew(): void
-  /** Escolhe a pasta dos cofres. Sem isto, não há o botão. */
-  onHome?(): void
 }
 
-export function VaultList({ vaults, current, onShow, onOpen, onPick, onForget, onNew, onHome }: Props) {
+export function VaultList({ vaults, current, onShow, onOpen, onPick, onForget, onNew }: Props) {
   // Só ao aparecer.
   useEffect(onShow, [])
   return (
     <div className="vaults">
       {vaults.map((vault) => {
-        const { path, available } = vault
+        const { path, available, outside } = vault
         return (
           <div key={path} className="vault-item">
             <VaultSquare vault={vault} />
             <button className="vault-open" disabled={!available} aria-current={path === current || undefined} title={path} onClick={() => onOpen(path)}>
               <span className="ellipsis">{vaultName(path)}</span>
-              <small className="ellipsis">{available ? path : `Pasta não encontrada: ${path}`}</small>
+              <small className="ellipsis">{available ? (outside ? `Fora da pasta dos cofres: ${path}` : path) : `Pasta não encontrada: ${path}`}</small>
             </button>
             {!available && <button onClick={() => onPick(path)}>Localizar</button>}
             {path !== current && (
@@ -44,8 +42,7 @@ export function VaultList({ vaults, current, onShow, onOpen, onPick, onForget, o
         <button className="primary" onClick={onNew}>
           Criar cofre
         </button>
-        <button onClick={() => onPick()}>Abrir um cofre</button>
-        {onHome && <button onClick={onHome}>Escolher a pasta dos cofres</button>}
+        <button onClick={() => onPick()}>Trazer um cofre que já existe</button>
       </div>
     </div>
   )

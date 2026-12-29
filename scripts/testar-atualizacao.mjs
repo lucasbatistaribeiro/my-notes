@@ -120,6 +120,7 @@ try {
   mkdirSync(dataOf(OLD), { recursive: true })
   writeFileSync(join(dataOf(OLD), 'cofres.json'), JSON.stringify([vault]))
   writeFileSync(join(dataOf(OLD), 'janela-oculta'), '')
+  writeFileSync(join(dataOf(OLD), 'pasta-dos-cofres.json'), JSON.stringify(dirname(vault)))
   writeFileSync(join(dataOf(OLD), 'preferencias.json'), JSON.stringify({ theme: 'light' }))
 
   let page = await open(OLD)

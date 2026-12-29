@@ -2,10 +2,11 @@
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, sep } from 'node:path'
 import { app } from 'electron'
-import type { RecentVault, VaultsHome } from '../src/platform/types'
-import { fileNameProblem, vaultName } from '../src/vault/names'
+import type { FoundHome, RecentVault, VaultsHome } from '../src/platform/types'
+import { fileNameProblem, vaultIn, vaultName } from '../src/vault/names'
 import { lookOf, validLook, type VaultLook } from '../src/vault/vault-look'
 import { readIfExists, replaceFile, sha } from './files'
+import { findHomes, HOME_FILE, type Place } from './find-homes'
 import { adoptOldFolder, OLD_FOLDER } from './old-name'
 
 const LIMIT = 30
@@ -23,7 +24,6 @@ async function readPaths(file: string): Promise<string[]> {
 }
 /** Os que já foram abertos, do mais recente para o mais antigo. */
 const openedVaults = () => readPaths(file())
-export const lastVault = async (): Promise<string | undefined> => (await openedVaults())[0]
 
 async function writeJson(file: string, value: unknown) {
   await writeFile(`${file}.tmp`, JSON.stringify(value, null, 2))
@@ -73,9 +73,76 @@ export async function vaultsHome(): Promise<VaultsHome | null> {
   }
 }
 
+type HomeFile = { ordem?: unknown }
+/** O que o arquivo da pasta dos cofres diz. Um com erro ainda marca a pasta. */
+function parseHomeFile(data: Buffer): HomeFile {
+  try {
+    const saved: unknown = JSON.parse(data.toString('utf8'))
+    return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}
+  } catch {
+    return {}
+  }
+}
+const homeFileData = (home: string) => readIfExists(join(home, HOME_FILE))
+
+let homeWrites: Promise<unknown> = Promise.resolve()
+/**
+ * Muda o arquivo da pasta dos cofres. Uma mudança por vez, para uma não apagar a outra. change devolve null para deixar
+ * como está. Numa pasta em que não dá para gravar, tudo funciona, menos encontrá-la depois de reinstalar.
+ */
+function changeHomeFile(change: (saved: HomeFile | null, home: string) => HomeFile | null): Promise<void> {
+  const run = homeWrites.then(async () => {
+    const home = await vaultsHome()
+    if (!home?.available) return
+    // Outro computador pode gravar no meio, numa pasta do OneDrive. Aí vale ler de novo.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const data = await homeFileData(home.path)
+      const next = change(data && parseHomeFile(data), home.path)
+      if (!next) return
+      const text = JSON.stringify({ sobre: 'O My Notes usa este arquivo para reconhecer a pasta dos cofres, também depois de reinstalado. Não apague.', versao: 1, ...next }, null, 2)
+      if (await replaceFile(join(home.path, HOME_FILE), Buffer.from(text), data && sha(data))) return
+    }
+  }).catch(() => {})
+  homeWrites = run
+  return run
+}
+
+/** Marca a pasta dos cofres de quem já a usava antes de o arquivo existir. */
+export const markHome = () => changeHomeFile((saved) => (saved ? null : {}))
+export const isMarked = async (path: string) => !!(await homeFileData(path).catch(() => null))
+
+/** Guarda a ordem da barra na pasta dos cofres. Sem changed, só se ainda não houver uma. */
+export async function saveVaultOrder(paths: unknown, changed: boolean) {
+  if (!Array.isArray(paths)) return
+  await changeHomeFile((saved, home) => {
+    const names = paths.filter((path) => typeof path === 'string' && vaultIn(home, path)).map((path) => basename(path))
+    const keep = saved?.ordem && (!changed || JSON.stringify(saved.ordem) === JSON.stringify(names))
+    return !names.length || keep ? null : { ...saved, ordem: names }
+  })
+}
+
+const isVaultFolder = (entry: { name: string; isDirectory(): boolean }) => entry.isDirectory() && !/^[.$]/.test(entry.name)
+
+/** Onde procurar. Os discos vêm por último, e um de cada vez, porque um de rede pode não responder. */
+function places(): Place[] {
+  // Os testes não olham as pastas de quem os roda.
+  if (!app.isPackaged && process.env.MYNOTES_DADOS) return (process.env.MYNOTES_BUSCA ?? '').split(';').filter(Boolean).map((path) => ({ path, depth: 3 }))
+  const { OneDrive, OneDriveConsumer, OneDriveCommercial } = process.env
+  const near = [app.getPath('documents'), app.getPath('desktop'), OneDrive, OneDriveConsumer, OneDriveCommercial, app.getPath('home')]
+  return [
+    ...[...new Set(near)].filter((path) => !!path).map((path) => ({ path: path!, depth: 3 })),
+    ...[...'CDEFGHIJKLMNOPQRSTUVWXYZ'].map((letter) => ({ path: `${letter}:\\`, depth: 2 }))
+  ]
+}
+/** As pastas dos cofres que já existem neste computador, começando pela que tem mais cofres. */
+export async function foundHomes(): Promise<FoundHome[]> {
+  const homes = (await findHomes(places())).map(async (path) => ({ path, vaults: (await readdir(path, { withFileTypes: true }).catch(() => [])).filter(isVaultFolder).length }))
+  return (await Promise.all(homes)).sort((a, b) => b.vaults - a.vaults)
+}
+
 /** Usa a pasta escolhida ou cria a My Notes dentro dela. Cada pasta de lá é um cofre. */
 export async function setVaultsHome(place: string, create: boolean): Promise<VaultsHome> {
-  const path = !create || [HOME, OLD_HOME].some((name) => same(basename(place), name)) ? place : join(place, HOME)
+  const path = !create || [HOME, OLD_HOME].some((name) => same(basename(place), name)) || (await isMarked(place)) ? place : join(place, HOME)
   const system = [...(['home', 'documents', 'desktop', 'downloads', 'pictures', 'music', 'videos', 'userData'] as const).map((name) => app.getPath(name)), process.env.OneDrive ?? '']
   if (dirname(path) === path || system.some((other) => other && same(other, path))) throw new Error('Essa pasta guarda outras coisas do Windows, e cada pasta dela viraria um cofre. Escolha uma só para os cofres.')
   // A própria pasta pode ter sido aberta como cofre antes: ela deixa de ser um.
@@ -84,15 +151,27 @@ export async function setVaultsHome(place: string, create: boolean): Promise<Vau
   await mkdir(path, { recursive: true }).catch(() => {
     throw new Error(`Não deu para criar a pasta ${path}. Escolha outro lugar.`)
   })
-  // Os da pasta de antes continuam na lista. Quem escolhe se eles saem é a pessoa.
+  // Os da pasta de antes continuam na lista, para a pessoa escolher se eles vêm junto.
   await save((await knownVaults()).filter((other) => !same(other, path)))
   await writeJson(homeFile(), path)
+  await markHome()
   await rm(hiddenFile(), { force: true })
   return { path, available: true }
 }
 
-/** Os cofres já abertos continuam na lista. */
-export const leaveVaultsHome = () => rm(homeFile(), { force: true })
+/** Só um cofre que está na pasta dos cofres pode ser aberto. */
+export async function isInHome(path: string): Promise<boolean> {
+  const home = await vaultsHome()
+  return !!home && vaultIn(home.path, path)
+}
+/** O último cofre aberto que ainda está na pasta dos cofres. */
+export async function lastVault(): Promise<string | undefined> {
+  for (const path of await openedVaults()) if ((await isInHome(path)) && (await isFolder(path))) return path
+}
+/** O cofre veio de outro lugar para a pasta dos cofres. */
+export async function vaultBrought(from: string, to: string) {
+  await save((await openedVaults()).map((path) => (same(path, from) ? to : path)))
+}
 
 /** Todos os cofres deste computador: os já abertos e os da pasta dos cofres. */
 export async function knownVaults(): Promise<string[]> {
@@ -100,10 +179,16 @@ export async function knownVaults(): Promise<string[]> {
   if (!home?.available) return opened
   const entries = await readdir(home.path, { withFileTypes: true }).catch(() => null)
   if (!entries) return opened
+  const order = (await homeFileData(home.path).then((data) => data && parseHomeFile(data), () => null))?.ordem
+  const at = (name: string) => {
+    const place = Array.isArray(order) ? order.findIndex((other) => typeof other === 'string' && same(other, name)) : -1
+    return place < 0 ? Infinity : place
+  }
   const inside = entries
-    .filter((entry) => entry.isDirectory() && !/^[.$]/.test(entry.name))
-    .map((entry) => join(home.path, entry.name))
-    .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }))
+    .filter(isVaultFolder)
+    .map(({ name }) => name)
+    .sort((a, b) => (at(a) === at(b) ? a.localeCompare(b, 'pt-BR', { numeric: true }) : at(a) - at(b)))
+    .map((name) => join(home.path, name))
   // Fora do app, um cofre de lá pode ter mudado de nome ou sumido. O último aberto fica, porque pode estar na tela.
   const kept = opened.filter((path, index) => index === 0 || (!same(path, home.path) && (!same(dirname(path), home.path) || inside.some((other) => same(other, path)))))
   const hidden = await readPaths(hiddenFile())
@@ -195,6 +280,6 @@ export const listVaults = async (): Promise<RecentVault[]> =>
   Promise.all(
     (await knownVaults()).map(async (path) => {
       const available = await isFolder(path)
-      return { path, available, look: available ? await readLook(path) : null }
+      return { path, available, outside: !(await isInHome(path)), look: available ? await readLook(path) : null }
     })
   )

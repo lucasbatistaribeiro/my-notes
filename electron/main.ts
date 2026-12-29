@@ -1,15 +1,16 @@
 import { createHash } from 'node:crypto'
 import { existsSync, type FSWatcher, mkdirSync, watch } from 'node:fs'
 import { readFile, rm, stat } from 'node:fs/promises'
-import { extname, join } from 'node:path'
+import { dirname, extname, join, sep } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, shell, utilityProcess, type UtilityProcess } from 'electron'
 import type { MoveResult, VaultEvent } from '../src/platform/types'
 import { LinkUpdater } from '../src/vault/links'
-import { fileNameProblem, isBase, isBoard, isPdf, movedPath, opensInApp, vaultName, viewOnly } from '../src/vault/names'
+import { fileNameProblem, isBase, isBoard, isPdf, movedPath, opensInApp, vaultIn, vaultName, viewOnly } from '../src/vault/names'
 import { readPart, readStamp, readText, resolveInVault, writeText } from './files'
 import type { IndexerMessage, IndexerRequest, Linking } from './indexer'
 import type { SyncMessage, SyncRequest } from './sync'
-import { createVault, forgetVault, guardVault, isFolder, knownVaults, lastVault, leaveVaultsHome, listVaults, LOOK, patiently, rememberVault, renameVault, saveLook, setVaultsHome, vaultDeleted, vaultsHome } from './vaults'
+import { bringFolder } from './bring-vault'
+import { createVault, forgetVault, foundHomes, guardVault, isFolder, isInHome, isMarked, knownVaults, lastVault, listVaults, LOOK, markHome, patiently, rememberVault, renameVault, saveLook, saveVaultOrder, setVaultsHome, vaultBrought, vaultDeleted, vaultsHome } from './vaults'
 import { adoptOldData, adoptOldFolder } from './old-name'
 import { autoUpdate, currentTheme, loadTheme, rememberWindow, setAutoUpdate, setTheme, windowButtons, windowColor, windowPlace } from './preferences'
 import { cancelDownload, cloudState, cloudVaults, downloadVault, dropLink, isDownloading, moveLink, resumeDownloads, stopDownloads, stopProcess, syncOf, uploadVault, watchCloud } from './cloud'
@@ -253,7 +254,44 @@ async function serverChanged() {
 }
 
 /** Um cofre que ainda está chegando não aparece na barra. */
-const shownVaults = async () => (await listVaults()).filter(({ path }) => !isDownloading(path))
+const shownVaults = async () => {
+  const free = await isFree()
+  return (await listVaults()).filter(({ path }) => !isDownloading(path)).map((vault) => ({ ...vault, outside: vault.outside && !free(vault.path) }))
+}
+/** Nos testes, o cofre indicado abre em qualquer lugar enquanto não houver uma pasta dos cofres. */
+async function isFree(): Promise<(path: string) => boolean> {
+  const home = testVault && (await vaultsHome())
+  return (path) => !!testVault && !home && path === testVault
+}
+
+/** A pasta que a pessoa acabou de escolher na janela do Windows. */
+let picked: string | null = null
+/** A cópia de um cofre em andamento. */
+let bringing: AbortController | null = null
+
+async function bringVault(value: unknown, move: boolean) {
+  const home = await vaultsHome()
+  if (!home?.available) throw new Error('Escolha antes a pasta dos cofres.')
+  const known = await knownVaults()
+  const from = picked === value ? picked : known.find((other) => other === value)
+  if (!from) throw new Error('Esse cofre não está na lista')
+  if (bringing) throw new Error('Outro cofre está sendo trazido.')
+  if (vaultIn(home.path, from)) return { path: from, left: null }
+  const around = known.find((other) => other !== from && from.toLowerCase().startsWith(`${other}${sep}`.toLowerCase()))
+  if (around) throw new Error(`Essa pasta faz parte do cofre ${vaultName(around)}.`)
+  if (await isMarked(from)) throw new Error('Essa pasta não é um cofre: ela guarda vários. Para usá-la, mude a pasta dos cofres em Configurações, Cofres.')
+  const control = (bringing = new AbortController())
+  try {
+    return await withFolder(from, async () => {
+      const result = await bringFolder(from, home.path, move, (path) => shell.trashItem(path), (done, total) => emit({ type: 'bringing', done, total }), control.signal)
+      moveLink(from, result.path)
+      await vaultBrought(from, result.path)
+      return result
+    })
+  } finally {
+    bringing = null
+  }
+}
 
 function currentVault() {
   if (!vault) throw new Error('Nenhum cofre aberto')
@@ -351,14 +389,16 @@ async function updateLinks(root: string, path: string, source: string, updater: 
 
 function registerHandlers() {
   ipcMain.handle('vault:initial', async () => {
+    await markHome()
     const last = testVault || (await lastVault())
-    return last && (await isFolder(last)) ? openVault(last) : null
+    return last && ((await isFree())(last) || (await isInHome(last))) && (await isFolder(last)) ? openVault(last) : null
   })
   ipcMain.handle('vault:list', () => shownVaults())
   ipcMain.handle('vault:open', async (_, path: unknown) => {
     const known = (await knownVaults()).find((other) => other === path)
     if (!known) throw new Error('Esse cofre não está na lista')
     if (isDownloading(known)) throw new Error('Este cofre ainda está sendo baixado.')
+    if (!(await isInHome(known)) && !(await isFree())(known)) throw new Error('Esse cofre está fora da pasta dos cofres.')
     return openVault(known)
   })
   ipcMain.handle('vault:forget', async (_, path: unknown) => {
@@ -402,15 +442,38 @@ function registerHandlers() {
   })
   ipcMain.handle('vault:pick', async () => {
     const result = await dialog.showOpenDialog(win!, { title: 'Abrir cofre', properties: ['openDirectory'] })
-    return result.canceled ? null : openVault(result.filePaths[0])
+    if (result.canceled) return null
+    const [path] = result.filePaths
+    if (await isInHome(path)) return { path: await openVault(path), opened: true }
+    picked = path
+    return { path, opened: false }
   })
   ipcMain.handle('vault:home', () => vaultsHome())
-  ipcMain.handle('vault:leave-home', () => leaveVaultsHome())
+  ipcMain.handle('vault:bring', (_, path: unknown, move: unknown) => bringVault(path, move === true))
+  ipcMain.handle('vault:cancel-bring', () => bringing?.abort())
+  ipcMain.handle('vault:close', async () => {
+    while (writes.size) await Promise.all(writes)
+    closeVault()
+  })
+  let found: string[] = []
+  ipcMain.handle('vault:find-homes', async () => {
+    const homes = await foundHomes()
+    found = homes.map(({ path }) => path)
+    return homes
+  })
+  ipcMain.handle('vault:use-home', (_, path: unknown) => {
+    const home = found.find((other) => other === path)
+    if (!home) throw new Error('Escolha uma das pastas encontradas.')
+    return setVaultsHome(home, false)
+  })
+  ipcMain.handle('vault:order', (_, paths: unknown, changed: unknown) => saveVaultOrder(paths, changed === true))
   ipcMain.handle('vault:pick-home', async (_, create: unknown) => {
     const home = await vaultsHome()
+    // Quem já tem cofres costuma ter todos no mesmo lugar.
+    const [first] = await knownVaults()
     const result = await dialog.showOpenDialog(win!, {
       ...(create === true ? { title: 'Onde criar a pasta My Notes', buttonLabel: 'Criar aqui' } : { title: 'Pasta dos cofres', buttonLabel: 'Usar esta pasta' }),
-      defaultPath: home?.available ? home.path : app.getPath('documents'),
+      defaultPath: home?.available ? home.path : first && (await isFolder(dirname(first))) ? dirname(first) : app.getPath('documents'),
       properties: ['openDirectory']
     })
     return result.canceled ? null : setVaultsHome(result.filePaths[0], create === true)
@@ -502,6 +565,7 @@ function registerHandlers() {
   ipcMain.handle('update:state', () => updateState())
   ipcMain.handle('update:check', () => checkUpdates())
   ipcMain.handle('update:install', async () => {
+    bringing?.abort()
     while (writes.size) await Promise.all(writes)
     installUpdate()
   })
@@ -639,6 +703,8 @@ function startApp() {
 
 // Espera o que ainda está sendo gravado antes de sair.
 app.on('window-all-closed', async () => {
+  // Uma cópia pela metade é apagada, e o cofre continua onde estava.
+  bringing?.abort()
   while (writes.size) await Promise.all(writes)
   closeVault()
   app.quit()

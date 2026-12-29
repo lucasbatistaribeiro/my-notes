@@ -19,7 +19,7 @@ A free and open-source note-taking app for **Windows**. Your notes are plain Mar
 - **Your notes are yours.** Each page is an `.md` file that opens in any editor. If you ever stop using the app, nothing stays locked inside it.
 - **No account, no internet.** There is no login, and your notes are not sent to anyone.
 - **Write without seeing code.** The file is Markdown, but you see formatted text.
-- **Opens the folders you already have.** Any folder with `.md` files can be a vault.
+- **Uses the folders you already have.** Any folder with `.md` files can become a vault.
 - **Truly free.** The code is in the public domain: use it, change it and share it as you like.
 
 ## What you can do
@@ -57,7 +57,7 @@ The full list, with keyboard shortcuts, is in [Features](docs/recursos.md) (in P
 
 1. Download `my-notes-<version>-instalador.exe` from the [latest release](https://github.com/lucasbatistaribeiro/my-notes/releases/latest).
 2. Run the file. It installs only for your user and does not ask for an administrator password.
-3. Create your first **vault** (*cofre*). The app asks where to keep the `My Notes` folder, which holds all of them. If you already have a folder of Markdown notes, open it instead.
+3. Create your first **vault** (*cofre*). The app asks which folder holds all of them: one you already have, or a new one called `My Notes`. If you have Markdown notes somewhere else, the app copies or moves their folder there.
 
 The installer is not digitally signed, so Windows may show a warning. Click "More info" and then "Run anyway". The SHA-256 checksum of each version is in its release notes, so you can verify the file.
 

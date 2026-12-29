@@ -40,8 +40,8 @@ export const Ribbon = ({ open, vaults, current, onToggle, onVault, onVaultMenu, 
               className="ribbon-vault"
               aria-label={`Cofre ${name}`}
               aria-current={here || undefined}
-              data-missing={!vault.available || undefined}
-              title={here ? `${name}\nClique para mudar a aparência` : vault.available ? name : `${name}\nPasta não encontrada`}
+              data-missing={!vault.available || vault.outside || undefined}
+              title={here ? `${name}\nClique para mudar a aparência` : !vault.available ? `${name}\nPasta não encontrada` : vault.outside ? `${name}\nFora da pasta dos cofres. Clique para trazer` : name}
               onClick={() => onVault(vault)}
               onContextMenu={(event) => onVaultMenu(event, vault)}
             >

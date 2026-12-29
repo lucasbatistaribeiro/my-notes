@@ -143,6 +143,8 @@ async function main() {
   const loaded = new Promise((done) => page.once('did-finish-load', done))
   page.reload()
   await loaded
+  // Ao recarregar, o app reabre sozinho o primeiro cofre. Sem esperar, ele poderia abrir por cima deste.
+  await waitFor(`document.querySelector('.ribbon-vault[aria-current]')`, 'cofre reaberto')
   await run(`window.mynotes.openVault(${q(trips)})`)
   const { rev } = (await new Couch(`${server.url}/${trip.id}`, server.app.user, server.app.password).configs(['config_ordem'])).get('config_ordem')
   await sleep(1500)
@@ -150,7 +152,7 @@ async function main() {
   check('e abrir não a muda no servidor', rev.startsWith('1-') && (await new Couch(`${server.url}/${trip.id}`, server.app.user, server.app.password).configs(['config_ordem'])).get('config_ordem').rev === rev, rev)
   writeFileSync(join(other, 'Nova.md'), 'de fora')
   await engine.syncOnce()
-  check('aberto, ele continua recebendo', await passes(() => existsSync(join(trips, 'Nova.md')), 'receber'))
+  check('aberto, ele continua recebendo', await passes(() => existsSync(join(trips, 'Nova.md')), 'receber'), (await run(`window.mynotes.cloudState()`)).vault?.name)
 
   // Renomear, desconectar e desligar
   await run(`window.mynotes.renameVault(${q(trips)}, 'Férias')`)

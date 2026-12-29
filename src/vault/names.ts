@@ -24,6 +24,8 @@ export const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, 
 
 export const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')))
 export const baseOf = (path: string) => path.slice(path.lastIndexOf('/') + 1)
+/** A pasta do OneDrive ou de outro serviço parecido em que path está, em minúsculas. '' se não está em nenhuma. */
+export const cloudFolder = (path: string) => /^.*?[\\/](?:OneDrive|Dropbox|Google Drive|iCloudDrive)[^\\/]*/i.exec(path)?.[0].toLowerCase() ?? ''
 /** Um cofre está direto numa pasta do computador. O Windows não diferencia maiúsculas nos caminhos. */
 export const vaultIn = (home: string, vault: string) => vault.toLowerCase().replace(/[\\/][^\\/]+[\\/]*$/, '') === home.toLowerCase().replace(/[\\/]+$/, '')
 export const joinPath = (folder: string, name: string) => (folder ? `${folder}/${name}` : name)

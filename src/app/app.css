@@ -222,10 +222,16 @@ footer button { padding: 0 6px; margin: 0 -6px; color: inherit; }
 .new-vault-row > button { flex: none; }
 .new-vault-choices { display: flex; flex-wrap: wrap; gap: 8px; }
 .new-vault-choices > :not(.primary) { padding: 8px 14px; border: 1px solid var(--pop-line); }
+.found-homes { display: flex; flex-direction: column; gap: 8px; overflow-wrap: anywhere; }
+.found-homes .new-vault-row > div { min-width: 0; }
 .other-vaults { margin: 0; padding: 0; max-height: 30vh; overflow-y: auto; list-style: none; }
-.other-vaults li { padding: 4px 0; }
+.other-vaults li { display: flex; align-items: center; gap: 4px; padding: 4px 0; }
+.other-vaults li > div { flex: 1; min-width: 0; }
+.other-vaults li > button { flex: none; color: var(--muted); font-size: 12px; }
+.other-vaults .progress { margin-top: 6px; }
 .other-vaults small { display: block; color: var(--muted); }
 .new-vault-open { margin-left: -10px; color: var(--muted); }
+.welcome > .new-vault { width: min(460px, 90vw); }
 .welcome .vaults { width: min(520px, 90vw); max-height: 60vh; }
 .vault-item { display: flex; align-items: center; gap: 4px; }
 .vault-item > button { flex: none; }
