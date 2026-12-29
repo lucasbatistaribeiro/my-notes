@@ -64,6 +64,13 @@ export interface VaultsHome {
   available: boolean
 }
 
+/** Uma pasta dos cofres que já existia neste computador. */
+export interface FoundHome {
+  path: string
+  /** Quantos cofres há nela. */
+  vaults: number
+}
+
 export interface SearchResult {
   hits: SearchHit[]
   ms: number
@@ -168,6 +175,12 @@ export interface Platform {
   vaultsHome(): Promise<VaultsHome | null>
   /** Escolhe a pasta dos cofres, ou o lugar onde criar uma, chamada My Notes. null se a pessoa desistir. */
   pickVaultsHome(create: boolean): Promise<VaultsHome | null>
+  /** Procura no computador pastas dos cofres de uma instalação anterior. Leva alguns segundos. */
+  findVaultsHomes(): Promise<FoundHome[]>
+  /** Usa uma das encontradas. */
+  useVaultsHome(path: string): Promise<VaultsHome>
+  /** Guarda a ordem da barra na pasta dos cofres. Sem changed, só se ela ainda não tiver uma. */
+  saveVaultOrder(paths: string[], changed: boolean): Promise<void>
   /** Cria um cofre vazio na pasta dos cofres e o abre. */
   createVault(name: string): Promise<string>
   /** Abre o último cofre, se ele ainda estiver acessível. */

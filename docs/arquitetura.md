@@ -80,6 +80,7 @@ Design/
 
 - O app ignora outras pastas que começam com ponto, como `.obsidian` e `.git`: não mostra e não altera.
 - Todo cofre fica direto na pasta dos cofres, que a pessoa escolhe ou o app cria com o nome `My Notes`. O caminho dela é de cada computador, em `pasta-dos-cofres.json`, nos dados do app. O processo principal recusa abrir um cofre de outro lugar.
+- **`my-notes.json`**, na pasta dos cofres, a identifica e guarda a ordem da barra, pelo nome dos cofres. Sem um `pasta-dos-cofres.json` que valha, o app procura esse arquivo (`electron/find-homes.ts`) em Documentos, na Área de Trabalho, no OneDrive e na pasta do usuário, até três pastas para dentro, e depois nos discos, até duas, por no máximo quatro segundos. Só lê nomes de arquivos. Um campo desconhecido no arquivo é mantido, e um arquivo com erro ainda marca a pasta.
 - **Trazer um cofre de fora** (`electron/bring-vault.ts`): no mesmo disco, mover só muda a pasta de lugar. Nos outros casos, os arquivos vão para uma pasta provisória, `.my-notes-recebendo-…`, e cada um é comparado com o original por SHA-256. A pasta só ganha o nome do cofre quando está inteira, e a antiga só vai para a Lixeira depois disso. Um erro, um cancelamento ou o fechamento do app apagam a provisória. Um cofre com atalhos de pasta é recusado.
 - Abas abertas e tamanho dos painéis são de cada computador e ficam fora do cofre.
 

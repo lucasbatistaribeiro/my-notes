@@ -747,6 +747,7 @@ const tests = {
     await last((status) => status.gone === 50)
     const at = seen.length
     await new Promise((done) => setTimeout(done, 2500))
+    await until(() => seen.length > at)
     check('à espera da escolha, o aviso não pisca', seen.length > at && seen.slice(at).every(({ gone }) => gone === 50), seen.slice(at))
     await cel.sync()
     check('e nada some do outro aparelho', cel.names().length === 60)

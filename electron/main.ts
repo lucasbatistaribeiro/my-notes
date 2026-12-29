@@ -10,7 +10,7 @@ import { readPart, readStamp, readText, resolveInVault, writeText } from './file
 import type { IndexerMessage, IndexerRequest, Linking } from './indexer'
 import type { SyncMessage, SyncRequest } from './sync'
 import { bringFolder } from './bring-vault'
-import { createVault, forgetVault, guardVault, isInHome, isFolder, knownVaults, lastVault, listVaults, LOOK, patiently, rememberVault, renameVault, saveLook, setVaultsHome, vaultBrought, vaultDeleted, vaultsHome } from './vaults'
+import { createVault, forgetVault, foundHomes, guardVault, isFolder, isInHome, isMarked, knownVaults, lastVault, listVaults, LOOK, markHome, patiently, rememberVault, renameVault, saveLook, saveVaultOrder, setVaultsHome, vaultBrought, vaultDeleted, vaultsHome } from './vaults'
 import { adoptOldData, adoptOldFolder } from './old-name'
 import { autoUpdate, currentTheme, loadTheme, rememberWindow, setAutoUpdate, setTheme, windowButtons, windowColor, windowPlace } from './preferences'
 import { cancelDownload, cloudState, cloudVaults, downloadVault, dropLink, isDownloading, moveLink, resumeDownloads, stopDownloads, stopProcess, syncOf, uploadVault, watchCloud } from './cloud'
@@ -279,6 +279,7 @@ async function bringVault(value: unknown, move: boolean) {
   if (vaultIn(home.path, from)) return { path: from, left: null }
   const around = known.find((other) => other !== from && from.toLowerCase().startsWith(`${other}${sep}`.toLowerCase()))
   if (around) throw new Error(`Essa pasta faz parte do cofre ${vaultName(around)}.`)
+  if (await isMarked(from)) throw new Error('Essa pasta não é um cofre: ela guarda vários. Para usá-la, mude a pasta dos cofres em Configurações, Cofres.')
   const control = (bringing = new AbortController())
   try {
     return await withFolder(from, async () => {
@@ -388,6 +389,7 @@ async function updateLinks(root: string, path: string, source: string, updater: 
 
 function registerHandlers() {
   ipcMain.handle('vault:initial', async () => {
+    await markHome()
     const last = testVault || (await lastVault())
     return last && ((await isFree())(last) || (await isInHome(last))) && (await isFolder(last)) ? openVault(last) : null
   })
@@ -453,6 +455,18 @@ function registerHandlers() {
     while (writes.size) await Promise.all(writes)
     closeVault()
   })
+  let found: string[] = []
+  ipcMain.handle('vault:find-homes', async () => {
+    const homes = await foundHomes()
+    found = homes.map(({ path }) => path)
+    return homes
+  })
+  ipcMain.handle('vault:use-home', (_, path: unknown) => {
+    const home = found.find((other) => other === path)
+    if (!home) throw new Error('Escolha uma das pastas encontradas.')
+    return setVaultsHome(home, false)
+  })
+  ipcMain.handle('vault:order', (_, paths: unknown, changed: unknown) => saveVaultOrder(paths, changed === true))
   ipcMain.handle('vault:pick-home', async (_, create: unknown) => {
     const home = await vaultsHome()
     // Quem já tem cofres costuma ter todos no mesmo lugar.

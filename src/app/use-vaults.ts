@@ -8,6 +8,17 @@ const ORDER = 'ordem-cofres'
 // O Windows não diferencia maiúsculas nos caminhos.
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
+let kept = false
+/** Fica neste computador e também na pasta dos cofres, para voltar depois de reinstalar o app. */
+function keepOrder(list: RecentVault[], before: unknown[]) {
+  const paths = list.map(({ path }) => path)
+  const changed = JSON.stringify(paths) !== JSON.stringify(before)
+  if (changed) saveSetting(ORDER, paths)
+  // Sem mudança, uma vez basta: dois computadores com a mesma pasta não podem disputar o arquivo.
+  if (changed || !kept) platform.saveVaultOrder(paths, changed).catch(() => {})
+  kept = true
+}
+
 /** Os novos vão para o fim. */
 function arrange(vaults: RecentVault[]): RecentVault[] {
   const saved = readSetting(ORDER)
@@ -17,7 +28,7 @@ function arrange(vaults: RecentVault[]): RecentVault[] {
     return place < 0 ? order.length : place
   }
   const list = [...vaults].sort((a, b) => at(a) - at(b))
-  saveSetting(ORDER, list.map(({ path }) => path))
+  keepOrder(list, order)
   return list
 }
 
@@ -72,7 +83,7 @@ export function useVaults(current: string | null, onError: (error: unknown) => v
           const from = list.findIndex((vault) => vault.path === path)
           const next = [...list]
           next.splice(from + by, 0, ...next.splice(from, 1))
-          saveSetting(ORDER, next.map(({ path }) => path))
+          keepOrder(next, [])
           return next
         })
     }),

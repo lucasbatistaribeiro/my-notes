@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react'
-import { platform, type VaultsHome } from '../platform'
+import { type FoundHome, platform, type VaultsHome } from '../platform'
 import { Dialog } from '../ui/Dialog'
 import { Hint, Problem } from '../ui/messages'
+import { plural } from '../vault/names'
 import { messageOf } from './use-workspace'
 
 /** Pergunta qual é a pasta dos cofres. Sem ela, nenhum cofre abre. */
 export function HomeChoice({ home, onHome }: { home: VaultsHome | null; onHome(home: VaultsHome): void }) {
   const [error, setError] = useState('')
-  const choose = (create: boolean) => {
+  /** As de uma instalação anterior. null: ainda procurando. */
+  const [found, setFound] = useState<FoundHome[] | null>(null)
+  useEffect(() => void platform.findVaultsHomes().then(setFound, () => setFound([])), [])
+  const choose = (choice: Promise<VaultsHome | null>) => {
     setError('')
-    platform.pickVaultsHome(create).then(
+    choice.then(
       (next) => next && onHome(next),
       (e) => setError(messageOf(e))
     )
@@ -18,12 +22,34 @@ export function HomeChoice({ home, onHome }: { home: VaultsHome | null; onHome(h
     <div className="new-vault">
       <p>{home ? `A pasta ${home.path} não foi encontrada. Qual usar agora?` : 'Qual é a pasta dos seus cofres?'}</p>
       <Hint>Todos os cofres ficam nela: cada pasta dentro dela é um cofre, e os novos são criados lá. Os que estão em outros lugares podem ser trazidos depois.</Hint>
+      {found?.length !== 0 && (
+        <div className="found-homes" role="status">
+          {!found ? (
+            <Hint>Procurando uma pasta dos cofres neste computador…</Hint>
+          ) : (
+            <>
+              <p>{found.length === 1 ? 'Já existe uma neste computador:' : 'Já existem estas neste computador:'}</p>
+              {found.map(({ path, vaults }) => (
+                <div key={path} className="new-vault-row">
+                  <div>
+                    {path}
+                    <Hint>{plural(vaults, 'cofre', 'cofres')}</Hint>
+                  </div>
+                  <button className="primary" aria-label={`Usar ${path}`} onClick={() => choose(platform.useVaultsHome(path))}>
+                    Usar esta
+                  </button>
+                </div>
+              ))}
+            </>
+          )}
+        </div>
+      )}
       {error && <Problem>{error}</Problem>}
       <div className="new-vault-choices">
-        <button className="primary" onClick={() => choose(false)}>
+        <button className={found?.length ? undefined : 'primary'} onClick={() => choose(platform.pickVaultsHome(false))}>
           Usar uma pasta que já tenho…
         </button>
-        <button onClick={() => choose(true)}>Criar a pasta My Notes…</button>
+        <button onClick={() => choose(platform.pickVaultsHome(true))}>Criar a pasta My Notes…</button>
       </div>
     </div>
   )
