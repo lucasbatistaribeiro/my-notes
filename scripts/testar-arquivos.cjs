@@ -179,6 +179,62 @@ async function main() {
   await drag('Foto.png', 'Vazia')
   check('arrastar move para a pasta', await soon(() => existsSync(at('Vazia/Foto.png'))), listing())
 
+  // O arrasto por etapas, com o que aparece no caminho
+  await run(`(() => {
+    const row = (n) => [...document.querySelectorAll('.row')].find((b) => b.textContent === n)
+    window.arrasto = new DataTransfer()
+    window.fire = (n, type) => { const el = n ? row(n) : document.querySelector('.tree'); const r = el.getBoundingClientRect()
+      el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: window.arrasto, clientX: r.x + 60, clientY: r.y + 14 })) }
+  })()`)
+  const fire = async (name, type) => {
+    await run(`window.fire(${JSON.stringify(name)}, ${JSON.stringify(type)})`)
+    await sleep(60)
+  }
+  const state = () =>
+    run(`(() => {
+      const label = document.querySelector('.drag-label:not([hidden])'); const line = document.querySelector('.row[data-line]')
+      return [label?.textContent ?? '', document.querySelector('.row.drop')?.textContent ?? (document.querySelector('.tree.drop') ? 'raiz' : ''), line ? line.dataset.line + ' ' + line.textContent : '', document.querySelector('.row[data-dragged]')?.textContent ?? ''].join('|')
+    })()`)
+  const shows = async (name, wanted) => check(name, await soon(async () => (await state()) === wanted), await state())
+  const isOpen = (name) => run(`[...document.querySelectorAll('.row')].find((b) => b.textContent === ${JSON.stringify(name)}).ariaExpanded === 'true'`)
+  const setOpen = async (name, wanted) => {
+    if ((await isOpen(name)) !== wanted) await click(name)
+    await soon(async () => (await isOpen(name)) === wanted)
+  }
+  mkdirSync(at('Zona/Dentro'), { recursive: true })
+  for (const name of ['Zona/Abelha.md', 'Zona/Zebra.md', 'Marca.md']) writeFileSync(at(name), 'x')
+  await soon(async () => /Zona/.test(await rows()) && /Marca/.test(await rows()))
+  await setOpen('Zona', false)
+  await fire('Marca', 'dragstart')
+  await fire('Zona', 'dragover')
+  await shows('arrastando, a etiqueta segue o mouse e a pasta fica contornada', 'Marca|Zona||Marca')
+  check('parar em cima abre a pasta', await soon(() => isOpen('Zona')))
+  await shows('e a linha mostra onde o arquivo vai ficar', 'Marca|Zona|before Zebra|Marca')
+  if (process.env.MYNOTION_FOTOS) {
+    await sleep(300)
+    writeFileSync(`${process.env.MYNOTION_FOTOS}/arrastar.png`, (await t.page.capturePage()).toPNG())
+  }
+  await fire('Marca', 'dragover')
+  await shows('na própria pasta, não há destino', 'Marca|||Marca')
+  await fire('Abelha', 'dragover')
+  await fire('Abelha', 'drop')
+  const after = `[...document.querySelectorAll('.row')].map((r) => r.textContent).join()`
+  check('soltar leva para onde a linha mostrava', await soon(async () => /Dentro,Abelha,Marca,Zebra/.test(await run(after))), await run(after))
+  await shows('e tudo some', '|||')
+  await fire('Zona', 'dragstart')
+  await fire('Dentro', 'dragover')
+  await shows('uma pasta não entra nela mesma', 'Zona|||Zona')
+  await fire('Zona', 'dragend')
+  await shows('desistir limpa a tela', '|||')
+  await fire('Marca', 'dragstart')
+  await fire('', 'dragover')
+  check('o vazio embaixo é a raiz do cofre', await soon(async () => /^Marca\|raiz\|(before|after) .+\|Marca$/.test(await state())), await state())
+  await fire('', 'drop')
+  check('e soltar ali move para ela', await soon(() => existsSync(at('Marca.md'))), listing())
+  rmSync(at('Marca.md'))
+  rmSync(at('Zona'), { recursive: true })
+  await soon(async () => !/Zona|Marca/.test(await rows()))
+
   // Criar
   await click('Quadro')
   await waitFor(`document.querySelector('.react-flow__node')`, 'canvas na tela')
