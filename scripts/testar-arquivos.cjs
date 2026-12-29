@@ -399,9 +399,19 @@ async function main() {
   await run(`document.querySelector('dialog[open]').close()`)
 
   check('sem erros no console', t.errors.length === 0, t.errors.join(' | '))
-  check('sem temporários', !readdirSync(vault, { recursive: true }).some((f) => f.endsWith('.tmp')))
-  console.log(failed ? `${failed} falha(s)` : 'Tudo certo')
-  process.exit(failed ? 1 : 0)
+  const temporary = () => readdirSync(vault, { recursive: true }).some((f) => f.endsWith('.tmp'))
+  check('sem temporários', await soon(() => !temporary()))
+
+  // Fechar logo depois de mudar a ordem
+  await call('organize', '', 'nameDown')
+  const wanted = await names()
+  t.app.on('will-quit', () => {
+    const [first] = order()['']
+    check('fechar o app espera a ordem ser gravada', wanted.startsWith(first.replace(/\.(md|canvas)$/, '')) && !temporary(), `${first} ${wanted}`)
+    console.log(failed ? `${failed} falha(s)` : 'Tudo certo')
+    t.app.exit(failed ? 1 : 0)
+  })
+  t.win.close()
 }
 
 main().catch((error) => {
