@@ -13,6 +13,7 @@ import { mergeCanvas, mergeText } from '../../src/sync/merge'
 import { invalidPath, isBase, isBoard, isNote } from '../../src/vault/names'
 import { isTemp, readIfExists, renameWithRetry, replaceFile, resolveInVault, sha } from '../files'
 import { moveToTrash } from '../vault-files'
+import { syncConfig } from './config'
 import { keyOf, type Row, SyncState } from './state'
 
 export interface SyncReport {
@@ -24,8 +25,15 @@ export interface SyncReport {
   problems: { path: string; reason: string }[]
 }
 
+export interface SyncProgress {
+  kind: 'send' | 'receive'
+  done: number
+  total: number
+}
+
 export type SyncStatus =
-  | { state: 'syncing' | 'offline' }
+  | { state: 'syncing'; progress?: SyncProgress }
+  | { state: 'offline' }
   | { state: 'synced'; report: SyncReport }
   | { state: 'error'; message: string }
 
@@ -50,6 +58,8 @@ interface Outgoing {
 }
 
 const PAGE = 200
+/** Com menos arquivos que isso, a barra só piscaria. */
+const SHOW_FROM = 10
 const PARALLEL = 16
 const INLINE_LIMIT = 1024 * 1024
 const BATCH_BYTES = 4 * 1024 * 1024
@@ -139,6 +149,21 @@ export class SyncEngine {
     this.state.close()
   }
 
+  private progress: SyncProgress = { kind: 'receive', done: 0, total: 0 }
+  private toldAt = 0
+
+  private expect(kind: SyncProgress['kind'], total: number, done = 0) {
+    this.progress = { kind, done, total }
+  }
+
+  private advance() {
+    const { progress } = this
+    progress.done++
+    if (progress.total < SHOW_FROM || (progress.done < progress.total && Date.now() - this.toldAt < 100)) return
+    this.toldAt = Date.now()
+    this.onStatus({ state: 'syncing', progress: { ...progress } })
+  }
+
   private async round(allowMassDelete: boolean): Promise<SyncReport> {
     this.report = { sent: 0, received: 0, copies: [], problems: [] }
     if (!(await stat(this.root).catch(() => null))?.isDirectory()) throw new SyncError('vault', 'A pasta do cofre não foi encontrada')
@@ -146,6 +171,8 @@ export class SyncEngine {
     // Banco novo ou recriado: o que se sabia não vale. Os arquivos são comparados de novo, sem apagar nada.
     if (this.state.get('instance') !== instance) this.state.reset(instance)
     await this.recover()
+    // Antes dos arquivos, para eles já encontrarem o lugar na árvore.
+    await syncConfig(this.root, this.couch, this.state)
 
     for (let attempt = 0; attempt < 8; attempt++) {
       await this.scan() // antes de receber, para reconhecer o que foi renomeado aqui
@@ -269,9 +296,18 @@ export class SyncEngine {
   // Receber
 
   private async pull() {
+    let received = 0
     for (;;) {
       const page = await this.couch.changes(this.state.get('seq') ?? '0', PAGE)
       const docs = page.results.filter(({ id, doc }) => id.startsWith('file_') && doc).map(({ doc }) => doc)
+      // O que este aparelho enviou também volta na lista.
+      const news = new Set(docs.filter((doc) => this.state.byId(doc._id)?.rev !== doc._rev))
+      this.expect('receive', received + news.size + (news.size ? page.pending : 0), received)
+      received += news.size
+      const apply = async (doc: RemoteFile) => {
+        await this.applySafely(doc)
+        if (news.has(doc)) this.advance()
+      }
       // Arquivos novos em caminhos livres não dependem uns dos outros. É o caso da primeira cópia do cofre.
       const keys = new Map<string, number>()
       const keyFor = (doc: RemoteFile) => (typeof doc.path === 'string' ? keyOf(doc.path) : '')
@@ -285,8 +321,8 @@ export class SyncEngine {
         if (!local || local.hash === doc.hash) free.push(doc)
       })
       const others = docs.filter((doc) => !free.includes(doc))
-      await inParallel(free, (doc) => this.applySafely(doc))
-      for (const doc of others) await this.applySafely(doc)
+      await inParallel(free, apply)
+      for (const doc of others) await apply(doc)
       // Só avança depois de gravar tudo. Se o app cair no meio, a página é recebida de novo.
       this.state.set('seq', page.last_seq)
       if (!page.pending) return
@@ -534,6 +570,7 @@ export class SyncEngine {
   private async push(gone: Row[], dirty: string[]): Promise<boolean> {
     let clean = true
     let moved = false
+    this.expect('send', gone.length + dirty.length + this.created.length)
     let batch: Outgoing[] = []
     let bytes = 0
     const flush = async () => {
@@ -634,6 +671,7 @@ export class SyncEngine {
       return true
     }
     this.report.sent++
+    this.advance()
     const row = this.state.byId(doc._id)
     if (!local || !row) this.state.remove(doc._id)
     else {

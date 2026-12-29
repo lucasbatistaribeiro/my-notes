@@ -10,7 +10,7 @@ import electron from 'electron'
 import { startCouch } from './couchdb.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const { Couch, SyncEngine, mergeCanvas, mergeText, invalidPath } = createRequire(import.meta.url)('../out/main/engine.js')
+const { Couch, SyncEngine, createRemoteVault, mergeCanvas, mergeConfig, remoteVaults, mergeText, invalidPath } = createRequire(import.meta.url)('../out/main/engine.js')
 const base = resolve(here, '../.tmp', `sync-${process.pid}-${Date.now()}`)
 let failed = 0
 const check = (name, ok, detail = '') => {
@@ -693,6 +693,92 @@ const tests = {
     check('app: todos os passos', code === 0, `código ${code}`)
   },
 
+  async 'configurações'() {
+    const [pc, cel] = await vault()
+    const json = (device, name) => JSON.parse(device.read(`.mynotes/${name}`) ?? 'null')
+    const put = (device, name, value) => device.write(`.mynotes/${name}`, JSON.stringify(value))
+    const rounds = async () => {
+      for (const device of [pc, cel, pc, cel]) await device.sync()
+    }
+    put(pc, 'settings.json', { theme: 'dark', font: 'sans', doFuturo: { x: 1 } })
+    put(pc, 'ordem.json', { '': ['b', 'a'], Pasta: ['z', 'y'] })
+    put(pc, 'aparencia.json', { kind: 'cor', color: 'azul' })
+    pc.write('.mynotes/trash/x/segredo.md', 'na lixeira')
+    pc.write('.mynotes/outro.json', '{}')
+    await rounds()
+    check('configurações, ordem e aparência chegam, com os campos que o app não conhece', ['settings.json', 'ordem.json', 'aparencia.json'].every((name) => JSON.stringify(json(pc, name)) === JSON.stringify(json(cel, name))) && json(cel, 'settings.json').doFuturo.x === 1, cel.read('.mynotes/settings.json'))
+    check('a lixeira e o resto da pasta .mynotes não saem do aparelho', cel.read('.mynotes/trash/x/segredo.md') === null && cel.read('.mynotes/outro.json') === null)
+    put(pc, 'settings.json', { ...json(pc, 'settings.json'), theme: 'light' })
+    put(cel, 'settings.json', { ...json(cel, 'settings.json'), font: 'mono' })
+    put(pc, 'ordem.json', { '': ['a', 'b'], Pasta: ['z', 'y'] })
+    put(cel, 'ordem.json', { '': ['b', 'a'] })
+    await rounds()
+    check('campos diferentes mudados nos dois lados se juntam', [pc, cel].every((device) => json(device, 'settings.json').theme === 'light' && json(device, 'settings.json').font === 'mono'), pc.read('.mynotes/settings.json'))
+    check('a ordem se junta por pasta, e o que foi tirado sai dos dois', [pc, cel].every((device) => JSON.stringify(json(device, 'ordem.json')) === '{"":["a","b"]}'), pc.read('.mynotes/ordem.json'))
+    put(pc, 'settings.json', { ...json(pc, 'settings.json'), theme: 'dark' })
+    put(cel, 'settings.json', { ...json(cel, 'settings.json'), theme: 'system' })
+    put(pc, 'aparencia.json', { kind: 'cor', color: 'verde' })
+    put(cel, 'aparencia.json', { kind: 'imagem', image: 'x' })
+    await Promise.all([pc.sync(), cel.sync()])
+    await rounds()
+    check('o mesmo campo mudado nos dois: ficam iguais, sem misturar a aparência', json(pc, 'settings.json').theme === json(cel, 'settings.json').theme && pc.read('.mynotes/aparencia.json').replace(/\s/g, '') === cel.read('.mynotes/aparencia.json').replace(/\s/g, '') && Object.keys(json(pc, 'aparencia.json')).length === 2, [pc.read('.mynotes/aparencia.json'), cel.read('.mynotes/aparencia.json')])
+    const good = pc.read('.mynotes/settings.json')
+    cel.write('.mynotes/settings.json', '{"theme": "da')
+    await rounds()
+    check('um arquivo com erro não é enviado nem trocado', cel.read('.mynotes/settings.json') === '{"theme": "da' && pc.read('.mynotes/settings.json') === good)
+    check('sem versão anterior, vale o servidor, e o que só existe aqui fica', JSON.stringify(mergeConfig({ a: 1, b: 2 }, null, { a: 9, c: 3 })) === '{"a":9,"b":2,"c":3}')
+  },
+
+  async 'progresso'() {
+    const [pc, cel] = await vault()
+    for (let i = 0; i < 450; i++) pc.write(`n${i}.md`, `nota ${i}`)
+    const seen = { pc: [], cel: [] }
+    for (const device of [pc, cel]) {
+      await device.engine.stop()
+      device.engine = new SyncEngine(device.root, device.state, new Couch(device.url, couch.app.user, couch.app.password), (status) => status.progress && seen[device.name === 'pc' ? 'pc' : 'cel'].push(status.progress))
+    }
+    await pc.sync()
+    await cel.sync()
+    await pc.sync()
+    const good = (list, kind) => list.length > 1 && list.every((p, i) => p.kind === kind && p.total === 450 && p.done <= 450 && (!i || p.done > list[i - 1].done)) && list.at(-1).done === 450
+    check('o envio conta de 0 até o total, e não volta como recebimento', good(seen.pc, 'send'), seen.pc)
+    check('o recebimento também, em várias páginas', good(seen.cel, 'receive'), seen.cel)
+  },
+
+  async 'lista de cofres'() {
+    const login = { url: couch.url, ...couch.app }
+    const admin = { url: couch.url, ...couch.admin }
+    const refused = (task) => task.then(() => false, () => true)
+    check('um servidor novo tem a lista vazia', (await remoteVaults(login)).length === 0)
+    check('sem ser administrador, não cria', await refused(createRemoteVault(login, login.user, 'Meu')))
+    const made = await createRemoteVault(admin, login.user, 'Meu cofre')
+    check('o usuário comum vê o cofre criado', JSON.stringify(await remoteVaults(login)) === JSON.stringify([made]))
+    const pc = new Device('pc', `cofre-${++count}`, couch.url, made.id)
+    pc.write('a.md', 'a')
+    check('e grava nele', (await pc.sync()).sent === 1)
+    await couch.request('PUT', '/_users/org.couchdb.user:outra', { name: 'outra', password: 'senha-de-teste', roles: [], type: 'user' })
+    const other = { url: couch.url, user: 'outra', password: 'senha-de-teste' }
+    check('outro usuário do servidor não vê a lista nem o cofre', (await refused(remoteVaults(other))) && (await refused(new Couch(`${couch.url}/${made.id}`, other.user, other.password).instance())))
+    await couch.request('PUT', '/my_notes/vault_..%2F_users', { name: 'mau' })
+    check('um nome de banco estranho é ignorado', (await remoteVaults(login)).length === 1)
+  },
+
+  async 'nuvem'() {
+    const child = spawn(electron, [join(here, 'testar-nuvem.cjs')], {
+      stdio: 'inherit',
+      timeout: 90_000,
+      env: {
+        ...process.env,
+        MYNOTES_SYNC: '',
+        MYNOTES_COFRE: join(base, 'nuvem', 'casa', 'Diário'),
+        MYNOTES_DADOS: join(base, 'nuvem', 'dados'),
+        SERVIDOR: JSON.stringify({ base: join(base, 'nuvem'), url: couch.url, app: couch.app, admin: couch.admin })
+      }
+    })
+    const code = await new Promise((done) => child.on('exit', done))
+    check('nuvem: todos os passos', code === 0, `código ${code}`)
+  },
+
   async 'conexão'() {
     const child = spawn(electron, [join(here, 'testar-conexao.cjs')], {
       stdio: 'inherit',
@@ -799,7 +885,7 @@ try {
   const wanted = Object.entries(tests).filter(([name]) => !only || name === only)
   if (!wanted.length && only !== 'aleatório') throw new Error(`Teste desconhecido: ${only}`)
   // Cada teste tem seu próprio cofre, então podem andar juntos. Os que dependem de tempo rodam depois.
-  const alone = ['tempo real', 'queda do app', 'app']
+  const alone = ['tempo real', 'queda do app', 'app', 'lista de cofres', 'nuvem']
   const run = async ([name, test]) => test().catch((error) => check(name, false, error.stack))
   await Promise.all(wanted.filter(([name]) => !alone.includes(name)).map(run))
   for (const entry of wanted.filter(([name]) => alone.includes(name))) await run(entry)

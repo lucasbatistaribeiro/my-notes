@@ -12,6 +12,7 @@ import type { SyncMessage, SyncRequest } from './sync'
 import { createVault, forgetVault, guardVault, isFolder, knownVaults, lastVault, leaveVaultsHome, listVaults, LOOK, patiently, rememberVault, renameVault, saveLook, setVaultsHome, vaultDeleted, vaultsHome } from './vaults'
 import { adoptOldData, adoptOldFolder } from './old-name'
 import { autoUpdate, currentTheme, loadTheme, rememberWindow, setAutoUpdate, setTheme, windowButtons, windowColor, windowPlace } from './preferences'
+import { cancelDownload, cloudState, cloudVaults, downloadVault, dropLink, isDownloading, moveLink, resumeDownloads, stopDownloads, stopProcess, syncOf, uploadVault, watchCloud } from './cloud'
 import { connectServer, forgetServer, syncServer, testServer } from './server'
 import { setSpelling, textMenu } from './spelling'
 import { checkUpdates, installUpdate, startUpdates, updateState } from './updates'
@@ -53,11 +54,14 @@ const emit = (event: VaultEvent) => {
   if (win && !win.isDestroyed()) win.webContents.send('vault:event', event)
 }
 
+/** A sincronização do cofre anterior, que ainda pode estar saindo. */
+let leaving: Promise<void> = Promise.resolve()
+
 function closeVault() {
   vault?.watcher.close()
-  vault?.indexer.kill()
+  if (vault) void stopProcess(vault.indexer)
   // Pode parar no meio: a próxima rodada refaz o que faltou.
-  vault?.sync?.kill()
+  if (vault?.sync) leaving = stopProcess(vault.sync)
   vault = null
   for (const { reject } of waiting.values()) reject(new Error('Cofre fechado'))
   waiting.clear()
@@ -75,7 +79,7 @@ async function withFolder<T>(root: string, task: () => Promise<T>): Promise<T> {
   const open = vault?.root === root
   if (open) {
     while (writes.size) await Promise.all(writes)
-    const stopped = [vault!.indexer, vault!.sync].map((process) => process && new Promise((done) => process.once('exit', done)))
+    const stopped = [vault!.indexer, vault!.sync].map((process) => process && stopProcess(process))
     closeVault()
     await Promise.race([Promise.all(stopped), new Promise((done) => setTimeout(done, 3000))])
   }
@@ -108,7 +112,7 @@ async function openVault(root: string) {
   )
   await order.load()
   closeVault()
-  const { id, db } = indexOf(root)
+  const { db } = indexOf(root)
   mkdirSync(join(db, '..'), { recursive: true })
 
   const indexer = utilityProcess.fork(join(__dirname, 'indexer.js'))
@@ -135,18 +139,20 @@ async function openVault(root: string) {
   })
   const post = (request: IndexerRequest) => indexer.postMessage(request)
 
-  const sync = testSync ? startSync(root, join(app.getPath('userData'), 'sincronizacao', `${id}.db`), testSync) : null
-
   // Junta os avisos do sistema, que chegam em rajada.
   let changed = new Set<string>()
   let missed = false
   let timer: NodeJS.Timeout | undefined
   let settingsTimer: NodeJS.Timeout | undefined
   let orderTimer: NodeJS.Timeout | undefined
+  const pokeSync = () => {
+    if (vault?.watcher === watcher) vault.sync?.postMessage({ type: 'changed' } satisfies SyncRequest)
+  }
   const watcher = watch(root, { recursive: true }, (_, name) => {
     const path = name?.replaceAll('\\', '/')
     if (path === '.mynotes/settings.json') {
       clearTimeout(settingsTimer)
+      pokeSync()
       settingsTimer = setTimeout(async () => {
         const settings = await readSettings(root).catch(() => null)
         if (!settings || vault?.watcher !== watcher) return
@@ -157,13 +163,17 @@ async function openVault(root: string) {
     }
     if (path === ORDER) {
       clearTimeout(orderTimer)
+      pokeSync()
       orderTimer = setTimeout(async () => {
         await order.load()
         if (vault?.watcher === watcher) emit({ type: 'order', order: order.entries() })
       }, 150)
       return
     }
-    if (path === LOOK) return emit({ type: 'look' })
+    if (path === LOOK) {
+      pokeSync()
+      return emit({ type: 'look' })
+    }
     if (path?.split('/').some((part) => part.startsWith('.'))) return
     if (path) changed.add(path)
     else missed = true
@@ -173,19 +183,20 @@ async function openVault(root: string) {
       if (missed) post({ type: 'rescan' })
       else post({ type: 'paths', paths })
       emit({ type: 'changed', paths })
-      sync?.postMessage({ type: 'changed' } satisfies SyncRequest)
+      pokeSync()
       changed = new Set()
       missed = false
     }, 150)
   })
   watcher.on('error', (error) => emit({ type: 'error', message: `A pasta deixou de ser observada: ${error.message}` }))
 
-  vault = { root, indexer, sync, watcher, order }
+  vault = { root, indexer, sync: null, watcher, order }
   // A lista é só um atalho: se não der para gravar, o cofre abre do mesmo jeito.
   await rememberVault(root).catch(() => {})
   // Por último: a tela precisa saber que o cofre abriu antes de receber os avisos do índice.
   post({ type: 'open', root, db })
   applySettings(await loadSettings(root))
+  void connectSync()
   return root
 }
 
@@ -195,7 +206,29 @@ function applySettings({ spelling, theme }: VaultSettings) {
   if (theme && theme !== currentTheme()) setTheme(theme)
 }
 
-function startSync(root: string, state: string, config: string) {
+let connecting: Promise<void> = Promise.resolve()
+/** Liga, pausa ou desliga a sincronização do cofre aberto, conforme o que está guardado. */
+function connectSync(): Promise<void> {
+  connecting = connecting.then(async () => {
+    const open = vault
+    if (!open) return
+    const old = open.sync
+    open.sync = null
+    // Dois processos não podem usar o mesmo estado.
+    if (old) await stopProcess(old)
+    await leaving
+    const start: SyncRequest | { paused: string } | null = testSync
+      ? { type: 'start', root: open.root, state: join(app.getPath('userData'), 'sincronizacao', `${indexOf(open.root).id}.db`), ...JSON.parse(testSync) }
+      : await syncOf(open.root)
+    if (vault !== open) return
+    if (!start) emit({ type: 'sync', state: 'off' })
+    else if ('paused' in start) emit({ type: 'sync', state: 'paused', message: start.paused })
+    else open.sync = startSync(start)
+  }).catch((error) => emit({ type: 'sync', state: 'error', message: String(error) }))
+  return connecting
+}
+
+function startSync(start: SyncRequest) {
   const sync = utilityProcess.fork(join(__dirname, 'sync.js'))
   sync.on('message', (message: SyncMessage) => {
     if (vault?.sync !== sync) return
@@ -207,9 +240,20 @@ function startSync(root: string, state: string, config: string) {
   sync.on('exit', (code) => {
     if (vault?.sync === sync) emit({ type: 'sync', state: 'error', message: `A sincronização parou (código ${code})` })
   })
-  sync.postMessage({ type: 'start', root, state, ...JSON.parse(config) } satisfies SyncRequest)
+  sync.postMessage(start)
   return sync
 }
+
+/** O servidor mudou: tudo que depende dele começa de novo. */
+async function serverChanged() {
+  await stopDownloads()
+  await connectSync()
+  await resumeDownloads()
+  emit({ type: 'cloud' })
+}
+
+/** Um cofre que ainda está chegando não aparece na barra. */
+const shownVaults = async () => (await listVaults()).filter(({ path }) => !isDownloading(path))
 
 function currentVault() {
   if (!vault) throw new Error('Nenhum cofre aberto')
@@ -310,15 +354,16 @@ function registerHandlers() {
     const last = testVault || (await lastVault())
     return last && (await isFolder(last)) ? openVault(last) : null
   })
-  ipcMain.handle('vault:list', () => listVaults())
+  ipcMain.handle('vault:list', () => shownVaults())
   ipcMain.handle('vault:open', async (_, path: unknown) => {
     const known = (await knownVaults()).find((other) => other === path)
     if (!known) throw new Error('Esse cofre não está na lista')
+    if (isDownloading(known)) throw new Error('Este cofre ainda está sendo baixado.')
     return openVault(known)
   })
   ipcMain.handle('vault:forget', async (_, path: unknown) => {
     await forgetVault(String(path))
-    return listVaults()
+    return shownVaults()
   })
   ipcMain.handle('vault:rename', async (_, path: unknown, value: unknown) => {
     const known = (await knownVaults()).find((other) => other === path)
@@ -328,7 +373,11 @@ function registerHandlers() {
     if (problem) throw new Error(problem)
     if (name === vaultName(known)) return known
     const open = vault?.root === known
-    const to = await withFolder(known, () => renameVault(known, name))
+    const to = await withFolder(known, async () => {
+      const to = await renameVault(known, name)
+      moveLink(known, to)
+      return to
+    })
     return open ? openVault(to) : to
   })
   ipcMain.handle('vault:delete', async (_, path: unknown) => {
@@ -340,6 +389,7 @@ function registerHandlers() {
       })
     )
     await vaultDeleted(known)
+    await dropLink(known)
   })
   ipcMain.handle('vault:look', async (_, path: unknown, look: unknown) => {
     const known = (await knownVaults()).find((other) => other === path)
@@ -348,7 +398,7 @@ function registerHandlers() {
     const settled = done.catch(() => {}).finally(() => writes.delete(settled))
     writes.add(settled)
     await done
-    return listVaults()
+    return shownVaults()
   })
   ipcMain.handle('vault:pick', async () => {
     const result = await dialog.showOpenDialog(win!, { title: 'Abrir cofre', properties: ['openDirectory'] })
@@ -458,9 +508,40 @@ function registerHandlers() {
   ipcMain.handle('update:auto', () => autoUpdate())
   ipcMain.handle('update:set-auto', (_, on: unknown) => setAutoUpdate(on))
   ipcMain.handle('server:read', () => syncServer())
-  ipcMain.handle('server:connect', (_, url: unknown, user: unknown, password: unknown) => connectServer(url, user, password))
+  ipcMain.handle('server:connect', async (_, url: unknown, user: unknown, password: unknown) => {
+    const server = await connectServer(url, user, password)
+    await serverChanged()
+    return server
+  })
   ipcMain.handle('server:test', () => testServer())
-  ipcMain.handle('server:forget', () => forgetServer())
+  ipcMain.handle('server:forget', async () => {
+    forgetServer()
+    await serverChanged()
+  })
+  ipcMain.handle('cloud:state', () => cloudState(vault?.root ?? null))
+  ipcMain.handle('cloud:vaults', () => cloudVaults())
+  ipcMain.handle('cloud:upload', async (_, admin: unknown) => {
+    await uploadVault(currentVault().root, admin)
+    await connectSync()
+    emit({ type: 'cloud' })
+  })
+  ipcMain.handle('cloud:unlink', async () => {
+    const open = currentVault()
+    const { sync } = open
+    open.sync = null
+    if (sync) await stopProcess(sync)
+    await dropLink(open.root)
+    await connectSync()
+    emit({ type: 'cloud' })
+  })
+  ipcMain.handle('cloud:download', async (_, id: unknown) => {
+    await downloadVault(id)
+    emit({ type: 'cloud' })
+  })
+  ipcMain.handle('cloud:cancel', async (_, id: unknown) => {
+    await cancelDownload(id)
+    emit({ type: 'cloud' })
+  })
   ipcMain.handle('app:licenses', () =>
     readFile(join(__dirname, '../licencas.txt'), 'utf8').catch(() => 'A lista é gerada ao compilar o app com npm run build.')
   )
@@ -539,6 +620,11 @@ function startApp() {
   createMenu()
   registerHandlers()
   createWindow()
+  watchCloud(
+    () => emit({ type: 'cloud' }),
+    (path) => emit({ type: 'downloaded', path })
+  )
+  void resumeDownloads()
   startUpdates((state) => {
     if (win && !win.isDestroyed()) win.webContents.send('update:event', state)
   })

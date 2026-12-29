@@ -29,7 +29,7 @@ export function useVaults(current: string | null, onError: (error: unknown) => v
   useEffect(() => {
     // Uma pasta pode ter sumido, ou um cofre ter mudado em outro computador.
     window.addEventListener('focus', reload)
-    const stop = platform.onVaultEvent((event) => event.type === 'look' && reload())
+    const stop = platform.onVaultEvent((event) => (event.type === 'look' || event.type === 'downloaded') && reload())
     return () => {
       window.removeEventListener('focus', reload)
       stop()

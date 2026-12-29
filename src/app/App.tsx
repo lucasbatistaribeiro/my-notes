@@ -44,6 +44,7 @@ import { TabBar } from './TabBar'
 import * as tabs from './tabs'
 import { messageOf, useWorkspace } from './use-workspace'
 import { LookDialog } from './LookDialog'
+import { type SyncInfo, syncProgress } from './CloudSettings'
 import { UpdateCard } from './UpdateCard'
 import { useVaults } from './use-vaults'
 import { NewVaultDialog } from './NewVaultDialog'
@@ -65,7 +66,7 @@ function shortcutOf(event: KeyboardEvent) {
 /** O zoom das páginas, em porcentagem. */
 const ZOOM = { min: 50, max: 200, step: 10 }
 
-const SYNC_TEXT = { syncing: 'Sincronizando…', synced: 'Sincronizado', offline: 'Sem internet', error: 'Erro ao sincronizar' }
+const SYNC_TEXT = { syncing: 'Sincronizando…', synced: 'Sincronizado', offline: 'Sem internet', error: 'Erro ao sincronizar', paused: 'Sincronização pausada' }
 
 /** O leitor de PDF é grande, então só é carregado quando um PDF é aberto. */
 const PdfView = lazy(() => import('../pdf/PdfView').then(({ PdfView }) => ({ default: PdfView })))
@@ -113,7 +114,7 @@ export function App() {
   const [size, setSize] = useState<{ words: number; characters: number } | null>(null)
   const [index, setIndex] = useState<{ busy: boolean; text: string }>({ busy: true, text: '' })
   const [backlinks, setBacklinks] = useState<string[]>([])
-  const [sync, setSync] = useState<{ text: string; detail?: string } | null>(null)
+  const [sync, setSync] = useState<SyncInfo | null>(null)
   const [error, setError] = useState('')
   const { ws, file, status, shown, go, reload, moved, borrow, giveBack, readNote, editNote, flushAll, settle, restart } = useWorkspace(setError)
   const path = tabs.activeTab(ws).path
@@ -227,9 +228,11 @@ export function App() {
       else if (event.type === 'ready')
         setIndex({ busy: false, text: `${event.total} arquivos, ${event.indexed} lidos em ${event.ms} ms` })
       else if (event.type === 'sync') {
-        setSync({ text: SYNC_TEXT[event.state], detail: event.message })
+        if (event.state === 'off') setSync(null)
+        else setSync(event.progress ? syncProgress(event.progress) : { text: SYNC_TEXT[event.state], detail: event.message })
         if (event.copies?.length) setError(`Duas versões mudaram o mesmo trecho. A outra foi salva em ${event.copies.map(titleOf).join(', ')}.`)
-      } else if (event.type === 'error') setError(event.message)
+      } else if (event.type === 'downloaded') setToast({ text: `O cofre ${vaultName(event.path)} foi baixado e está na barra.` })
+      else if (event.type === 'error') setError(event.message)
       else if (event.type === 'changed') {
         const file = shown.current
         if (!file || !event.paths.includes(file.path)) return
@@ -1118,6 +1121,7 @@ export function App() {
             settings={settings}
             coversHidden={coversHidden}
             update={update}
+            sync={sync}
             onInstall={installUpdate}
             onSettings={setSettings}
             onCoversHidden={setCoversHidden}

@@ -8,6 +8,7 @@ import { Problem } from '../ui/messages'
 import { CheckSetting, ChoiceSetting, Setting } from '../ui/Setting'
 import { useSetting } from '../ui/settings'
 import { plain, vaultName } from '../vault/names'
+import { OpenVaultCloud, RemoteVaults, type SyncInfo } from './CloudSettings'
 import { ServerSetting } from './ServerSetting'
 import { SHORTCUTS } from './shortcuts'
 import { messageOf } from './use-workspace'
@@ -58,6 +59,8 @@ interface Props {
   settings: VaultSettings
   coversHidden: boolean
   update: UpdateState
+  /** null: o cofre aberto é só deste computador. */
+  sync: SyncInfo | null
   onInstall(): void
   onSettings(settings: VaultSettings): void
   onCoversHidden(hidden: boolean, onError: (error: unknown) => void): void
@@ -69,7 +72,7 @@ interface Props {
 }
 
 /** As configurações, numa página sobre o app inteiro: as seções à esquerda e as opções à direita. */
-export function SettingsPage({ vault, folders, settings, coversHidden, update, onInstall, onSettings, onCoversHidden, onVaults, onHome, onLook, onClose }: Props) {
+export function SettingsPage({ vault, folders, settings, coversHidden, update, sync, onInstall, onSettings, onCoversHidden, onVaults, onHome, onLook, onClose }: Props) {
   const [theme, setTheme] = useState<Theme | null>(null)
   const [version, setVersion] = useState('')
   const [autoUpdate, setAutoUpdate] = useState<boolean | null>(null)
@@ -365,22 +368,8 @@ export function SettingsPage({ vault, folders, settings, coversHidden, update, o
       hint: 'Opcional. Usa um servidor seu, e o app não vem com nenhum. Vale só neste computador.',
       groups: [
         { title: 'Servidor', items: [{ text: 'servidor vps nuvem endereço usuário senha conectar testar conexão', view: <ServerSetting /> }] },
-        {
-          title: 'Cofres na nuvem',
-          items: [
-            {
-              text: 'cofres na nuvem enviar baixar',
-              view: (
-                <div className="setting">
-                  <div>
-                    Ainda em construção
-                    <small>Por enquanto dá para conectar o servidor, mas nenhum cofre é enviado para ele.</small>
-                  </div>
-                </div>
-              )
-            }
-          ]
-        }
+        { title: 'Cofre aberto', items: [{ text: 'cofre aberto colocar na nuvem enviar deixar de sincronizar', view: <OpenVaultCloud sync={sync} /> }] },
+        { title: 'Cofres no servidor', items: [{ text: 'cofres no servidor baixar nuvem', view: <RemoteVaults /> }] }
       ]
     },
     {

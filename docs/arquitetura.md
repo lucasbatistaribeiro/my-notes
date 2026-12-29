@@ -158,7 +158,7 @@ Metas com um cofre de 10 mil notas, todas atingidas nas [medições](desenvolvim
 
 ## Sincronização experimental
 
-O repositório tem um motor que sincroniza um cofre com um banco [Apache CouchDB](https://couchdb.apache.org/). Ele está **desligado no app instalado**: só os testes o usam. Em Configurações, Sincronização, já dá para conectar um servidor, mas nenhum cofre é enviado. Cada cofre usa um banco próprio, com nome `vault_` seguido do identificador.
+O repositório tem um motor que sincroniza um cofre com um banco [Apache CouchDB](https://couchdb.apache.org/). Ele fica **desligado até a pessoa conectar um servidor próprio** e escolher o que vai para a nuvem, em Configurações, Sincronização. Só foi testado com um servidor no mesmo computador. Cada cofre usa um banco próprio, com nome `vault_` seguido do identificador.
 
 ### Conexão com o servidor
 
@@ -167,6 +167,14 @@ O repositório tem um motor que sincroniza um cofre com um banco [Apache CouchDB
 - Os dados são guardados depois que o servidor os aceita, em `servidor.json`, na pasta de dados do app. Eles ficam fora do cofre e valem só naquele computador.
 - A senha é criptografada com o `safeStorage` do Electron, que no Windows usa a conta de quem está logado. Ela não volta para a interface.
 - Se o endereço redirecionar para outro, o app para e avisa, sem enviar a senha ao destino.
+
+### Cofres na nuvem
+
+- **Lista:** o banco `my_notes` guarda o nome de cada cofre do servidor. Um usuário comum do CouchDB não pode listar os bancos, então a lista precisa de um lugar próprio.
+- **Colocar na nuvem:** só um administrador do CouchDB cria bancos. O app pede a senha dele, usa uma vez e não guarda. Depois, libera o banco para o usuário comum.
+- **Baixar:** o cofre vai para a pasta dos cofres e só aparece na barra quando chega inteiro. Aberto antes, cada arquivo que chegasse iria para o topo da árvore. Se o app fechar no meio, o download continua na próxima vez.
+- **Deixar de sincronizar:** apaga só a ligação e o estado guardado no aparelho. Os arquivos ficam nos dois lados. Para voltar, é preciso baixar o cofre de novo.
+- A ligação entre a pasta e o cofre do servidor fica em `nuvem.json`, na pasta de dados do app, e acompanha o cofre renomeado pelo app. Uma pasta movida por fora vira um cofre local.
 
 ### O que fica no banco
 
@@ -200,7 +208,8 @@ erDiagram
 
 - O identificador do arquivo não depende do caminho. Assim, renomear ou mover pelo app não vira "apagar e criar de novo".
 - A ligação entre caminho e identificador, junto com a última versão sincronizada de cada arquivo de texto, fica no aparelho.
-- Notas, canvas e anexos sincronizam. Lixeira, `settings.json` e pastas vazias não.
+- Notas, canvas, timelines, bases e anexos sincronizam. Lixeira e pastas vazias não.
+- As configurações, a ordem da árvore e a aparência do cofre vão em documentos próprios, com `_id` começado por `config_`. As duas primeiras se juntam campo a campo. Se o mesmo campo mudou nos dois lados, vale o que já está no servidor.
 - O limite é de 20 MB por arquivo. Acima disso, o arquivo fica só no aparelho.
 - Um cofre na nuvem ocupa mais espaço no aparelho, porque a última versão sincronizada das notas e dos canvas também é guardada. Imagens e outros binários não são duplicados.
 - Se o banco do servidor for recriado, o `instance` muda. O aparelho compara tudo de novo, sem apagar nada.

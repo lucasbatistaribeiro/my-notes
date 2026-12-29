@@ -1,10 +1,12 @@
 import type { UpdateState } from '../platform'
+import { ProgressBar } from '../ui/ProgressBar'
 import { ZoomButtons } from '../ui/ZoomButtons'
 import { plural } from '../vault/names'
+import type { SyncInfo } from './CloudSettings'
 
 interface Props {
   index: string
-  sync: { text: string; detail?: string } | null
+  sync: SyncInfo | null
   update: UpdateState
   onInstall(): void
   /** null: não há um texto aberto. */
@@ -24,6 +26,7 @@ export const StatusBar = ({ index, sync, update, onInstall, size, links, onLinks
     {sync && (
       <span className="sync-status" title={sync.detail}>
         {sync.text}
+        {sync.percent !== undefined && <ProgressBar label={sync.text} percent={sync.percent} />}
       </span>
     )}
     {update.step === 'ready' && (

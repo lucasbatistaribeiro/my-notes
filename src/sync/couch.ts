@@ -56,7 +56,8 @@ export class Couch {
     this.authorization = `Basic ${btoa(String.fromCharCode(...bytes))}`
   }
 
-  private async send<T>(
+  /** Um pedido ao servidor. Os códigos em accept não viram erro. */
+  async send<T>(
     method: string,
     path: string,
     options: { body?: unknown; signal?: AbortSignal; read?: 'json' | 'bytes'; accept?: number[] } = {}
@@ -103,6 +104,17 @@ export class Couch {
     }
     if (!found.body.instance) throw new SyncError('server', 'Este banco não é de um cofre')
     return found.body.instance
+  }
+
+  /** Configurações, ordem e aparência do cofre. */
+  async configs(ids: string[]): Promise<Map<string, { rev: string; value: unknown }>> {
+    const { body } = await this.send<{ rows: { doc?: { _id: string; _rev: string; value?: unknown } | null }[] }>('POST', '/_all_docs?include_docs=true', { body: { keys: ids } })
+    return new Map(body.rows.flatMap(({ doc }) => (doc ? [[doc._id, { rev: doc._rev, value: doc.value }]] : [])))
+  }
+
+  /** Devolve false se outro aparelho gravou antes. */
+  async saveConfig(id: string, value: unknown, rev?: string): Promise<boolean> {
+    return (await this.send('PUT', `/${id}`, { body: { ...(rev && { _rev: rev }), value }, accept: [409] })).status !== 409
   }
 
   async changes(since: string, limit: number): Promise<ChangesPage> {

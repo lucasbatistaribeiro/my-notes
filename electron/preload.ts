@@ -57,6 +57,12 @@ contextBridge.exposeInMainWorld('mynotes', {
   connectServer: (url: string, user: string, password: string) => ipcRenderer.invoke('server:connect', url, user, password),
   testServer: () => ipcRenderer.invoke('server:test'),
   forgetServer: () => ipcRenderer.invoke('server:forget'),
+  cloudState: () => ipcRenderer.invoke('cloud:state'),
+  cloudVaults: () => ipcRenderer.invoke('cloud:vaults'),
+  uploadVault: (admin?: { user: string; password: string }) => ipcRenderer.invoke('cloud:upload', admin),
+  unlinkVault: () => ipcRenderer.invoke('cloud:unlink'),
+  downloadVault: (id: string) => ipcRenderer.invoke('cloud:download', id),
+  cancelDownload: (id: string) => ipcRenderer.invoke('cloud:cancel', id),
   licenses: () => ipcRenderer.invoke('app:licenses'),
   onVaultEvent: (listener: (event: VaultEvent) => void) => {
     const handler = (_: unknown, event: VaultEvent) => listener(event)

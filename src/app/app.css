@@ -122,6 +122,8 @@ dialog.page > .window-bar { grid-column: 1 / -1; display: flex; align-items: cen
   .settings-content .setting { flex-wrap: wrap; }
   .settings-content .setting > :first-child { flex-basis: 180px; }
 }
+.sync-status { display: flex; align-items: center; gap: 8px; }
+.sync-status .progress { width: 80px; height: 4px; }
 .setting .progress { margin-top: 8px; }
 /* O download de uma versão nova, no canto da janela. */
 .update-card { position: fixed; z-index: 14; right: 20px; bottom: 52px; width: 320px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 12px 10px; padding: 14px; transition: opacity 0.25s, translate 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
