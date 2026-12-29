@@ -56,7 +56,8 @@ async function main() {
     await waitFor(`document.querySelector('.menu')`, 'menu')
     await run(`[...document.querySelectorAll('.menu button')].find((b) => b.textContent === ${q(name)}).click()`)
     await waitFor(`document.querySelector('.page-mode').textContent.trim() === ${q(name)}`, name)
-    await sleep(80)
+    // O painel das anotações abre aos poucos e estreita a página: um clique antes do fim cairia fora do lugar.
+    await run(`(async () => { let [last, still] = ['', performance.now()]; while (performance.now() - still < 150) { await new Promise(requestAnimationFrame); const { width, height } = document.querySelector('.page-head').getBoundingClientRect(); const now = width + ' ' + height; if (now !== last) [last, still] = [now, performance.now()] } })()`)
   }
   const has = (selector) => run(`!!document.querySelector(${q(selector)})`)
   const press = (label) => run(`document.querySelector('.cm-tooltip [aria-label=${q(label)}]').click()`)
