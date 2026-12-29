@@ -399,7 +399,7 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   await close()
 
   // Uma base nova
-  await t.press('Criar base')
+  await t.press('Nova base')
   await waitFor(`document.activeElement?.closest('header .name-input')`, 'nome da base')
   await t.fill('Tudo')
   const blank = () => soon(() => run(`document.querySelector('.base .empty')?.textContent.includes('Esta base está vazia') && !document.querySelector('.base-row')`))

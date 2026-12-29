@@ -5,10 +5,15 @@ import type { VaultSettings } from '../src/vault/vault-settings'
 
 contextBridge.exposeInMainWorld('mynotion', {
   pickVault: () => ipcRenderer.invoke('vault:pick'),
+  vaultsHome: () => ipcRenderer.invoke('vault:home'),
+  pickVaultsHome: () => ipcRenderer.invoke('vault:pick-home'),
+  createVault: (name: string) => ipcRenderer.invoke('vault:create', name),
   openInitialVault: () => ipcRenderer.invoke('vault:initial'),
   listVaults: () => ipcRenderer.invoke('vault:list'),
   openVault: (path: string) => ipcRenderer.invoke('vault:open', path),
   forgetVault: (path: string) => ipcRenderer.invoke('vault:forget', path),
+  renameVault: (path: string, name: string) => ipcRenderer.invoke('vault:rename', path, name),
+  deleteVault: (path: string) => ipcRenderer.invoke('vault:delete', path),
   setVaultLook: (path: string, look: VaultLook) => ipcRenderer.invoke('vault:look', path, look),
   readFile: (path: string) => ipcRenderer.invoke('file:read', path),
   readPart: (path: string, begin: number, end: number) => ipcRenderer.invoke('file:read-part', path, begin, end),

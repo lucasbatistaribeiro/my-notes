@@ -12,12 +12,14 @@
 .reveal > aside { flex: none; width: var(--panel); }
 aside { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; margin-top: 8px; background: var(--side); border-radius: var(--radius-xl); }
 aside nav { display: flex; gap: 4px; padding: 8px; }
-.vault { margin: 8px; text-align: left; font-weight: 600; }
 .row { display: flex; align-items: center; gap: 4px; width: 100%; height: 28px; padding: 0 8px; text-align: left; }
 .row.current { background: var(--strong); }
 .chevron { width: 14px; flex: none; color: var(--muted); }
-.search { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 8px; }
-.search > input { font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-m); padding: 7px 12px; }
+.search { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.search > :not(.search-top) { margin-inline: 8px; }
+.search-top { flex: none; display: flex; align-items: center; gap: 4px; padding: 8px 8px 0; }
+.search-top > .icon { flex: none; }
+.search-top > input { flex: 1; min-width: 0; font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-m); padding: 7px 12px; }
 .search-folder { display: flex; align-items: center; margin-top: 4px; }
 .search-folder > .labeled { min-width: 0; color: var(--muted); }
 .search-folder > .labeled[aria-pressed='true'] { color: var(--text); }
@@ -30,14 +32,14 @@ header, footer { display: flex; color: var(--muted); }
 header { align-items: center; gap: 4px; min-height: 40px; padding: 6px 16px 6px 10px; font-size: 13px; }
 footer { justify-content: space-between; gap: 16px; padding: 6px 16px; font-size: 12px; }
 .content { flex: 1; min-height: 0; position: relative; }
-.toolbar { display: flex; gap: 2px; padding: 0 8px 6px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 2px; padding: 12px 8px 6px; }
+.toolbar-search { margin-left: auto; }
 .tree { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .row.selected:not(.current) { background: var(--faint); }
 .drop { background: var(--select) !important; }
 /* Vem do CSS para não fazer parte do nome do arquivo. */
 .file-kind::after { content: attr(data-kind); font-size: 9px; letter-spacing: 0.05em; color: var(--muted); border: 1px solid var(--line); border-radius: var(--radius-xs); padding: 1px 4px; }
-.side-foot { display: flex; align-items: center; padding-right: 8px; }
-.side-foot .vault { flex: 1; min-width: 0; }
+.side-foot { display: flex; justify-content: flex-end; padding: 8px; }
 header .title { min-width: 0; padding: 2px 6px; color: var(--text); }
 header .name-input { max-width: 480px; }
 .header-end { display: flex; align-items: center; gap: 8px; flex: none; margin-left: auto; }
@@ -47,6 +49,34 @@ header .name-input { max-width: 480px; }
 .trash-item small { display: block; color: var(--muted); }
 .confirm { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .confirm p { width: 100%; margin: 0 0 8px; }
+/* As configurações: o menu das seções à esquerda e as opções no meio do painel. */
+dialog.page[open] { display: grid; grid-template: var(--bar) minmax(0, 1fr) / 240px minmax(0, 1fr); column-gap: 8px; padding: 0 8px 8px; }
+dialog.page > .window-bar { grid-column: 1 / -1; display: flex; align-items: center; padding-left: 12px; color: var(--muted); font-size: 13px; }
+.settings-menu { display: flex; flex-direction: column; gap: 2px; min-height: 0; padding: 8px; overflow-y: auto; background: var(--side); border-radius: var(--radius-xl); }
+.settings-menu > .labeled { flex: none; gap: 10px; padding: 7px 10px; text-align: left; }
+.settings-menu > .labeled svg { flex: none; color: var(--muted); }
+.settings-menu > [aria-current] { background: var(--strong); }
+.settings-menu > .settings-close { color: var(--muted); }
+.settings-search { flex: none; position: relative; margin: 6px 0 10px; }
+.settings-search svg { position: absolute; top: 10px; left: 10px; color: var(--muted); pointer-events: none; }
+.settings-search input { width: 100%; font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-m); padding: 7px 10px 7px 34px; }
+.settings-content { min-width: 0; min-height: 0; padding: 32px 24px; overflow-y: auto; background: var(--bg); border-radius: var(--radius-xl); }
+.settings-content > .settings { max-width: 680px; margin: 0 auto; padding: 0; overflow: visible; }
+.settings-content h2 { margin: 0 0 4px; font-size: 20px; }
+.settings-content > .settings > div + div { margin-top: 32px; }
+.settings-content h3 { margin: 20px 0 8px; }
+.setting-group { margin-top: 12px; padding: 0 16px; background: var(--faint); border-radius: var(--radius-l); }
+.setting-group > div + div { border-top: 1px solid var(--line); }
+.setting-group .setting { min-height: 56px; margin: 0; padding: 12px 0; background: none; border-radius: 0; }
+.setting-group .setting.short { min-height: 40px; padding: 6px 0; }
+.settings-content .hint { margin-inline: 0; }
+.settings-content .back { margin: 0 0 16px; }
+@media (max-width: 720px) {
+  dialog.page[open] { grid-template-columns: 180px minmax(0, 1fr); }
+  .settings-content { padding: 20px 14px; }
+  .settings-content .setting { flex-wrap: wrap; }
+  .settings-content .setting > :first-child { flex-basis: 180px; }
+}
 .update { color: var(--accent) !important; font-weight: 600; }
 .licenses { margin: 0; overflow: auto; font: 12px/1.5 var(--mono); white-space: pre-wrap; }
 /* Os botões da janela ficam acima do painel, sobre a moldura. */
@@ -61,18 +91,17 @@ aside.right::before, .shell > main::before { content: ''; position: absolute; z-
 aside.right .hint { margin: 6px 16px; }
 /* A barra dos cofres. Se eles não couberem, só a parte deles rola. */
 .ribbon { flex: none; width: 56px; display: flex; flex-direction: column; align-items: center; min-height: 0; margin-top: 8px; padding: 12px 0 8px; background: var(--side); border-radius: var(--radius-xl); }
-.ribbon hr { flex: none; width: 32px; margin: 12px 0 4px; border: 0; border-top: 1px solid var(--line); }
 /* Só o ícone, mesmo com o painel aberto. */
 .ribbon-toggle { flex: none; }
 .ribbon-toggle:not(:hover) { background: none; }
 .ribbon-square { flex: none; width: 32px; height: 32px; color: var(--text); background: var(--faint); border: 1px solid var(--line); border-radius: var(--radius-s); }
-.ribbon-vaults { flex: 0 1 auto; min-height: 48px; display: flex; flex-direction: column; align-items: center; width: 100%; overflow-y: auto; scrollbar-width: none; }
+.ribbon-vaults { flex: 0 1 auto; min-height: 48px; margin-top: 4px; display: flex; flex-direction: column; align-items: center; width: 100%; overflow-y: auto; scrollbar-width: none; }
 .ribbon-vault { flex: none; padding: 8px 12px; background: none !important; border-radius: var(--radius-xl); }
 .ribbon-vault:focus-visible { outline: none; }
 .ribbon-vault:focus-visible .vault-square, .ribbon-vault[aria-current] .vault-square { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ribbon-vault[data-missing] .vault-square { opacity: 0.35; }
-.ribbon-vaults + .ribbon-square { margin-top: 8px; }
-.ribbon-actions { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: auto; padding-top: 8px; }
+.ribbon-vaults + .ribbon-square { margin-block: 8px; }
+.ribbon-settings { flex: none; margin-top: auto; }
 .vault-square { flex: none; display: block; width: 32px; height: 32px; padding: 0; border-radius: var(--radius-s); box-shadow: inset 0 0 0 1px light-dark(#0000001a, #ffffff1f); transition: transform 0.12s; }
 :is(.ribbon-vault, .look-grid button):hover .vault-square, .look-grid .vault-square:hover { transform: scale(1.06); }
 .look { overflow-y: auto; margin: 0 -4px; padding: 4px; }
@@ -89,11 +118,13 @@ aside.right .hint { margin: 6px 16px; }
 /* A janela não tem a barra do Windows: arrasta-se por aqui, e os botões dela ficam à direita.
    Com o zoom diminuído, a linha acompanha a altura dos botões, que não mudam. */
 :root { --bar: max(40px, env(titlebar-area-height, 39px) + 1px); --window-buttons: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)); }
-.tab-row, .window-bar, aside:not(.right) > nav { -webkit-app-region: drag; }
-.tab, .tab-row button, aside > nav > button, .splitter { -webkit-app-region: no-drag; }
+.tab-row, .window-bar, :is(.toolbar, .search-top) { -webkit-app-region: drag; }
+.tab, .tab-row button, aside > nav > button, .toolbar > button, .search-top > *, .splitter { -webkit-app-region: no-drag; }
 /* O clique na área de arrastar não chega à página, e é ele que fecha um menu. */
 body:has(.menu, dialog[open], select:open) * { -webkit-app-region: no-drag; }
 .window-bar { flex: none; height: var(--bar); }
+/* Numa página sobre o app, quem arrasta a janela é a barra dela. */
+dialog.page:not(:has(select:open)) > .window-bar { -webkit-app-region: drag; }
 .welcome .window-bar { position: fixed; inset: 0 0 auto; }
 .shell:not(:has(> .right)) .tab-row { padding-right: var(--window-buttons); }
 .tab-row { display: flex; align-items: center; gap: 4px; height: var(--bar); flex: none; padding-right: 8px; }
@@ -113,7 +144,14 @@ footer button { padding: 0 6px; margin: 0 -6px; color: inherit; }
 .item small { flex: none; color: var(--muted); }
 .item.two { height: 46px; flex-direction: column; align-items: stretch; justify-content: center; gap: 0; }
 .vaults { display: flex; flex-direction: column; gap: 4px; width: 100%; overflow-y: auto; }
-.vaults > .primary { align-self: flex-start; margin-top: 8px; }
+.vaults-actions { flex: none; display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.vaults-actions > :not(.primary) { padding: 8px 14px; border-radius: var(--radius-m); }
+.new-vault, .new-vault form { display: flex; flex-direction: column; gap: 12px; }
+.new-vault p { margin: 0; overflow-wrap: anywhere; }
+.new-vault .primary:disabled { opacity: 0.4; cursor: default; }
+.new-vault-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.new-vault-row > button { flex: none; }
+.new-vault-open { margin-left: -10px; color: var(--muted); }
 .welcome .vaults { width: min(520px, 90vw); max-height: 60vh; }
 .vault-item { display: flex; align-items: center; gap: 4px; }
 .vault-item > button { flex: none; }

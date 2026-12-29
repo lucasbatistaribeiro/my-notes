@@ -45,6 +45,8 @@ option:enabled:hover, option:enabled:focus-visible { background: var(--hover); }
 option:disabled { color: var(--muted); cursor: default; }
 option::checkmark { content: '✓'; order: 1; margin-left: auto; }
 dialog { width: min(520px, 90vw); max-height: 70vh; padding: 0; color: inherit; background: var(--side); border: 1px solid var(--line); border-radius: var(--radius-xl); }
+/* Uma página sobre a janela inteira. */
+dialog.page { width: 100vw; max-width: none; height: 100vh; max-height: none; border: 0; border-radius: 0; background: var(--frame); }
 dialog::backdrop { background: light-dark(#0005, #0008); }
 .dialog { display: flex; flex-direction: column; gap: 10px; max-height: calc(70vh - 2px); padding: 16px; }
 .dialog-title { display: flex; align-items: center; justify-content: space-between; }
@@ -63,7 +65,12 @@ dialog::backdrop { background: light-dark(#0005, #0008); }
 .back { align-self: flex-start; }
 .setting button:disabled { opacity: 0.5; cursor: default; }
 .setting select { width: 190px; background: var(--strong); }
-.setting input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--accent); }
+/* Uma chave de ligar e desligar. */
+.setting input[type='checkbox'] { appearance: none; flex: none; width: 36px; height: 20px; margin: 0; padding: 3px; background: light-dark(#8c8c8c, #707070); border-radius: 10px; cursor: pointer; transition: background 0.12s; }
+.setting input[type='checkbox']::before { content: ''; display: block; width: 14px; height: 14px; background: light-dark(#ffffff, #161616); border-radius: 50%; transition: transform 0.12s; }
+.setting input[type='checkbox']:checked { background: var(--accent); }
+.setting input[type='checkbox']:checked::before { transform: translateX(16px); }
+.setting input[type='checkbox']:focus-visible { outline-offset: 2px; }
 .toast { position: fixed; z-index: 15; bottom: 40px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: 80vw; padding: 8px 8px 8px 16px; }
 .toast button { color: var(--accent); }
 .board, .canvas { border-radius: 0 0 var(--radius-xl) var(--radius-xl); }

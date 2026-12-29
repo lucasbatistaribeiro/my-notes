@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { CanvasOrError } from '../canvas/Canvas'
 import { BaseOrError, type BaseProps } from '../base/Base'
 import { parseBase } from '../base/base-doc'
@@ -33,13 +34,15 @@ import { PathBar } from './PathBar'
 import { Ribbon } from './Ribbon'
 import { StatusBar } from './StatusBar'
 import { ThemeButton } from './ThemeButton'
-import { SettingsDialog } from './SettingsDialog'
+import { SettingsPage } from './SettingsPage'
 import { Splitter } from '../ui/Splitter'
 import { TabBar } from './TabBar'
 import * as tabs from './tabs'
 import { messageOf, useWorkspace } from './use-workspace'
 import { LookDialog } from './LookDialog'
 import { useVaults } from './use-vaults'
+import { NewVaultDialog } from './NewVaultDialog'
+import { DeleteVaultDialog, RenameVaultDialog } from './VaultDialogs'
 import { VaultList } from './VaultList'
 
 const TOAST_TIME = 8000
@@ -108,6 +111,9 @@ export function App() {
   /** O cofre que está mudando de aparência. */
   const [looking, setLooking] = useState<string | null>(null)
   const lookingAt = known.vaults.find((other) => other.path === looking)
+  const [newVault, setNewVault] = useState(false)
+  const [renamingVault, setRenamingVault] = useState<string | null>(null)
+  const [deletingVault, setDeletingVault] = useState<string | null>(null)
   const editingTitle = file !== null && titleOfFile === file
   /** O nome de uma página é escrito no topo dela. */
   const isPage = /\.md$/i.test(file?.path ?? '')
@@ -125,18 +131,18 @@ export function App() {
     [go]
   )
   /** Vale na hora, antes de ser gravado no cofre. */
-  const changeSettings = (changes: Partial<VaultSettings>) => {
+  const changeSettings = (changes: Partial<VaultSettings>, onError = showError) => {
     setSettings((settings) => ({ ...settings, ...changes }))
-    platform.saveVaultSettings(changes).catch(showError)
+    platform.saveVaultSettings(changes).catch(onError)
   }
-  const setCoversHidden = (hideCovers: boolean) => {
+  const setCoversHidden = (hideCovers: boolean, onError?: typeof showError) => {
     setLocalCovers(hideCovers)
-    changeSettings({ hideCovers })
+    changeSettings({ hideCovers }, onError)
   }
-  const setSort = (sort: Sort) => {
+  const setSort = (sort: Sort, onError?: typeof showError) => {
     localStorage.setItem('ordem', sort)
     setLocalSort(sort)
-    changeSettings({ sort })
+    changeSettings({ sort }, onError)
   }
   const navigate = (change: (ws: tabs.Workspace) => tabs.Workspace) => {
     setError('')
@@ -328,6 +334,11 @@ export function App() {
     setLeftOpen(true)
     setPanel(view)
   }
+  /** A última busca volta selecionada, para escrever por cima. */
+  const openSearch = () => {
+    flushSync(() => showLeft('search'))
+    document.querySelector<HTMLInputElement>('.search input')?.select()
+  }
   const searchIn = (folder: string) => {
     setQuery(withFolder('', folder))
     showLeft('search')
@@ -442,10 +453,7 @@ export function App() {
     {
       label: 'Buscar no cofre',
       shortcut: 'Ctrl+Shift+F',
-      run: () => {
-        showLeft('search')
-        document.querySelector<HTMLInputElement>('.search input')?.select()
-      }
+      run: openSearch
     },
     { label: 'Nova aba', shortcut: 'Ctrl+T', run: () => navigate((ws) => tabs.openTab(ws)) },
     { label: 'Fechar aba', shortcut: 'Ctrl+W', run: () => navigate((ws) => tabs.closeTabs(ws, (tab) => tab.id === ws.active)) },
@@ -489,6 +497,7 @@ export function App() {
     { label: 'Mostrar sumário', run: () => showRight('outline') },
     { label: 'Mostrar tags', run: () => showRight('tags') },
     { label: 'Abrir a lixeira', run: () => setShowTrash(true) },
+    { label: 'Criar cofre', run: () => setNewVault(true) },
     { label: 'Trocar de cofre', run: () => setPicker('vaults') },
     { label: 'Mudar a aparência do cofre', run: () => setLooking(vault) },
     { label: 'Configurações', shortcut: 'Ctrl+,', run: () => setPicker('settings') }
@@ -646,20 +655,84 @@ export function App() {
       x: event.clientX,
       y: event.clientY,
       items: [
-        ...(available ? [{ label: 'Mudar a aparência…', run: () => setLooking(path) }] : []),
+        ...(available ? [{ label: 'Renomear…', run: () => setRenamingVault(path) }, { label: 'Mudar a aparência…', run: () => setLooking(path) }] : []),
         ...(at > 0 ? [{ label: 'Mover para cima', run: () => known.move(path, -1) }] : []),
         ...(at < known.vaults.length - 1 ? [{ label: 'Mover para baixo', run: () => known.move(path, 1) }] : []),
         // A pasta e as notas continuam onde estão.
-        ...(path === vault ? [] : [{ label: 'Tirar da lista', run: () => known.forget(path) }])
+        ...(path === vault ? [] : [{ label: 'Tirar da lista', run: () => known.forget(path) }]),
+        ...(available ? [{ label: 'Excluir…', danger: true, run: () => setDeletingVault(path) }] : [])
       ]
     })
   }
+  /** Um nome recusado é explicado na própria janela. */
+  const createVault = async (name: string) => {
+    try {
+      const unsaved = vault && (await settle())
+      if (unsaved) return unsaved
+      enter(await platform.createVault(name))
+      setNewVault(false)
+      return null
+    } catch (e) {
+      return messageOf(e)
+    }
+  }
+  const renameVault = (from: string) => async (name: string) => {
+    let next = from
+    const problem = await act(async () => {
+      next = await platform.renameVault(from, name)
+    })
+    if (problem) return problem
+    setRenamingVault(null)
+    if (next !== from) {
+      known.renamed(from, next)
+      if (from === vault) enter(next)
+    }
+    return null
+  }
+  /** Se era o aberto, abre outro da barra. Sem nenhum, volta para o começo. */
+  const deleteVault = (path: string) => async () => {
+    const problem = await act(() => platform.deleteVault(path))
+    if (problem) return problem
+    setDeletingVault(null)
+    localStorage.removeItem(`cofre:${path}`)
+    if (path !== vault) {
+      known.reload()
+      return null
+    }
+    for (const other of known.vaults) {
+      if (other.path === path || !other.available) continue
+      try {
+        enter(await platform.openVault(other.path))
+        return null
+      } catch {
+        // A pasta sumiu agora. Tenta o próximo.
+      }
+    }
+    setVault(null)
+    void restart(tabs.emptyWorkspace())
+    return null
+  }
+  const newVaultDialog = newVault && (
+    <NewVaultDialog
+      others={known.vaults.length > 0}
+      onCreate={createVault}
+      onPick={() => {
+        setNewVault(false)
+        void change(platform.pickVault)
+      }}
+      onClose={() => setNewVault(false)}
+    />
+  )
   const vaultList = (
     <VaultList
       vaults={known.vaults}
       current={vault ?? undefined}
       onShow={known.reload}
       onForget={known.forget}
+      onNew={() => {
+        setPicker(null)
+        setNewVault(true)
+      }}
       onOpen={(path) => (path === vault ? setPicker(null) : void change(() => platform.openVault(path)))}
       onPick={async (instead) => {
         const next = await change(platform.pickVault)
@@ -674,9 +747,10 @@ export function App() {
       <main className="welcome">
         <div className="window-bar" />
         <h1>mynotion</h1>
-        <p>Escolha um cofre ou abra a pasta das suas notas.</p>
+        <p>Crie um cofre para as suas notas ou abra uma pasta que você já tem.</p>
         {vaultList}
         {error && <Problem>{error}</Problem>}
+        {newVaultDialog}
       </main>
     )
   }
@@ -705,24 +779,15 @@ export function App() {
             else setPicker('vaults')
           }}
           onVaultMenu={vaultMenu}
-          onNewVault={() => void change(platform.pickVault)}
+          onNewVault={() => setNewVault(true)}
           onToggle={() => setLeftOpen(!leftOpen)}
-          onOpen={() => setPicker('quick')}
-          onCanvas={() => createCanvas(folderHere)}
-          onTimeline={() => createTimeline(folderHere)}
-          onBase={() => createBase(folderHere)}
-          onCommands={() => setPicker('commands')}
+          onSettings={() => setPicker('settings')}
         />
         <Reveal open={leftOpen} width={leftWidth}>
           <Sidebar
             width={leftWidth}
             onWidth={setLeftWidth}
-            panel={panel}
-            onPanel={setPanel}
-            vault={vault}
-            onVaults={() => setPicker('vaults')}
             onTrash={() => setShowTrash(true)}
-            onSettings={() => setPicker('settings')}
           >
             {panel === 'files' ? (
               <>
@@ -731,8 +796,11 @@ export function App() {
                   onSort={setSort}
                   onNote={() => createNote(newNotes)}
                   onCanvas={() => createCanvas(folderHere)}
+                  onTimeline={() => createTimeline(folderHere)}
+                  onBase={() => createBase(folderHere)}
                   onFolder={() => createFolder(folderHere)}
                   onCollapse={() => setOpenFolders(new Set())}
+                  onSearch={openSearch}
                   showMenu={setMenu}
                 />
                 <FileTree
@@ -760,7 +828,7 @@ export function App() {
                 />
               </>
             ) : (
-              <SearchPanel query={query} folders={folders} onQuery={setQuery} indexing={index.busy} onOpen={openPath} />
+              <SearchPanel query={query} folders={folders} onQuery={setQuery} indexing={index.busy} onOpen={openPath} onClose={() => setPanel('files')} />
             )}
           </Sidebar>
         </Reveal>
@@ -940,9 +1008,29 @@ export function App() {
           {vaultList}
         </Dialog>
       )}
+      {newVaultDialog}
+      {renamingVault && <RenameVaultDialog path={renamingVault} onRename={renameVault(renamingVault)} onClose={() => setRenamingVault(null)} />}
+      {deletingVault && <DeleteVaultDialog path={deletingVault} current={deletingVault === vault} onDelete={deleteVault(deletingVault)} onClose={() => setDeletingVault(null)} />}
       {lookingAt && <LookDialog vault={lookingAt} onChange={(look) => known.setLook(lookingAt.path, look)} onClose={() => setLooking(null)} />}
       {picker === 'settings' && (
-        <SettingsDialog vault={vault} folders={folders} settings={settings} update={update} onInstall={installUpdate} onSettings={setSettings} onVaults={() => setPicker('vaults')} onClose={closePicker} />
+        <SettingsPage
+          vault={vault}
+          folders={folders}
+          settings={settings}
+          sort={sort}
+          coversHidden={coversHidden}
+          update={update}
+          onInstall={installUpdate}
+          onSettings={setSettings}
+          onSort={setSort}
+          onCoversHidden={setCoversHidden}
+          onVaults={() => setPicker('vaults')}
+          onLook={() => {
+            setPicker(null)
+            setLooking(vault)
+          }}
+          onClose={closePicker}
+        />
       )}
       {menu && <Menu {...menu} onClose={closeMenu} />}
       {moving && (

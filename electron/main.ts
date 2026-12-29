@@ -1,15 +1,15 @@
 import { createHash } from 'node:crypto'
 import { existsSync, type FSWatcher, mkdirSync, watch } from 'node:fs'
-import { readFile, stat } from 'node:fs/promises'
+import { readFile, rm, stat } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, shell, utilityProcess, type UtilityProcess } from 'electron'
 import type { MoveResult, VaultEvent } from '../src/platform/types'
 import { LinkUpdater } from '../src/vault/links'
-import { isBase, isBoard, isPdf, movedPath, opensInApp, viewOnly } from '../src/vault/names'
+import { fileNameProblem, isBase, isBoard, isPdf, movedPath, opensInApp, vaultName, viewOnly } from '../src/vault/names'
 import { readPart, readStamp, readText, resolveInVault, writeText } from './files'
 import type { IndexerMessage, IndexerRequest, Linking } from './indexer'
 import type { SyncMessage, SyncRequest } from './sync'
-import { forgetVault, isFolder, knownVaults, listVaults, LOOK, rememberVault, saveLook } from './vaults'
+import { createVault, forgetVault, guardVault, isFolder, knownVaults, listVaults, LOOK, patiently, rememberVault, renameVault, saveLook, setVaultsHome, vaultsHome } from './vaults'
 import { autoUpdate, currentTheme, loadTheme, rememberWindow, setAutoUpdate, setTheme, windowButtons, windowColor, windowPlace } from './preferences'
 import { setSpelling, textMenu } from './spelling'
 import { checkUpdates, installUpdate, startUpdates, updateState } from './updates'
@@ -57,13 +57,42 @@ function closeVault() {
   waiting.clear()
 }
 
+/** O índice de um cofre, fora da pasta dele. */
+function indexOf(root: string) {
+  const id = createHash('sha1').update(root.toLowerCase()).digest('hex')
+  return { id, db: join(app.getPath('userData'), 'indices', `${id}.db`) }
+}
+
+/** Muda a pasta inteira de um cofre. Se ele estiver aberto, fecha antes, para nada segurar a pasta, e volta se der errado. */
+async function withFolder<T>(root: string, task: () => Promise<T>): Promise<T> {
+  await guardVault(root)
+  const open = vault?.root === root
+  if (open) {
+    while (writes.size) await Promise.all(writes)
+    const stopped = [vault!.indexer, vault!.sync].map((process) => process && new Promise((done) => process.once('exit', done)))
+    closeVault()
+    await Promise.race([Promise.all(stopped), new Promise((done) => setTimeout(done, 3000))])
+  }
+  const result = task()
+  const settled = result.then(() => {}, () => {}).finally(() => writes.delete(settled))
+  writes.add(settled)
+  try {
+    const value = await result
+    // O índice tem uma cópia do texto das notas. O cofre renomeado ganha outro ao abrir.
+    const { db } = indexOf(root)
+    for (const end of ['', '-wal', '-shm']) await rm(db + end, { force: true, maxRetries: 5 }).catch(() => {})
+    return value
+  } catch (error) {
+    if (open) await openVault(root)
+    throw error
+  }
+}
+
 async function openVault(root: string) {
   if (!(await stat(root)).isDirectory()) throw new Error('O cofre precisa ser uma pasta')
   closeVault()
-  const folder = join(app.getPath('userData'), 'indices')
-  mkdirSync(folder, { recursive: true })
-  const id = createHash('sha1').update(root.toLowerCase()).digest('hex')
-  const db = join(folder, `${id}.db`)
+  const { id, db } = indexOf(root)
+  mkdirSync(join(db, '..'), { recursive: true })
 
   const indexer = utilityProcess.fork(join(__dirname, 'indexer.js'))
   indexer.on('message', (message: IndexerMessage) => {
@@ -251,6 +280,27 @@ function registerHandlers() {
     await forgetVault(String(path))
     return listVaults()
   })
+  ipcMain.handle('vault:rename', async (_, path: unknown, value: unknown) => {
+    const known = (await knownVaults()).find((other) => other === path)
+    if (!known) throw new Error('Esse cofre não está na lista')
+    const name = String(value).trim()
+    const problem = fileNameProblem(name)
+    if (problem) throw new Error(problem)
+    if (name === vaultName(known)) return known
+    const open = vault?.root === known
+    const to = await withFolder(known, () => renameVault(known, name))
+    return open ? openVault(to) : to
+  })
+  ipcMain.handle('vault:delete', async (_, path: unknown) => {
+    const known = (await knownVaults()).find((other) => other === path)
+    if (!known) throw new Error('Esse cofre não está na lista')
+    await withFolder(known, () =>
+      patiently(() => shell.trashItem(known)).catch(() => {
+        throw new Error('Não deu para mandar a pasta para a Lixeira do Windows. Feche os programas que usam arquivos dela e tente de novo.')
+      })
+    )
+    await forgetVault(known)
+  })
   ipcMain.handle('vault:look', async (_, path: unknown, look: unknown) => {
     const known = (await knownVaults()).find((other) => other === path)
     if (!known) throw new Error('Esse cofre não está na lista')
@@ -264,6 +314,17 @@ function registerHandlers() {
     const result = await dialog.showOpenDialog(win!, { title: 'Abrir cofre', properties: ['openDirectory'] })
     return result.canceled ? null : openVault(result.filePaths[0])
   })
+  ipcMain.handle('vault:home', () => vaultsHome())
+  ipcMain.handle('vault:pick-home', async () => {
+    const result = await dialog.showOpenDialog(win!, {
+      title: 'Onde criar a pasta mynotion',
+      buttonLabel: 'Criar aqui',
+      defaultPath: app.getPath('documents'),
+      properties: ['openDirectory']
+    })
+    return result.canceled ? null : setVaultsHome(result.filePaths[0])
+  })
+  ipcMain.handle('vault:create', async (_, name: unknown) => openVault(await createVault(name)))
   ipcMain.handle('file:read', async (_, path: unknown) => {
     const file = await resolveInVault(currentVault().root, path)
     return viewOnly(file) ? readStamp(file) : readText(file)

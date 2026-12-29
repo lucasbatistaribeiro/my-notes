@@ -35,6 +35,9 @@ export const FitIcon = icon('M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5
 export const UndoIcon = icon('M6 3 3 6l3 3M3 6h6.5a3.5 3.5 0 0 1 0 7H6')
 export const RedoIcon = icon('m10 3 3 3-3 3M13 6H6.5a3.5 3.5 0 0 0 0 7H10')
 export const SettingsIcon = icon('M2 4.5h6M11 4.5h3M2 11.5h3M8 11.5h6M9.5 3a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM6.5 10a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z')
+/** Um cofre com o segredo no meio. */
+export const VaultIcon = icon('M3.5 2.5h9a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1zM8 5.2a2.3 2.3 0 1 0 0 4.6 2.3 2.3 0 0 0 0-4.6zM8 7.5v.01M4.5 12.5V14M11.5 12.5V14')
+export const InfoIcon = icon('M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM8 7.5V11M8 5.1v.01')
 export const TextIcon = icon('M3 4h10M3 8h7M3 12h9')
 export const ListIcon = icon('M6 4h7.5M6 8h7.5M6 12h7.5M3 4v.01M3 8v.01M3 12v.01')
 export const NumberIcon = icon('M6.5 3 5 13M11 3 9.5 13M3 6h10.5M2.5 10H13')

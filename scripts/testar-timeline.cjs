@@ -150,7 +150,7 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   check('a barra do caminho é igual na timeline, no canvas e na nota', bars[0].startsWith('14px ') && new Set(bars).size === 1, bars.join(' | '))
 
   // Criar e erros
-  await t.press('Criar timeline')
+  await t.press('Nova timeline')
   await waitFor(`document.querySelector('.time-empty') || document.querySelector('.name-input')`, 'timeline nova')
   check('uma timeline nova é um arquivo do cofre', await soon(() => readdirSync(vault).some((name) => /^Sem título.*\.timeline$/.test(name))), readdirSync(vault).join())
   key('Escape')

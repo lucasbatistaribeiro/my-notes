@@ -79,6 +79,7 @@ Design/
 ```
 
 - O app ignora outras pastas que começam com ponto, como `.obsidian` e `.git`: não mostra e não altera.
+- Os cofres criados no app ficam na pasta `mynotion`, no lugar que a pessoa escolheu. O caminho dela é de cada computador, em `pasta-dos-cofres.json`, nos dados do app. Um cofre também pode ser qualquer outra pasta.
 - Abas abertas e tamanho dos painéis são de cada computador e ficam fora do cofre.
 
 ### Nota

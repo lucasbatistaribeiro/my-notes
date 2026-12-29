@@ -325,6 +325,7 @@ const listFiles = {
 for (const [name, text] of Object.entries(listFiles)) writeFileSync(join(listVault, name), text)
 
 const suites = {
+  primeiro: () => play('testar-primeiro.cjs', { MYNOTION_COFRE: '', MYNOTION_DADOS: data('primeiro') }),
   cofres: () => play('testar-cofres.cjs', { MYNOTION_COFRE: manyVaults[0], MYNOTION_COFRES: JSON.stringify(manyVaults), MYNOTION_DADOS: manyData, MYNOTION_IMAGEM: resolve(here, '../build/icon.png') }),
   listas: () => play('testar-listas.cjs', { MYNOTION_COFRE: listVault, MYNOTION_DADOS: data('listas') }),
   app: () => play('testar-app.cjs', { MYNOTION_COFRE: vault, MYNOTION_DADOS: data('app') }),

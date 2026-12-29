@@ -54,6 +54,13 @@ export interface RecentVault {
   look: VaultLook | null
 }
 
+/** A pasta mynotion, onde ficam os cofres criados no app. */
+export interface VaultsHome {
+  path: string
+  /** Falso se a pasta sumiu. */
+  available: boolean
+}
+
 export interface SearchResult {
   hits: SearchHit[]
   ms: number
@@ -100,6 +107,12 @@ export type UpdateState =
 
 export interface Platform {
   pickVault(): Promise<string | null>
+  /** null se ainda não foi definida. */
+  vaultsHome(): Promise<VaultsHome | null>
+  /** Pergunta onde criar a pasta mynotion. null se a pessoa desistir. */
+  pickVaultsHome(): Promise<VaultsHome | null>
+  /** Cria um cofre vazio na pasta mynotion e o abre. */
+  createVault(name: string): Promise<string>
   /** Abre o último cofre, se ele ainda estiver acessível. */
   openInitialVault(): Promise<string | null>
   /** Cofres já abertos neste aparelho, do mais recente para o mais antigo. */
@@ -108,6 +121,10 @@ export interface Platform {
   openVault(path: string): Promise<string>
   /** Tira da lista. Não apaga nada. */
   forgetVault(path: string): Promise<RecentVault[]>
+  /** Muda o nome da pasta de um cofre da lista. Se ele estiver aberto, reabre. Devolve o caminho novo. */
+  renameVault(path: string, name: string): Promise<string>
+  /** Fecha o cofre, se estiver aberto, e manda a pasta para a Lixeira do Windows. */
+  deleteVault(path: string): Promise<void>
   /** Muda o quadrado de um cofre da lista. Fica guardado no próprio cofre. */
   setVaultLook(path: string, look: VaultLook): Promise<RecentVault[]>
   readFile(path: string): Promise<FileContent>

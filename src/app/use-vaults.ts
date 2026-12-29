@@ -40,6 +40,15 @@ export function useVaults(current: string | null, onError: (error: unknown) => v
       vaults,
       reload,
       forget: (path: string) => void platform.forgetVault(path).then(show, onError),
+      /** O cofre renomeado fica no mesmo lugar da barra, com as mesmas abas. */
+      renamed: (from: string, to: string) => {
+        const order = readSetting(ORDER)
+        if (Array.isArray(order)) saveSetting(ORDER, order.map((path) => (typeof path === 'string' && same(path, from) ? to : path)))
+        const tabs = readSetting(`cofre:${from}`)
+        localStorage.removeItem(`cofre:${from}`)
+        if (tabs) saveSetting(`cofre:${to}`, tabs)
+        reload()
+      },
       /** Vale na hora, antes de ser gravado no cofre. */
       setLook: (path: string, look: VaultLook) => {
         setVaults((list) => list.map((vault) => (vault.path === path ? { ...vault, look } : vault)))
