@@ -42,6 +42,18 @@ export const kindOf = (path: string) => (opensInApp(path) && !isNote(path) ? pat
 export const isNote = (path = '') => /\.md$/i.test(path)
 export const isImage = (path = '') => /\.(png|jpe?g|gif|webp|svg)$/i.test(path)
 export const isPdf = (path = '') => /\.pdf$/i.test(path)
+/** As subpastas dos anexos, por tipo de arquivo. */
+const ATTACHMENT_FOLDERS: [folder: string, type: RegExp][] = [
+  ['imgs', /\.(png|jpe?g|jfif|gif|webp|svg|avif|bmp|ico|tiff?|heic|heif)$/i],
+  ['PDF', /\.pdf$/i],
+  ['EPUB', /\.epub$/i],
+  ['word', /\.(docx?|docm|dotx?|dotm|odt|rtf)$/i],
+  ['videos', /\.(mp4|m4v|mov|mkv|webm|avi|wmv|mpe?g)$/i],
+  ['powerpoint', /\.(pptx?|pptm|ppsx?|ppsm|potx?|potm|odp)$/i],
+  ['audio', /\.(mp3|wav|m4a|ogg|oga|opus|flac|aac|wma)$/i]
+]
+/** A subpasta de um anexo. Vazio: o tipo não tem uma, e ele fica direto na pasta de anexos. */
+export const attachmentFolder = (name: string) => ATTACHMENT_FOLDERS.find(([, type]) => type.test(name))?.[0] ?? ''
 /** O que o app só mostra. O nome aparece com a extensão. */
 export const viewOnly = (path = '') => isImage(path) || isPdf(path)
 /** O que tem uma aba: o que o app edita e o que ele só mostra. */

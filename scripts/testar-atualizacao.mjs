@@ -123,9 +123,10 @@ try {
   writeFileSync(join(dataOf(OLD), 'pasta-dos-cofres.json'), JSON.stringify(dirname(vault)))
   writeFileSync(join(dataOf(OLD), 'preferencias.json'), JSON.stringify({ theme: 'light' }))
 
+  // O app procura uma vez só, 5 segundos depois de abrir: a versão nova já precisa estar no ar.
+  offered = 1
   let page = await open(OLD)
   await page.run(`localStorage.setItem('zoom-paginas', '125')`)
-  offered = 1
   await ready(page, VERSIONS[1])
   check('baixa a versão nova sozinho e avisa', true)
   // Escreve e reinicia em seguida, sem esperar a gravação.
@@ -147,11 +148,11 @@ try {
   await exec('taskkill', ['/IM', `${NEW.product}.exe`])
   await until(async () => !(await running()), 'fechar')
 
+  offered = 2
   page = await open()
   check('na versão nova, a nota abre', (await page.run(`window.mynotes.version()`)) === VERSIONS[1])
   check('o que estava guardado na tela continua', (await page.run(`localStorage.getItem('zoom-paginas')`)) === '125')
   check('as configurações do cofre também', (await page.run(`window.mynotes.vaultSettings().then((s) => s.font)`)) === 'mono' && !existsSync(join(vault, '.mynotion')))
-  offered = 2
   await ready(page, VERSIONS[2])
   void page.run(`setTimeout(() => window.close(), 50)`)
   await until(() => version() === VERSIONS[2], 'instalar ao fechar')

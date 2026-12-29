@@ -95,7 +95,21 @@ O que o My Notes faz hoje e como usar cada parte.
 - Se o YAML tiver um erro, ele aparece como texto, com um aviso, e o app não o altera.
 - Com o painel na tela, apagar todo o texto da nota não apaga as propriedades.
 
-A pasta de anexos começa como `Anexos/` e muda nas [configurações](#configurações).
+A pasta de anexos começa como `Anexos/` e muda nas [configurações](#configurações). Dentro dela, cada anexo novo vai para uma subpasta do seu tipo, criada quando for preciso:
+
+| Subpasta | Arquivos |
+|---|---|
+| `imgs` | Imagens, como PNG, JPG, GIF, WebP e SVG |
+| `PDF` | PDF |
+| `EPUB` | EPUB |
+| `word` | Documentos, como DOCX, DOC, ODT e RTF |
+| `videos` | Vídeos, como MP4, MOV e MKV |
+| `powerpoint` | Apresentações, como PPTX, PPT e ODP |
+| `audio` | Áudios, como MP3, WAV e M4A |
+
+Os outros tipos ficam direto na pasta de anexos. "Organizar anexos em subpastas", nas configurações, desliga isso no cofre. Os anexos que já existem não mudam de lugar sozinhos.
+
+Para organizar também os antigos, use "Organizar os anexos que já existem", logo abaixo. O app mostra quantos estão soltos na pasta de anexos, leva cada um para a subpasta e corrige os links nas páginas, nos canvas e nas bases. Um nome repetido ganha um número. O que estiver em outras pastas não muda.
 
 ## Canvas
 
@@ -183,6 +197,7 @@ As seções ficam à esquerda: **Sobre**, **Aparência**, **Editor**, **Arquivos
 | **Ocultar capas** | Mostrar ou não a capa nas páginas | No cofre |
 | **Largura do texto** | Estreita, normal, larga ou toda a janela | No cofre |
 | **Pasta de anexos** | Qualquer pasta do cofre | No cofre |
+| **Organizar anexos em subpastas** | Ligado ou desligado. Começa ligado | No cofre |
 | **Criar notas novas** | Na pasta em uso ou numa pasta fixa | No cofre |
 | **Atualizar links** | Corrigir ou não os links ao renomear | No cofre |
 | **Verificar a ortografia** | Desligada, português, inglês ou os dois | No cofre |

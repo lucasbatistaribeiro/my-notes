@@ -3,7 +3,7 @@ import { existsSync, type FSWatcher, mkdirSync, watch } from 'node:fs'
 import { readFile, rm, stat } from 'node:fs/promises'
 import { dirname, extname, join, sep } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, shell, utilityProcess, type UtilityProcess } from 'electron'
-import type { MoveResult, VaultEvent } from '../src/platform/types'
+import type { MoveResult, OrganizeResult, VaultEvent } from '../src/platform/types'
 import { LinkUpdater } from '../src/vault/links'
 import { fileNameProblem, isBase, isBoard, isPdf, movedPath, opensInApp, vaultIn, vaultName, viewOnly } from '../src/vault/names'
 import { readPart, readStamp, readText, resolveInVault, writeText } from './files'
@@ -20,7 +20,7 @@ import { checkUpdates, installUpdate, startUpdates, updateState } from './update
 import { loadSettings, readSettings, saveSettings } from './vault-settings'
 import { ORDER, VaultOrder } from './vault-order'
 import type { VaultSettings } from '../src/vault/vault-settings'
-import { attach, createFile, createFolder, duplicate, listTrash, moveItem, moveToTrash, purge, restore } from './vault-files'
+import { attach, createFile, createFolder, duplicate, listTrash, looseAttachments, moveItem, moveToTrash, organizedPath, purge, restore } from './vault-files'
 
 const IMAGES: Record<string, string> = {
   '.png': 'image/png',
@@ -329,7 +329,8 @@ function change<T>(task: (root: string) => Promise<T>): Promise<T> {
   return result
 }
 
-async function move(root: string, from: string, to: string, before?: string | null): Promise<MoveResult> {
+/** links: corrige os links mesmo se a opção de atualizá-los estiver desligada. */
+async function move(root: string, from: string, to: string, before?: string | null, links = false): Promise<MoveResult> {
   await resolveInVault(root, from)
   await resolveInVault(root, to)
   const { indexer, order } = currentVault()
@@ -350,7 +351,7 @@ async function move(root: string, from: string, to: string, before?: string | nu
   if (folders.attachmentsFolder !== attachmentsFolder || folders.newNotesFolder !== newNotesFolder) await saveSettings(root, folders).catch(() => {})
   emit({ type: 'moved', from, to })
   indexer.postMessage({ type: 'move', from, to } satisfies IndexerRequest)
-  if (!settings.updateLinks) return { path: to, updated: 0, failed: [] }
+  if (!settings.updateLinks && !links) return { path: to, updated: 0, failed: [] }
 
   const updater = new LinkUpdater(paths, from, to)
   const updated: string[] = []
@@ -372,6 +373,27 @@ async function move(root: string, from: string, to: string, before?: string | nu
   // O aviso do sistema demora e pode chegar com um caminho que já mudou de novo.
   if (updated.length) emit({ type: 'changed', paths: updated })
   return { path: to, updated: updated.length, failed }
+}
+
+/** Leva para as subpastas os anexos que já existiam. Um que não puder ser movido fica onde está, e os outros seguem. */
+async function organizeAttachments(): Promise<OrganizeResult> {
+  const { root } = currentVault()
+  const { attachmentsFolder } = await loadSettings(root)
+  const paths = await looseAttachments(root, attachmentsFolder)
+  const result: OrganizeResult = { moved: 0, stayed: [], failed: [] }
+  for (const [done, path] of paths.entries()) {
+    // Outro cofre pode ter sido aberto no meio.
+    if (vault?.root !== root) break
+    emit({ type: 'organizing', done, total: paths.length })
+    try {
+      const { failed } = await change(async (root) => move(root, path, await organizedPath(root, attachmentsFolder, path), undefined, true))
+      result.moved++
+      result.failed = [...new Set([...result.failed, ...failed])]
+    } catch {
+      result.stayed.push(path)
+    }
+  }
+  return result
 }
 
 /** source é o caminho de antes da mudança, de onde os links relativos partiam. */
@@ -501,11 +523,18 @@ function registerHandlers() {
   ipcMain.handle('file:create', (_, path: unknown) => change((root) => createFile(root, String(path))))
   ipcMain.handle('file:attach', (_, name: unknown, data: unknown) =>
     change(async (root) => {
-      const path = await attach(root, (await loadSettings(root)).attachmentsFolder, String(name), data)
+      const { attachmentsFolder, organizeAttachments } = await loadSettings(root)
+      const path = await attach(root, attachmentsFolder, organizeAttachments, String(name), data)
       vault?.indexer.postMessage({ type: 'paths', paths: [path] } satisfies IndexerRequest)
       return path
     })
   )
+  ipcMain.handle('attachments:loose', async () => {
+    const { root } = currentVault()
+    return (await looseAttachments(root, (await loadSettings(root)).attachmentsFolder)).length
+  })
+  let organizing: Promise<OrganizeResult> | null = null
+  ipcMain.handle('attachments:organize', () => (organizing ??= organizeAttachments().finally(() => (organizing = null))))
   ipcMain.handle('folder:create', (_, parent: unknown) => change((root) => createFolder(root, String(parent))))
   ipcMain.handle('file:duplicate', (_, path: unknown) => change((root) => duplicate(root, String(path))))
   ipcMain.handle('item:move', (_, from: unknown, to: unknown, before: unknown) =>

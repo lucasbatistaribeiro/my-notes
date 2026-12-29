@@ -223,8 +223,8 @@ async function main() {
         : new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true, clientX: r.x + 30, clientY: r.y + 5 })) })()`)
   await send('paste', ['image.png'])
   await write('depois')
-  const [image] = (await soon(() => existsSync(at('Anexos')) && readdirSync(at('Anexos')).length === 1)) ? readdirSync(at('Anexos')) : ['']
-  check('colar uma imagem cria o anexo com data no nome', /^Imagem \d{4}-\d\d-\d\d \d{6}\.png$/.test(image) && (await soon(() => readFileSync(at(`Anexos/${image}`)).toString('base64') === png)), image)
+  const [image] = (await soon(() => existsSync(at('Anexos/imgs')) && readdirSync(at('Anexos/imgs')).length === 1)) ? readdirSync(at('Anexos/imgs')) : ['']
+  check('colar uma imagem cria o anexo com data no nome', /^Imagem \d{4}-\d\d-\d\d \d{6}\.png$/.test(image) && (await soon(() => readFileSync(at(`Anexos/imgs/${image}`)).toString('base64') === png)), image)
   check('e o link entra onde se colou', await soon(() => [`![[${image}]]depois`, `depois![[${image}]]`].includes(read('Anexo.md'))), q(read('Anexo.md')))
   key('Return')
   check('a imagem aparece na nota', await soon(() => run(`document.querySelector('.lp-image')?.naturalWidth === 1`)))
@@ -233,7 +233,7 @@ async function main() {
   check('soltar arquivos não sobrescreve nada', await soon(() => read('Anexo.md').includes('![[foto -1-.png]]\n![[foto -1- 1.png]]')), q(read('Anexo.md')))
   await body()
   await send('paste', ['image.png'], 'texto da planilha')
-  check('se vem texto junto, cola o texto', (await soon(() => read('Anexo.md').includes('texto da planilha'))) && readdirSync(at('Anexos')).length === 3)
+  check('se vem texto junto, cola o texto', (await soon(() => read('Anexo.md').includes('texto da planilha'))) && readdirSync(at('Anexos/imgs')).length === 3)
   const refused = await run(`Promise.all(['../fora.png', 'a/b.png', '..', ''].map((n) => window.mynotes.attach(n, new ArrayBuffer(1)).then(() => n, () => null))).then((r) => r.filter((x) => x !== null).join('|'))`)
   check('anexos não saem da pasta', refused === '' && !existsSync(join(vault, '../fora.png')), refused)
 
@@ -268,7 +268,7 @@ async function main() {
   await chooseImage('praia.png', () => inMenu('Escolher imagem…'))
   await fileIs('ou por uma imagem', 'Capa.md', '---\ncapa da página: "[[praia.png]]"\n---\ntexto\n')
   check('que também ocupa a largura toda', await cover(`c?.querySelector('img')?.naturalWidth === 1 && Math.abs(c.offsetWidth - document.querySelector('.cm-scroller').clientWidth) < 2 && document.querySelector('.cm-scroller').scrollWidth <= document.querySelector('.cm-scroller').clientWidth`))
-  await run(`window.mynotes.move('Anexos/praia.png', 'Anexos/monte.png')`)
+  await run(`window.mynotes.move('Anexos/imgs/praia.png', 'Anexos/imgs/monte.png')`)
   await fileIs('renomear a imagem corrige a capa', 'Capa.md', '---\ncapa da página: "[[monte.png]]"\n---\ntexto\n')
   check('e ela continua na tela', await cover(`c?.querySelector('img')?.src.endsWith('monte.png')`))
   await click('Remover capa')

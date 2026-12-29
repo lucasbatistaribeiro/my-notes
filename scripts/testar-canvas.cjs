@@ -328,7 +328,7 @@ testCanvas(async ({ t, run, key, type, waitFor, click, page, frame, mouse, down,
   await drop(`data.setData('application/x-mynotes-caminho', 'Outra nota.md')`)
   check('soltar uma nota da árvore cria um cartão', await file('Notas.canvas', (d) => d.nodes.at(-1).file === 'Outra nota.md'), read('Notas.canvas'))
   await drop(`data.items.add(new File([Uint8Array.from(atob(${q(readFileSync(join(vault, 'Ponto.png')).toString('base64'))}), (c) => c.charCodeAt(0))], 'figura.png', { type: 'image/png' }))`)
-  check('soltar uma imagem guarda nos anexos', (await file('Notas.canvas', (d) => d.nodes.at(-1).file === 'Anexos/figura.png')) && existsSync(join(vault, 'Anexos/figura.png')), read('Notas.canvas'))
+  check('soltar uma imagem guarda nos anexos', (await file('Notas.canvas', (d) => d.nodes.at(-1).file === 'Anexos/imgs/figura.png')) && existsSync(join(vault, 'Anexos/imgs/figura.png')), read('Notas.canvas'))
   await soon(() => run(`!!document.querySelector('.card-image')?.naturalWidth`))
   check('a imagem aparece', await run(`document.querySelector('.card-image')?.naturalWidth === 1`))
   await t.press('Página')
