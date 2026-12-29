@@ -47,12 +47,13 @@ O que o mynotion faz hoje e como usar cada parte.
 - **Filtro por pasta:** o botão abaixo do texto escolhe a pasta, e o `x` ao lado volta ao cofre todo. "Buscar nesta pasta", no botão direito da lista de arquivos, faz o mesmo. As subpastas entram, e dá para somar palavras e `#tag`. Só com a pasta, aparecem as notas dela, das mais novas para as mais antigas, e depois os anexos.
 - **`path:` na busca:** o botão e o texto são o mesmo filtro. Escolher uma pasta escreve `path:"/Projetos/"`, e escrever um `path:` muda o botão. Com `/` no começo, o caminho conta a partir da raiz do cofre e o nome é exato. Sem ela, como em `path:Projetos` ou `path:"Pasta com espaço"`, vale qualquer parte do caminho, sem acentos nem maiúsculas, então também acha `Projetos 2026` e arquivos com esse nome. Com mais de um `path:`, valem todos juntos.
 - **Cofres recentes:** o app abre no último cofre, com as abas de antes. "Trocar de cofre", na paleta e nas configurações, mostra a lista. Tirar um cofre da lista não apaga nada.
+- **Pasta dos cofres:** em Configurações, Cofres, escolha a pasta onde os seus cofres ficam. Cada pasta dentro dela aparece sozinha na barra, também as que você criar depois pelo Explorador de Arquivos, quando voltar ao app. Nada é movido nem alterado. Notas soltas na própria pasta, fora de um cofre, não aparecem. Um cofre tirado da lista volta com "Abrir um cofre". A escolha vale só neste computador.
 - **Barra dos cofres:** na ponta esquerda, cada quadrado é um cofre, e um clique troca para ele. O `+` cria um cofre. O botão direito renomeia o cofre, muda a ordem, que fica guardada neste computador, tira o cofre da lista ou o exclui.
 - **Renomear e excluir um cofre:** valem para a pasta. Excluir pede confirmação e manda a pasta inteira para a Lixeira do Windows. O app recusa pastas importantes, como Documentos, e as que têm outro cofre dentro.
 - **Aparência do cofre:** clique no quadrado do cofre aberto, ou use o botão direito em qualquer um. Dá para gerar degradês, escolher uma cor da paleta ou uma imagem, que é cortada num quadrado. Fica guardada no cofre e aparece igual em outro computador. Sem escolha, o degradê vem do nome do cofre.
 - **Links inversos** distinguem notas com o mesmo nome em pastas diferentes.
 
-**Criar um cofre:** clique no `+` e escreva o nome. Na primeira vez, o app pergunta onde criar a pasta `mynotion`, que guarda todos os cofres criados nele. Dá para mudar esse lugar na mesma janela, e os cofres que já existem continuam onde estão. Uma pasta que você já tem também pode ser um cofre: use "Abrir uma pasta que já existe".
+**Criar um cofre:** clique no `+` e escreva o nome. Na primeira vez, o app pergunta qual é a pasta dos cofres: uma que você já tem ou uma nova, chamada `mynotion`. Dá para mudar essa escolha na mesma janela. Para abrir um só cofre, em qualquer lugar, use "Abrir um cofre que já existe".
 
 ## Editor
 
@@ -158,13 +159,14 @@ Renomear uma pasta corrige os filtros que a citam. Uma página com erro nas prop
 
 Abrem com `Ctrl+,`, pelo pé da barra dos cofres ou pela paleta, numa página sobre o app inteiro. `Esc` ou "Voltar ao app" fecham. Tudo vale na hora.
 
-As seções ficam à esquerda: **Sobre**, **Aparência**, **Editor**, **Arquivos e links**, **Cofre** e **Atalhos**. A busca procura em todas.
+As seções ficam à esquerda: **Sobre**, **Aparência**, **Editor**, **Arquivos e links**, **Cofres** e **Atalhos**. A busca procura em todas.
 
 | Configuração | Opções | Onde fica |
 |---|---|---|
 | **Atualizar o app sozinho** | Ligado ou desligado | Neste computador |
 | **Tema** | Escuro, claro ou igual ao Windows | No cofre |
 | **Fonte das notas** | Padrão, com serifa ou monoespaçada | No cofre |
+| **Pasta dos cofres** | A pasta com todos os cofres | Neste computador |
 | **Ocultar capas** | Mostrar ou não a capa nas páginas | No cofre |
 | **Ordem da lista** | Por nome ou por data | No cofre |
 | **Largura do texto** | Estreita, normal, larga ou toda a janela | No cofre |

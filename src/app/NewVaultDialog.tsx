@@ -11,22 +11,26 @@ interface Props {
   onCreate(name: string): Promise<string | null>
   /** Abre uma pasta que já existe, em vez de criar um cofre. */
   onPick(): void
+  /** A pasta dos cofres mudou, e a barra pode ter outros. */
+  onHome(): void
   onClose(): void
 }
 
-/** Cria um cofre. Na primeira vez, pergunta antes onde fica a pasta mynotion, que guarda todos. */
-export function NewVaultDialog({ others, onCreate, onPick, onClose }: Props) {
+/** Cria um cofre. Na primeira vez, pergunta antes qual é a pasta dos cofres. */
+export function NewVaultDialog({ others, onCreate, onPick, onHome, onClose }: Props) {
   const [home, setHome] = useState<VaultsHome | null>()
   const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   useEffect(() => void platform.vaultsHome().then(setHome, (e) => setError(messageOf(e))), [])
 
-  const chooseHome = async () => {
+  const chooseHome = async (create: boolean) => {
     setError('')
     try {
-      const next = await platform.pickVaultsHome()
-      if (next) setHome(next)
+      const next = await platform.pickVaultsHome(create)
+      if (!next) return
+      setHome(next)
+      onHome()
     } catch (e) {
       setError(messageOf(e))
     }
@@ -38,13 +42,13 @@ export function NewVaultDialog({ others, onCreate, onPick, onClose }: Props) {
     if (!problem) return
     setError(problem)
     setBusy(false)
-    // A pasta mynotion pode ter sumido nesse meio-tempo.
+    // A pasta dos cofres pode ter sumido nesse meio-tempo.
     platform.vaultsHome().then(setHome, () => {})
   }
 
   const openInstead = (
     <button type="button" className="new-vault-open" onClick={onPick}>
-      Abrir uma pasta que já existe…
+      Abrir um cofre que já existe…
     </button>
   )
   return (
@@ -60,7 +64,7 @@ export function NewVaultDialog({ others, onCreate, onPick, onClose }: Props) {
             <input autoFocus placeholder="Nome do cofre" aria-label="Nome do cofre" value={name} onChange={(event) => setName(event.target.value)} />
             <div className="new-vault-row">
               <Hint>Fica em {home.path}</Hint>
-              <button type="button" onClick={chooseHome}>
+              <button type="button" onClick={() => void chooseHome(false)}>
                 Mudar…
               </button>
             </div>
@@ -74,15 +78,16 @@ export function NewVaultDialog({ others, onCreate, onPick, onClose }: Props) {
           </form>
         ) : (
           <>
-            <p>{home ? `A pasta ${home.path} não foi encontrada. Onde ela deve ficar agora?` : 'Onde você quer criar a pasta mynotion?'}</p>
-            <Hint>Os cofres que você criar ficam dentro dela.{others && ' Os que já estão na barra continuam onde estão.'}</Hint>
+            <p>{home ? `A pasta ${home.path} não foi encontrada. Qual usar agora?` : 'Qual é a pasta dos seus cofres?'}</p>
+            <Hint>Cada pasta dentro dela vira um cofre na barra, e os novos são criados lá.{others && ' Os que já estão na barra continuam onde estão.'}</Hint>
             {error && <Problem>{error}</Problem>}
-            <div className="new-vault-row">
-              {openInstead}
-              <button className="primary" onClick={chooseHome}>
-                Escolher o lugar…
+            <div className="new-vault-choices">
+              <button className="primary" onClick={() => void chooseHome(false)}>
+                Usar uma pasta que já tenho…
               </button>
+              <button onClick={() => void chooseHome(true)}>Criar a pasta mynotion…</button>
             </div>
+            <div>{openInstead}</div>
           </>
         )}
       </div>

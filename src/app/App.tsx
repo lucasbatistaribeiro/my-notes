@@ -720,6 +720,7 @@ export function App() {
         setNewVault(false)
         void change(platform.pickVault)
       }}
+      onHome={known.reload}
       onClose={() => setNewVault(false)}
     />
   )
@@ -738,6 +739,10 @@ export function App() {
         const next = await change(platform.pickVault)
         if (next && instead && next !== instead) known.forget(instead)
       }}
+      onHome={vault ? undefined : () => void platform.pickVaultsHome(false).then(() => {
+        setError('')
+        known.reload()
+      }, showError)}
     />
   )
 
@@ -747,7 +752,7 @@ export function App() {
       <main className="welcome">
         <div className="window-bar" />
         <h1>mynotion</h1>
-        <p>Crie um cofre para as suas notas ou abra uma pasta que você já tem.</p>
+        <p>Crie um cofre para as suas notas, abra um que você já tem ou escolha a pasta onde eles ficam.</p>
         {vaultList}
         {error && <Problem>{error}</Problem>}
         {newVaultDialog}
@@ -1025,6 +1030,7 @@ export function App() {
           onSort={setSort}
           onCoversHidden={setCoversHidden}
           onVaults={() => setPicker('vaults')}
+          onHome={known.reload}
           onLook={() => {
             setPicker(null)
             setLooking(vault)

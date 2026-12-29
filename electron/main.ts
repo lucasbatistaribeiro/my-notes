@@ -9,7 +9,7 @@ import { fileNameProblem, isBase, isBoard, isPdf, movedPath, opensInApp, vaultNa
 import { readPart, readStamp, readText, resolveInVault, writeText } from './files'
 import type { IndexerMessage, IndexerRequest, Linking } from './indexer'
 import type { SyncMessage, SyncRequest } from './sync'
-import { createVault, forgetVault, guardVault, isFolder, knownVaults, listVaults, LOOK, patiently, rememberVault, renameVault, saveLook, setVaultsHome, vaultsHome } from './vaults'
+import { createVault, forgetVault, guardVault, isFolder, knownVaults, lastVault, leaveVaultsHome, listVaults, LOOK, patiently, rememberVault, renameVault, saveLook, setVaultsHome, vaultDeleted, vaultsHome } from './vaults'
 import { autoUpdate, currentTheme, loadTheme, rememberWindow, setAutoUpdate, setTheme, windowButtons, windowColor, windowPlace } from './preferences'
 import { setSpelling, textMenu } from './spelling'
 import { checkUpdates, installUpdate, startUpdates, updateState } from './updates'
@@ -267,7 +267,7 @@ async function updateLinks(root: string, path: string, source: string, updater: 
 
 function registerHandlers() {
   ipcMain.handle('vault:initial', async () => {
-    const last = testVault || (await knownVaults())[0]
+    const last = testVault || (await lastVault())
     return last && (await isFolder(last)) ? openVault(last) : null
   })
   ipcMain.handle('vault:list', () => listVaults())
@@ -299,7 +299,7 @@ function registerHandlers() {
         throw new Error('Não deu para mandar a pasta para a Lixeira do Windows. Feche os programas que usam arquivos dela e tente de novo.')
       })
     )
-    await forgetVault(known)
+    await vaultDeleted(known)
   })
   ipcMain.handle('vault:look', async (_, path: unknown, look: unknown) => {
     const known = (await knownVaults()).find((other) => other === path)
@@ -315,14 +315,15 @@ function registerHandlers() {
     return result.canceled ? null : openVault(result.filePaths[0])
   })
   ipcMain.handle('vault:home', () => vaultsHome())
-  ipcMain.handle('vault:pick-home', async () => {
+  ipcMain.handle('vault:leave-home', () => leaveVaultsHome())
+  ipcMain.handle('vault:pick-home', async (_, create: unknown) => {
+    const home = await vaultsHome()
     const result = await dialog.showOpenDialog(win!, {
-      title: 'Onde criar a pasta mynotion',
-      buttonLabel: 'Criar aqui',
-      defaultPath: app.getPath('documents'),
+      ...(create === true ? { title: 'Onde criar a pasta mynotion', buttonLabel: 'Criar aqui' } : { title: 'Pasta dos cofres', buttonLabel: 'Usar esta pasta' }),
+      defaultPath: home?.available ? home.path : app.getPath('documents'),
       properties: ['openDirectory']
     })
-    return result.canceled ? null : setVaultsHome(result.filePaths[0])
+    return result.canceled ? null : setVaultsHome(result.filePaths[0], create === true)
   })
   ipcMain.handle('vault:create', async (_, name: unknown) => openVault(await createVault(name)))
   ipcMain.handle('file:read', async (_, path: unknown) => {

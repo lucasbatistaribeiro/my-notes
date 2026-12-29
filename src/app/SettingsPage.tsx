@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react'
-import { platform, type Theme, type UpdateState } from '../platform'
+import { platform, type Theme, type UpdateState, type VaultsHome } from '../platform'
 import { DEFAULTS, FONTS, type Sort, SORTS, SPELLING, THEMES, type VaultSettings, WIDTHS } from '../vault/vault-settings'
 import { PageDialog } from '../ui/Dialog'
 import { BackIcon, CommandIcon, EditIcon, FolderIcon, InfoIcon, QuickIcon, SunIcon, VaultIcon } from '../ui/icons'
@@ -62,16 +62,19 @@ interface Props {
   onSort(sort: Sort, onError: (error: unknown) => void): void
   onCoversHidden(hidden: boolean, onError: (error: unknown) => void): void
   onVaults(): void
+  /** A pasta dos cofres mudou. */
+  onHome(): void
   onLook(): void
   onClose(): void
 }
 
 /** As configurações, numa página sobre o app inteiro: as seções à esquerda e as opções à direita. */
-export function SettingsPage({ vault, folders, settings, sort, coversHidden, update, onInstall, onSettings, onSort, onCoversHidden, onVaults, onLook, onClose }: Props) {
+export function SettingsPage({ vault, folders, settings, sort, coversHidden, update, onInstall, onSettings, onSort, onCoversHidden, onVaults, onHome, onLook, onClose }: Props) {
   const [theme, setTheme] = useState<Theme | null>(null)
   const [version, setVersion] = useState('')
   const [autoUpdate, setAutoUpdate] = useState<boolean | null>(null)
   const [licenses, setLicenses] = useState<string | null>(null)
+  const [home, setHome] = useState<VaultsHome | null>(null)
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
   /** Volta na última seção usada. */
@@ -84,6 +87,7 @@ export function SettingsPage({ vault, folders, settings, sort, coversHidden, upd
   useEffect(() => {
     attempt(platform.version().then(setVersion))
     attempt(platform.autoUpdate().then(setAutoUpdate))
+    attempt(platform.vaultsHome().then(setHome))
     // O arquivo pode ter mudado fora do app.
     attempt(platform.vaultSettings().then(onSettings))
   }, [onSettings])
@@ -101,6 +105,10 @@ export function SettingsPage({ vault, folders, settings, sort, coversHidden, upd
       </option>
     ))
 
+  const homeChanged = (next: VaultsHome | null) => {
+    setHome(next)
+    onHome()
+  }
   const name = vaultName(vault)
   const inVault = `Estas opções valem para o cofre ${name}, em qualquer computador.`
   const sections: Section[] = [
@@ -297,10 +305,31 @@ export function SettingsPage({ vault, folders, settings, sort, coversHidden, upd
     },
     {
       id: 'cofre',
-      label: 'Cofre',
+      label: 'Cofres',
       icon: <VaultIcon />,
       groups: [
         {
+          title: 'Pasta dos cofres',
+          items: [
+            {
+              text: 'escolher a pasta mãe dos cofres mudar mynotion',
+              view: (
+                <div className="setting">
+                  <div>
+                    {home ? <span className="path">{home.path}</span> : 'Nenhuma pasta escolhida'}
+                    <small>
+                      {home && !home.available ? 'Essa pasta não foi encontrada.' : 'Cada pasta dentro dela vira um cofre na barra, e os novos são criados lá. Vale só neste computador.'}
+                    </small>
+                  </div>
+                  {home && <button onClick={() => attempt(platform.leaveVaultsHome().then(() => homeChanged(null)))}>Deixar de usar</button>}
+                  <button onClick={() => attempt(platform.pickVaultsHome(false).then((next) => void (next && homeChanged(next))))}>{home ? 'Mudar…' : 'Escolher…'}</button>
+                </div>
+              )
+            }
+          ]
+        },
+        {
+          title: 'Cofre aberto',
           items: [
             {
               text: `pasta do cofre abrir ${vault}`,
