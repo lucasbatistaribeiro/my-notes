@@ -24,7 +24,7 @@ import { folderOf, isBase, isNote, joinPath, titleOf } from '../vault/names'
 import type { OpenFile } from '../vault/open-file'
 import type { Property } from '../vault/properties'
 import { endOf, isEndName, type Moment, orderOf, parseMoment, startOf, textOf, yearOf } from './dates'
-import { FLAG, inOrder, marksOf, marksOnRoad, placeMarks } from './marks'
+import { dotsOf, FLAG, inOrder, marksOf, marksOnRoad, placeMarks } from './marks'
 import { fadeAt, FAR, halfAt, heightAt, laneOf, NEAR, roadAt, scaleAt } from './perspective'
 import { parseTimeline, TimelineDoc, type TimelineItem, type TimelineMark } from './timeline-doc'
 
@@ -58,12 +58,10 @@ interface Memory {
 
 const STRIP = 60
 const STRIP_GAP = 34
-/** As marcações ficam embaixo dos pontos, em até quatro linhas. */
-const MARK_ROW = 18
-const MARK_ROWS = 4
+/** Os círculos das marcações ficam embaixo das páginas, em até quatro linhas. Se precisar de mais, elas se apertam. */
+const DOT = 14
+const DOT_ROWS = 4
 
-/** O maior nome de um ponto na faixa de baixo. */
-const POINT_NAME = 96
 const markText = ({ name, start, end }: TimelineMark) => `${name}, ${start}${end ? ` – ${end}` : ''}`
 const markColor = (color: string) => STICKIES.find(({ value }) => value === color)?.css ?? STICKIES[2].css
 /** Quanto rolar para andar uma página. */
@@ -460,11 +458,13 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
   const { width } = size
   // A faixa de baixo mostra tudo. Com muitas páginas, ela anda junto.
   const gap = Math.max(STRIP_GAP, width / Math.max(1, dated.length))
-  const placedMarks = useMemo(() => placeMarks(marksOf(data), dated.map((entry) => (entry.start ?? entry.end)!), POINT_NAME / gap), [data, dated, gap])
-  const markRows = Math.min(MARK_ROWS, Math.max(0, ...placedMarks.map(({ row }) => row + 1)))
+  const placedMarks = useMemo(() => placeMarks(marksOf(data), dated.map((entry) => (entry.start ?? entry.end)!)), [data, dated])
+  const dots = useMemo(() => dotsOf(placedMarks, gap, DOT), [placedMarks, gap])
+  const dotRows = Math.max(0, ...dots.map(({ row }) => row + 1))
+  const dotStep = dotRows > DOT_ROWS ? (DOT * (DOT_ROWS - 1)) / (dotRows - 1) : DOT
   /** Vale para todas as timelines deste aparelho. */
   const [showStrip, setShowStrip] = useSetting<boolean>('faixa-timeline', true)
-  const strip = showStrip ? STRIP + (markRows && markRows * MARK_ROW + 4) : 0
+  const strip = showStrip ? STRIP + Math.min(DOT_ROWS, dotRows) * DOT : 0
   const height = Math.max(0, size.height - strip)
 
   const [selected, setSelected] = useState<string | null>(null)
@@ -912,37 +912,19 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
             onPointerCancel={() => setHeld(null)}
           >
             {front && <div className="time-window" style={{ left: position * gap - shift, width: gap * Math.min(FAR, dated.length - position) }} />}
-            {placedMarks.map(({ mark, start, end, row, point, before }) => {
-              const left = (start + 0.5) * gap - shift
-              const right = (end + 0.5) * gap - shift
-              const top = STRIP + Math.min(row, MARK_ROWS - 1) * MARK_ROW
-              const events = { title: markText(mark), onContextMenu: (event: React.MouseEvent) => markMenu(event, mark), onDoubleClick: () => openMark(mark) }
-              if (point) {
-                if (left < -POINT_NAME || left > width + POINT_NAME) return null
-                return (
-                  <div
-                    key={mark.id}
-                    className="time-point"
-                    data-before={before}
-                    style={{ '--mark': markColor(mark.color), top, maxWidth: POINT_NAME, left: before ? undefined : left, right: before ? width - left : undefined } as React.CSSProperties}
-                    {...events}
-                  >
-                    <span>{mark.name}</span>
-                  </div>
-                )
-              }
-              if (right < 0 || left > width) return null
-              // O nome continua à vista quando o começo já saiu da tela.
-              const from = Math.max(left, -4)
+            {dots.map(({ mark, end, x, row }) => {
+              const left = x - shift
+              if (left < -DOT || left > width + DOT) return null
               return (
-                <div
-                  key={mark.id}
-                  className="time-span"
-                  style={{ '--mark': markColor(mark.color), left: from, width: Math.max(4, right - from), top } as React.CSSProperties}
-                  {...events}
-                >
-                  {mark.name}
-                </div>
+                <i
+                  key={mark.id + end}
+                  className="time-dot"
+                  data-end={end}
+                  title={`${end ? 'Fim de ' : ''}${markText(mark)}`}
+                  style={{ '--mark': markColor(mark.color), left, top: STRIP + row * dotStep } as React.CSSProperties}
+                  onContextMenu={(event) => markMenu(event, mark)}
+                  onDoubleClick={() => openMark(mark)}
+                />
               )
             })}
             {inStrip.map(({ entry, index }) => (

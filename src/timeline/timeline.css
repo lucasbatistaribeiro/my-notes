@@ -36,7 +36,7 @@
 .time-mark small { position: absolute; top: 2px; translate: -50% 0; font-size: 10px; white-space: nowrap; color: var(--muted); }
 .time-mark i { position: absolute; width: 8px; height: 8px; margin: 6px 0 0 -4px; border-radius: 2px; rotate: 45deg; background: var(--group); }
 .time-mark[data-front='true'] i { background: var(--accent); }
-/* As marcações: a área na pista, as bandeiras à esquerda e as barras na faixa de baixo. */
+/* As marcações: a área na pista, as bandeiras à esquerda e os círculos na faixa de baixo. */
 .time-area-floor { fill: var(--mark); opacity: 0.13; }
 .time-area-edge, .time-area-lines { fill: none; stroke: var(--mark); stroke-width: 2; }
 .time-area-edge { stroke-width: 4; }
@@ -44,11 +44,9 @@
 .time-flag:hover { color: #1e1e1e; background: color-mix(in srgb, var(--mark) 85%, #fff); }
 .time-flag > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
 .time-flag[data-end='true'], .time-flag[data-end='true']:hover { color: var(--text); background: color-mix(in srgb, var(--mark) 22%, var(--bg)); box-shadow: inset 0 0 0 1.5px var(--mark); }
-.time-span { position: absolute; height: 15px; padding: 0 6px; overflow: hidden; font-size: 10px; font-weight: 600; line-height: 15px; white-space: nowrap; text-overflow: ellipsis; color: #1e1e1e; background: var(--mark); border-radius: 3px; }
-/* Uma marcação sem fim: um traço e o nome. */
-.time-point { position: absolute; display: flex; height: 15px; padding-left: 5px; font-size: 10px; font-weight: 600; line-height: 15px; color: var(--text); border-left: 3px solid var(--mark); translate: -1.5px 0; }
-.time-point[data-before='true'] { padding: 0 5px 0 0; border: 0 solid var(--mark); border-right-width: 3px; translate: 1.5px 0; }
-.time-point > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Círculos, para não confundir com os losangos das páginas. O do fim é vazado. */
+.time-dot { position: absolute; width: 10px; height: 10px; margin-left: -5px; border: 2px solid var(--mark); border-radius: 50%; background: var(--mark); }
+.time-dot[data-end='true'] { background: var(--side); }
 /* A mudança aparece na pista na hora, então a janela não a escurece e fica longe das bandeiras. */
 dialog:has(.time-live) { margin: auto 24px auto auto; }
 dialog:has(.time-live)::backdrop { background: transparent; }

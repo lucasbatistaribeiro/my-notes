@@ -349,7 +349,7 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   const seen = () => run(`(() => {
     const box = (e) => { const r = e.getBoundingClientRect(); return { text: e.textContent, x: r.x, right: r.right, y: r.y, bottom: r.bottom, color: getComputedStyle(e).backgroundColor } }
     const road = box(document.querySelector('.time-road'))
-    return { road, strip: box(document.querySelector('.time-strip')), flags: [...document.querySelectorAll('.time-flag')].map(box), spans: [...document.querySelectorAll('.time-span')].map(box), dots: [...document.querySelectorAll('.time-mark')].map((e) => e.getBoundingClientRect().x) }
+    return { road, strip: box(document.querySelector('.time-strip')), flags: [...document.querySelectorAll('.time-flag')].map(box), circles: [...document.querySelectorAll('.time-dot')].map((e) => ({ ...box(e), text: e.title, x: e.getBoundingClientRect().x + 5, border: getComputedStyle(e).borderTopColor, round: getComputedStyle(e).borderRadius })), dots: [...document.querySelectorAll('.time-mark')].map((e) => e.getBoundingClientRect().x) }
   })()`)
   const now2 = await seen()
   check('as bandeiras ficam do lado esquerdo', now2.flags.length >= 3 && now2.flags.every((f) => f.x >= now2.road.x && f.right < now2.road.x + (now2.road.right - now2.road.x) / 2), q(now2.flags))
@@ -362,11 +362,12 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   })()`)
   check('a linha passa no meio de cada bandeira', middles.length >= 3 && middles.every((away) => away < 1), q(middles))
   check('e não ficam uma sobre a outra', now2.flags.every((a, i) => now2.flags.every((b, j) => i >= j || a.bottom <= b.y || b.bottom <= a.y || a.right <= b.x || b.right <= a.x)), q(now2.flags))
-  const [radios, space] = ['Rádios', 'Era espacial'].map((name) => now2.spans.find((s) => s.text === name))
+  const circle = (name) => now2.circles.find((c) => c.text === name)
+  const [radios, radiosEnd, space, spaceEnd] = ['Rádios, 1956 – 1959', 'Fim de Rádios, 1956 – 1959', 'Era espacial, 1957 – 1975', 'Fim de Era espacial, 1957 – 1975'].map(circle)
   const near2 = (a, b) => Math.abs(a - b) < 2
-  check('a faixa de baixo mostra as mesmas marcações, no lugar das datas', near2(radios.x, now2.dots[0]) && near2(radios.right, now2.dots[2]) && space.x > now2.dots[0] && space.x < now2.dots[1] && space.right > now2.dots[5] && space.right < now2.dots[6], q([radios, space, now2.dots]))
-  check('com as cores do post-it, em linhas diferentes', radios.color === 'rgb(255, 175, 163)' && space.color === 'rgb(128, 202, 255)' && space.y >= radios.bottom, q([radios, space]))
-  check('e a faixa cresce só o que precisa', plainStrip === 60 && now2.strip.bottom - now2.strip.y === 60 + 2 * 18 + 4, `${plainStrip}`)
+  check('a faixa de baixo mostra um círculo em cada ponta, no lugar da data', now2.circles.length === 4 && near2(radios.x, now2.dots[0]) && near2(radiosEnd.x, now2.dots[2]) && space.x > now2.dots[0] && space.x < now2.dots[1] && spaceEnd.x > now2.dots[5] && spaceEnd.x < now2.dots[6], q([now2.circles, now2.dots]))
+  check('redondo, com a cor do post-it, cheio no início e vazado no fim', radios.round === '50%' && radios.color === 'rgb(255, 175, 163)' && space.color === 'rgb(128, 202, 255)' && radiosEnd.border === radios.color && radiosEnd.color !== radios.color, q(now2.circles))
+  check('sem nomes, e a faixa cresce só o que precisa', (await run(`document.querySelector('.time-strip').textContent.includes('Rádios')`)) === false && plainStrip === 60 && now2.strip.bottom - now2.strip.y === 60 + 14, `${plainStrip} ${now2.strip.bottom - now2.strip.y}`)
   key('Home')
   for (let i = 0; i < 4; i++) key('Up')
   await sleep(900)
@@ -410,7 +411,7 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   key('Escape')
   await noDialog()
   const spanMenu = (name, label) => run(`(async () => {
-    const e = [...document.querySelectorAll('.time-span')].find((s) => s.textContent === ${q(name)}); const r = e.getBoundingClientRect()
+    const e = [...document.querySelectorAll('.time-dot')].find((s) => s.title.startsWith(${q(name)})); const r = e.getBoundingClientRect()
     e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.x + 5, clientY: r.y + 5 }))
     await new Promise((d) => setTimeout(d, 100));
     [...document.querySelectorAll('.menu button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === ${q(label)}).click()
@@ -486,9 +487,9 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   check('ela é só uma linha, sem fundo', single.lines === beforePoint.lines + 1 && single.floors === beforePoint.floors && single.edges === beforePoint.edges, q([beforePoint, single]))
   const names2 = (await seen()).flags.map((f) => f.text)
   check('com uma bandeira só, com o nome', names2.filter((name) => name.includes('Fundação')).join() === 'Fundação', q(names2))
-  const points = await run(`(() => { const strip = document.querySelector('.time-strip').getBoundingClientRect(); return { right: strip.right, all: [...document.querySelectorAll('.time-point, .time-span')].map((e) => { const r = e.getBoundingClientRect(); return { text: e.textContent, x: r.x, right: r.right, y: r.y, whole: e.firstElementChild ? e.firstElementChild.scrollWidth <= e.firstElementChild.clientWidth : true } }) } })()`)
-  check('na faixa de baixo, o nome aparece inteiro, mesmo no fim', points.all.length === 4 && points.all.every((p) => p.whole && p.right <= points.right), q(points))
-  check('e não fica sobre outra marcação', points.all.every((a, i) => points.all.every((b, j) => i >= j || a.y !== b.y || a.right <= b.x + 2 || b.right <= a.x + 2)), q(points))
+  const points = (await seen()).circles
+  check('na faixa de baixo, é um círculo só', points.length === 6 && points.filter((p) => p.text.includes('Fundação')).map((p) => p.text).join() === 'Fundação, 1957', q(points))
+  check('e não fica sobre outro', points.every((a, i) => points.every((b, j) => i >= j || a.y !== b.y || Math.abs(a.x - b.x) >= 12)), q(points))
   if (process.env.MYNOTES_FOTOS) writeFileSync(join(process.env.MYNOTES_FOTOS, 'marcas-ponto.png'), (await t.page.capturePage()).toPNG())
   undo()
   await rams((d) => d.marks.length === 3)
@@ -498,6 +499,17 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   check('e exclui', await rams((d) => d.marks.length === 1))
   undo()
   check('desfazer traz de volta', await rams((d) => d.marks.length === 2 && d.marks[0].name === 'Rádios'))
+
+  // Muitas marcações no mesmo lugar
+  const many = Array.from({ length: 12 }, (_, i) => ({ id: `m${i}`, name: `Período ${i}`, start: '1958', end: String(1960 + i * 2), color: ['1', '2', '3', '4', '5', '6'][i % 6] }))
+  writeFileSync(join(vault, 'Cheia.timeline'), JSON.stringify({ nodes: Object.keys(products).map((name, i) => ({ id: String(i), type: 'file', file: `${name}.md` })), marks: many }))
+  await row('Cheia.timeline')
+  await waitFor(`document.querySelectorAll('.time-dot').length === 24`, 'círculos')
+  await sleep(300)
+  const crowd = await seen()
+  const places = new Set(crowd.circles.map((c) => `${Math.round(c.x)} ${c.y.toFixed(1)}`))
+  check('com muitas no mesmo lugar, todos os círculos aparecem, na mesma altura', places.size === 24 && crowd.circles.every((c) => c.bottom <= crowd.strip.bottom) && crowd.strip.bottom - crowd.strip.y === 60 + 4 * 14, q([places.size, crowd.strip]))
+  if (process.env.MYNOTES_FOTOS) writeFileSync(join(process.env.MYNOTES_FOTOS, 'marcas-cheia.png'), (await t.page.capturePage()).toPNG())
 
   // Criar e erros
   await t.press('Nova timeline')

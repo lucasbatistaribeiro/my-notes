@@ -30,42 +30,51 @@ export interface PlacedMark {
   end: number
   /** Sem fim: start e end são o mesmo lugar. */
   point: boolean
-  /** O nome de um ponto fica antes dele na faixa de baixo, quando não cabe depois. */
-  before: boolean
-  /** Marcações ao mesmo tempo ficam em linhas diferentes na faixa de baixo. */
-  row: number
 }
 
 export const marksOf = (data: TimelineData): TimelineMark[] => (Array.isArray(data.marks) ? data.marks : [])
 
-/** room: quantas páginas da faixa de baixo o nome de um ponto ocupa. */
-export function placeMarks(marks: TimelineMark[], moments: Moment[], room: number): PlacedMark[] {
+export function placeMarks(marks: TimelineMark[], moments: Moment[]): PlacedMark[] {
   if (!moments.length) return []
   const pages = moments.map(timeOf)
-  const placed = marks.flatMap((mark): PlacedMark[] => {
+  return marks.flatMap((mark): PlacedMark[] => {
     const [from, to] = [parseMoment(mark?.start), parseMoment(mark?.end)]
     if (!from) return []
     // As páginas de dentro do ano, do mês ou do dia das pontas também fazem parte.
     const first = pages.findIndex((page) => page >= timeOf(from) && page < timeOf(from) + spanOf(from))
     let start = first < 0 ? placeAt(timeOf(from), pages) : first
-    if (!mark.end) return [{ mark, start, end: start, point: true, before: start + room > pages.length - 0.5, row: 0 }]
+    if (!mark.end) return [{ mark, start, end: start, point: true }]
     if (!to || !inOrder(from, to)) return []
     const until = timeOf(to) + spanOf(to)
     const last = pages.findLastIndex((page) => page >= timeOf(to) && page < until)
     let end = last < 0 ? placeAt(timeOf(to), pages) : last
     if (end - start < SMALL) [start, end] = [(start + end - SMALL) / 2, (start + end + SMALL) / 2]
-    return [{ mark, start, end, point: false, before: false, row: 0 }]
+    return [{ mark, start, end, point: false }]
   })
-  const left = ({ start, before }: PlacedMark) => (before ? start - room : start)
-  const right = ({ end, point, before }: PlacedMark) => (point && !before ? end + room : end)
-  placed.sort((a, b) => left(a) - left(b) || right(b) - right(a))
+}
+
+export interface Dot {
+  mark: TimelineMark
+  end: boolean
+  /** Em pixels, desde o começo da faixa. */
+  x: number
+  row: number
+}
+
+/** Os círculos da faixa de baixo, um em cada ponta. Os que ficariam um sobre o outro descem uma linha. */
+export function dotsOf(placed: PlacedMark[], gap: number, size: number): Dot[] {
+  const dots = placed.flatMap(({ mark, start, end, point }): Dot[] => {
+    const dot = (at: number, end: boolean) => ({ mark, end, x: (at + 0.5) * gap, row: 0 })
+    return point ? [dot(start, false)] : [dot(start, false), dot(end, true)]
+  })
+  dots.sort((a, b) => a.x - b.x || Number(a.end) - Number(b.end))
   const rows: number[] = []
-  for (const item of placed) {
-    const free = rows.findIndex((end) => end <= left(item) + 0.001)
-    item.row = free < 0 ? rows.length : free
-    rows[item.row] = right(item)
+  for (const dot of dots) {
+    const free = rows.findIndex((x) => x + size <= dot.x)
+    dot.row = free < 0 ? rows.length : free
+    rows[dot.row] = dot.x
   }
-  return placed
+  return dots
 }
 
 export interface Flag {
