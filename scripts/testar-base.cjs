@@ -428,7 +428,7 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   const gaps = () => run(`(() => { const r = [...document.querySelectorAll('.base-views [data-view]')].map((b) => b.getBoundingClientRect()); return r.slice(1).map((b, i) => Math.round((b.x - r[i].right) * 10) / 10).join() })()`)
   check('há 4px entre as abas', (await gaps()) === '4,4,4', await gaps())
   await dragView('Notas 2', 'Bons', 0.2, false)
-  check('o traço fica no meio, com 2px de cada lado', (await run('dropSides')) === '2,2', await run('dropSides'))
+  check('o traço fica no meio, com 4px de cada lado', (await run('dropSides')) === '4,4', await run('dropSides'))
   check('desistir fecha o vão, sem deslizar', (await still()) && (await gaps()) === '4,4,4' && (await run('sliding')) === 0, `${await gaps()} ${await run('sliding')}`)
   await dragView('Todos', 'Notas 2', 0.8)
   await viewsAre('mover outra para o fim não troca a que está aberta', 'Bons | Notas | *Notas 2 | Todos')
