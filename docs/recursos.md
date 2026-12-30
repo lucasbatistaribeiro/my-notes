@@ -145,6 +145,7 @@ Um arquivo `.timeline` põe páginas do cofre em ordem de data, numa pista em pe
 - **Data:** vem das propriedades da página. O app procura nomes como `data`, `início`, `nascimento` e `ano`, e, para o fim, `fim` e `morte`. As configurações da timeline escolhem outras. Valem `1796`, `07/1796`, `02/07/1796`, `1796-07-02`, `44 a.C.` e, para uma data aproximada, `c. 1300`. Uma página que só tem o fim fica no lugar dele, como "até c. 4000 a.C.".
 - **Data à mão:** pelo botão direito. Fica só na timeline e vale mais que a da página.
 - **Adicionar:** uma página, uma página nova, ou todas as páginas com data de uma pasta. Também dá para arrastar da árvore. As que ficam sem data aparecem num botão, no alto.
+- **Bases:** arraste uma base da árvore, ou use "Páginas de uma base" no botão Adicionar, para trazer todas as páginas dela que têm data. Os filtros de cada visualização não contam. Se as páginas têm mais de uma data, o app pergunta qual delas vale na timeline e qual é o fim. Páginas criadas depois na base não entram sozinhas: arraste a base de novo, e só entra o que falta. Isso também serve para trocar a data escolhida.
 - **Cartões:** um clique traz para a frente, e dois abrem a página em outra aba. `Delete` tira da timeline, sem apagar a página. `Ctrl+Z` desfaz.
 
 O arquivo é um JSON com a lista `nodes`, como num canvas, sem posições. Renomear uma página atualiza a timeline.

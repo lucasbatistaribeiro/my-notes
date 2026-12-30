@@ -14,12 +14,13 @@ import { FilePicker } from '../ui/Picker'
 import { Presence } from '../ui/Presence'
 import { Setting } from '../ui/Setting'
 import { newId } from '../canvas/operations'
-import { type FileEntry, platform } from '../platform'
+import { type FileEntry, type PageInfo, platform } from '../platform'
 import { splitNote } from '../vault/cover'
-import { folderOf, isNote, joinPath, titleOf } from '../vault/names'
+import { type DateKeys, pagesOfBase } from '../base/base-pages'
+import { folderOf, isBase, isNote, joinPath, titleOf } from '../vault/names'
 import type { OpenFile } from '../vault/open-file'
 import type { Property } from '../vault/properties'
-import { endOf, type Moment, orderOf, parseMoment, startOf, textOf, yearOf } from './dates'
+import { endOf, isEndName, type Moment, orderOf, parseMoment, startOf, textOf, yearOf } from './dates'
 import { fadeAt, FAR, halfAt, heightAt, laneOf, NEAR, roadAt, scaleAt } from './perspective'
 import { parseTimeline, TimelineDoc, type TimelineItem } from './timeline-doc'
 
@@ -29,6 +30,8 @@ export interface TimelineProps extends EditorTools {
   recent: string[]
   openFile(path: string, newTab?: boolean): void
   readNote(path: string): Promise<string>
+  /** O caminho para onde um link leva. */
+  resolve(target: string): string | null
   showMenu(menu: MenuState): void
   onError(error: unknown): void
 }
@@ -143,6 +146,79 @@ function DateDialog({ entry, item, onSave, onRemove, onClose }: { entry: Entry; 
   )
 }
 
+interface Dropped {
+  path: string
+  pages: PageInfo[]
+  dates: DateKeys
+}
+type Keys = Pick<TimelineItem, 'startKey' | 'endKey'>
+const hasDate = ({ props }: PageInfo, { startKey, endKey }: Keys) => !!(startOf(props ?? [], startKey) ?? endOf(props ?? [], endKey))
+
+/** A base tem mais de uma data: qual delas põe as páginas em ordem? */
+function BaseDatesDialog({ dropped: { path, pages, dates }, onAdd, onClose }: { dropped: Dropped; onAdd(keys: Keys): void; onClose(): void }) {
+  const { sure, maybe } = dates
+  // A janela, ao abrir, põe o foco em Fechar.
+  const first = useRef<HTMLSelectElement>(null)
+  useEffect(() => first.current!.focus(), [])
+  const [start, setStart] = useState([...sure, ...maybe].find((key) => !isEndName(key)) ?? [...sure, ...maybe][0])
+  const [end, setEnd] = useState(sure.find((key) => isEndName(key) && key !== start) ?? '')
+  const keys: Keys = { startKey: start, endKey: end || null }
+  const inside = pages.filter((page) => hasDate(page, keys)).length
+  const out = pages.length - inside
+  const options = (skip?: string) => {
+    const list = (keys: string[]) => keys.filter((key) => key !== skip).map((key) => <option key={key}>{key}</option>)
+    return (
+      <>
+        {list(sure)}
+        {maybe.length > 0 && <optgroup label="Números que podem ser anos">{list(maybe)}</optgroup>}
+      </>
+    )
+  }
+  return (
+    <Dialog title={`Datas de ${titleOf(path)}`} onClose={onClose}>
+      <form
+        className="time-form"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (inside) onAdd(keys)
+        }}
+      >
+        <Hint>Esta base tem mais de uma data. Qual delas põe as páginas em ordem na timeline?</Hint>
+        <label>
+          Data na timeline
+          <select
+            ref={first}
+            value={start}
+            onChange={({ target }) => {
+              setStart(target.value)
+              if (target.value === end) setEnd('')
+            }}
+          >
+            {options()}
+          </select>
+        </label>
+        <label>
+          Fim (se tiver)
+          <select value={end} onChange={({ target }) => setEnd(target.value)}>
+            <option value="">Nenhum</option>
+            {options(start)}
+          </select>
+        </label>
+        <Hint role="status">
+          {inside === 1 ? 'Entra 1 página' : `Entram ${inside} páginas`}
+          {out > 0 && (out === 1 ? '. 1 fica de fora, porque não tem essa data' : `. ${out} ficam de fora, porque não têm essa data`)}.
+        </Hint>
+        <div className="time-buttons">
+          <span />
+          <button type="submit" className="primary" disabled={!inside}>
+            Adicionar
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  )
+}
+
 export function TimelineOrError(props: TimelineProps) {
   const { file } = props
   const wrong = useMemo(() => {
@@ -156,7 +232,7 @@ export function TimelineOrError(props: TimelineProps) {
   return wrong ? <Empty>Esta timeline tem um erro no arquivo e não pôde ser aberta. O arquivo não foi alterado.</Empty> : <Timeline {...props} />
 }
 
-function Timeline({ file, files, recent, openFile, readNote, showMenu, onError, preview, suggest, attach }: TimelineProps) {
+function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, onError, preview, suggest, attach }: TimelineProps) {
   const [memory] = useState<Memory>(() => {
     const before = file.memory.view as Memory | undefined
     const doc = TimelineDoc.of(file, before?.doc)
@@ -185,7 +261,7 @@ function Timeline({ file, files, recent, openFile, readNote, showMenu, onError, 
       if (!isNote(path)) return []
       const page = pages.get(path) ?? null
       const items = page?.items ?? []
-      return [{ id: item.id, path, page, start: parseMoment(item.date) ?? startOf(items, data.startKey), end: parseMoment(item.end) ?? endOf(items, data.endKey) }]
+      return [{ id: item.id, path, page, start: parseMoment(item.date) ?? startOf(items, item.startKey ?? data.startKey), end: parseMoment(item.end) ?? endOf(items, item.endKey === undefined ? data.endKey : item.endKey) }]
     })
     return {
       dated: all.filter((entry) => entry.start || entry.end).sort((a, b) => placeOf(a) - placeOf(b) || Number(!!a.start) - Number(!!b.start) || a.path.localeCompare(b.path, 'pt-BR')),
@@ -300,6 +376,41 @@ function Timeline({ file, files, recent, openFile, readNote, showMenu, onError, 
     if (!list.length) onError(new Error(`Não há páginas novas em ${folder}.`))
     else if (out) onError(new Error(out === 1 ? '1 página ficou de fora, porque não tem data.' : `${out} páginas ficaram de fora, porque não têm data.`))
   }
+  /** A base à espera da escolha da data. */
+  const [dropped, setDropped] = useState<Dropped | null>(null)
+  /** Entram as páginas com data. As que já estavam ficam, e passam a usar a data escolhida. */
+  const addPages = ({ path, pages }: Dropped, keys: Keys) => {
+    const now = doc.data
+    const list = pages.filter((page) => hasDate(page, keys))
+    const same = (a: Moment | null, b: Moment | null) => (a && textOf(a)) === (b && textOf(b))
+    // Se a timeline já acharia as mesmas datas sozinha, não há o que guardar em cada página.
+    const usual = list.every(({ props }) => same(startOf(props ?? [], keys.startKey), startOf(props ?? [], now.startKey)) && same(endOf(props ?? [], keys.endKey), endOf(props ?? [], now.endKey)))
+    const own: Keys = usual ? { startKey: undefined, endKey: undefined } : keys
+    const have = known()
+    const coming = new Set(list.map((page) => page.path.toLowerCase()))
+    const fresh = list.filter((page) => !have.has(page.path.toLowerCase())).map((page) => ({ id: newId(), type: 'file', file: page.path, ...own }))
+    const changed = now.nodes.some((node) => coming.has(pathOf(node).toLowerCase()) && (node.startKey !== own.startKey || node.endKey !== own.endKey))
+    if (!fresh.length && !changed) return onError(new Error(`As páginas de ${titleOf(path)} já estão nesta timeline.`))
+    doc.apply({ ...now, nodes: [...now.nodes.map((node) => (coming.has(pathOf(node).toLowerCase()) ? { ...node, ...own } : node)), ...fresh] })
+  }
+  const addBase = async (path: string) => {
+    try {
+      const { pages, dates } = await pagesOfBase(path, await readNote(path), resolve)
+      const all = [...dates.sure, ...dates.maybe]
+      if (!pages.length) throw new Error(`A base ${titleOf(path)} não tem páginas.`)
+      if (!all.length) throw new Error(`As páginas de ${titleOf(path)} não têm nenhuma propriedade de data.`)
+      const base = { path, pages, dates }
+      if (all.length > 1) return setDropped(base)
+      const [key] = all
+      const keys: Keys = isEndName(key) ? { endKey: key } : { startKey: key }
+      addPages(base, keys)
+      const out = pages.filter((page) => !hasDate(page, keys)).length
+      if (out) onError(new Error(out === 1 ? '1 página ficou de fora, porque não tem data.' : `${out} páginas ficaram de fora, porque não têm data.`))
+    } catch (error) {
+      onError(error)
+    }
+  }
+  const pickBase = () => setPicking({ label: 'Escolha uma base: entram as páginas que têm data', files: files.filter(({ path }) => isBase(path)), run: (path) => void addBase(path) })
   const newPage = async () => {
     try {
       await addPage(await platform.createFile(joinPath(folderOf(file.path), 'Sem título.md')))
@@ -401,7 +512,7 @@ function Timeline({ file, files, recent, openFile, readNote, showMenu, onError, 
   )
   const lastClick = useRef<string | null>(null)
   const keyPicker = (id: string, name: 'startKey' | 'endKey') => (
-    <select id={id} value={data[name] ?? ''} onChange={(event) => doc.apply({ ...doc.data, [name]: event.target.value || undefined })}>
+    <select id={id} value={data[name] ?? ''} onChange={(event) => doc.apply({ ...doc.data, [name]: event.target.value || undefined, nodes: doc.data.nodes.map((node) => (node[name] === undefined ? node : { ...node, [name]: undefined })) })}>
       <option value="">Automática</option>
       {[...new Set([...(data[name] ? [data[name]] : []), ...keys])].map((key) => (
         <option key={key}>{key}</option>
@@ -427,7 +538,9 @@ function Timeline({ file, files, recent, openFile, readNote, showMenu, onError, 
           if (!path) return
           event.preventDefault()
           if (isNote(path)) void addPage(path)
+          else if (isBase(path)) void addBase(path)
           else if (!files.some((item) => item.path === path)) void addFolder(path)
+          else onError(new Error('Uma timeline aceita páginas, pastas e bases.'))
         }}
         onClick={(event) => {
           // No segundo clique o cartão já está andando, então vale o do primeiro.
@@ -497,7 +610,7 @@ function Timeline({ file, files, recent, openFile, readNote, showMenu, onError, 
           </div>
         )}
         {ready && !dated.length && (
-          <p className="time-empty">{undated.length ? 'As páginas daqui ainda não têm data.' : 'Adicione páginas que tenham uma data, ou arraste da árvore.'}</p>
+          <p className="time-empty">{undated.length ? 'As páginas daqui ainda não têm data.' : 'Adicione páginas que tenham uma data, ou arraste da árvore uma página, uma pasta ou uma base.'}</p>
         )}
         <Bar label="Timeline" className="time-bar">
           <MenuButton
@@ -506,6 +619,7 @@ function Timeline({ file, files, recent, openFile, readNote, showMenu, onError, 
             items={[
               { label: 'Página do cofre', run: pickPage },
               { label: 'Páginas de uma pasta', run: pickFolder },
+              { label: 'Páginas de uma base', run: pickBase },
               { label: 'Página nova', run: () => void newPage() }
             ]}
           >
@@ -553,6 +667,18 @@ function Timeline({ file, files, recent, openFile, readNote, showMenu, onError, 
         {picking && <FilePicker label={picking.label} files={picking.files} recent={recent} onPick={picking.run} onClose={() => setPicking(null)} />}
       </Presence>
       <Presence>
+        {dropped && (
+          <BaseDatesDialog
+            dropped={dropped}
+            onAdd={(keys) => {
+              setDropped(null)
+              addPages(dropped, keys)
+            }}
+            onClose={() => setDropped(null)}
+          />
+        )}
+      </Presence>
+      <Presence>
         {datingEntry && (
           <DateDialog
             key={datingEntry.id}
@@ -579,7 +705,10 @@ function Timeline({ file, files, recent, openFile, readNote, showMenu, onError, 
               <Setting label="Propriedade do fim" hint="Automática procura nomes como fim e morte.">
                 {(id) => keyPicker(id, 'endKey')}
               </Setting>
-              <Hint>Vale só para esta timeline.</Hint>
+              <Hint>
+                Vale só para esta timeline.
+                {data.nodes.some((node) => node.startKey !== undefined || node.endKey !== undefined) && ' Há páginas que vieram de uma base com outra data. Uma escolha aqui passa a valer também para elas.'}
+              </Hint>
             </div>
           </Dialog>
         )}

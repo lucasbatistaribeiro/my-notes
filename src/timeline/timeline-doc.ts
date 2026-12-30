@@ -11,6 +11,10 @@ export interface TimelineItem {
   /** Escritas à mão nesta timeline. Valem mais que as propriedades da página. */
   date?: string
   end?: string
+  /** As propriedades com a data desta página, quando ela veio de uma base. Sem elas, valem as da timeline. */
+  startKey?: string
+  /** null: sem fim. */
+  endKey?: string | null
   [extra: string]: unknown
 }
 export interface TimelineData {

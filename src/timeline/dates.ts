@@ -52,6 +52,9 @@ export const textOf = (at: Moment) => (at.about ? 'c. ' : '') + [at.day, at.mont
 const STARTS = ['data', 'date', 'inicio', 'start', 'nascimento', 'nascido', 'birth', 'born', 'ano', 'year', 'fundacao', 'lancamento', 'publicacao']
 const ENDS = ['fim', 'termino', 'end', 'morte', 'falecimento', 'death', 'died']
 
+export const isEndName = (key: string) => ENDS.includes(plain(key))
+export const isDateName = (key: string) => STARTS.includes(plain(key)) || isEndName(key)
+
 function find(items: Property[], names: string[]) {
   for (const name of names) {
     const at = parseMoment(items.find(({ key }) => plain(key) === name)?.value)
@@ -65,4 +68,5 @@ export function startOf(items: Property[], key?: string): Moment | null {
   if (key) return parseMoment(items.find((item) => item.key === key)?.value)
   return find(items, STARTS) ?? parseMoment(items.find(({ key, type }) => type === 'date' && !ENDS.includes(plain(key)))?.value)
 }
-export const endOf = (items: Property[], key?: string): Moment | null => (key ? parseMoment(items.find((item) => item.key === key)?.value) : find(items, ENDS))
+/** null: sem fim, mesmo que a página tenha uma propriedade com esse nome. */
+export const endOf = (items: Property[], key?: string | null): Moment | null => (key === null ? null : key ? parseMoment(items.find((item) => item.key === key)?.value) : find(items, ENDS))

@@ -1,4 +1,4 @@
-const { existsSync, readdirSync, writeFileSync } = require('node:fs')
+const { existsSync, mkdirSync, readdirSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { testCanvas, vault, read, q, check, soon, sleep } = require('./canvas-driver.cjs')
 
@@ -184,6 +184,72 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   if (process.env.MYNOTES_FOTOS) {
     writeFileSync(join(process.env.MYNOTES_FOTOS, 'eras-timeline.png'), (await t.page.capturePage()).toPNG())
   }
+
+  // Uma base arrastada da árvore
+  mkdirSync(join(vault, 'Obras'))
+  const works = { Farol: 'criada: 1900-01-02\nrestaurada: 1990-05-01\nvendida: 1980\nnota: 7', Ponte: 'criada: 1850-03-04\nrestaurada: 1995-05-01\nvendida: 1970\nnota: 9', Torre: 'criada: 1950-03-04\nnota: 8', Muro: 'nota: 5' }
+  for (const [name, yaml] of Object.entries(works)) writeFileSync(join(vault, `Obras/${name}.md`), `---\n${yaml}\n---\n`)
+  const baseOf = (filter) => `filters:\n  and:\n    - file.inFolder("Obras")\n${filter}views:\n  - type: table\n    name: Tabela\n    order:\n      - file.name\n`
+  writeFileSync(join(vault, 'Obras.base'), baseOf(''))
+  writeFileSync(join(vault, 'Sem data.base'), baseOf('    - file.basename == "Muro"\n'))
+  writeFileSync(join(vault, 'Eras.base'), 'filters:\n  and:\n    - file.basename == "Romano"\nviews:\n  - type: table\n    name: Tabela\n    order:\n      - file.name\n')
+  writeFileSync(join(vault, 'Museu.timeline'), '{"nodes":[]}')
+  const museum = (test) => file('Museu.timeline', test)
+  await row('Museu.timeline')
+  await waitFor(`document.querySelector('.time-empty')`, 'timeline vazia')
+  /** Arrasta da árvore até a pista, com os eventos da própria página. */
+  const dropFromTree = async (title) => {
+    await waitFor(`[...document.querySelectorAll('.row')].some((r) => r.title === ${q(title)})`, title)
+    return run(`(() => {
+      const from = [...document.querySelectorAll('.row')].find((r) => r.title === ${q(title)}); const to = document.querySelector('.time-road')
+      const data = new DataTransfer(); const r = to.getBoundingClientRect()
+      const fire = (el, type) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data, clientX: r.x + 200, clientY: r.y + 200 }))
+      fire(from, 'dragstart'); const accepted = !fire(to, 'dragover'); fire(to, 'drop'); fire(from, 'dragend'); return accepted
+    })()`)
+  }
+  const dialog = () => waitFor(`document.querySelector('dialog[open] .time-form select')`, 'escolha da data')
+  const optionsIn = (at) => run(`[...document.querySelectorAll('dialog[open] .time-form select')[${at}].options].map((o) => o.textContent).join()`)
+  const pickIn = (at, value) => run(`(() => { const e = document.querySelectorAll('dialog[open] .time-form select')[${at}]; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(e, ${q(value)}); e.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+  const noDialog = () => soon(() => run(`!document.querySelector('dialog')`))
+  check('a timeline aceita uma base', await dropFromTree('Obras.base'))
+  await dialog()
+  check('com mais de uma data, pergunta qual vale', (await optionsIn(0)) === 'criada,restaurada,vendida' && (await optionsIn(1)) === 'Nenhum,restaurada,vendida', `${await optionsIn(0)} | ${await optionsIn(1)}`)
+  check('o foco começa na escolha da data', await run(`document.activeElement === document.querySelector('dialog[open] .time-form select')`))
+  check('e conta as páginas', (await run(`document.querySelector('dialog[open] [role=status]').textContent`)) === 'Entram 3 páginas. 1 fica de fora, porque não tem essa data.', await run(`document.querySelector('dialog[open] [role=status]').textContent`))
+  if (process.env.MYNOTES_FOTOS) {
+    await sleep(300)
+    writeFileSync(join(process.env.MYNOTES_FOTOS, 'base-timeline.png'), (await t.page.capturePage()).toPNG())
+  }
+  key('Escape')
+  await noDialog()
+  check('fechar a janela não adiciona nada', read('Museu.timeline') === '{"nodes":[]}')
+  await dropFromTree('Obras.base')
+  await dialog()
+  await run(`document.querySelector('dialog[open] [type=submit]').click()`)
+  check('as páginas entram na ordem da data escolhida', await order('Ponte, 04/03/1850 | Farol, 02/01/1900 | Torre, 04/03/1950'), await marks())
+  await noDialog()
+  await dropFromTree('Obras.base')
+  await dialog()
+  await pickIn(0, 'restaurada')
+  await soon(() => run(`document.querySelector('dialog[open] [role=status]').textContent.startsWith('Entram 2')`))
+  await run(`document.querySelector('dialog[open] [type=submit]').click()`)
+  check('arrastar de novo troca a data, sem repetir páginas', (await order('Ponte, 04/03/1850 | Farol, 02/01/1900 | Torre, 04/03/1950').then(() => order('Torre, 04/03/1950 | Farol, 01/05/1990 | Ponte, 01/05/1995'))) && (await museum((d) => d.nodes.length === 3 && d.nodes.filter((n) => n.startKey === 'restaurada').length === 2)), await marks())
+  await noDialog()
+  undo()
+  check('e é um passo só', await order('Ponte, 04/03/1850 | Farol, 02/01/1900 | Torre, 04/03/1950'), await marks())
+  await dropFromTree('Eras.base')
+  check('com uma data só, entram sem perguntar', (await order('Ponte, 04/03/1850 | Farol, 02/01/1900 | Torre, 04/03/1950 | Romano, 2001')) && (await museum((d) => d.nodes.length === 4 && d.nodes.every((n) => !('startKey' in n)))), await marks())
+  await dropFromTree('Sem data.base')
+  check('uma base sem datas avisa', await soon(async () => (await t.text('.notice')).includes('não têm nenhuma propriedade de data')), await t.text('.notice'))
+  await dropFromTree('Ponto.png')
+  check('o que não serve avisa o que serve', await soon(async () => (await t.text('.notice')).includes('páginas, pastas e bases')), await t.text('.notice'))
+  await fromBar('Adicionar', 'Páginas de uma base')
+  await waitFor(`document.querySelector('.picker')`, 'bases')
+  await t.fill('Obras')
+  await dialog()
+  check('o menu Adicionar também traz uma base', true)
+  key('Escape')
+  await noDialog()
 
   // Criar e erros
   await t.press('Nova timeline')
