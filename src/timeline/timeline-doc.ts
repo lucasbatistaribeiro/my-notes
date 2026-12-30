@@ -80,8 +80,9 @@ export class TimelineDoc {
     this.file.edit(() => serialize(this.data))
     this.onChange()
   }
-  apply(data: TimelineData) {
-    this.past = [...this.past, this.data].slice(-STEPS)
+  /** same: continua o passo anterior, e desfazer volta os dois juntos. */
+  apply(data: TimelineData, same = false) {
+    if (!same) this.past = [...this.past, this.data].slice(-STEPS)
     this.future = []
     this.show(data)
   }

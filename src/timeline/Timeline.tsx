@@ -274,7 +274,8 @@ function BaseDatesDialog({ dropped: { path, pages, dates }, onAdd, onClose }: { 
 }
 
 type MarkFields = Pick<TimelineMark, 'name' | 'color' | 'start' | 'end' | 'background'>
-function MarkDialog({ mark, onSave, onRemove, onClose }: { mark: Partial<TimelineMark>; onSave(fields: MarkFields): void; onRemove?(): void; onClose(): void }) {
+/** onAdd: a marcação é nova. Numa que já existe, cada mudança vale na hora. */
+function MarkDialog({ mark, onAdd, onChange, onRemove, onClose }: { mark: Partial<TimelineMark>; onAdd?(fields: MarkFields): void; onChange(fields: MarkFields): void; onRemove(): void; onClose(): void }) {
   const [name, setName] = useState(mark.name ?? '')
   const [start, setStart] = useState(mark.start ?? '')
   const [end, setEnd] = useState(mark.end ?? '')
@@ -290,13 +291,29 @@ function MarkDialog({ mark, onSave, onRemove, onClose }: { mark: Partial<Timelin
     </label>
   )
   const good = !!name.trim() && !!from && !unknown && !backwards
+  const fields: MarkFields = { name: name.trim(), color, start: start.trim(), end: end.trim() || undefined, background: background || !end.trim() ? undefined : false }
+  const now = JSON.stringify(fields)
+  const applied = useRef(now)
+  useEffect(() => {
+    // Uma data pela metade não vale: fica a última que deu certo.
+    if (onAdd || !good || applied.current === now) return
+    applied.current = now
+    onChange(fields)
+  }, [now, good])
   return (
-    <Dialog title={onRemove ? 'Mudar a marcação' : 'Nova marcação'} onClose={onClose}>
+    <Dialog title={onAdd ? 'Nova marcação' : 'Mudar a marcação'} onClose={onClose}>
       <form
-        className="time-form"
+        className={onAdd ? 'time-form' : 'time-form time-live'}
+        onKeyDown={(event) => {
+          const { target } = event
+          if (event.key !== 'Enter' || !(target instanceof HTMLInputElement) || target.type === 'checkbox') return
+          event.preventDefault()
+          if (!onAdd) onClose()
+          else if (good) onAdd(fields)
+        }}
         onSubmit={(event) => {
           event.preventDefault()
-          if (good) onSave({ name: name.trim(), color, start: start.trim(), end: end.trim() || undefined, background: background || !end.trim() ? undefined : false })
+          if (good) onAdd?.(fields)
         }}
       >
         {field('Nome', name, setName, 'Era espacial')}
@@ -314,16 +331,18 @@ function MarkDialog({ mark, onSave, onRemove, onClose }: { mark: Partial<Timelin
         </div>
         {end.trim() && <CheckSetting label="Fundo colorido" hint="Sem ele, ficam só as linhas e as bandeiras com o nome." checked={background} onChange={setBackground} />}
         <div className="time-buttons">
-          {onRemove ? (
+          {onAdd ? (
+            <>
+              <span />
+              <button type="submit" className="primary" disabled={!good}>
+                Adicionar
+              </button>
+            </>
+          ) : (
             <button type="button" className="danger" onClick={onRemove}>
               Excluir
             </button>
-          ) : (
-            <span />
           )}
-          <button type="submit" className="primary" disabled={!good}>
-            {onRemove ? 'Salvar' : 'Adicionar'}
-          </button>
         </div>
       </form>
     </Dialog>
@@ -460,13 +479,19 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
     setDating(null)
     doc.apply({ ...doc.data, nodes: doc.data.nodes.filter((item) => item.id !== id) })
   }
-  const setMarks = (change: (marks: TimelineMark[]) => TimelineMark[]) => {
+  const setMarks = (change: (marks: TimelineMark[]) => TimelineMark[], same = false) => {
     const marks = change(marksOf(doc.data))
-    doc.apply({ ...doc.data, marks: marks.length ? marks : undefined })
+    doc.apply({ ...doc.data, marks: marks.length ? marks : undefined }, same)
   }
-  const changeMark = (id: string, fields: Partial<TimelineMark>) => setMarks((marks) => marks.map((mark) => (mark.id === id ? { ...mark, ...fields } : mark)))
+  const changeMark = (id: string, fields: Partial<TimelineMark>, same = false) => setMarks((marks) => marks.map((mark) => (mark.id === id ? { ...mark, ...fields } : mark)), same)
+  /** Já houve uma mudança na janela aberta. Tudo o que se muda nela é um passo só ao desfazer. */
+  const markTouched = useRef(false)
+  const openMark = (mark: Partial<TimelineMark>) => {
+    markTouched.current = false
+    setMarking(mark)
+  }
   const removeMark = (id: string) => setMarks((marks) => marks.filter((mark) => mark.id !== id))
-  const newMark = () => setMarking({ start: front?.start ? textOf(front.start) : '' })
+  const newMark = () => openMark({ start: front?.start ? textOf(front.start) : '' })
   const markMenu = (event: React.MouseEvent, mark: TimelineMark) => {
     event.preventDefault()
     const at = placedMarks.find((placed) => placed.mark.id === mark.id)
@@ -474,7 +499,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
       x: event.clientX,
       y: event.clientY,
       items: [
-        { label: 'Mudar a marcação', run: () => setMarking(mark) },
+        { label: 'Mudar a marcação', run: () => openMark(mark) },
         ...(at
           ? [
               { label: mark.end ? 'Ir para o início' : 'Ir para a marcação', run: () => goTo(Math.round(at.start)) },
@@ -797,7 +822,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
               style={{ '--mark': markColor(mark.color), right: width - x, top: y - FLAG / 2, height: FLAG, maxWidth: Math.max(96, x - 10), opacity: fadeAt(distance) } as React.CSSProperties}
               onClick={(event) => {
                 event.stopPropagation()
-                setMarking(mark)
+                openMark(mark)
               }}
               onContextMenu={(event) => markMenu(event, mark)}
             >
@@ -891,7 +916,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
               const left = (start + 0.5) * gap - shift
               const right = (end + 0.5) * gap - shift
               const top = STRIP + Math.min(row, MARK_ROWS - 1) * MARK_ROW
-              const events = { title: markText(mark), onContextMenu: (event: React.MouseEvent) => markMenu(event, mark), onDoubleClick: () => setMarking(mark) }
+              const events = { title: markText(mark), onContextMenu: (event: React.MouseEvent) => markMenu(event, mark), onDoubleClick: () => openMark(mark) }
               if (point) {
                 if (left < -POINT_NAME || left > width + POINT_NAME) return null
                 return (
@@ -937,20 +962,22 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
           <MarkDialog
             key={marking.id ?? 'nova'}
             mark={marking}
-            onSave={(fields) => {
-              const { id } = marking
-              setMarking(null)
-              if (id) changeMark(id, fields)
-              else setMarks((marks) => [...marks, { id: newId(), ...fields }])
-            }}
-            onRemove={
+            onAdd={
               marking.id
-                ? () => {
+                ? undefined
+                : (fields) => {
                     setMarking(null)
-                    removeMark(marking.id!)
+                    setMarks((marks) => [...marks, { id: newId(), ...fields }])
                   }
-                : undefined
             }
+            onChange={(fields) => {
+              changeMark(marking.id!, fields, markTouched.current)
+              markTouched.current = true
+            }}
+            onRemove={() => {
+              setMarking(null)
+              removeMark(marking.id!)
+            }}
             onClose={() => setMarking(null)}
           />
         )}
