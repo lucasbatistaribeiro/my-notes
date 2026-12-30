@@ -1,7 +1,7 @@
 /** Páginas do cofre em ordem de data, numa pista em perspectiva. A roda do mouse anda no tempo. */
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Bar } from '../ui/Bar'
-import { Dialog } from '../ui/Dialog'
+import { Dialog, useModal } from '../ui/Dialog'
 import { DRAG } from '../ui/drag'
 import { HistoryButtons } from '../ui/HistoryButtons'
 import { IconButton } from '../ui/IconButton'
@@ -12,6 +12,7 @@ import { Empty, Hint } from '../ui/messages'
 import { type EditorTools, Note, ToolsContext } from '../ui/NoteCard'
 import { FilePicker } from '../ui/Picker'
 import { Presence } from '../ui/Presence'
+import { ProgressBar } from '../ui/ProgressBar'
 import { Setting } from '../ui/Setting'
 import { newId } from '../canvas/operations'
 import { type FileEntry, type PageInfo, platform } from '../platform'
@@ -57,33 +58,51 @@ const STRIP_GAP = 34
 /** Quanto rolar para andar uma página. */
 const WHEEL = 240
 
+/** Quantas páginas são lidas ao mesmo tempo ao trazer uma base ou uma pasta. */
+const AT_ONCE = 16
+/** O progresso só aparece se a leitura demorar mais do que isto. */
+const PATIENCE = 250
+
+const readPage = async (path: string, readNote: (path: string) => Promise<string>): Promise<Page> => {
+  const text = await readNote(path).catch(() => null)
+  return text === null ? null : { text, items: splitNote(text).items ?? [] }
+}
+
 function usePages(paths: string[], known: Map<string, Page>, readNote: (path: string) => Promise<string>) {
   const [pages, setPages] = useState(known)
   const latest = useRef({ paths, readNote })
   latest.current = { paths, readNote }
   const load = useCallback(async (list: string[]) => {
-    const read = await Promise.all(
-      list.map(async (path): Promise<[string, Page]> => {
-        const text = await latest.current.readNote(path).catch(() => null)
-        return [path, text === null ? null : { text, items: splitNote(text).items ?? [] }]
-      })
-    )
+    const read = await Promise.all(list.map(async (path): Promise<[string, Page]> => [path, await readPage(path, latest.current.readNote)]))
     setPages((old) => new Map([...old, ...read]))
   }, [])
+  /** Páginas que já foram lidas antes de entrar na timeline. */
+  const put = useCallback((read: Map<string, Page>) => setPages((old) => new Map([...old, ...read])), [])
+  const have = useRef(pages)
+  have.current = pages
+  const opened = useRef(false)
   const key = paths.join('\n')
   useEffect(() => {
     // Lidas de novo ao abrir: podem ter mudado enquanto a timeline estava fechada.
-    if (key) void load(key.split('\n'))
+    // Depois disso, só faltam as que entraram agora.
+    const list = key ? key.split('\n').filter((path) => !opened.current || !have.current.has(path)) : []
+    opened.current = true
+    if (list.length) void load(list)
   }, [key, load])
   useEffect(
     () =>
       platform.onVaultEvent((event) => {
-        const changed = event.type === 'changed' ? event.paths.filter((path) => latest.current.paths.includes(path)) : []
+        if (event.type !== 'changed') return
+        const inside = new Set(latest.current.paths)
+        const changed = event.paths.filter((path) => inside.has(path))
         if (changed.length) void load(changed)
+        // Uma que saiu da timeline é lida de novo se voltar.
+        const old = event.paths.filter((path) => !inside.has(path) && have.current.has(path))
+        if (old.length) setPages((pages) => new Map([...pages].filter(([path]) => !old.includes(path))))
       }),
     [load]
   )
-  return { pages, ready: paths.every((path) => pages.has(path)) }
+  return { pages, put, ready: paths.every((path) => pages.has(path)) }
 }
 
 const rangeOf = ({ start, end }: Entry) => (start ? textOf(start) + (end ? ` – ${textOf(end)}` : '') : end ? `até ${textOf(end)}` : '')
@@ -143,6 +162,30 @@ function DateDialog({ entry, item, onSave, onRemove, onClose }: { entry: Entry; 
         </div>
       </form>
     </Dialog>
+  )
+}
+
+/** Nada entra na timeline antes do fim, então cancelar a deixa como estava. */
+function LoadingDialog({ name, done, total, onCancel }: { name: string; done: number; total: number; onCancel(): void }) {
+  const percent = Math.floor((100 * done) / total)
+  return (
+    <dialog {...useModal(onCancel)} aria-label={`Trazendo ${name}`}>
+      <div className="dialog time-loading">
+        <div className="dialog-title">
+          <h2>Trazendo {name}</h2>
+          <strong>{percent}%</strong>
+        </div>
+        <ProgressBar label={`Trazendo ${name}`} percent={percent} />
+        <div className="time-buttons">
+          <Hint>
+            {done.toLocaleString('pt-BR')} de {total.toLocaleString('pt-BR')} páginas
+          </Hint>
+          <button data-focus onClick={onCancel}>
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </dialog>
   )
 }
 
@@ -252,7 +295,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
 
   const pathOf = (item: TimelineItem) => (typeof item.file === 'string' ? item.file : '')
   const paths = useMemo(() => [...new Set(data.nodes.map(pathOf))].filter(isNote), [data])
-  const { pages, ready } = usePages(paths, memory.pages, readNote)
+  const { pages, put, ready } = usePages(paths, memory.pages, readNote)
   memory.pages = pages
 
   const { dated, undated } = useMemo(() => {
@@ -345,9 +388,50 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
     if (nodes.length) doc.apply({ ...doc.data, nodes: [...doc.data.nodes, ...nodes] })
     return nodes
   }
-  const dateIn = async (path: string) => {
-    const items = splitNote(await readNote(path)).items ?? []
-    return startOf(items, doc.data.startKey) ?? endOf(items, doc.data.endKey)
+  const dateOf = (page: Page) => startOf(page?.items ?? [], doc.data.startKey) ?? endOf(page?.items ?? [], doc.data.endKey)
+  const [loading, setLoading] = useState<{ name: string; done: number; total: number } | null>(null)
+  const job = useRef<{ stopped: boolean } | null>(null)
+  const cancel = () => {
+    if (job.current) job.current.stopped = true
+    job.current = null
+    setLoading(null)
+  }
+  useEffect(() => () => void (job.current && (job.current.stopped = true)), [])
+  /** Lê as páginas antes de elas entrarem na timeline. null: a pessoa cancelou. */
+  const bring = async (name: string, paths: string[]): Promise<Map<string, Page> | null> => {
+    if (job.current) return null
+    const mine = (job.current = { stopped: false })
+    const read = new Map<string, Page>()
+    const total = paths.length
+    const began = performance.now()
+    let shown = 0
+    const show = () => {
+      const now = performance.now()
+      if (mine.stopped || now - began < PATIENCE || now - shown < 50) return
+      shown = now
+      setLoading({ name, done: read.size, total })
+    }
+    // Um arquivo parado, à espera da nuvem, também precisa mostrar a janela.
+    const late = setTimeout(show, PATIENCE + 10)
+    const changed = new Set<string>()
+    const stop = platform.onVaultEvent((event) => event.type === 'changed' && event.paths.forEach((path) => changed.add(path)))
+    const take = async (left: string[]) => {
+      for (let path = left.pop(); path !== undefined && !mine.stopped; path = left.pop()) {
+        read.set(path, await readPage(path, readNote))
+        show()
+      }
+    }
+    const all = (list: string[]) => Promise.all(Array.from({ length: AT_ONCE }, () => take(list)))
+    try {
+      await all([...paths].reverse())
+      // As que mudaram enquanto as outras eram lidas.
+      await all(paths.filter((path) => changed.has(path)))
+      return mine.stopped ? null : read
+    } finally {
+      clearTimeout(late)
+      stop()
+      if (job.current === mine) cancel()
+    }
   }
   /** Uma página sem data pede a data logo, porque sem ela não há onde ficar. */
   const addPage = async (path: string) => {
@@ -358,7 +442,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
         setSelected(old)
         return index < 0 ? setDating(old) : goTo(index)
       }
-      const start = await dateIn(path)
+      const start = dateOf(await readPage(path, readNote))
       const [{ id }] = add([path])
       wanted.current = id
       setSelected(id)
@@ -370,18 +454,23 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
   const addFolder = async (folder: string) => {
     const have = known()
     const list = files.map(({ path }) => path).filter((path) => isNote(path) && path.startsWith(`${folder}/`) && !have.has(path.toLowerCase()))
-    const starts = await Promise.all(list.map((path) => dateIn(path).catch(() => null)))
-    add(list.filter((_, i) => starts[i]))
-    const out = starts.filter((start) => !start).length
+    const read = await bring(titleOf(folder), list)
+    if (!read) return
+    const inside = list.filter((path) => dateOf(read.get(path)!))
+    put(new Map(inside.map((path) => [path, read.get(path)!])))
+    add(inside)
+    const out = list.length - inside.length
     if (!list.length) onError(new Error(`Não há páginas novas em ${folder}.`))
     else if (out) onError(new Error(out === 1 ? '1 página ficou de fora, porque não tem data.' : `${out} páginas ficaram de fora, porque não têm data.`))
   }
   /** A base à espera da escolha da data. */
   const [dropped, setDropped] = useState<Dropped | null>(null)
   /** Entram as páginas com data. As que já estavam ficam, e passam a usar a data escolhida. */
-  const addPages = ({ path, pages }: Dropped, keys: Keys) => {
+  const addPages = async ({ path, pages: found }: Dropped, keys: Keys) => {
+    const list = found.filter((page) => hasDate(page, keys))
+    const read = await bring(titleOf(path), list.map((page) => page.path).filter((path) => !pages.has(path)))
+    if (!read) return false
     const now = doc.data
-    const list = pages.filter((page) => hasDate(page, keys))
     const same = (a: Moment | null, b: Moment | null) => (a && textOf(a)) === (b && textOf(b))
     // Se a timeline já acharia as mesmas datas sozinha, não há o que guardar em cada página.
     const usual = list.every(({ props }) => same(startOf(props ?? [], keys.startKey), startOf(props ?? [], now.startKey)) && same(endOf(props ?? [], keys.endKey), endOf(props ?? [], now.endKey)))
@@ -390,8 +479,13 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
     const coming = new Set(list.map((page) => page.path.toLowerCase()))
     const fresh = list.filter((page) => !have.has(page.path.toLowerCase())).map((page) => ({ id: newId(), type: 'file', file: page.path, ...own }))
     const changed = now.nodes.some((node) => coming.has(pathOf(node).toLowerCase()) && (node.startKey !== own.startKey || node.endKey !== own.endKey))
-    if (!fresh.length && !changed) return onError(new Error(`As páginas de ${titleOf(path)} já estão nesta timeline.`))
+    if (!fresh.length && !changed) {
+      onError(new Error(`As páginas de ${titleOf(path)} já estão nesta timeline.`))
+      return true
+    }
+    put(read)
     doc.apply({ ...now, nodes: [...now.nodes.map((node) => (coming.has(pathOf(node).toLowerCase()) ? { ...node, ...own } : node)), ...fresh] })
+    return true
   }
   const addBase = async (path: string) => {
     try {
@@ -403,7 +497,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
       if (all.length > 1) return setDropped(base)
       const [key] = all
       const keys: Keys = isEndName(key) ? { endKey: key } : { startKey: key }
-      addPages(base, keys)
+      if (!(await addPages(base, keys))) return
       const out = pages.filter((page) => !hasDate(page, keys)).length
       if (out) onError(new Error(out === 1 ? '1 página ficou de fora, porque não tem data.' : `${out} páginas ficaram de fora, porque não têm data.`))
     } catch (error) {
@@ -666,13 +760,14 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
       <Presence>
         {picking && <FilePicker label={picking.label} files={picking.files} recent={recent} onPick={picking.run} onClose={() => setPicking(null)} />}
       </Presence>
+      <Presence>{loading && <LoadingDialog {...loading} onCancel={cancel} />}</Presence>
       <Presence>
         {dropped && (
           <BaseDatesDialog
             dropped={dropped}
             onAdd={(keys) => {
               setDropped(null)
-              addPages(dropped, keys)
+              void addPages(dropped, keys).catch(onError)
             }}
             onClose={() => setDropped(null)}
           />
