@@ -71,26 +71,26 @@ export function placeMarks(marks: TimelineMark[], moments: Moment[], room: numbe
 export interface Flag {
   mark: TimelineMark
   end: boolean
-  /** Onde a bandeira termina, encostada na pista. */
+  /** Onde a bandeira termina, encostada na pista, e o meio dela, que é a altura da linha. */
   x: number
   y: number
-  size: number
   distance: number
 }
 
 const OUT = 0.024
+/** A altura de uma bandeira. O texto tem 14px em qualquer distância. */
+export const FLAG = 27
 /** O que as marcações desenham na pista: a área colorida, as linhas das pontas e as bandeiras, do lado esquerdo. */
 export function marksOnRoad(placed: PlacedMark[], position: number, width: number, height: number) {
   const x = (distance: number, side: number, out = 0) => width * (0.5 + side * halfAt(distance) - out * scaleAt(distance))
   const point = (distance: number, side: number, out = 0) => `${x(distance, side, out).toFixed(1)} ${(height * heightAt(distance)).toFixed(1)}`
-  const letters = Math.max(13, Math.min(17, width * 0.0105))
   const flags: Flag[] = []
   // As mais curtas por cima, para as compridas não as esconderem.
   const areas = [...placed].sort((a, b) => b.end - b.start - (a.end - a.start)).flatMap(({ mark, start, end, point: single }) => {
     const [from, to] = [start - position, end - position]
     if (to <= NEAR || from >= FAR) return []
     const add = (distance: number, isEnd: boolean) =>
-      flags.push({ mark, end: isEnd, distance, x: x(distance, -1, OUT), y: height * heightAt(distance), size: letters * Math.max(0.75, Math.min(1, scaleAt(distance))) })
+      flags.push({ mark, end: isEnd, distance, x: x(distance, -1, OUT), y: height * heightAt(distance) })
     if (single) {
       if (from > NEAR) add(from, false)
       return from > NEAR ? [{ mark, floor: '', edge: '', lines: `M${point(from, -1, OUT)}L${point(from, 1)}` }] : []
@@ -109,7 +109,7 @@ export function marksOnRoad(placed: PlacedMark[], position: number, width: numbe
   let top = Infinity
   for (const flag of flags) {
     flag.y = Math.min(flag.y, top - 3)
-    top = flag.y - Math.round(flag.size * 1.9)
+    top = flag.y - FLAG
   }
   return { areas, flags }
 }

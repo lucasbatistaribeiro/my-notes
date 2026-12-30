@@ -353,6 +353,14 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   })()`)
   const now2 = await seen()
   check('as bandeiras ficam do lado esquerdo', now2.flags.length >= 3 && now2.flags.every((f) => f.x >= now2.road.x && f.right < now2.road.x + (now2.road.right - now2.road.x) / 2), q(now2.flags))
+  const letters = await run(`[...new Set([...document.querySelectorAll('.time-flag')].map((f) => getComputedStyle(f).fontSize))].join()`)
+  check('o texto das bandeiras tem 14px, perto e longe', letters === '14px', letters)
+  const middles = await run(`(() => {
+    const top = document.querySelector('.time-road').getBoundingClientRect().y
+    const lines = [...document.querySelectorAll('.time-area-lines')].flatMap((p) => [...p.getAttribute('d').matchAll(/M\\S+ (\\S+?)L/g)].map((m) => top + Number(m[1])))
+    return [...document.querySelectorAll('.time-flag')].map((f) => { const r = f.getBoundingClientRect(); return Math.min(...lines.map((y) => Math.abs(y - (r.y + r.height / 2)))) })
+  })()`)
+  check('a linha passa no meio de cada bandeira', middles.length >= 3 && middles.every((away) => away < 1), q(middles))
   check('e não ficam uma sobre a outra', now2.flags.every((a, i) => now2.flags.every((b, j) => i >= j || a.bottom <= b.y || b.bottom <= a.y || a.right <= b.x || b.right <= a.x)), q(now2.flags))
   const [radios, space] = ['Rádios', 'Era espacial'].map((name) => now2.spans.find((s) => s.text === name))
   const near2 = (a, b) => Math.abs(a - b) < 2

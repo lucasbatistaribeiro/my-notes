@@ -24,7 +24,7 @@ import { folderOf, isBase, isNote, joinPath, titleOf } from '../vault/names'
 import type { OpenFile } from '../vault/open-file'
 import type { Property } from '../vault/properties'
 import { endOf, isEndName, type Moment, orderOf, parseMoment, startOf, textOf, yearOf } from './dates'
-import { inOrder, marksOf, marksOnRoad, placeMarks } from './marks'
+import { FLAG, inOrder, marksOf, marksOnRoad, placeMarks } from './marks'
 import { fadeAt, FAR, halfAt, heightAt, laneOf, NEAR, roadAt, scaleAt } from './perspective'
 import { parseTimeline, TimelineDoc, type TimelineItem, type TimelineMark } from './timeline-doc'
 
@@ -788,13 +788,13 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
               )
             })}
           </svg>
-          {onRoad.flags.map(({ mark, end, x, y, size, distance }) => (
+          {onRoad.flags.map(({ mark, end, x, y, distance }) => (
             <button
               key={mark.id + end}
               className="time-flag"
               data-end={end}
               title={markText(mark)}
-              style={{ '--mark': markColor(mark.color), right: width - x, bottom: height - y, height: Math.round(size * 1.9), maxWidth: Math.max(96, x - 10), fontSize: size, opacity: fadeAt(distance) } as React.CSSProperties}
+              style={{ '--mark': markColor(mark.color), right: width - x, top: y - FLAG / 2, height: FLAG, maxWidth: Math.max(96, x - 10), opacity: fadeAt(distance) } as React.CSSProperties}
               onClick={(event) => {
                 event.stopPropagation()
                 setMarking(mark)

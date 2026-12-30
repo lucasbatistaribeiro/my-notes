@@ -40,7 +40,7 @@
 .time-area-floor { fill: var(--mark); opacity: 0.13; }
 .time-area-edge, .time-area-lines { fill: none; stroke: var(--mark); stroke-width: 2; }
 .time-area-edge { stroke-width: 4; }
-.time-flag { position: absolute; display: flex; align-items: center; padding: 0 0.6em; font-weight: 600; line-height: 1; color: #1e1e1e; background: var(--mark); border-radius: 5px 5px 0 5px; }
+.time-flag { position: absolute; display: flex; align-items: center; padding: 0 8px; font-size: 14px; font-weight: 600; line-height: 1; color: #1e1e1e; background: var(--mark); border-radius: 5px; }
 .time-flag:hover { color: #1e1e1e; background: color-mix(in srgb, var(--mark) 85%, #fff); }
 .time-flag > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
 .time-flag[data-end='true'], .time-flag[data-end='true']:hover { color: var(--text); background: color-mix(in srgb, var(--mark) 22%, var(--bg)); box-shadow: inset 0 0 0 1.5px var(--mark); }
