@@ -388,6 +388,33 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   })()`)
   await spanMenu('Corrida espacial', 'Verde')
   check('o menu da barra troca a cor', await rams((d) => d.marks[1].color === '4'), read('Rams.timeline'))
+  /** Até onde vão as linhas e o fundo da marcação, medidos contra o chão da pista. */
+  const reach = () => run(`(() => {
+    const right = (e) => e && Math.round(e.getBoundingClientRect().right)
+    const line = document.querySelector('.time-area-lines'); const p = line.getPointAtLength(line.getTotalLength()); const floor = document.querySelector('.time-floor')
+    const at = (x) => floor.isPointInFill(new DOMPoint(x, p.y))
+    return { touches: at(p.x - 3) && !at(p.x + 3) && p.x > floor.getBBox().width / 2, floors: document.querySelectorAll('.time-area-floor').length, edges: document.querySelectorAll('.time-area-edge').length, lines: document.querySelectorAll('.time-area-lines').length }
+  })()`)
+  key('Home')
+  await sleep(900)
+  const full = await reach()
+  check('as linhas vão até a borda direita da pista', full.touches, q(full))
+  check('e há um fundo para cada marcação', full.floors === 2 && full.edges === 2, q(full))
+  await spanMenu('Corrida espacial', 'Fundo colorido')
+  const less = await rams((d) => d.marks[1].background === false) && (await reach())
+  check('sem fundo, ficam só as linhas e as bandeiras', less.floors === 1 && less.edges === 1 && less.lines === 2 && (await seen()).flags.some((f) => f.text === 'Corrida espacial'), q(less))
+  if (process.env.MYNOTES_FOTOS) writeFileSync(join(process.env.MYNOTES_FOTOS, 'marcas-sem-fundo.png'), (await t.page.capturePage()).toPNG())
+  await run(`[...document.querySelectorAll('.time-flag')].find((f) => f.textContent === 'Corrida espacial').click()`)
+  await markForm()
+  check('a janela mostra o fundo desligado', await run(`!document.querySelector('dialog[open] [type=checkbox]').checked`))
+  await run(`document.querySelector('dialog[open] [type=checkbox]').click()`)
+  if (process.env.MYNOTES_FOTOS) {
+    await sleep(300)
+    writeFileSync(join(process.env.MYNOTES_FOTOS, 'marcas-janela.png'), (await t.page.capturePage()).toPNG())
+  }
+  await save()
+  check('e liga de novo, sem deixar nada no arquivo', await rams((d) => !('background' in d.marks[1])))
+  await noDialog()
   await spanMenu('Corrida espacial', 'Ir para o fim')
   check('e leva até o fim do período', await isAt('1972 6 de 8') || (await isAt('1976 7 de 8')), await now())
   await spanMenu('Rádios', 'Excluir a marcação')

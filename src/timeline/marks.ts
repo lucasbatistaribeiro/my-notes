@@ -88,8 +88,8 @@ export function marksOnRoad(placed: PlacedMark[], position: number, width: numbe
     if (to < FAR) add(to, true)
     const [near, far] = [Math.max(from, NEAR), Math.min(to, FAR)]
     const steps = Array.from({ length: 17 }, (_, i) => near + ((far - near) * i) / 16)
-    const lines = [from, to].filter((distance) => distance > NEAR && distance < FAR).map((distance) => `M${point(distance, -1, OUT)}L${point(distance, -1 / 3)}`)
-    return [{ mark, floor: `M${steps.map((step) => point(step, -1)).join('L')}L${steps.reverse().map((step) => point(step, -1 / 3)).join('L')}Z`, edge: `M${steps.map((step) => point(step, -1)).join('L')}`, lines: lines.join('') }]
+    const lines = [from, to].filter((distance) => distance > NEAR && distance < FAR).map((distance) => `M${point(distance, -1, OUT)}L${point(distance, 1)}`)
+    return [{ mark, floor: `M${steps.map((step) => point(step, -1)).join('L')}L${steps.reverse().map((step) => point(step, 1)).join('L')}Z`, edge: `M${steps.map((step) => point(step, -1)).join('L')}`, lines: lines.join('') }]
   })
   // As bandeiras no mesmo lugar ficam uma em cima da outra. Um nome vem antes do fim de outro.
   flags.sort((a, b) => b.y - a.y || Number(a.end) - Number(b.end))

@@ -13,7 +13,7 @@ import { type EditorTools, Note, ToolsContext } from '../ui/NoteCard'
 import { FilePicker } from '../ui/Picker'
 import { Presence } from '../ui/Presence'
 import { ProgressBar } from '../ui/ProgressBar'
-import { Setting } from '../ui/Setting'
+import { CheckSetting, Setting } from '../ui/Setting'
 import { newId } from '../canvas/operations'
 import { type FileEntry, type PageInfo, platform } from '../platform'
 import { splitNote } from '../vault/cover'
@@ -269,12 +269,13 @@ function BaseDatesDialog({ dropped: { path, pages, dates }, onAdd, onClose }: { 
   )
 }
 
-type MarkFields = Pick<TimelineMark, 'name' | 'color' | 'start' | 'end'>
+type MarkFields = Pick<TimelineMark, 'name' | 'color' | 'start' | 'end' | 'background'>
 function MarkDialog({ mark, onSave, onRemove, onClose }: { mark: Partial<TimelineMark>; onSave(fields: MarkFields): void; onRemove?(): void; onClose(): void }) {
   const [name, setName] = useState(mark.name ?? '')
   const [start, setStart] = useState(mark.start ?? '')
   const [end, setEnd] = useState(mark.end ?? '')
   const [color, setColor] = useState(mark.color ?? STICKIES[2].value)
+  const [background, setBackground] = useState(mark.background !== false)
   const [from, to] = [parseMoment(start), parseMoment(end)]
   const unknown = (start.trim() && !from) || (end.trim() && !to)
   const backwards = !!from && !!to && !inOrder(from, to)
@@ -291,7 +292,7 @@ function MarkDialog({ mark, onSave, onRemove, onClose }: { mark: Partial<Timelin
         className="time-form"
         onSubmit={(event) => {
           event.preventDefault()
-          if (good) onSave({ name: name.trim(), color, start: start.trim(), end: end.trim() })
+          if (good) onSave({ name: name.trim(), color, start: start.trim(), end: end.trim(), background: background ? undefined : false })
         }}
       >
         {field('Nome', name, setName, 'Era espacial')}
@@ -299,14 +300,15 @@ function MarkDialog({ mark, onSave, onRemove, onClose }: { mark: Partial<Timelin
           {field('Início', start, setStart, '1957')}
           {field('Fim', end, setEnd, '1975')}
         </div>
+        <Hint role={unknown || backwards ? 'alert' : undefined}>
+          {backwards ? 'O fim vem antes do início.' : `${unknown ? 'Não entendi essa data. ' : ''}Escreva como 1796, 07/1796, 02/07/1796, 44 a.C. ou c. 1300.`}
+        </Hint>
         <div className="time-colors" role="radiogroup" aria-label="Cor">
           {STICKIES.map(({ value, label, css }) => (
             <button key={value} type="button" role="radio" aria-checked={value === color} title={label} aria-label={label} style={{ background: css }} onClick={() => setColor(value)} />
           ))}
         </div>
-        <Hint role={unknown || backwards ? 'alert' : undefined}>
-          {backwards ? 'O fim vem antes do início.' : `${unknown ? 'Não entendi essa data. ' : ''}Escreva como 1796, 07/1796, 02/07/1796, 44 a.C. ou c. 1300.`}
-        </Hint>
+        <CheckSetting label="Fundo colorido" hint="Sem ele, ficam só as linhas e as bandeiras com o nome." checked={background} onChange={setBackground} />
         <div className="time-buttons">
           {onRemove ? (
             <button type="button" className="danger" onClick={onRemove}>
@@ -472,6 +474,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
             ]
           : []),
         { label: 'Cor', colors: STICKIES, required: true, current: mark.color, choose: (color) => color && changeMark(mark.id, { color }) },
+        { label: 'Fundo colorido', checked: mark.background !== false, run: () => changeMark(mark.id, { background: mark.background === false ? undefined : false }) },
         'line',
         { label: 'Excluir a marcação', danger: true, run: () => removeMark(mark.id) }
       ]
@@ -745,7 +748,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
         <div className="time-road" style={{ height }}>
           <svg width={width} height={height} aria-hidden="true">
             <path className="time-floor" d={road.floor} />
-            {onRoad.areas.map(({ mark, floor }) => (
+            {onRoad.areas.filter(({ mark }) => mark.background !== false).map(({ mark, floor }) => (
               <g key={mark.id} style={{ '--mark': markColor(mark.color) } as React.CSSProperties}>
                 <path className="time-area-floor" d={floor} />
               </g>
@@ -755,7 +758,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
             <path className="time-edges" d={road.edges} />
             {onRoad.areas.map(({ mark, edge, lines }) => (
               <g key={mark.id} style={{ '--mark': markColor(mark.color) } as React.CSSProperties}>
-                <path className="time-area-edge" d={edge} />
+                {mark.background !== false && <path className="time-area-edge" d={edge} />}
                 <path className="time-area-lines" d={lines} />
               </g>
             ))}

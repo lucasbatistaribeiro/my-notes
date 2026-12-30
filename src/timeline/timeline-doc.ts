@@ -25,6 +25,8 @@ export interface TimelineMark {
   color: string
   start: string
   end: string
+  /** false: só as linhas e as bandeiras, sem a área colorida. */
+  background?: boolean
   [extra: string]: unknown
 }
 export interface TimelineData {
