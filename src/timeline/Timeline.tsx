@@ -5,7 +5,7 @@ import { Dialog, useModal } from '../ui/Dialog'
 import { DRAG } from '../ui/drag'
 import { HistoryButtons } from '../ui/HistoryButtons'
 import { IconButton } from '../ui/IconButton'
-import { CalendarOffIcon, ChevronIcon, NewNoteIcon, SettingsIcon } from '../ui/icons'
+import { BottomPanelIcon, CalendarOffIcon, ChevronIcon, NewNoteIcon, SettingsIcon } from '../ui/icons'
 import type { MenuState } from '../ui/Menu'
 import { MenuButton } from '../ui/MenuButton'
 import { Empty, Hint } from '../ui/messages'
@@ -14,6 +14,7 @@ import { FilePicker } from '../ui/Picker'
 import { Presence } from '../ui/Presence'
 import { ProgressBar } from '../ui/ProgressBar'
 import { CheckSetting, Setting } from '../ui/Setting'
+import { useSetting } from '../ui/settings'
 import { newId } from '../canvas/operations'
 import { type FileEntry, type PageInfo, platform } from '../platform'
 import { splitNote } from '../vault/cover'
@@ -442,7 +443,9 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
   const gap = Math.max(STRIP_GAP, width / Math.max(1, dated.length))
   const placedMarks = useMemo(() => placeMarks(marksOf(data), dated.map((entry) => (entry.start ?? entry.end)!), POINT_NAME / gap), [data, dated, gap])
   const markRows = Math.min(MARK_ROWS, Math.max(0, ...placedMarks.map(({ row }) => row + 1)))
-  const strip = STRIP + (markRows && markRows * MARK_ROW + 4)
+  /** Vale para todas as timelines deste aparelho. */
+  const [showStrip, setShowStrip] = useSetting<boolean>('faixa-timeline', true)
+  const strip = showStrip ? STRIP + (markRows && markRows * MARK_ROW + 4) : 0
   const height = Math.max(0, size.height - strip)
 
   const [selected, setSelected] = useState<string | null>(null)
@@ -850,6 +853,9 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
           >
             <NewNoteIcon /> Adicionar <ChevronIcon />
           </MenuButton>
+          <IconButton label="Linha de baixo" aria-pressed={showStrip} onClick={() => setShowStrip(!showStrip)}>
+            <BottomPanelIcon />
+          </IconButton>
           {ready && undated.length > 0 && (
             <MenuButton className="labeled" showMenu={showMenu} items={() => undated.map((entry) => ({ label: titleOf(entry.path), run: () => setDating(entry.id) }))}>
               <CalendarOffIcon /> {undated.length} sem data
@@ -860,66 +866,68 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
             <SettingsIcon />
           </IconButton>
         </Bar>
-        <div
-          className="time-strip"
-          style={{ height: strip }}
-          role="slider"
-          aria-label="Posição na timeline"
-          aria-valuemin={1}
-          aria-valuemax={Math.max(1, dated.length)}
-          aria-valuenow={Math.round(position) + 1}
-          aria-valuetext={front && `${markOf(front)}, ${titleOf(front.path)}`}
-          onPointerDown={(event) => {
-            if (event.button !== 0 || !dated.length) return
-            event.currentTarget.setPointerCapture(event.pointerId)
-            setHeld(natural)
-            seek(event, natural)
-          }}
-          onPointerMove={(event) => held !== null && seek(event, held)}
-          onPointerUp={() => setHeld(null)}
-          onPointerCancel={() => setHeld(null)}
-        >
-          {front && <div className="time-window" style={{ left: position * gap - shift, width: gap * Math.min(FAR, dated.length - position) }} />}
-          {placedMarks.map(({ mark, start, end, row, point, before }) => {
-            const left = (start + 0.5) * gap - shift
-            const right = (end + 0.5) * gap - shift
-            const top = STRIP + Math.min(row, MARK_ROWS - 1) * MARK_ROW
-            const events = { title: markText(mark), onContextMenu: (event: React.MouseEvent) => markMenu(event, mark), onDoubleClick: () => setMarking(mark) }
-            if (point) {
-              if (left < -POINT_NAME || left > width + POINT_NAME) return null
+        {showStrip && (
+          <div
+            className="time-strip"
+            style={{ height: strip }}
+            role="slider"
+            aria-label="Posição na timeline"
+            aria-valuemin={1}
+            aria-valuemax={Math.max(1, dated.length)}
+            aria-valuenow={Math.round(position) + 1}
+            aria-valuetext={front && `${markOf(front)}, ${titleOf(front.path)}`}
+            onPointerDown={(event) => {
+              if (event.button !== 0 || !dated.length) return
+              event.currentTarget.setPointerCapture(event.pointerId)
+              setHeld(natural)
+              seek(event, natural)
+            }}
+            onPointerMove={(event) => held !== null && seek(event, held)}
+            onPointerUp={() => setHeld(null)}
+            onPointerCancel={() => setHeld(null)}
+          >
+            {front && <div className="time-window" style={{ left: position * gap - shift, width: gap * Math.min(FAR, dated.length - position) }} />}
+            {placedMarks.map(({ mark, start, end, row, point, before }) => {
+              const left = (start + 0.5) * gap - shift
+              const right = (end + 0.5) * gap - shift
+              const top = STRIP + Math.min(row, MARK_ROWS - 1) * MARK_ROW
+              const events = { title: markText(mark), onContextMenu: (event: React.MouseEvent) => markMenu(event, mark), onDoubleClick: () => setMarking(mark) }
+              if (point) {
+                if (left < -POINT_NAME || left > width + POINT_NAME) return null
+                return (
+                  <div
+                    key={mark.id}
+                    className="time-point"
+                    data-before={before}
+                    style={{ '--mark': markColor(mark.color), top, maxWidth: POINT_NAME, left: before ? undefined : left, right: before ? width - left : undefined } as React.CSSProperties}
+                    {...events}
+                  >
+                    <span>{mark.name}</span>
+                  </div>
+                )
+              }
+              if (right < 0 || left > width) return null
+              // O nome continua à vista quando o começo já saiu da tela.
+              const from = Math.max(left, -4)
               return (
                 <div
                   key={mark.id}
-                  className="time-point"
-                  data-before={before}
-                  style={{ '--mark': markColor(mark.color), top, maxWidth: POINT_NAME, left: before ? undefined : left, right: before ? width - left : undefined } as React.CSSProperties}
+                  className="time-span"
+                  style={{ '--mark': markColor(mark.color), left: from, width: Math.max(4, right - from), top } as React.CSSProperties}
                   {...events}
                 >
-                  <span>{mark.name}</span>
+                  {mark.name}
                 </div>
               )
-            }
-            if (right < 0 || left > width) return null
-            // O nome continua à vista quando o começo já saiu da tela.
-            const from = Math.max(left, -4)
-            return (
-              <div
-                key={mark.id}
-                className="time-span"
-                style={{ '--mark': markColor(mark.color), left: from, width: Math.max(4, right - from), top } as React.CSSProperties}
-                {...events}
-              >
-                {mark.name}
+            })}
+            {inStrip.map(({ entry, index }) => (
+              <div key={entry.id} className="time-mark" style={{ left: (index + 0.5) * gap - shift }} data-front={entry === front}>
+                {index % every === 0 && <small>{markOf(entry)}</small>}
+                <i style={{ top: 28 + laneOf(index) * 10 }} title={`${titleOf(entry.path)}, ${rangeOf(entry)}`} />
               </div>
-            )
-          })}
-          {inStrip.map(({ entry, index }) => (
-            <div key={entry.id} className="time-mark" style={{ left: (index + 0.5) * gap - shift }} data-front={entry === front}>
-              {index % every === 0 && <small>{markOf(entry)}</small>}
-              <i style={{ top: 28 + laneOf(index) * 10 }} title={`${titleOf(entry.path)}, ${rangeOf(entry)}`} />
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
       <Presence>
         {picking && <FilePicker label={picking.label} files={picking.files} recent={recent} onPick={picking.run} onClose={() => setPicking(null)} />}
