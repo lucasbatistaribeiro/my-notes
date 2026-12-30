@@ -237,6 +237,38 @@ async function main() {
   const refused = await run(`Promise.all(['../fora.png', 'a/b.png', '..', ''].map((n) => window.mynotes.attach(n, new ArrayBuffer(1)).then(() => n, () => null))).then((r) => r.filter((x) => x !== null).join('|'))`)
   check('anexos não saem da pasta', refused === '' && !existsSync(join(vault, '../fora.png')), refused)
 
+  // O tamanho das imagens na página
+  const svg = (w, h) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#9aaec9"/></svg>`
+  for (const [name, w, h] of [['media', 300, 240], ['grande', 3000, 2400], ['icone', 40, 40]]) writeFileSync(at(`${name}.svg`), svg(w, h))
+  writeFileSync(at('Tamanhos.md'), 'texto\n\n![[media.svg]]\n\n![](grande.svg)\n\n![[icone.svg]]\n\nno meio ![[media.svg]] do texto\n\n| a |\n| --- |\n| ![[media.svg]] |\n\nfim\n')
+  await waitFor(`[...document.querySelectorAll('.row')].some((r) => r.title === 'Tamanhos.md')`, 'Tamanhos na árvore')
+  await open('Tamanhos')
+  // Só o que está perto da tela é montado, então cada uma é medida depois de rolar até ela.
+  const sizes = () => run(`(async () => {
+    const box = document.querySelector('.cm-scroller'); const found = {}
+    for (let y = 0; ; y += 200) {
+      box.scrollTop = y
+      await new Promise((done) => setTimeout(done, 60))
+      const line = document.querySelector('.cm-line:not(.lp-props)'); const style = getComputedStyle(line)
+      found.text = Math.round(line.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight))
+      for (const i of document.querySelectorAll('.lp-image')) if (i.naturalWidth) found[(i.closest('.lp-cell') ? 'tabela ' : i.closest('.cm-line')?.textContent.includes('meio') ? 'meio ' : '') + i.alt] = [Math.round(i.offsetWidth), Math.round(i.offsetHeight)]
+      if (y > box.scrollHeight) return found
+    }
+  })()`)
+  const found = await sizes()
+  const detail = q(found)
+  const filled = (size) => !!size && Math.abs(size[0] - found.text) <= 2 && Math.abs(size[1] - size[0] * 0.8) <= 2
+  check('uma imagem menor que o texto cresce até a largura dele', found.text > 300 && filled(found['media.svg']), detail)
+  check('e uma maior encolhe, inteira', filled(found['grande.svg'] ?? found['']), detail)
+  check('um ícone fica no tamanho dele', found['icone.svg']?.[0] === 40, detail)
+  check('no meio de uma frase, a imagem não cresce', found['meio media.svg']?.[0] === 300, detail)
+  check('nem numa tabela', found['tabela media.svg']?.[0] <= 300, detail)
+  if (process.env.MYNOTES_FOTOS) {
+    await run(`document.querySelector('.cm-scroller').scrollTop = 0`)
+    await sleep(200)
+    writeFileSync(join(process.env.MYNOTES_FOTOS, 'imagem-pagina.png'), (await t.page.capturePage()).toPNG())
+  }
+
   // Capa da página
   const chooseImage = async (name, action) => {
     // No lugar da janela do sistema.

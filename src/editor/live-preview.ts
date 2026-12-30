@@ -56,15 +56,20 @@ class EmbedWidget extends WidgetType {
   }
 }
 
+/** Menor que isto, uma imagem fica no tamanho dela: um ícone esticado só mostraria os pontos. */
+const SMALL = 200
+
 class ImageWidget extends WidgetType {
   constructor(
     readonly url: string | null,
-    readonly label: string
+    readonly label: string,
+    /** Sozinha na linha, ela ocupa a largura do texto. */
+    readonly alone: boolean
   ) {
     super()
   }
   eq(other: ImageWidget) {
-    return other.url === this.url && other.label === this.label
+    return other.url === this.url && other.label === this.label && other.alone === this.alone
   }
   toDOM(view: EditorView) {
     if (!this.url) {
@@ -77,7 +82,10 @@ class ImageWidget extends WidgetType {
     image.className = 'lp-image'
     image.alt = this.label
     image.src = this.url
-    image.onload = () => view.requestMeasure()
+    image.onload = () => {
+      image.classList.toggle('lp-image-wide', this.alone && image.naturalWidth >= SMALL)
+      view.requestMeasure()
+    }
     return image
   }
 }
@@ -164,6 +172,7 @@ function build(view: EditorView, options: TableOptions): { shown: DecorationSet;
   // As marcas ficam sempre escondidas. Só as pontas de um código aparecem como texto onde está o cursor.
   const touched = (from: number, to: number) =>
     state.selection.ranges.some((r) => r.to >= doc.lineAt(from).from && r.from <= doc.lineAt(to).to)
+  const alone = (from: number, to: number) => doc.lineAt(from).text.trim() === doc.sliceString(from, to)
   const eachLine = (from: number, to: number, decoration: Decoration) => {
     for (const range of view.visibleRanges) {
       let pos = Math.max(from, range.from)
@@ -259,7 +268,7 @@ function build(view: EditorView, options: TableOptions): { shown: DecorationSet;
         const target = bar < 0 ? inner : inner.slice(0, bar)
         if (embed || bar < 0) atomic.push(whole.range(from, to))
         if (embed && /\.(png|jpe?g|gif|webp|svg)$/i.test(target)) {
-          out.push(Decoration.replace({ widget: new ImageWidget(options.imageUrl(target), target) }).range(from, to))
+          out.push(Decoration.replace({ widget: new ImageWidget(options.imageUrl(target), target, alone(from, to)) }).range(from, to))
         } else if (embed && options.embeds && isBase(target.split('#')[0].trim())) {
           out.push(Decoration.replace({ widget: new EmbedWidget(target, options.embeds) }).range(from, to))
         } else {
@@ -281,7 +290,7 @@ function build(view: EditorView, options: TableOptions): { shown: DecorationSet;
         if (!match) return false
         const url = /^[a-z]+:/i.test(match[2]) ? null : options.imageUrl(options.fromMarkdown(match[2]))
         atomic.push(whole.range(from, to))
-        out.push(Decoration.replace({ widget: new ImageWidget(url, match[1] || match[2]) }).range(from, to))
+        out.push(Decoration.replace({ widget: new ImageWidget(url, match[1] || match[2], alone(from, to)) }).range(from, to))
         return false
       }
       case 'Link': {
