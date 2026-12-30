@@ -292,6 +292,19 @@ export class BaseDoc {
     return at + 1
   }
 
+  /** to é o lugar em que ela fica depois. */
+  moveView(from: number, to: number) {
+    this.apply((doc) => {
+      const { items } = this.viewsIn(doc)
+      items.splice(to, 0, ...items.splice(from, 1))
+    })
+  }
+
+  /** A imagem dos cards inteira, ou preenchendo o espaço dela, que é o normal e não precisa ficar no arquivo. */
+  setContain(at: number, contain: boolean) {
+    this.inView(at, (doc, path) => (contain ? doc.setIn([...path, 'imageFit'], 'contain') : doc.deleteIn([...path, 'imageFit'])))
+  }
+
   /** Uma base tem sempre pelo menos uma. */
   removeView(at: number) {
     if (this.data.views.length > 1) this.inView(at, (doc, path) => doc.deleteIn(path))

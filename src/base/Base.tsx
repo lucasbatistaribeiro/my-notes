@@ -116,9 +116,16 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
     const last = data.views.findIndex(({ name }) => name === lastViews.get(place))
     return last < 0 ? Math.max(0, wanted) : last
   })
-  const at = Math.min(viewAt, data.views.length - 1)
+  // Se a ordem das visualizações muda, também por fora ou ao desfazer, a que está aberta continua aberta.
+  const shown = useRef({ data, viewAt, name: '' })
+  const followed = shown.current.data !== data && shown.current.viewAt === viewAt && data.views[viewAt]?.name !== shown.current.name ? data.views.findIndex(({ name }) => name === shown.current.name) : -1
+  const at = followed < 0 ? Math.min(viewAt, data.views.length - 1) : followed
   const view = data.views[at]
-  useEffect(() => void lastViews.set(place, view.name))
+  useEffect(() => {
+    lastViews.set(place, view.name)
+    shown.current = { data, viewAt: at, name: view.name }
+    if (at !== viewAt) setViewAt(at)
+  })
   const cards = view.type === 'cards'
 
   /** Páginas criadas agora ficam na tabela mesmo que os filtros não as deixem passar. */
