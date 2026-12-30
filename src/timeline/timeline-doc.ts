@@ -17,8 +17,19 @@ export interface TimelineItem {
   endKey?: string | null
   [extra: string]: unknown
 }
+/** Um período marcado na pista, como "Era espacial, de 1957 a 1975". */
+export interface TimelineMark {
+  id: string
+  name: string
+  /** O mesmo valor da cor de um post-it. */
+  color: string
+  start: string
+  end: string
+  [extra: string]: unknown
+}
 export interface TimelineData {
   nodes: TimelineItem[]
+  marks?: TimelineMark[]
   /** As propriedades que têm a data. Sem elas, o app procura pelos nomes mais comuns. */
   startKey?: string
   endKey?: string

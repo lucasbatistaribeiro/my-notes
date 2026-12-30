@@ -35,6 +35,19 @@
 .time-mark small { position: absolute; top: 2px; translate: -50% 0; font-size: 10px; white-space: nowrap; color: var(--muted); }
 .time-mark i { position: absolute; width: 8px; height: 8px; margin: 6px 0 0 -4px; border-radius: 2px; rotate: 45deg; background: var(--group); }
 .time-mark[data-front='true'] i { background: var(--accent); }
+/* As marcações: a área na pista, as bandeiras à esquerda e as barras na faixa de baixo. */
+.time-area-floor { fill: var(--mark); opacity: 0.13; }
+.time-area-edge, .time-area-lines { fill: none; stroke: var(--mark); stroke-width: 2; }
+.time-area-edge { stroke-width: 4; }
+.time-flag { position: absolute; display: flex; align-items: center; padding: 0 0.6em; font-weight: 600; line-height: 1; color: #1e1e1e; background: var(--mark); border-radius: 5px 5px 0 5px; }
+.time-flag:hover { color: #1e1e1e; background: color-mix(in srgb, var(--mark) 85%, #fff); }
+.time-flag > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
+.time-flag[data-end='true'], .time-flag[data-end='true']:hover { color: var(--text); background: color-mix(in srgb, var(--mark) 22%, var(--bg)); box-shadow: inset 0 0 0 1.5px var(--mark); }
+.time-span { position: absolute; height: 15px; padding: 0 6px; overflow: hidden; font-size: 10px; font-weight: 600; line-height: 15px; white-space: nowrap; text-overflow: ellipsis; color: #1e1e1e; background: var(--mark); border-radius: 3px; }
+.time-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.time-colors { display: flex; flex-wrap: wrap; gap: 10px; padding: 4px; }
+.time-colors button { width: 26px; height: 26px; padding: 0; border: 1px solid var(--group); border-radius: 50%; }
+.time-colors button[aria-checked='true'] { outline: 2px solid var(--text); outline-offset: 2px; }
 .time-form { display: flex; flex-direction: column; gap: 10px; }
 .time-form label { display: flex; flex-direction: column; gap: 4px; }
 .time-buttons { display: flex; align-items: center; justify-content: space-between; }

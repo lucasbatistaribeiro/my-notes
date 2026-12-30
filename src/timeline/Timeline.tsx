@@ -18,12 +18,14 @@ import { newId } from '../canvas/operations'
 import { type FileEntry, type PageInfo, platform } from '../platform'
 import { splitNote } from '../vault/cover'
 import { type DateKeys, pagesOfBase } from '../base/base-pages'
+import { STICKIES } from '../vault/colors'
 import { folderOf, isBase, isNote, joinPath, titleOf } from '../vault/names'
 import type { OpenFile } from '../vault/open-file'
 import type { Property } from '../vault/properties'
 import { endOf, isEndName, type Moment, orderOf, parseMoment, startOf, textOf, yearOf } from './dates'
+import { inOrder, marksOf, marksOnRoad, placeMarks } from './marks'
 import { fadeAt, FAR, halfAt, heightAt, laneOf, NEAR, roadAt, scaleAt } from './perspective'
-import { parseTimeline, TimelineDoc, type TimelineItem } from './timeline-doc'
+import { parseTimeline, TimelineDoc, type TimelineItem, type TimelineMark } from './timeline-doc'
 
 export interface TimelineProps extends EditorTools {
   file: OpenFile
@@ -55,6 +57,11 @@ interface Memory {
 
 const STRIP = 60
 const STRIP_GAP = 34
+/** As marcações ficam embaixo dos pontos, em até quatro linhas. */
+const MARK_ROW = 18
+const MARK_ROWS = 4
+
+const markColor = (color: string) => STICKIES.find(({ value }) => value === color)?.css ?? STICKIES[2].css
 /** Quanto rolar para andar uma página. */
 const WHEEL = 240
 
@@ -262,6 +269,61 @@ function BaseDatesDialog({ dropped: { path, pages, dates }, onAdd, onClose }: { 
   )
 }
 
+type MarkFields = Pick<TimelineMark, 'name' | 'color' | 'start' | 'end'>
+function MarkDialog({ mark, onSave, onRemove, onClose }: { mark: Partial<TimelineMark>; onSave(fields: MarkFields): void; onRemove?(): void; onClose(): void }) {
+  const [name, setName] = useState(mark.name ?? '')
+  const [start, setStart] = useState(mark.start ?? '')
+  const [end, setEnd] = useState(mark.end ?? '')
+  const [color, setColor] = useState(mark.color ?? STICKIES[2].value)
+  const [from, to] = [parseMoment(start), parseMoment(end)]
+  const unknown = (start.trim() && !from) || (end.trim() && !to)
+  const backwards = !!from && !!to && !inOrder(from, to)
+  const field = (label: string, value: string, set: (value: string) => void, placeholder: string) => (
+    <label>
+      {label}
+      <input value={value} placeholder={placeholder} spellCheck={false} onChange={(event) => set(event.target.value)} />
+    </label>
+  )
+  const good = !!name.trim() && !!from && !!to && !backwards
+  return (
+    <Dialog title={onRemove ? 'Mudar a marcação' : 'Nova marcação'} onClose={onClose}>
+      <form
+        className="time-form"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (good) onSave({ name: name.trim(), color, start: start.trim(), end: end.trim() })
+        }}
+      >
+        {field('Nome', name, setName, 'Era espacial')}
+        <div className="time-pair">
+          {field('Início', start, setStart, '1957')}
+          {field('Fim', end, setEnd, '1975')}
+        </div>
+        <div className="time-colors" role="radiogroup" aria-label="Cor">
+          {STICKIES.map(({ value, label, css }) => (
+            <button key={value} type="button" role="radio" aria-checked={value === color} title={label} aria-label={label} style={{ background: css }} onClick={() => setColor(value)} />
+          ))}
+        </div>
+        <Hint role={unknown || backwards ? 'alert' : undefined}>
+          {backwards ? 'O fim vem antes do início.' : `${unknown ? 'Não entendi essa data. ' : ''}Escreva como 1796, 07/1796, 02/07/1796, 44 a.C. ou c. 1300.`}
+        </Hint>
+        <div className="time-buttons">
+          {onRemove ? (
+            <button type="button" className="danger" onClick={onRemove}>
+              Excluir
+            </button>
+          ) : (
+            <span />
+          )}
+          <button type="submit" className="primary" disabled={!good}>
+            {onRemove ? 'Salvar' : 'Adicionar'}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  )
+}
+
 export function TimelineOrError(props: TimelineProps) {
   const { file } = props
   const wrong = useMemo(() => {
@@ -364,23 +426,56 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   useLayoutEffect(() => {
-    const measure = () => setSize({ width: box.current!.clientWidth, height: box.current!.clientHeight - STRIP })
+    const measure = () => setSize({ width: box.current!.clientWidth, height: box.current!.clientHeight })
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(box.current!)
     return () => observer.disconnect()
   }, [])
-  const { width, height } = size
+  const placedMarks = useMemo(() => placeMarks(marksOf(data), dated.map((entry) => (entry.start ?? entry.end)!)), [data, dated])
+  const markRows = Math.min(MARK_ROWS, Math.max(0, ...placedMarks.map(({ row }) => row + 1)))
+  const strip = STRIP + (markRows && markRows * MARK_ROW + 4)
+  const { width } = size
+  const height = Math.max(0, size.height - strip)
 
   const [selected, setSelected] = useState<string | null>(null)
   const [dating, setDating] = useState<string | null>(null)
   const [settings, setSettings] = useState(false)
+  /** A marcação aberta. Sem id, é uma nova. */
+  const [marking, setMarking] = useState<Partial<TimelineMark> | null>(null)
   const [picking, setPicking] = useState<{ label: string; files: FileEntry[]; run(path: string): void } | null>(null)
 
   const remove = (id: string) => {
     setSelected(null)
     setDating(null)
     doc.apply({ ...doc.data, nodes: doc.data.nodes.filter((item) => item.id !== id) })
+  }
+  const setMarks = (change: (marks: TimelineMark[]) => TimelineMark[]) => {
+    const marks = change(marksOf(doc.data))
+    doc.apply({ ...doc.data, marks: marks.length ? marks : undefined })
+  }
+  const changeMark = (id: string, fields: Partial<TimelineMark>) => setMarks((marks) => marks.map((mark) => (mark.id === id ? { ...mark, ...fields } : mark)))
+  const removeMark = (id: string) => setMarks((marks) => marks.filter((mark) => mark.id !== id))
+  const newMark = () => setMarking({ start: front?.start ? textOf(front.start) : '' })
+  const markMenu = (event: React.MouseEvent, mark: TimelineMark) => {
+    event.preventDefault()
+    const at = placedMarks.find((placed) => placed.mark.id === mark.id)
+    showMenu({
+      x: event.clientX,
+      y: event.clientY,
+      items: [
+        { label: 'Mudar a marcação', run: () => setMarking(mark) },
+        ...(at
+          ? [
+              { label: 'Ir para o início', run: () => goTo(Math.round(at.start)) },
+              { label: 'Ir para o fim', run: () => goTo(Math.round(at.end)) }
+            ]
+          : []),
+        { label: 'Cor', colors: STICKIES, required: true, current: mark.color, choose: (color) => color && changeMark(mark.id, { color }) },
+        'line',
+        { label: 'Excluir a marcação', danger: true, run: () => removeMark(mark.id) }
+      ]
+    })
   }
   const known = () => new Map(doc.data.nodes.map((item) => [pathOf(item).toLowerCase(), item.id]))
   const add = (list: string[]) => {
@@ -594,6 +689,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
   const every = Math.ceil(90 / gap)
 
   const road = useMemo(() => roadAt(position, width, height), [position, width, height])
+  const onRoad = useMemo(() => marksOnRoad(placedMarks, position, width, height), [placedMarks, position, width, height])
   const near = part(Math.ceil(position + NEAR), Math.floor(position + FAR) + 1)
   const cardScale = Math.max(0.3, Math.min(height / 1150, width * 0.0005))
   const yearSize = Math.min(height * 0.116, width * 0.042)
@@ -649,9 +745,20 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
         <div className="time-road" style={{ height }}>
           <svg width={width} height={height} aria-hidden="true">
             <path className="time-floor" d={road.floor} />
+            {onRoad.areas.map(({ mark, floor }) => (
+              <g key={mark.id} style={{ '--mark': markColor(mark.color) } as React.CSSProperties}>
+                <path className="time-area-floor" d={floor} />
+              </g>
+            ))}
             <path className="time-lines" d={road.rungs + road.lanes} />
             <path className="time-ticks" d={road.ticks} />
             <path className="time-edges" d={road.edges} />
+            {onRoad.areas.map(({ mark, edge, lines }) => (
+              <g key={mark.id} style={{ '--mark': markColor(mark.color) } as React.CSSProperties}>
+                <path className="time-area-edge" d={edge} />
+                <path className="time-area-lines" d={lines} />
+              </g>
+            ))}
             {near.map(({ entry, distance }) => {
               const year = yearOf((entry.start ?? entry.end)!)
               const x = width * (0.5 + halfAt(distance) + 0.056 * scaleAt(distance))
@@ -672,6 +779,22 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
               )
             })}
           </svg>
+          {onRoad.flags.map(({ mark, end, x, y, size, distance }) => (
+            <button
+              key={mark.id + end}
+              className="time-flag"
+              data-end={end}
+              title={`${mark.name}, ${mark.start} – ${mark.end}`}
+              style={{ '--mark': markColor(mark.color), right: width - x, bottom: height - y, height: Math.round(size * 1.9), maxWidth: Math.max(96, x - 10), fontSize: size, opacity: fadeAt(distance) } as React.CSSProperties}
+              onClick={(event) => {
+                event.stopPropagation()
+                setMarking(mark)
+              }}
+              onContextMenu={(event) => markMenu(event, mark)}
+            >
+              <span>{end ? `Fim de ${mark.name}` : mark.name}</span>
+            </button>
+          ))}
           {near.map(({ entry, index, distance }) => {
             const [scale, fade] = [scaleAt(distance), fadeAt(distance)]
             return (
@@ -704,7 +827,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
           </div>
         )}
         {ready && !dated.length && (
-          <p className="time-empty">{undated.length ? 'As páginas daqui ainda não têm data.' : 'Adicione páginas que tenham uma data, ou arraste da árvore uma página, uma pasta ou uma base.'}</p>
+          <p className="time-empty">{undated.length ? 'As páginas daqui ainda não têm data.' : data.marks?.length ? 'As marcações aparecem quando houver páginas com data.' : 'Adicione páginas que tenham uma data, ou arraste da árvore uma página, uma pasta ou uma base.'}</p>
         )}
         <Bar label="Timeline" className="time-bar">
           <MenuButton
@@ -714,7 +837,9 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
               { label: 'Página do cofre', run: pickPage },
               { label: 'Páginas de uma pasta', run: pickFolder },
               { label: 'Páginas de uma base', run: pickBase },
-              { label: 'Página nova', run: () => void newPage() }
+              { label: 'Página nova', run: () => void newPage() },
+              'line',
+              { label: 'Marcação', run: newMark }
             ]}
           >
             <NewNoteIcon /> Adicionar <ChevronIcon />
@@ -731,7 +856,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
         </Bar>
         <div
           className="time-strip"
-          style={{ height: STRIP }}
+          style={{ height: strip }}
           role="slider"
           aria-label="Posição na timeline"
           aria-valuemin={1}
@@ -749,6 +874,25 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
           onPointerCancel={() => setHeld(null)}
         >
           {front && <div className="time-window" style={{ left: position * gap - shift, width: gap * Math.min(FAR, dated.length - position) }} />}
+          {placedMarks.map(({ mark, start, end, row }) => {
+            const left = (start + 0.5) * gap - shift
+            const right = (end + 0.5) * gap - shift
+            if (right < 0 || left > width) return null
+            // O nome continua à vista quando o começo já saiu da tela.
+            const from = Math.max(left, -4)
+            return (
+              <div
+                key={mark.id}
+                className="time-span"
+                title={`${mark.name}, ${mark.start} – ${mark.end}`}
+                style={{ '--mark': markColor(mark.color), left: from, width: Math.max(4, right - from), top: STRIP + Math.min(row, MARK_ROWS - 1) * MARK_ROW } as React.CSSProperties}
+                onContextMenu={(event) => markMenu(event, mark)}
+                onDoubleClick={() => setMarking(mark)}
+              >
+                {mark.name}
+              </div>
+            )
+          })}
           {inStrip.map(({ entry, index }) => (
             <div key={entry.id} className="time-mark" style={{ left: (index + 0.5) * gap - shift }} data-front={entry === front}>
               {index % every === 0 && <small>{markOf(entry)}</small>}
@@ -759,6 +903,29 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
       </div>
       <Presence>
         {picking && <FilePicker label={picking.label} files={picking.files} recent={recent} onPick={picking.run} onClose={() => setPicking(null)} />}
+      </Presence>
+      <Presence>
+        {marking && (
+          <MarkDialog
+            key={marking.id ?? 'nova'}
+            mark={marking}
+            onSave={(fields) => {
+              const { id } = marking
+              setMarking(null)
+              if (id) changeMark(id, fields)
+              else setMarks((marks) => [...marks, { id: newId(), ...fields }])
+            }}
+            onRemove={
+              marking.id
+                ? () => {
+                    setMarking(null)
+                    removeMark(marking.id!)
+                  }
+                : undefined
+            }
+            onClose={() => setMarking(null)}
+          />
+        )}
       </Presence>
       <Presence>{loading && <LoadingDialog {...loading} onCancel={cancel} />}</Presence>
       <Presence>

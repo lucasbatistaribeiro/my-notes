@@ -313,6 +313,88 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   ipcMain.removeHandler('file:read')
   ipcMain.handle('file:read', reading)
 
+  // Marcações: um período com nome e cor
+  const products = { SK4: 1956, T3: 1958, T1000: 1963, TP1: 1959, 'Vitsœ 606': 1960, 'Aromaster': 1972, ET22: 1976, AB1: 1987 }
+  for (const [name, year] of Object.entries(products)) writeFileSync(join(vault, `${name}.md`), `---\nano: ${year}\n---\n`)
+  writeFileSync(join(vault, 'Rams.timeline'), JSON.stringify({ nodes: Object.keys(products).map((name, i) => ({ id: String(i), type: 'file', file: `${name}.md` })) }))
+  const rams = (test) => file('Rams.timeline', test)
+  await row('Rams.timeline')
+  await order('SK4, 1956 | T3, 1958 | TP1, 1959 | Vitsœ 606, 1960 | T1000, 1963 | Aromaster, 1972 | ET22, 1976 | AB1, 1987')
+  await sleep(300)
+  const plainStrip = await run(`document.querySelector('.time-strip').offsetHeight`)
+  const markForm = () => waitFor(`document.querySelector('dialog[open] .time-colors')`, 'janela da marcação')
+  const mark = async (name, start, end, color) => {
+    await fromBar('Adicionar', 'Marcação')
+    await markForm()
+    await write(0, name)
+    await write(1, start)
+    await write(2, end)
+    await run(`document.querySelector('dialog[open] .time-colors [aria-label=${q(color)}]').click()`)
+    await sleep(50)
+  }
+  const save = () => run(`document.querySelector('dialog[open] [type=submit]').click()`)
+  await mark('Rádios', '1970', '1950', 'Coral')
+  check('uma marcação ao contrário avisa e não salva', (await run(`document.querySelector('dialog[open] [type=submit]').disabled && document.querySelector('dialog[open] [role=alert]').textContent`)) === 'O fim vem antes do início.')
+  await write(1, '1956')
+  await write(2, '1959')
+  await save()
+  check('uma marcação vai para o arquivo, com a cor do post-it', await rams((d) => d.marks?.length === 1 && d.marks[0].name === 'Rádios' && d.marks[0].color === '1' && d.marks[0].start === '1956' && d.marks[0].end === '1959'), read('Rams.timeline'))
+  await noDialog()
+  await mark('Era espacial', '1957', '1975', 'Azul')
+  await save()
+  await noDialog()
+  await rams((d) => d.marks.length === 2)
+  await sleep(300)
+  /** Onde estão a bandeira, a barra de baixo e os pontos das páginas. */
+  const seen = () => run(`(() => {
+    const box = (e) => { const r = e.getBoundingClientRect(); return { text: e.textContent, x: r.x, right: r.right, y: r.y, bottom: r.bottom, color: getComputedStyle(e).backgroundColor } }
+    const road = box(document.querySelector('.time-road'))
+    return { road, strip: box(document.querySelector('.time-strip')), flags: [...document.querySelectorAll('.time-flag')].map(box), spans: [...document.querySelectorAll('.time-span')].map(box), dots: [...document.querySelectorAll('.time-mark')].map((e) => e.getBoundingClientRect().x) }
+  })()`)
+  const now2 = await seen()
+  check('as bandeiras ficam do lado esquerdo', now2.flags.length >= 3 && now2.flags.every((f) => f.x >= now2.road.x && f.right < now2.road.x + (now2.road.right - now2.road.x) / 2), q(now2.flags))
+  check('e não ficam uma sobre a outra', now2.flags.every((a, i) => now2.flags.every((b, j) => i >= j || a.bottom <= b.y || b.bottom <= a.y || a.right <= b.x || b.right <= a.x)), q(now2.flags))
+  const [radios, space] = ['Rádios', 'Era espacial'].map((name) => now2.spans.find((s) => s.text === name))
+  const near2 = (a, b) => Math.abs(a - b) < 2
+  check('a faixa de baixo mostra as mesmas marcações, no lugar das datas', near2(radios.x, now2.dots[0]) && near2(radios.right, now2.dots[2]) && space.x > now2.dots[0] && space.x < now2.dots[1] && space.right > now2.dots[5] && space.right < now2.dots[6], q([radios, space, now2.dots]))
+  check('com as cores do post-it, em linhas diferentes', radios.color === 'rgb(255, 175, 163)' && space.color === 'rgb(128, 202, 255)' && space.y >= radios.bottom, q([radios, space]))
+  check('e a faixa cresce só o que precisa', plainStrip === 60 && now2.strip.bottom - now2.strip.y === 60 + 2 * 18 + 4, `${plainStrip}`)
+  key('Home')
+  for (let i = 0; i < 4; i++) key('Up')
+  await sleep(900)
+  const inside = await seen()
+  check('dentro do período, o nome continua à vista', inside.flags.some((f) => f.text === 'Era espacial' && f.y > inside.road.y && f.bottom < inside.road.bottom) && !inside.flags.some((f) => f.text === 'Rádios'), q(inside.flags))
+  if (process.env.MYNOTES_FOTOS) {
+    writeFileSync(join(process.env.MYNOTES_FOTOS, 'marcas-dentro.png'), (await t.page.capturePage()).toPNG())
+    key('Home')
+    await sleep(900)
+    writeFileSync(join(process.env.MYNOTES_FOTOS, 'marcas.png'), (await t.page.capturePage()).toPNG())
+  }
+  await run(`[...document.querySelectorAll('.time-flag')].find((f) => f.textContent === 'Era espacial').click()`)
+  await markForm()
+  if (process.env.MYNOTES_FOTOS) {
+    await sleep(300)
+    writeFileSync(join(process.env.MYNOTES_FOTOS, 'marcas-janela.png'), (await t.page.capturePage()).toPNG())
+  }
+  await write(0, 'Corrida espacial')
+  await save()
+  check('um clique na bandeira muda a marcação', await rams((d) => d.marks[1].name === 'Corrida espacial' && d.marks[1].start === '1957' && d.marks.length === 2), read('Rams.timeline'))
+  await noDialog()
+  const spanMenu = (name, label) => run(`(async () => {
+    const e = [...document.querySelectorAll('.time-span')].find((s) => s.textContent === ${q(name)}); const r = e.getBoundingClientRect()
+    e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.x + 5, clientY: r.y + 5 }))
+    await new Promise((d) => setTimeout(d, 100));
+    [...document.querySelectorAll('.menu button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === ${q(label)}).click()
+  })()`)
+  await spanMenu('Corrida espacial', 'Verde')
+  check('o menu da barra troca a cor', await rams((d) => d.marks[1].color === '4'), read('Rams.timeline'))
+  await spanMenu('Corrida espacial', 'Ir para o fim')
+  check('e leva até o fim do período', await isAt('1972 6 de 8') || (await isAt('1976 7 de 8')), await now())
+  await spanMenu('Rádios', 'Excluir a marcação')
+  check('e exclui', await rams((d) => d.marks.length === 1))
+  undo()
+  check('desfazer traz de volta', await rams((d) => d.marks.length === 2 && d.marks[0].name === 'Rádios'))
+
   // Criar e erros
   await t.press('Nova timeline')
   await waitFor(`document.querySelector('.time-empty') || document.querySelector('.name-input')`, 'timeline nova')
