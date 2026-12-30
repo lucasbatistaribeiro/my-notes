@@ -78,6 +78,8 @@ export function App() {
   const [folders, setFolders] = useState<string[]>([])
   const [order, setOrder] = useState<TreeOrder>(new Map())
   const [openFolders, setOpenFolders] = useState<ReadonlySet<string>>(new Set())
+  /** As pastas com muitos itens que mostram todos. */
+  const [wholeFolders, setWholeFolders] = useState<ReadonlySet<string>>(new Set())
   const [selected, setSelected] = useState<TreeItem | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [titleOfFile, setTitleOfFile] = useState<OpenFile | null>(null)
@@ -194,6 +196,7 @@ export function App() {
       setIndex({ busy: true, text: '' })
       setError('')
       setOpenFolders(new Set())
+      setWholeFolders(new Set())
       setSelected(null)
       setRenaming(null)
       setToast(null)
@@ -228,6 +231,7 @@ export function App() {
         setModes((modes) => Object.fromEntries(Object.entries(modes).map(([path, mode]) => [movedPath(path, from, to), mode])))
         setRecent((list) => list.map((path) => movedPath(path, from, to)))
         setOpenFolders((open) => new Set([...open].map((path) => movedPath(path, from, to))))
+        setWholeFolders((whole) => new Set([...whole].map((path) => movedPath(path, from, to))))
         setSelected((item) => item && { ...item, path: movedPath(item.path, from, to) })
         platform.vaultSettings().then(setSettings, () => {})
       }
@@ -984,6 +988,14 @@ export function App() {
                   folders={folders}
                   order={order}
                   open={openFolders}
+                  whole={wholeFolders}
+                  onToggleWhole={(path) =>
+                    setWholeFolders((whole) => {
+                      const next = new Set(whole)
+                      if (!next.delete(path)) next.add(path)
+                      return next
+                    })
+                  }
                   current={path ?? undefined}
                   selected={selected?.path}
                   renaming={renaming}

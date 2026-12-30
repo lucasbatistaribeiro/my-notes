@@ -38,6 +38,8 @@
 .lp-link-missing[data-target] { text-decoration-style: dashed; }
 .lp-missing { color: var(--muted); font-style: italic; }
 .lp-image { max-width: 100%; max-height: 480px; border-radius: var(--radius-s); vertical-align: bottom; }
+/* Só no texto da página: num cartão do canvas ou numa célula, a imagem continua contida. */
+.page .lp-image-wide:not(.lp-cell *) { width: 100%; max-height: none; }
 .lp-embed { display: inline-block; width: 100%; vertical-align: top; font: 14px/1.5 var(--ui); white-space: normal; word-break: normal; overflow-wrap: normal; cursor: default; }
 .lp-checkbox { width: 16px; height: 16px; margin: 0 6px 0 0; vertical-align: -2px; accent-color: var(--accent); }
 .lp-bullet { display: inline-block; min-width: 1em; text-align: center; font-size: 1.15em; line-height: 1; }

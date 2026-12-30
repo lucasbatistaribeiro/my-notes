@@ -21,6 +21,8 @@ aside nav > button { flex: none; white-space: nowrap; }
 .row { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; height: 28px; padding: 0 8px 0 calc(8px + var(--depth) * 20px); text-align: left; color: color-mix(in srgb, var(--text) 78%, var(--muted)); }
 .row.folder, .row.current { color: var(--text); }
 .row.current { background: var(--strong); }
+.row.more { color: var(--muted); }
+.row.more:is(:hover, :focus-visible) { color: var(--text); }
 .row svg { flex: none; color: var(--muted); }
 .row.current > svg { color: inherit; }
 /* Uma linha por pasta aberta em volta, embaixo da seta dela. */

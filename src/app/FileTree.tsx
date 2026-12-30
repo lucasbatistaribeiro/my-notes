@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { FileEntry } from '../platform'
-import { baseOf, folderOf, isImage, isNote, kindOf, titleOf } from '../vault/names'
+import { baseOf, folderOf, isImage, isNote, joinPath, kindOf, titleOf } from '../vault/names'
 import { type Child, inOrder, ORGANIZE, type Organize, type TreeOrder } from '../vault/order'
 import type { MenuState } from '../ui/Menu'
 import { MenuButton } from '../ui/MenuButton'
 import { NameInput } from '../ui/NameInput'
 import { DRAG } from '../ui/drag'
 import { DragLabel, hideDragImage } from '../ui/DragLabel'
-import { ChevronIcon, FileIcon, FolderIcon, ImageIcon, NewBaseIcon, NewCanvasIcon, NewTimelineIcon, NoteIcon, SortIcon } from '../ui/icons'
+import { ChevronIcon, ChevronUpIcon, FileIcon, FolderIcon, ImageIcon, NewBaseIcon, NewCanvasIcon, NewTimelineIcon, NoteIcon, SortIcon } from '../ui/icons'
 import { VirtualList } from '../ui/VirtualList'
 
 interface TreeNode extends Child {
@@ -19,7 +19,18 @@ export interface TreeItem {
   path: string
   folder: boolean
 }
-type Row = TreeItem & { name: string; depth: number; open: boolean; count: number }
+type Row = TreeItem & {
+  name: string
+  depth: number
+  open: boolean
+  count: number
+  /** Só na linha que mostra ou esconde o resto de uma pasta grande. first é o primeiro escondido, e before, o nome que vem depois do último à vista. */
+  more?: { folder: string; hidden: number; first: string; before: string | null }
+}
+
+/** Uma pasta com mais itens do que MANY mostra só os primeiros. */
+const [MANY, FIRST] = [100, 50]
+const ROW = 28
 
 /** As pastas, por caminho. A raiz é ''. */
 function buildTree(files: FileEntry[], folders: string[], order: TreeOrder) {
@@ -57,6 +68,7 @@ function placeAt(rows: Row[], tree: Map<string, TreeNode>, from: string, index: 
   const row = rows[index]
   let place: Place
   if (!row) place = { folder: '', before: null, line: { index: rows.length, depth: 0 } }
+  else if (row.more) place = { folder: row.more.folder, before: row.more.before, line: { index, depth: row.depth } }
   else if (row.folder && y >= 0.25 && (row.open || y <= 0.75)) {
     place = { folder: row.path, before: tree.get(row.path)!.children[0]?.name ?? null, line: row.open ? { index: index + 1, depth: row.depth + 1 } : null }
   } else if (y < 0.5) place = { folder: folderOf(row.path), before: baseOf(row.path), line: { index, depth: row.depth } }
@@ -88,10 +100,13 @@ interface Props {
   folders: string[]
   order: TreeOrder
   open: ReadonlySet<string>
+  /** As pastas grandes que mostram tudo. */
+  whole: ReadonlySet<string>
   current?: string
   selected?: string
   renaming: string | null
   onToggle(path: string): void
+  onToggleWhole(path: string): void
   onSelect(item: TreeItem): void
   onOpen(path: string, newTab: boolean): void
   onMenu(event: React.MouseEvent, item: TreeItem | null): void
@@ -106,26 +121,59 @@ interface Props {
 }
 
 export function FileTree(props: Props) {
-  const { files, folders, order, open, current, selected, renaming } = props
+  const { files, folders, order, open, whole, current, selected, renaming } = props
   const [place, setPlace] = useState<Place | null>(null)
   const dropOn = place?.folder ?? null
   const [dragged, setDragged] = useState<TreeItem | null>(null)
   /** O mesmo que dragged, para os eventos que chegam antes de a tela ser refeita. */
   const from = useRef<string | null>(null)
+  /** O último item solto na árvore. Ele fica à vista onde a pessoa o deixou. */
+  const [dropped, setDropped] = useState('')
   const tree = useMemo(() => buildTree(files, folders, order), [files, folders, order])
   const rows = useMemo(() => {
     const out: Row[] = []
     const add = (parent: TreeNode, depth: number) => {
-      for (const { path, name, folder, children } of parent.children) {
+      const large = parent.children.length > MANY
+      const all = whole.has(parent.path)
+      let [hidden, first, last] = [0, '', 0]
+      for (const [i, { path, name, folder, children }] of parent.children.entries()) {
+        // O que a pessoa está usando aparece sempre, mesmo no meio do que está escondido.
+        const inUse = [current, renaming, dropped].some((used) => used && (used === path || (folder && used.startsWith(`${path}/`))))
+        if (large && !all && i >= FIRST && !inUse) {
+          hidden++
+          first ||= path
+          continue
+        }
+        last = i
         const isOpen = folder && open.has(path)
         out.push({ path, name: folder ? name : titleOf(path), depth, folder, open: isOpen, count: children.length })
         if (isOpen) add(tree.get(path)!, depth + 1)
       }
+      if (!large) return
+      const more = { folder: parent.path, hidden, first, before: parent.children[last + 1]?.name ?? null }
+      out.push({ path: `${parent.path}//`, name: hidden ? `Ver todos os ${hidden.toLocaleString('pt-BR')} restantes` : 'Mostrar menos', depth, folder: false, open: all, count: 0, more })
     }
     add(tree.get('')!, 0)
     return out
-  }, [tree, open])
+  }, [tree, open, whole, current, renaming, dropped])
   const show = useMemo(() => rows.findIndex((row) => row.path === (renaming ?? current)), [rows, renaming, current])
+
+  // Mostrar tudo não rola a árvore. Mostrar menos mantém a linha clicada embaixo do mouse.
+  const box = useRef<HTMLDivElement>(null)
+  const toggled = useRef<{ path: string; index: number; top: number; focus: string } | null>(null)
+  const toggleWhole = (row: Row, index: number, byKey: boolean) => {
+    toggled.current = { path: row.path, index, top: box.current!.querySelector('.list')!.scrollTop, focus: byKey ? row.more!.first : '' }
+    props.onToggleWhole(row.more!.folder)
+  }
+  useLayoutEffect(() => {
+    const before = toggled.current
+    if (!before) return
+    toggled.current = null
+    const moved = rows.findIndex(({ path }) => path === before.path) - before.index
+    box.current!.querySelector('.list')!.scrollTop = before.top + Math.min(0, moved) * ROW
+    // Pelo teclado, o foco segue no primeiro que apareceu.
+    if (before.focus) [...box.current!.querySelectorAll<HTMLElement>('.row')].find(({ title }) => title === before.focus)?.focus({ preventScroll: true })
+  }, [whole])
 
   const line = place?.line
   const lineOf = (row: Row) => {
@@ -162,14 +210,16 @@ export function FileTree(props: Props) {
       setPlace(null)
       const path = event.dataTransfer.getData(DRAG)
       const to = path && placeOf(event, path, index)
-      if (to) props.onMove(path, to.folder, to.before)
+      if (!to) return
+      setDropped(joinPath(to.folder, baseOf(path)))
+      props.onMove(path, to.folder, to.before)
     }
   })
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, row: Row) => {
     const { currentTarget: button, key } = event
-    if (key === 'F2') props.onRename(row)
-    else if (key === 'Delete') props.onTrash(row)
+    if (key === 'F2' && !row.more) props.onRename(row)
+    else if (key === 'Delete' && !row.more) props.onTrash(row)
     else if (key === 'ArrowDown') button.parentElement!.nextElementSibling?.querySelector<HTMLElement>('.row')?.focus()
     else if (key === 'ArrowUp') button.parentElement!.previousElementSibling?.querySelector<HTMLElement>('.row')?.focus()
     else if ((key === 'ArrowRight' && row.folder && !row.open) || (key === 'ArrowLeft' && row.open)) props.onToggle(row.path)
@@ -182,16 +232,36 @@ export function FileTree(props: Props) {
   return (
     <div
       className="tree"
+      ref={box}
       onContextMenu={(event) => props.onMenu(event, null)}
       onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node) && setPlace(null)}
       {...dropTarget(-1)}
     >
       <VirtualList
         items={rows}
-        rowHeight={28}
+        rowHeight={ROW}
         show={show}
         render={(row, index) => {
           const style = { '--depth': row.depth, '--line-depth': line?.depth } as React.CSSProperties
+          const { more } = row
+          if (more) {
+            return (
+              <div key={row.path} className="tree-row" {...dropTarget(index)}>
+                <button
+                  className="row more"
+                  style={style}
+                  data-line={lineOf(row)}
+                  aria-expanded={!more.hidden}
+                  onClick={(event) => toggleWhole(row, index, !event.detail)}
+                  onContextMenu={(event) => props.onMenu(event, more.folder ? { path: more.folder, folder: true } : null)}
+                  onKeyDown={(event) => onKeyDown(event, row)}
+                >
+                  {more.hidden ? <ChevronIcon /> : <ChevronUpIcon />}
+                  <span className="ellipsis">{row.name}</span>
+                </button>
+              </div>
+            )
+          }
           const Icon = row.folder ? FolderIcon : iconOf(row.path)
           // O ícone de um arquivo fica embaixo do ícone da pasta dele, por isso não há espaço para a seta.
           const start = (
