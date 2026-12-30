@@ -1,6 +1,6 @@
 /** As marcações: um período com nome e cor. A pista anda por página, então a data de cada ponta vira um lugar entre as páginas. */
 import { type Moment, parseMoment } from './dates'
-import { FAR, halfAt, heightAt, NEAR, scaleAt } from './perspective'
+import { FAR, halfAt, heightAt, laneOf, NEAR, scaleAt } from './perspective'
 import type { TimelineData, TimelineMark } from './timeline-doc'
 
 /** Em anos. O fim de um ano, de um mês ou de um dia é o começo do seguinte. */
@@ -56,25 +56,20 @@ export function placeMarks(marks: TimelineMark[], moments: Moment[]): PlacedMark
 export interface Dot {
   mark: TimelineMark
   end: boolean
-  /** Em pixels, desde o começo da faixa. */
-  x: number
-  row: number
+  /** O lugar entre as páginas. */
+  at: number
+  /** A altura, na mesma medida das faixas. Entre duas páginas, fica entre as alturas delas. */
+  lane: number
 }
 
-/** Os círculos da faixa de baixo, um em cada ponta. Os que ficariam um sobre o outro descem uma linha. */
-export function dotsOf(placed: PlacedMark[], gap: number, size: number): Dot[] {
-  const dots = placed.flatMap(({ mark, start, end, point }): Dot[] => {
-    const dot = (at: number, end: boolean) => ({ mark, end, x: (at + 0.5) * gap, row: 0 })
-    return point ? [dot(start, false)] : [dot(start, false), dot(end, true)]
-  })
-  dots.sort((a, b) => a.x - b.x || Number(a.end) - Number(b.end))
-  const rows: number[] = []
-  for (const dot of dots) {
-    const free = rows.findIndex((x) => x + size <= dot.x)
-    dot.row = free < 0 ? rows.length : free
-    rows[dot.row] = dot.x
+/** Os círculos da faixa de baixo, um em cada ponta, na linha das páginas. */
+export function dotsOf(placed: PlacedMark[], pages: number): Dot[] {
+  const laneAt = (at: number) => {
+    const inside = Math.max(0, Math.min(pages - 1, at))
+    const [before, part] = [Math.floor(inside), inside % 1]
+    return laneOf(before) * (1 - part) + laneOf(Math.ceil(inside)) * part
   }
-  return dots
+  return placed.flatMap(({ mark, start, end, point }) => (point ? [start] : [start, end]).map((at, i) => ({ mark, end: i === 1, at, lane: laneAt(at) })))
 }
 
 export interface Flag {

@@ -58,10 +58,8 @@ interface Memory {
 
 const STRIP = 60
 const STRIP_GAP = 34
-/** Os círculos das marcações ficam embaixo das páginas, em até quatro linhas. Se precisar de mais, elas se apertam. */
-const DOT = 14
-const DOT_ROWS = 4
-
+/** O meio dos losangos e dos círculos na faixa de baixo. */
+const stripY = (lane: number) => 38 + lane * 10
 const markText = ({ name, start, end }: TimelineMark) => `${name}, ${start}${end ? ` – ${end}` : ''}`
 const markColor = (color: string) => STICKIES.find(({ value }) => value === color)?.css ?? STICKIES[2].css
 /** Quanto rolar para andar uma página. */
@@ -459,12 +457,12 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
   // A faixa de baixo mostra tudo. Com muitas páginas, ela anda junto.
   const gap = Math.max(STRIP_GAP, width / Math.max(1, dated.length))
   const placedMarks = useMemo(() => placeMarks(marksOf(data), dated.map((entry) => (entry.start ?? entry.end)!)), [data, dated])
-  const dots = useMemo(() => dotsOf(placedMarks, gap, DOT), [placedMarks, gap])
-  const dotRows = Math.max(0, ...dots.map(({ row }) => row + 1))
-  const dotStep = dotRows > DOT_ROWS ? (DOT * (DOT_ROWS - 1)) / (dotRows - 1) : DOT
+  const dots = useMemo(() => dotsOf(placedMarks, dated.length), [placedMarks, dated])
+  /** Que círculo está por cima em cada página: o vazado deixa ver o fundo. */
+  const marked = useMemo(() => new Map(dots.map(({ at, end }) => [at, end ? 'end' : 'start'])), [dots])
   /** Vale para todas as timelines deste aparelho. */
   const [showStrip, setShowStrip] = useSetting<boolean>('faixa-timeline', true)
-  const strip = showStrip ? STRIP + Math.min(DOT_ROWS, dotRows) * DOT : 0
+  const strip = showStrip ? STRIP : 0
   const height = Math.max(0, size.height - strip)
 
   const [selected, setSelected] = useState<string | null>(null)
@@ -912,25 +910,28 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
             onPointerCancel={() => setHeld(null)}
           >
             {front && <div className="time-window" style={{ left: position * gap - shift, width: gap * Math.min(FAR, dated.length - position) }} />}
-            {dots.map(({ mark, end, x, row }) => {
-              const left = x - shift
-              if (left < -DOT || left > width + DOT) return null
+            {dots.map(({ mark, end, at, lane }) => {
+              const left = (at + 0.5) * gap - shift
+              if (left < -10 || left > width + 10) return null
+              // Um círculo pode cobrir outro, e uma página pode estar dentro dele: a dica diz todos.
+              const here = dots.filter((dot) => Math.abs(dot.at - at) * gap < 2).map((dot) => `${dot.end ? 'Fim de ' : ''}${markText(dot.mark)}`)
+              const page = dated[at]
               return (
                 <i
                   key={mark.id + end}
                   className="time-dot"
                   data-end={end}
-                  title={`${end ? 'Fim de ' : ''}${markText(mark)}`}
-                  style={{ '--mark': markColor(mark.color), left, top: STRIP + row * dotStep } as React.CSSProperties}
+                  title={[...here, ...(page ? [`${titleOf(page.path)}, ${rangeOf(page)}`] : [])].join('\n')}
+                  style={{ '--mark': markColor(mark.color), left, top: stripY(lane) } as React.CSSProperties}
                   onContextMenu={(event) => markMenu(event, mark)}
                   onDoubleClick={() => openMark(mark)}
                 />
               )
             })}
             {inStrip.map(({ entry, index }) => (
-              <div key={entry.id} className="time-mark" style={{ left: (index + 0.5) * gap - shift }} data-front={entry === front}>
+              <div key={entry.id} className="time-mark" style={{ left: (index + 0.5) * gap - shift }} data-front={entry === front} data-marked={marked.get(index)}>
                 {index % every === 0 && <small>{markOf(entry)}</small>}
-                <i style={{ top: 28 + laneOf(index) * 10 }} title={`${titleOf(entry.path)}, ${rangeOf(entry)}`} />
+                <i style={{ top: stripY(laneOf(index)) }} title={`${titleOf(entry.path)}, ${rangeOf(entry)}`} />
               </div>
             ))}
           </div>
