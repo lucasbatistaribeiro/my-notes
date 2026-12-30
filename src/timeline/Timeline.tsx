@@ -24,7 +24,7 @@ import { folderOf, isBase, isNote, joinPath, titleOf } from '../vault/names'
 import type { OpenFile } from '../vault/open-file'
 import type { Property } from '../vault/properties'
 import { endOf, isEndName, type Moment, orderOf, parseMoment, startOf, textOf, yearOf } from './dates'
-import { dotsOf, FLAG, inOrder, marksOf, marksOnRoad, placeMarks } from './marks'
+import { FLAG, inOrder, marksOf, marksOnRoad, placeMarks } from './marks'
 import { fadeAt, FAR, halfAt, heightAt, laneOf, NEAR, roadAt, scaleAt } from './perspective'
 import { parseTimeline, TimelineDoc, type TimelineItem, type TimelineMark } from './timeline-doc'
 
@@ -58,8 +58,6 @@ interface Memory {
 
 const STRIP = 60
 const STRIP_GAP = 34
-/** O meio dos losangos e dos círculos na faixa de baixo. */
-const stripY = (lane: number) => 38 + lane * 10
 const markText = ({ name, start, end }: TimelineMark) => `${name}, ${start}${end ? ` – ${end}` : ''}`
 const markColor = (color: string) => STICKIES.find(({ value }) => value === color)?.css ?? STICKIES[2].css
 /** Quanto rolar para andar uma página. */
@@ -457,9 +455,6 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
   // A faixa de baixo mostra tudo. Com muitas páginas, ela anda junto.
   const gap = Math.max(STRIP_GAP, width / Math.max(1, dated.length))
   const placedMarks = useMemo(() => placeMarks(marksOf(data), dated.map((entry) => (entry.start ?? entry.end)!)), [data, dated])
-  const dots = useMemo(() => dotsOf(placedMarks, dated.length), [placedMarks, dated])
-  /** Que círculo está por cima em cada página: o vazado deixa ver o fundo. */
-  const marked = useMemo(() => new Map(dots.map(({ at, end }) => [at, end ? 'end' : 'start'])), [dots])
   /** Vale para todas as timelines deste aparelho. */
   const [showStrip, setShowStrip] = useSetting<boolean>('faixa-timeline', true)
   const strip = showStrip ? STRIP : 0
@@ -910,28 +905,10 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
             onPointerCancel={() => setHeld(null)}
           >
             {front && <div className="time-window" style={{ left: position * gap - shift, width: gap * Math.min(FAR, dated.length - position) }} />}
-            {dots.map(({ mark, end, at, lane }) => {
-              const left = (at + 0.5) * gap - shift
-              if (left < -10 || left > width + 10) return null
-              // Um círculo pode cobrir outro, e uma página pode estar dentro dele: a dica diz todos.
-              const here = dots.filter((dot) => Math.abs(dot.at - at) * gap < 2).map((dot) => `${dot.end ? 'Fim de ' : ''}${markText(dot.mark)}`)
-              const page = dated[at]
-              return (
-                <i
-                  key={mark.id + end}
-                  className="time-dot"
-                  data-end={end}
-                  title={[...here, ...(page ? [`${titleOf(page.path)}, ${rangeOf(page)}`] : [])].join('\n')}
-                  style={{ '--mark': markColor(mark.color), left, top: stripY(lane) } as React.CSSProperties}
-                  onContextMenu={(event) => markMenu(event, mark)}
-                  onDoubleClick={() => openMark(mark)}
-                />
-              )
-            })}
             {inStrip.map(({ entry, index }) => (
-              <div key={entry.id} className="time-mark" style={{ left: (index + 0.5) * gap - shift }} data-front={entry === front} data-marked={marked.get(index)}>
+              <div key={entry.id} className="time-mark" style={{ left: (index + 0.5) * gap - shift }} data-front={entry === front}>
                 {index % every === 0 && <small>{markOf(entry)}</small>}
-                <i style={{ top: stripY(laneOf(index)) }} title={`${titleOf(entry.path)}, ${rangeOf(entry)}`} />
+                <i style={{ top: 28 + laneOf(index) * 10 }} title={`${titleOf(entry.path)}, ${rangeOf(entry)}`} />
               </div>
             ))}
           </div>
