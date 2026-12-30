@@ -24,7 +24,8 @@ export interface TimelineMark {
   /** O mesmo valor da cor de um post-it. */
   color: string
   start: string
-  end: string
+  /** Sem fim, é um ponto: só a linha e a bandeira. */
+  end?: string
   /** false: só as linhas e as bandeiras, sem a área colorida. */
   background?: boolean
   [extra: string]: unknown

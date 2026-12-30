@@ -44,6 +44,10 @@
 .time-flag > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
 .time-flag[data-end='true'], .time-flag[data-end='true']:hover { color: var(--text); background: color-mix(in srgb, var(--mark) 22%, var(--bg)); box-shadow: inset 0 0 0 1.5px var(--mark); }
 .time-span { position: absolute; height: 15px; padding: 0 6px; overflow: hidden; font-size: 10px; font-weight: 600; line-height: 15px; white-space: nowrap; text-overflow: ellipsis; color: #1e1e1e; background: var(--mark); border-radius: 3px; }
+/* Uma marcação sem fim: um traço e o nome. */
+.time-point { position: absolute; display: flex; height: 15px; padding-left: 5px; font-size: 10px; font-weight: 600; line-height: 15px; color: var(--text); border-left: 3px solid var(--mark); translate: -1.5px 0; }
+.time-point[data-before='true'] { padding: 0 5px 0 0; border: 0 solid var(--mark); border-right-width: 3px; translate: 1.5px 0; }
+.time-point > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .time-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .time-colors { display: flex; flex-wrap: wrap; gap: 10px; padding: 4px; }
 .time-colors button { width: 26px; height: 26px; padding: 0; border: 1px solid var(--group); border-radius: 50%; }

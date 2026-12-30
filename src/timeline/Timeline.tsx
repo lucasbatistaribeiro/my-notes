@@ -61,6 +61,9 @@ const STRIP_GAP = 34
 const MARK_ROW = 18
 const MARK_ROWS = 4
 
+/** O maior nome de um ponto na faixa de baixo. */
+const POINT_NAME = 96
+const markText = ({ name, start, end }: TimelineMark) => `${name}, ${start}${end ? ` – ${end}` : ''}`
 const markColor = (color: string) => STICKIES.find(({ value }) => value === color)?.css ?? STICKIES[2].css
 /** Quanto rolar para andar uma página. */
 const WHEEL = 240
@@ -285,30 +288,30 @@ function MarkDialog({ mark, onSave, onRemove, onClose }: { mark: Partial<Timelin
       <input value={value} placeholder={placeholder} spellCheck={false} onChange={(event) => set(event.target.value)} />
     </label>
   )
-  const good = !!name.trim() && !!from && !!to && !backwards
+  const good = !!name.trim() && !!from && !unknown && !backwards
   return (
     <Dialog title={onRemove ? 'Mudar a marcação' : 'Nova marcação'} onClose={onClose}>
       <form
         className="time-form"
         onSubmit={(event) => {
           event.preventDefault()
-          if (good) onSave({ name: name.trim(), color, start: start.trim(), end: end.trim(), background: background ? undefined : false })
+          if (good) onSave({ name: name.trim(), color, start: start.trim(), end: end.trim() || undefined, background: background || !end.trim() ? undefined : false })
         }}
       >
         {field('Nome', name, setName, 'Era espacial')}
         <div className="time-pair">
           {field('Início', start, setStart, '1957')}
-          {field('Fim', end, setEnd, '1975')}
+          {field('Fim (se tiver)', end, setEnd, 'Sem fim')}
         </div>
         <Hint role={unknown || backwards ? 'alert' : undefined}>
-          {backwards ? 'O fim vem antes do início.' : `${unknown ? 'Não entendi essa data. ' : ''}Escreva como 1796, 07/1796, 02/07/1796, 44 a.C. ou c. 1300.`}
+          {backwards ? 'O fim vem antes do início.' : `${unknown ? 'Não entendi essa data. ' : ''}Escreva como 1796, 07/1796, 02/07/1796, 44 a.C. ou c. 1300. Sem fim, a marcação é só uma linha com o nome.`}
         </Hint>
         <div className="time-colors" role="radiogroup" aria-label="Cor">
           {STICKIES.map(({ value, label, css }) => (
             <button key={value} type="button" role="radio" aria-checked={value === color} title={label} aria-label={label} style={{ background: css }} onClick={() => setColor(value)} />
           ))}
         </div>
-        <CheckSetting label="Fundo colorido" hint="Sem ele, ficam só as linhas e as bandeiras com o nome." checked={background} onChange={setBackground} />
+        {end.trim() && <CheckSetting label="Fundo colorido" hint="Sem ele, ficam só as linhas e as bandeiras com o nome." checked={background} onChange={setBackground} />}
         <div className="time-buttons">
           {onRemove ? (
             <button type="button" className="danger" onClick={onRemove}>
@@ -434,10 +437,12 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
     observer.observe(box.current!)
     return () => observer.disconnect()
   }, [])
-  const placedMarks = useMemo(() => placeMarks(marksOf(data), dated.map((entry) => (entry.start ?? entry.end)!)), [data, dated])
+  const { width } = size
+  // A faixa de baixo mostra tudo. Com muitas páginas, ela anda junto.
+  const gap = Math.max(STRIP_GAP, width / Math.max(1, dated.length))
+  const placedMarks = useMemo(() => placeMarks(marksOf(data), dated.map((entry) => (entry.start ?? entry.end)!), POINT_NAME / gap), [data, dated, gap])
   const markRows = Math.min(MARK_ROWS, Math.max(0, ...placedMarks.map(({ row }) => row + 1)))
   const strip = STRIP + (markRows && markRows * MARK_ROW + 4)
-  const { width } = size
   const height = Math.max(0, size.height - strip)
 
   const [selected, setSelected] = useState<string | null>(null)
@@ -469,12 +474,12 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
         { label: 'Mudar a marcação', run: () => setMarking(mark) },
         ...(at
           ? [
-              { label: 'Ir para o início', run: () => goTo(Math.round(at.start)) },
-              { label: 'Ir para o fim', run: () => goTo(Math.round(at.end)) }
+              { label: mark.end ? 'Ir para o início' : 'Ir para a marcação', run: () => goTo(Math.round(at.start)) },
+              ...(mark.end ? [{ label: 'Ir para o fim', run: () => goTo(Math.round(at.end)) }] : [])
             ]
           : []),
         { label: 'Cor', colors: STICKIES, required: true, current: mark.color, choose: (color) => color && changeMark(mark.id, { color }) },
-        { label: 'Fundo colorido', checked: mark.background !== false, run: () => changeMark(mark.id, { background: mark.background === false ? undefined : false }) },
+        ...(mark.end ? [{ label: 'Fundo colorido', checked: mark.background !== false, run: () => changeMark(mark.id, { background: mark.background === false ? undefined : false }) }] : []),
         'line',
         { label: 'Excluir a marcação', danger: true, run: () => removeMark(mark.id) }
       ]
@@ -675,8 +680,6 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
     return () => window.removeEventListener('keydown', listen)
   }, [])
 
-  // A faixa de baixo mostra tudo. Com muitas páginas, ela anda junto.
-  const gap = Math.max(STRIP_GAP, width / Math.max(1, dated.length))
   const long = gap * dated.length - width
   const natural = Math.max(0, Math.min(long, (position + 2) * gap - width / 2))
   /** Enquanto se arrasta, a faixa fica parada. */
@@ -748,7 +751,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
         <div className="time-road" style={{ height }}>
           <svg width={width} height={height} aria-hidden="true">
             <path className="time-floor" d={road.floor} />
-            {onRoad.areas.filter(({ mark }) => mark.background !== false).map(({ mark, floor }) => (
+            {onRoad.areas.filter(({ mark, floor }) => floor && mark.background !== false).map(({ mark, floor }) => (
               <g key={mark.id} style={{ '--mark': markColor(mark.color) } as React.CSSProperties}>
                 <path className="time-area-floor" d={floor} />
               </g>
@@ -758,7 +761,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
             <path className="time-edges" d={road.edges} />
             {onRoad.areas.map(({ mark, edge, lines }) => (
               <g key={mark.id} style={{ '--mark': markColor(mark.color) } as React.CSSProperties}>
-                {mark.background !== false && <path className="time-area-edge" d={edge} />}
+                {edge && mark.background !== false && <path className="time-area-edge" d={edge} />}
                 <path className="time-area-lines" d={lines} />
               </g>
             ))}
@@ -787,7 +790,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
               key={mark.id + end}
               className="time-flag"
               data-end={end}
-              title={`${mark.name}, ${mark.start} – ${mark.end}`}
+              title={markText(mark)}
               style={{ '--mark': markColor(mark.color), right: width - x, bottom: height - y, height: Math.round(size * 1.9), maxWidth: Math.max(96, x - 10), fontSize: size, opacity: fadeAt(distance) } as React.CSSProperties}
               onClick={(event) => {
                 event.stopPropagation()
@@ -877,9 +880,25 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
           onPointerCancel={() => setHeld(null)}
         >
           {front && <div className="time-window" style={{ left: position * gap - shift, width: gap * Math.min(FAR, dated.length - position) }} />}
-          {placedMarks.map(({ mark, start, end, row }) => {
+          {placedMarks.map(({ mark, start, end, row, point, before }) => {
             const left = (start + 0.5) * gap - shift
             const right = (end + 0.5) * gap - shift
+            const top = STRIP + Math.min(row, MARK_ROWS - 1) * MARK_ROW
+            const events = { title: markText(mark), onContextMenu: (event: React.MouseEvent) => markMenu(event, mark), onDoubleClick: () => setMarking(mark) }
+            if (point) {
+              if (left < -POINT_NAME || left > width + POINT_NAME) return null
+              return (
+                <div
+                  key={mark.id}
+                  className="time-point"
+                  data-before={before}
+                  style={{ '--mark': markColor(mark.color), top, maxWidth: POINT_NAME, left: before ? undefined : left, right: before ? width - left : undefined } as React.CSSProperties}
+                  {...events}
+                >
+                  <span>{mark.name}</span>
+                </div>
+              )
+            }
             if (right < 0 || left > width) return null
             // O nome continua à vista quando o começo já saiu da tela.
             const from = Math.max(left, -4)
@@ -887,10 +906,8 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
               <div
                 key={mark.id}
                 className="time-span"
-                title={`${mark.name}, ${mark.start} – ${mark.end}`}
-                style={{ '--mark': markColor(mark.color), left: from, width: Math.max(4, right - from), top: STRIP + Math.min(row, MARK_ROWS - 1) * MARK_ROW } as React.CSSProperties}
-                onContextMenu={(event) => markMenu(event, mark)}
-                onDoubleClick={() => setMarking(mark)}
+                style={{ '--mark': markColor(mark.color), left: from, width: Math.max(4, right - from), top } as React.CSSProperties}
+                {...events}
               >
                 {mark.name}
               </div>

@@ -28,33 +28,42 @@ export interface PlacedMark {
   mark: TimelineMark
   start: number
   end: number
+  /** Sem fim: start e end são o mesmo lugar. */
+  point: boolean
+  /** O nome de um ponto fica antes dele na faixa de baixo, quando não cabe depois. */
+  before: boolean
   /** Marcações ao mesmo tempo ficam em linhas diferentes na faixa de baixo. */
   row: number
 }
 
 export const marksOf = (data: TimelineData): TimelineMark[] => (Array.isArray(data.marks) ? data.marks : [])
 
-export function placeMarks(marks: TimelineMark[], moments: Moment[]): PlacedMark[] {
+/** room: quantas páginas da faixa de baixo o nome de um ponto ocupa. */
+export function placeMarks(marks: TimelineMark[], moments: Moment[], room: number): PlacedMark[] {
   if (!moments.length) return []
   const pages = moments.map(timeOf)
   const placed = marks.flatMap((mark): PlacedMark[] => {
     const [from, to] = [parseMoment(mark?.start), parseMoment(mark?.end)]
-    if (!from || !to || !inOrder(from, to)) return []
-    const until = timeOf(to) + spanOf(to)
+    if (!from) return []
     // As páginas de dentro do ano, do mês ou do dia das pontas também fazem parte.
     const first = pages.findIndex((page) => page >= timeOf(from) && page < timeOf(from) + spanOf(from))
-    const last = pages.findLastIndex((page) => page >= timeOf(to) && page < until)
     let start = first < 0 ? placeAt(timeOf(from), pages) : first
+    if (!mark.end) return [{ mark, start, end: start, point: true, before: start + room > pages.length - 0.5, row: 0 }]
+    if (!to || !inOrder(from, to)) return []
+    const until = timeOf(to) + spanOf(to)
+    const last = pages.findLastIndex((page) => page >= timeOf(to) && page < until)
     let end = last < 0 ? placeAt(timeOf(to), pages) : last
     if (end - start < SMALL) [start, end] = [(start + end - SMALL) / 2, (start + end + SMALL) / 2]
-    return [{ mark, start, end, row: 0 }]
+    return [{ mark, start, end, point: false, before: false, row: 0 }]
   })
-  placed.sort((a, b) => a.start - b.start || b.end - a.end)
+  const left = ({ start, before }: PlacedMark) => (before ? start - room : start)
+  const right = ({ end, point, before }: PlacedMark) => (point && !before ? end + room : end)
+  placed.sort((a, b) => left(a) - left(b) || right(b) - right(a))
   const rows: number[] = []
   for (const item of placed) {
-    const free = rows.findIndex((end) => end <= item.start + 0.001)
+    const free = rows.findIndex((end) => end <= left(item) + 0.001)
     item.row = free < 0 ? rows.length : free
-    rows[item.row] = item.end
+    rows[item.row] = right(item)
   }
   return placed
 }
@@ -77,11 +86,15 @@ export function marksOnRoad(placed: PlacedMark[], position: number, width: numbe
   const letters = Math.max(13, Math.min(17, width * 0.0105))
   const flags: Flag[] = []
   // As mais curtas por cima, para as compridas não as esconderem.
-  const areas = [...placed].sort((a, b) => b.end - b.start - (a.end - a.start)).flatMap(({ mark, start, end }) => {
+  const areas = [...placed].sort((a, b) => b.end - b.start - (a.end - a.start)).flatMap(({ mark, start, end, point: single }) => {
     const [from, to] = [start - position, end - position]
     if (to <= NEAR || from >= FAR) return []
     const add = (distance: number, isEnd: boolean) =>
       flags.push({ mark, end: isEnd, distance, x: x(distance, -1, OUT), y: height * heightAt(distance), size: letters * Math.max(0.75, Math.min(1, scaleAt(distance))) })
+    if (single) {
+      if (from > NEAR) add(from, false)
+      return from > NEAR ? [{ mark, floor: '', edge: '', lines: `M${point(from, -1, OUT)}L${point(from, 1)}` }] : []
+    }
     // Dentro do período, o nome continua à vista, ao lado da página da frente.
     // No fim, a bandeira de lá já diz o nome.
     if (to > 0.15 || from > 0) add(Math.max(from, 0), false)
