@@ -1,6 +1,13 @@
 /* Uma base: a tabela, os cards e as janelas dela. */
 .base { display: flex; flex-direction: column; height: 100%; }
-.base-views { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px 12px 0; }
+.base-views { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 12px 0; }
+/* Ao arrastar, o vão abre de 4 para 6px: 2 do traço e 2 de cada lado. Só o desenho anda, para nenhuma aba mudar de linha. */
+.base-views > [data-view] { --drop-gap: 6px; transition: transform 0.18s cubic-bezier(0.3, 0, 0.1, 1); }
+.base-views > [data-aside='left'] { transform: translateX(-1px); }
+.base-views > [data-aside='right'] { transform: translateX(1px); }
+.base-views > :is(.drop-before, .drop-after)::after { animation: base-drop 0.18s cubic-bezier(0.3, 0, 0.1, 1); }
+@keyframes base-drop { from { opacity: 0; transform: scaleY(0.3); } }
+@media (prefers-reduced-motion: reduce) { .base-views > [data-view] { transition: none; } .base-views > :is(.drop-before, .drop-after)::after { animation: none; } }
 .base-views > .labeled { flex: none; max-width: 220px; color: var(--muted); }
 .base-views > [aria-pressed='true'] { color: var(--text); font-weight: 600; }
 .base-views .name-input { flex: 0 0 200px; }

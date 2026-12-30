@@ -343,7 +343,12 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   // Visualizações
   const tab = (name) => `[...document.querySelectorAll('.base-views button')].find((b) => b.textContent === ${q(name)})`
   const views = () => run(`[...document.querySelectorAll('.base-views .labeled')].map((b) => (b.getAttribute('aria-pressed') === 'true' ? '*' : '') + b.textContent).join(' | ')`)
-  const viewsAre = async (name, wanted) => check(name, await soon(async () => (await views()) === wanted), await views())
+  /** Depois de mudar a ordem, as abas ainda deslizam por um instante. */
+  const still = () => soon(() => run(`!document.querySelector('.base-views').getAnimations({ subtree: true }).length`))
+  const viewsAre = async (name, wanted) => {
+    check(name, await soon(async () => (await views()) === wanted), await views())
+    await still()
+  }
   const pick = async (name) => tap(await middle(tab(name)))
   const viewMenu = async (name, item) => {
     await menu(await middle(tab(name)), item)
@@ -392,22 +397,27 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
     return new Promise((done) => setTimeout(() => {
       const line = document.querySelector('.base-views :is(.drop-before, .drop-after)')
       const text = line ? (line.classList.contains('drop-before') ? 'antes de ' : 'depois de ') + line.textContent : ''
-      if (line) { const s = getComputedStyle(line, '::after'); window.dropLine = [s.width, s.borderRadius, getComputedStyle(line).boxShadow].join(' ') }
+      if (line) { const s = getComputedStyle(line, '::after'); window.dropLine = [s.width, s.borderRadius, getComputedStyle(line).boxShadow].join(' ')
+        const mine = line.getBoundingClientRect(); const x = mine.x + parseFloat(s.left); const last = line.previousElementSibling?.getBoundingClientRect()
+        window.dropSides = [last && x - last.right, mine.x - x - 2].map((n) => n && Math.round(n * 10) / 10).join() }
       if (drop === 'foto') return done(text)
       if (drop) fire(find(to), 'drop')
-      fire(find(from), 'dragend'); done(text)
-    }, 60))
+      fire(find(from), 'dragend')
+      // Um quadro depois de soltar, as que mudaram de lugar estão deslizando.
+      setTimeout(() => { window.sliding = [...document.querySelectorAll('.base-views [data-view]')].filter((b) => b.getAnimations().some((a) => !(a instanceof CSSTransition))).length; done(text) }, 40)
+    }, 260))
   })`)
   const dragView = (from, to, side, drop = true) => run(`dragView(${q(from)}, ${q(to)}, ${side}, ${q(drop)})`)
   const inFile = () => [...read('Livros.base').matchAll(/^    name: (.*)$/gm)].map(([, name]) => name).join()
   const line = await dragView('Notas 2', 'Todos', 0.2)
   check('ao arrastar uma visualização, um traço mostra o lugar', line === 'antes de Todos', line)
   check('o traço é reto', (await run('dropLine')) === '2px 0px none', await run('dropLine'))
+  check('ao soltar, as abas deslizam até o lugar novo', (await run('sliding')) === 4, await run('sliding'))
   await viewsAre('ela vai para o começo e continua aberta', '*Notas 2 | Todos | Bons | Notas')
   check('também no arquivo', await soon(() => inFile() === 'Notas 2,Todos,Bons,Notas'), inFile())
   if (process.env.MYNOTES_FOTOS) {
     await dragView('Notas', 'Bons', 0.2, 'foto')
-    await sleep(100)
+    await sleep(250)
     require('node:fs').writeFileSync(join(process.env.MYNOTES_FOTOS, 'visualizacoes.png'), (await t.page.capturePage({ x: 360, y: 0, width: 420, height: 160 })).toPNG())
     await run(`document.querySelector('.base-views [data-view]').dispatchEvent(new DragEvent('dragend', { bubbles: true }))`)
   }
@@ -415,6 +425,11 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   await viewsAre('desfazer devolve a ordem, sem trocar a que está aberta', 'Todos | Bons | Notas | *Notas 2')
   check('soltar onde ela já está não muda nada', (await dragView('Bons', 'Todos', 0.8)) === '' && (await dragView('Bons', 'Notas', 0.2)) === '')
   await viewsAre('nem a ordem', 'Todos | Bons | Notas | *Notas 2')
+  const gaps = () => run(`(() => { const r = [...document.querySelectorAll('.base-views [data-view]')].map((b) => b.getBoundingClientRect()); return r.slice(1).map((b, i) => Math.round((b.x - r[i].right) * 10) / 10).join() })()`)
+  check('há 4px entre as abas', (await gaps()) === '4,4,4', await gaps())
+  await dragView('Notas 2', 'Bons', 0.2, false)
+  check('o traço fica no meio, com 2px de cada lado', (await run('dropSides')) === '2,2', await run('dropSides'))
+  check('desistir fecha o vão, sem deslizar', (await still()) && (await gaps()) === '4,4,4' && (await run('sliding')) === 0, `${await gaps()} ${await run('sliding')}`)
   await dragView('Todos', 'Notas 2', 0.8)
   await viewsAre('mover outra para o fim não troca a que está aberta', 'Bons | Notas | *Notas 2 | Todos')
   await viewMenu('Notas 2', 'Mover para a direita')
