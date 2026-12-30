@@ -392,17 +392,25 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
     return new Promise((done) => setTimeout(() => {
       const line = document.querySelector('.base-views :is(.drop-before, .drop-after)')
       const text = line ? (line.classList.contains('drop-before') ? 'antes de ' : 'depois de ') + line.textContent : ''
+      if (line) { const s = getComputedStyle(line, '::after'); window.dropLine = [s.width, s.borderRadius, getComputedStyle(line).boxShadow].join(' ') }
+      if (drop === 'foto') return done(text)
       if (drop) fire(find(to), 'drop')
       fire(find(from), 'dragend'); done(text)
     }, 60))
   })`)
-  const dragView = (from, to, side, drop = true) => run(`dragView(${q(from)}, ${q(to)}, ${side}, ${drop})`)
+  const dragView = (from, to, side, drop = true) => run(`dragView(${q(from)}, ${q(to)}, ${side}, ${q(drop)})`)
   const inFile = () => [...read('Livros.base').matchAll(/^    name: (.*)$/gm)].map(([, name]) => name).join()
   const line = await dragView('Notas 2', 'Todos', 0.2)
   check('ao arrastar uma visualização, um traço mostra o lugar', line === 'antes de Todos', line)
+  check('o traço é reto', (await run('dropLine')) === '2px 0px none', await run('dropLine'))
   await viewsAre('ela vai para o começo e continua aberta', '*Notas 2 | Todos | Bons | Notas')
   check('também no arquivo', await soon(() => inFile() === 'Notas 2,Todos,Bons,Notas'), inFile())
-  if (process.env.MYNOTES_FOTOS) require('node:fs').writeFileSync(join(process.env.MYNOTES_FOTOS, 'visualizacoes.png'), (await t.page.capturePage()).toPNG())
+  if (process.env.MYNOTES_FOTOS) {
+    await dragView('Notas', 'Bons', 0.2, 'foto')
+    await sleep(100)
+    require('node:fs').writeFileSync(join(process.env.MYNOTES_FOTOS, 'visualizacoes.png'), (await t.page.capturePage({ x: 360, y: 0, width: 420, height: 160 })).toPNG())
+    await run(`document.querySelector('.base-views [data-view]').dispatchEvent(new DragEvent('dragend', { bubbles: true }))`)
+  }
   await undo()
   await viewsAre('desfazer devolve a ordem, sem trocar a que está aberta', 'Todos | Bons | Notas | *Notas 2')
   check('soltar onde ela já está não muda nada', (await dragView('Bons', 'Todos', 0.8)) === '' && (await dragView('Bons', 'Notas', 0.2)) === '')

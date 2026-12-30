@@ -199,7 +199,7 @@ dialog.page:not(:has(select:open)) > .window-bar { -webkit-app-region: drag; }
 .tab-row { display: flex; align-items: center; gap: 4px; height: var(--bar); flex: none; padding-right: var(--window-buttons); transition: padding-right 0.22s cubic-bezier(0.3, 0, 0.1, 1); }
 .shell[data-right] .tab-row { padding-right: 8px; }
 @media (prefers-reduced-motion: reduce) { .tab-row { transition: none; } }
-.tabs { flex: 1; min-width: 0; margin-right: 32px; height: 100%; display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.tabs { --drop-gap: 4px; flex: 1; min-width: 0; margin-right: 32px; height: 100%; display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; }
 .tabs > .icon { flex: none; margin-left: 4px; }
 .tab { position: relative; flex: 0 1 190px; min-width: 90px; height: 28px; display: flex; align-items: center; gap: 4px; padding: 0 4px 0 12px; color: var(--muted); border-radius: var(--radius-m); cursor: pointer; user-select: none; }
 .tab > .ellipsis { flex: 1; }
@@ -207,8 +207,12 @@ dialog.page:not(:has(select:open)) > .window-bar { -webkit-app-region: drag; }
 .tab:hover .icon, .tab[aria-selected='true'] .icon { visibility: visible; }
 .tab:hover { color: var(--text); }
 .tab[aria-selected='true'] { background: var(--strong); color: var(--text); }
-.drop-before { box-shadow: inset 2px 0 var(--accent); }
-.drop-after { box-shadow: inset -2px 0 var(--accent); }
+/* Um traço reto no vão entre as abas, sem seguir os cantos delas. */
+.drop-before, .drop-after { position: relative; }
+:is(.drop-before, .drop-after)::after { content: ''; position: absolute; top: 2px; bottom: 2px; left: calc(var(--drop-gap, 2px) / -2 - 1px); width: 2px; background: var(--accent); pointer-events: none; }
+.drop-after::after { left: auto; right: calc(var(--drop-gap, 2px) / -2 - 1px); }
+/* A lista das abas corta o que passa da borda. */
+.tab.drop-before:first-child::after { left: 0; }
 .crumbs { flex: 0 1 auto; margin-left: 4px; }
 footer button { padding: 0 6px; margin: 0 -6px; color: inherit; }
 .item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; height: 28px; padding: 0 10px; text-align: left; }
