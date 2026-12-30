@@ -22,6 +22,7 @@ O que o My Notes faz hoje e como usar cada parte.
 - **Imagens:** PNG, JPG, GIF, WebP e SVG abrem numa aba, só para ver. A imagem aparece inteira. Dois cliques ou `1` mostram o tamanho real, e `0` volta. `Ctrl` + rolar muda o zoom, e arrastar move.
 - **PDF:** abre numa aba, só para ler. Dá para rolar, escrever o número da página, selecionar e copiar o texto e buscar com `Ctrl+F`, que não liga para acentos. `Ctrl` + rolar muda o zoom, `1` mostra o tamanho real e `0` ajusta à janela. Enquanto a aba existir, o app volta à página em que você parou. Sites abrem no navegador, e os scripts do PDF não são executados. Um PDF com senha ou com defeito mostra um aviso. As páginas têm sempre as cores do documento, também no tema escuro. Não dá para anotar, nem procurar o texto de um PDF pela busca do cofre.
 - **Árvore:** cada tipo de arquivo tem um ícone, e uma linha liga a pasta aberta ao que está dentro dela. Pastas vazias também aparecem.
+- **Pastas grandes:** uma pasta com mais de 100 itens mostra os 50 primeiros e, embaixo, "Ver todos os 490 restantes". Um clique mostra o resto, e "Mostrar menos", no fim, volta. O arquivo aberto aparece mesmo se estiver entre os escondidos.
 
 ### Como os links são atualizados
 
@@ -152,8 +153,8 @@ O arquivo é um JSON com a lista `nodes`, como num canvas, sem posições. Renom
 
 Um arquivo `.base` mostra páginas do cofre numa tabela ou em cards. Na tabela, cada linha é uma página, e cada coluna é uma propriedade dela. Crie pelo alto do painel esquerdo, pelos menus ou pela paleta de comandos.
 
-- **Visualizações:** uma base pode ter várias, cada uma com seus filtros, sua ordem e suas colunas. Elas ficam no alto: um clique troca, o duplo clique renomeia e o `+` cria. Outro clique na que está aberta, ou o botão direito, abre o menu, que também troca o formato, duplica e exclui. `Ctrl+Z` desfaz.
-- **Cards:** cada página é um card com a Imagem do Card, o nome e as propriedades visíveis que têm valor. Um clique abre a página. Os valores são mudados na página ou numa tabela.
+- **Visualizações:** uma base pode ter várias, cada uma com seus filtros, sua ordem e suas colunas. Elas ficam no alto: um clique troca, o duplo clique renomeia e o `+` cria. Outro clique na que está aberta, ou o botão direito, abre o menu, que também troca o formato, duplica e exclui. Para mudar a ordem, arraste, ou use "Mover para a esquerda" e "Mover para a direita" no menu. A primeira é a que abre na página que mostra a base. `Ctrl+Z` desfaz.
+- **Cards:** cada página é um card com a Imagem do Card, o nome e as propriedades visíveis que têm valor. Um clique abre a página. Os valores são mudados na página ou numa tabela. A imagem preenche o espaço dela, com as sobras cortadas. No menu da visualização, "Imagem inteira" mostra tudo, com bordas quando a proporção é outra.
 - **De onde vêm as páginas:** uma pasta com tudo dentro dela, uma tag, ou o cofre todo. Também dá para escolher várias pastas e páginas, uma a uma. A escolha pode ser trocada no alto.
 - **Base nova:** começa vazia. Crie ali mesmo as propriedades e as páginas, ou use páginas que já estão no cofre. Criada do zero, a base mostra só as páginas criadas nela, que já nascem com as propriedades dela.
 - **Propriedades diferentes:** ao importar uma pasta ou páginas escolhidas para uma base nova, o app mostra as propriedades que só algumas têm. Para cada uma, dá para deixar como está, criar vazia em todas as páginas ou descartar. Descartar apaga a propriedade e o valor dela das páginas. A janela diz quantas páginas mudam antes de confirmar, e `Ctrl+Z` logo depois desfaz. Numa base pronta, a mesma janela abre em **Comparar propriedades…**, no menu de onde vêm as páginas.
@@ -174,7 +175,7 @@ Limites:
 |---|---|
 | Mudar o nome de uma fórmula | Muda só o título da coluna. O nome usado nas outras fórmulas continua o mesmo |
 | Listas, quadros e mapas | Aparecem como tabela, com um aviso |
-| Imagem, corte, altura e tamanho dos cards | Valem como estão no arquivo, mas só mudam nele. Sem a opção `image`, vale a Imagem do Card. Imagens da internet não aparecem |
+| Imagem, altura e tamanho dos cards | Valem como estão no arquivo, mas só mudam nele. Sem a opção `image`, vale a Imagem do Card. Imagens da internet não aparecem |
 | Agrupamento e resumos | Um aviso. Nada sai do arquivo |
 | Condições com funções que o app não conhece | Um aviso, e a condição não esconde nenhuma página |
 | Base dentro de um cartão de canvas, ou num bloco de código `base` | Aparece só o texto |

@@ -398,6 +398,73 @@ async function main() {
   check('esvaziar apaga de vez', await soon(() => readdirSync(at('.mynotes/trash')).length === 0))
   await run(`document.querySelector('dialog[open]').close()`)
 
+  // Uma pasta com muitos itens mostra os primeiros 50
+  mkdirSync(at('Muitos'))
+  const numbered = (i) => `P${String(i).padStart(3, '0')}`
+  for (let i = 1; i <= 100; i++) writeFileSync(at(`Muitos/${numbered(i)}.md`), 'x')
+  await soon(async () => /Muitos/.test(await rows()))
+  await setOpen('Muitos', true)
+  const scroller = `document.querySelector('.tree .list')`
+  const more = () => run(`document.querySelector('.row.more')?.textContent ?? ''`)
+  /** Os nomes da pasta, rolando a árvore, que só monta o que está à vista. */
+  const whole = () =>
+    run(`(async () => { const list = ${scroller}; const was = list.scrollTop; const seen = new Set(); for (let y = 0; ; y += 280) { list.scrollTop = y; await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f))); for (const r of document.querySelectorAll('.row')) if (/^P\\d/.test(r.textContent)) seen.add(r.textContent); if (y > list.scrollHeight) break } list.scrollTop = was; await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f))); return [...seen] })()`)
+  const toMore = async () => {
+    for (let y = 0; y < 6000 && !(await more()); y += 280) {
+      await run(`${scroller}.scrollTop = ${y}`)
+      await sleep(40)
+    }
+  }
+  const top = () => run(`${scroller}.scrollTop`)
+  check('com 100 itens, a pasta mostra todos', (await whole()).length === 100, `${(await whole()).length}`)
+  writeFileSync(at('Muitos/P101.md'), 'x')
+  await soon(async () => (await whole()).length === 50)
+  let names50 = await whole()
+  check('com mais de 100, só os primeiros 50, com o novo no topo', names50.join() === ['P101', ...Array.from({ length: 49 }, (_, i) => numbered(i + 1))].join(), names50.join())
+  await toMore()
+  check('e uma linha diz quantos faltam', (await more()) === 'Ver todos os 51 restantes', await more())
+  await run(`document.querySelector('.row.more').scrollIntoView({ block: 'center' })`)
+  await sleep(100)
+  if (process.env.MYNOTES_FOTOS) writeFileSync(`${process.env.MYNOTES_FOTOS}/muitos.png`, (await t.page.capturePage()).toPNG())
+  const place = await top()
+  await run(`document.querySelector('.row.more').click()`)
+  check('clicar nela mostra todos, sem rolar a árvore', (await soon(async () => !(await more()).startsWith('Ver'))) && (await top()) === place, `${place} ${await top()}`)
+  check('os 101', (await whole()).length === 101, `${(await whole()).length}`)
+  await toMore()
+  const at1 = await run(`document.querySelector('.row.more').getBoundingClientRect().top`)
+  check('no fim, a linha vira "Mostrar menos"', (await more()) === 'Mostrar menos', await more())
+  await run(`document.querySelector('.row.more').click()`)
+  await soon(async () => (await more()).startsWith('Ver'))
+  const at2 = await run(`document.querySelector('.row.more')?.getBoundingClientRect().top ?? -1`)
+  check('que volta aos 50, com a linha no mesmo lugar da tela', (await whole()).length === 50 && Math.abs(at1 - at2) < 2, `${at1} ${at2} ${(await whole()).length}`)
+  // O que está em uso não se esconde
+  await run(`${scroller}.scrollTop = 0`)
+  key('o', ['control'])
+  await fill('P077')
+  await soon(async () => (await title()) === 'P077')
+  names50 = await whole()
+  check('o arquivo aberto aparece mesmo depois dos 50', names50.length === 51 && names50.at(-1) === 'P077', names50.join())
+  await toMore()
+  check('e a conta desconta ele', (await more()) === 'Ver todos os 50 restantes', await more())
+  await toMore()
+  await run(`document.querySelector('.row.more').focus()`)
+  key('Return')
+  check('pelo teclado, o foco segue no primeiro que apareceu', await soon(() => run(`/^P050$/.test(document.activeElement.textContent)`)), await run(`document.activeElement.textContent`))
+  await toMore()
+  await run(`document.querySelector('.row.more').click()`)
+  await toMore()
+  // Soltar um arquivo na linha o deixa à vista
+  const dragged = await run(`(() => { const rows = [...document.querySelectorAll('.row')]; return rows.find((r) => /^P04/.test(r.textContent)).textContent })()`)
+  await fire(dragged, 'dragstart')
+  await fire(await more(), 'dragover')
+  check('arrastar até a linha mostra onde vai ficar', (await state()).includes('before Ver todos'), await state())
+  await fire(await more(), 'drop')
+  check('e o item solto ali continua à vista', await soon(async () => { const now = await whole(); return now.includes(dragged) && now.at(-1) === dragged }), (await whole()).join())
+  await run(`${scroller}.scrollTop = 0`)
+  await soon(async () => /Muitos/.test(await rows()))
+  rmSync(at('Muitos'), { recursive: true })
+  await soon(async () => !/Muitos/.test(await rows()))
+
   check('sem erros no console', t.errors.length === 0, t.errors.join(' | '))
   const temporary = () => readdirSync(vault, { recursive: true }).some((f) => f.endsWith('.tmp'))
   check('sem temporários', await soon(() => !temporary()))
