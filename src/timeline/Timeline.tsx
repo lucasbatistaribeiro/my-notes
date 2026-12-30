@@ -83,7 +83,10 @@ function usePages(paths: string[], known: Map<string, Page>, readNote: (path: st
   return { pages, ready: paths.every((path) => pages.has(path)) }
 }
 
-const rangeOf = ({ start, end }: Entry) => (start ? textOf(start) + (end ? ` – ${textOf(end)}` : '') : '')
+const rangeOf = ({ start, end }: Entry) => (start ? textOf(start) + (end ? ` – ${textOf(end)}` : '') : end ? `até ${textOf(end)}` : '')
+/** Só com o fim, a página fica no lugar dele: "até c. 4000 a.C.". */
+const placeOf = ({ start, end }: Entry) => orderOf((start ?? end)!)
+const markOf = ({ start, end }: Entry) => (start ? yearOf(start) : `até ${yearOf(end!)}`)
 
 /** O mesmo cartão de página do canvas, com a data em cima. */
 const PageCard = memo(function PageCard({ entry }: { entry: Entry }) {
@@ -124,7 +127,7 @@ function DateDialog({ entry, item, onSave, onRemove, onClose }: { entry: Entry; 
         {field('Início', date, setDate, item.date ? null : entry.start)}
         {field('Fim (se tiver)', end, setEnd, item.end ? null : entry.end)}
         <Hint role={wrong ? 'alert' : undefined}>
-          {wrong ? 'Não entendi essa data. ' : ''}Escreva como 1796, 07/1796, 02/07/1796 ou 44 a.C. A data fica só nesta timeline, e a página não muda. Vazio, vale a data
+          {wrong ? 'Não entendi essa data. ' : ''}Escreva como 1796, 07/1796, 02/07/1796, 44 a.C. ou c. 1300, para uma data aproximada. A data fica só nesta timeline, e a página não muda. Vazio, vale a data
           da página.
         </Hint>
         <div className="time-buttons">
@@ -185,8 +188,8 @@ function Timeline({ file, files, recent, openFile, readNote, showMenu, onError, 
       return [{ id: item.id, path, page, start: parseMoment(item.date) ?? startOf(items, data.startKey), end: parseMoment(item.end) ?? endOf(items, data.endKey) }]
     })
     return {
-      dated: all.filter((entry) => entry.start).sort((a, b) => orderOf(a.start!) - orderOf(b.start!) || a.path.localeCompare(b.path, 'pt-BR')),
-      undated: all.filter((entry) => !entry.start)
+      dated: all.filter((entry) => entry.start || entry.end).sort((a, b) => placeOf(a) - placeOf(b) || Number(!!a.start) - Number(!!b.start) || a.path.localeCompare(b.path, 'pt-BR')),
+      undated: all.filter((entry) => !entry.start && !entry.end)
     }
   }, [data, pages])
 
@@ -266,7 +269,10 @@ function Timeline({ file, files, recent, openFile, readNote, showMenu, onError, 
     if (nodes.length) doc.apply({ ...doc.data, nodes: [...doc.data.nodes, ...nodes] })
     return nodes
   }
-  const dateIn = async (path: string) => startOf(splitNote(await readNote(path)).items ?? [], doc.data.startKey)
+  const dateIn = async (path: string) => {
+    const items = splitNote(await readNote(path)).items ?? []
+    return startOf(items, doc.data.startKey) ?? endOf(items, doc.data.endKey)
+  }
   /** Uma página sem data pede a data logo, porque sem ela não há onde ficar. */
   const addPage = async (path: string) => {
     try {
@@ -439,19 +445,25 @@ function Timeline({ file, files, recent, openFile, readNote, showMenu, onError, 
             <path className="time-lines" d={road.rungs + road.lanes} />
             <path className="time-ticks" d={road.ticks} />
             <path className="time-edges" d={road.edges} />
-            {near.map(({ entry, distance }) => (
-              <text
-                key={entry.id}
-                className="time-year"
-                x={width * (0.5 + halfAt(distance) + 0.056 * scaleAt(distance))}
-                y={height * heightAt(distance)}
-                fontSize={yearSize * scaleAt(distance)}
-                opacity={fadeAt(distance)}
-                dominantBaseline="middle"
-              >
-                {yearOf(entry.start!)}
-              </text>
-            ))}
+            {near.map(({ entry, distance }) => {
+              const year = yearOf((entry.start ?? entry.end)!)
+              const x = width * (0.5 + halfAt(distance) + 0.056 * scaleAt(distance))
+              const size = yearSize * scaleAt(distance)
+              return (
+                <text
+                  key={entry.id}
+                  className="time-year"
+                  x={x}
+                  y={height * heightAt(distance)}
+                  // Um ano comprido, como c. 4000 a.C., encolhe para caber ao lado da pista.
+                  fontSize={Math.max(size * 0.4, Math.min(size, (width - x - 12) / (year.length * 0.5)))}
+                  opacity={fadeAt(distance)}
+                  dominantBaseline="middle"
+                >
+                  {year}
+                </text>
+              )
+            })}
           </svg>
           {near.map(({ entry, index, distance }) => {
             const [scale, fade] = [scaleAt(distance), fadeAt(distance)]
@@ -478,7 +490,7 @@ function Timeline({ file, files, recent, openFile, readNote, showMenu, onError, 
         </div>
         {front && (
           <div className="time-now">
-            <strong>{yearOf(front.start!)}</strong>
+            <strong>{markOf(front)}</strong>
             <span>
               {Math.round(position) + 1} de {dated.length}
             </span>
@@ -517,7 +529,7 @@ function Timeline({ file, files, recent, openFile, readNote, showMenu, onError, 
           aria-valuemin={1}
           aria-valuemax={Math.max(1, dated.length)}
           aria-valuenow={Math.round(position) + 1}
-          aria-valuetext={front && `${yearOf(front.start!)}, ${titleOf(front.path)}`}
+          aria-valuetext={front && `${markOf(front)}, ${titleOf(front.path)}`}
           onPointerDown={(event) => {
             if (event.button !== 0 || !dated.length) return
             event.currentTarget.setPointerCapture(event.pointerId)
@@ -531,7 +543,7 @@ function Timeline({ file, files, recent, openFile, readNote, showMenu, onError, 
           {front && <div className="time-window" style={{ left: position * gap - shift, width: gap * Math.min(FAR, dated.length - position) }} />}
           {inStrip.map(({ entry, index }) => (
             <div key={entry.id} className="time-mark" style={{ left: (index + 0.5) * gap - shift }} data-front={entry === front}>
-              {index % every === 0 && <small>{yearOf(entry.start!)}</small>}
+              {index % every === 0 && <small>{markOf(entry)}</small>}
               <i style={{ top: 28 + laneOf(index) * 10 }} title={`${titleOf(entry.path)}, ${rangeOf(entry)}`} />
             </div>
           ))}

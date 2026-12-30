@@ -2,6 +2,7 @@
  * A linguagem dos filtros e das fórmulas de um arquivo .base, a mesma do Obsidian.
  * O texto vem do cofre, então nunca é executado como código: ele é lido e calculado aqui.
  */
+import { parseMoment } from '../timeline/dates'
 import type { PageInfo } from '../platform'
 import { baseOf, folderOf } from '../vault/names'
 import type { Property } from '../vault/properties'
@@ -54,6 +55,8 @@ export interface Scope {
   /** O caminho para onde um link leva. */
   resolve(target: string): string | null
   pageAt(path: string): PageInfo | undefined
+  /** As propriedades com o formato de ano: "c. 4000 a.C." vale -4000. */
+  years?: ReadonlySet<string>
   locals?: Record<string, Value>
   /** As fórmulas em cálculo, para achar uma que dependa dela mesma. */
   running?: readonly string[]
@@ -372,15 +375,16 @@ function math(op: string, a: Value, b: Value): Value {
 
 // Cálculo
 
-const propertiesOf = (page: PageInfo) => new Bag(new Map((page.props ?? []).map((item) => [item.key, propertyValue(item)])))
-const propertyOf = (page: PageInfo, key: string): Value => {
+const valueIn = (item: Property, { years }: Scope): Value => (years?.has(item.key) ? parseMoment(item.value)?.year : undefined) ?? propertyValue(item)
+const propertiesOf = (page: PageInfo, scope: Scope) => new Bag(new Map((page.props ?? []).map((item) => [item.key, valueIn(item, scope)])))
+const propertyOf = (page: PageInfo, key: string, scope: Scope): Value => {
   const item = page.props?.find((item) => item.key === key)
-  return item ? propertyValue(item) : null
+  return item ? valueIn(item, scope) : null
 }
 const extensionOf = (path: string) => /\.([^./]+)$/.exec(path)?.[1] ?? ''
 
 /** Um campo de file, como file.name. undefined se não existe. */
-export function fileField(page: PageInfo, name: string): Value | undefined {
+export function fileField(page: PageInfo, name: string, scope: Scope): Value | undefined {
   switch (name) {
     case 'file':
       return new FileRef(page)
@@ -405,7 +409,7 @@ export function fileField(page: PageInfo, name: string): Value | undefined {
     case 'links':
       return page.links.map((target) => new Link(target))
     case 'properties':
-      return propertiesOf(page)
+      return propertiesOf(page, scope)
   }
 }
 
@@ -420,10 +424,10 @@ function formulaValue(name: string, scope: Scope): Value {
 function field(value: Value, name: string, scope: Scope): Value {
   if (value === null) return null
   if (value instanceof FileRef) {
-    const found = fileField(value.page, name)
+    const found = fileField(value.page, name, scope)
     if (found !== undefined) return found
     if (name === 'embeds' || name === 'backlinks') throw new Error(`file.${name} ainda não funciona no My Notes`)
-    return propertyOf(value.page, name)
+    return propertyOf(value.page, name, scope)
   }
   if (value instanceof Bag) return value.entries.get(name) ?? null
   if (name === 'length' && (typeof value === 'string' || Array.isArray(value))) return value.length
@@ -592,16 +596,16 @@ export function evaluate(node: Node, scope: Scope): Value {
       const { name } = node
       if (scope.locals && Object.hasOwn(scope.locals, name)) return scope.locals[name]
       if (name === 'file') return new FileRef(scope.page)
-      if (name === 'note') return propertiesOf(scope.page)
+      if (name === 'note') return propertiesOf(scope.page, scope)
       if (name === 'this') return scope.self && new FileRef(scope.self)
-      return propertyOf(scope.page, name)
+      return propertyOf(scope.page, name, scope)
     }
     case 'field':
     case 'item': {
       const key = node.type === 'field' ? node.name : evaluate(node.at, scope)
       if (node.of.type === 'name' && node.of.name === 'formula') return formulaValue(toText(key), scope)
       // Sem montar a lista inteira de propriedades.
-      if (node.of.type === 'name' && node.of.name === 'note') return propertyOf(scope.page, toText(key))
+      if (node.of.type === 'name' && node.of.name === 'note') return propertyOf(scope.page, toText(key), scope)
       const of = evaluate(node.of, scope)
       if (typeof key === 'number') return Array.isArray(of) ? (of.at(key) ?? null) : typeof of === 'string' ? (of[key] ?? null) : null
       return field(of, toText(key), scope)
@@ -640,7 +644,7 @@ export function evaluate(node: Node, scope: Scope): Value {
 /** O valor de uma coluna: 'file.name', 'note.status' ou 'formula.total'. */
 export function valueOf(id: string, scope: Scope): Value {
   const name = id.slice(id.indexOf('.') + 1)
-  return id.startsWith('formula.') ? formulaValue(name, scope) : id.startsWith('file.') ? field(new FileRef(scope.page), name, scope) : propertyOf(scope.page, name)
+  return id.startsWith('formula.') ? formulaValue(name, scope) : id.startsWith('file.') ? field(new FileRef(scope.page), name, scope) : propertyOf(scope.page, name, scope)
 }
 
 export const isTrue = (node: Node, scope: Scope) => truthy(evaluate(node, scope))

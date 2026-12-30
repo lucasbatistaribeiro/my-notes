@@ -13,13 +13,14 @@ import { Presence } from '../ui/Presence'
 import { PropertyIcon } from '../ui/PropertyInput'
 import { VirtualList } from '../ui/VirtualList'
 import { changeNote } from '../vault/cover'
+import { parseMoment } from '../timeline/dates'
 import { baseOf, folderOf, isNote, joinPath, movedPath, plain, plural, titleOf } from '../vault/names'
 import type { OpenFile } from '../vault/open-file'
 import { type Property, type PropertyType, type PropertyValue, putProperty, readProperties, removeProperty, setProperty, TYPES } from '../vault/properties'
 import { BaseDoc, parseBase } from './base-doc'
 import { Cards } from './Cards'
 import { CellEditor, CellValue, type Step } from './Cell'
-import { FILE_FIELDS, GENERAL, keyOf, kindOfColumn, labelOf, NAME, sorted, tryColumn, typesOf, valueAt } from './columns'
+import { FILE_FIELDS, GENERAL, keyOf, kindOfColumn, labelOf, NAME, shownAt, sorted, storedYear, tryColumn, typesOf, valueAt, yearsOf } from './columns'
 import { applyChanges, type Change, compare, type Comparison, revertChanges } from './differences'
 import { type Column, FilterDialog, FormatDialog, NewPropertyDialog, ShowDialog, SortDialog } from './dialogs'
 import { isEmpty, type Node, parseExpression, type Scope, toText } from './expression'
@@ -147,7 +148,8 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   const scopeOf = useMemo(() => {
     // Dentro de uma página, this é a página.
     const self = pages?.get(embed?.page ?? file.path) ?? null
-    return (page: PageInfo): Scope => ({ page, self, formulas: data.formulas, resolve, pageAt: (path) => pages?.get(path) })
+    const years = yearsOf(data)
+    return (page: PageInfo): Scope => ({ page, years, self, formulas: data.formulas, resolve, pageAt: (path) => pages?.get(path) })
   }, [pages, data, resolve, file, embed?.page])
   const { rows, inBase, problems } = useMemo(() => {
     const problems = new Map<string, string>()
@@ -452,6 +454,12 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   /** A coluna que está mudando de formato. */
   const [formatting, setFormatting] = useState<string | null>(null)
   const isPercent = (id: string) => data.formats.get(id)?.style === 'percent'
+  const isYear = (id: string) => data.formats.get(id)?.style === 'year'
+  /** Um texto que só tem anos, como "c. 1300", também pode ter o formato de ano. */
+  const allYears = (id: string) => {
+    const values = inBase.flatMap(({ page }) => itemOf(page, keyOf(id) ?? '')?.value ?? []).filter((value) => value !== '')
+    return values.length > 0 && values.every((value) => parseMoment(value))
+  }
   /** Os números de uma propriedade nas páginas da base. */
   const numbersOf = (key: string) =>
     inBase.flatMap(({ page }) => {
@@ -536,7 +544,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
       ...(view.sort.some((item) => item.id === id) ? [{ label: 'Tirar a ordem', run: () => doc.setSort(at, view.sort.filter((item) => item.id !== id)) }] : []),
       'line',
       ...formulaMenu(id),
-      ...(kindOf(id) === 'number' && !id.startsWith('file.') ? [{ label: 'Formato do número…', run: () => setFormatting(id) }] : []),
+      ...((kindOf(id) === 'number' && !id.startsWith('file.')) || (kindOf(id) === 'text' && allYears(id)) ? [{ label: 'Formato do número…', run: () => setFormatting(id) }] : []),
       { label: 'Mudar o nome', run: () => setLabeling(id) },
       ...(place > 0 ? [{ label: 'Mover para a esquerda', run: () => shift(-1) }] : []),
       ...(place < view.columns.length - 1 ? [{ label: 'Mover para a direita', run: () => shift(1) }] : []),
@@ -596,6 +604,24 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
     const here = active?.path === page.path && active.id === id
     const item = editable(page, id)
     if (here && editing && item) {
+      if (isYear(id) && !Array.isArray(item.value) && typeof item.value !== 'boolean') {
+        const shown = shownAt(id, scope, data.formats.get(id))
+        const text = shown === null || shown instanceof Error ? '' : toText(shown)
+        return (
+          <CellEditor
+            item={{ ...item, type: 'text', value: text }}
+            suggest={async () => []}
+            onDone={(value, step) => {
+              if (value === undefined || (value ?? '') === text) return done(page, item, undefined, step)
+              if (value === null) return done(page, item, null, step)
+              const at = parseMoment(value)
+              if (!at) onError(new Error(`Não entendi o ano “${String(value)}”. Escreva como 476, 4000 a.C. ou c. 1300.`))
+              const year = at ? storedYear(at) : undefined
+              done(page, { ...item, type: typeof year === 'number' ? 'number' : 'text' }, year, step)
+            }}
+          />
+        )
+      }
       const percent = item.type === 'number' && isPercent(id)
       return (
         <CellEditor
@@ -630,7 +656,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
     }
     if (item?.type === 'check') return <CellValue id={id} value={item.value === true} onOpen={openLink} />
     if (keyOf(id) !== null && itemOf(page, keyOf(id)!)?.type === 'other') return <span className="muted">Abra a página para ver</span>
-    return <CellValue id={id} value={valueAt(id, scope)} format={data.formats.get(id)} onOpen={openLink} />
+    return <CellValue id={id} value={shownAt(id, scope, data.formats.get(id))} format={data.formats.get(id)} onOpen={openLink} />
   }
 
   const nothing = pages && !rows.length && <Hint>{inBase.length ? 'Nenhuma página passa nos filtros.' : 'Ainda não há páginas aqui.'}</Hint>
@@ -870,6 +896,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
             kindOf={kindOf}
             valuesOf={valuesOf}
             isPercent={isPercent}
+            isYear={isYear}
             own={view.filter}
             shared={shared}
             onOwn={(group) => doc.setFilter(at, group, 'filtro da tabela')}

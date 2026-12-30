@@ -1,5 +1,6 @@
 /** As janelas de uma base: filtros, ordem e colunas. */
 import { type ReactNode, useId, useState } from 'react'
+import { parseMoment } from '../timeline/dates'
 import { Dialog } from '../ui/Dialog'
 import { IconButton } from '../ui/IconButton'
 import { CloseIcon, PlusIcon } from '../ui/icons'
@@ -21,6 +22,7 @@ interface Known {
   valuesOf(id: string): string[]
   /** 0.25 aparece como 25%, e é assim que se digita. */
   isPercent(id: string): boolean
+  isYear(id: string): boolean
 }
 
 const JOINS: Record<Join, string> = { and: 'Todas as condições', or: 'Qualquer uma das condições', not: 'Nenhuma das condições' }
@@ -64,6 +66,23 @@ function toRow(item: Filter, { kindOf }: Known): Row {
   return { key: keys++, item, condition: condition && OPERATORS[kindOf(condition.id)][condition.op] ? condition : null }
 }
 
+/** Aceita 4000 a.C. e guarda o número. Enquanto não dá para entender, a condição fica incompleta. */
+function YearField({ value, onChange }: { value: string; onChange(value: string): void }) {
+  const [text, setText] = useState(value === '' ? '' : formatNumber(Number(value), { style: 'year', decimals: null }))
+  return (
+    <input
+      aria-label="Valor"
+      placeholder="Como 4000 a.C."
+      spellCheck={false}
+      value={text}
+      onChange={({ target }) => {
+        setText(target.value)
+        onChange(String(parseMoment(target.value)?.year ?? ''))
+      }}
+    />
+  )
+}
+
 function ConditionFields({ condition, known, onChange }: { condition: Condition; known: Known; onChange(condition: Condition): void }) {
   const list = useId()
   const { id, op, value } = condition
@@ -85,6 +104,9 @@ function ConditionFields({ condition, known, onChange }: { condition: Condition;
       <Choice label="Condição" value={op} options={Object.entries(OPERATORS[kind]) as [Operator, string][]} onChange={(op) => onChange({ ...condition, op })} />
       {needsValue(op) && (
         <>
+          {kind === 'number' && known.isYear(id) ? (
+            <YearField key={id} value={value} onChange={(value) => onChange({ ...condition, value })} />
+          ) : (
           <input
             aria-label="Valor"
             type={type}
@@ -95,6 +117,7 @@ function ConditionFields({ condition, known, onChange }: { condition: Condition;
             value={percent ? toPercent(Number(value)) : value}
             onChange={({ target: { value } }) => onChange({ ...condition, value: kind === 'number' && known.isPercent(id) && value !== '' ? String(fromPercent(Number(value))) : value })}
           />
+          )}
           {kind === 'number' && known.isPercent(id) && <span>%</span>}
           {type === 'text' && (
             <datalist id={list}>
@@ -258,20 +281,23 @@ const DECIMALS: [string, string][] = [['', 'Automático'], ...Array.from({ lengt
 
 /** sample: um número da coluna, para o exemplo ser de verdade. */
 function FormatFields({ format, sample, onChange }: { format: NumberFormat; sample?: number; onChange(format: NumberFormat): void }) {
-  const value = sample ?? (format.style === 'percent' ? 0.25 : 1500)
+  const value = sample ?? (format.style === 'percent' ? 0.25 : format.style === 'year' ? -4000 : 1500)
   return (
     <div className="base-format">
       <label>
         <span>Formato</span>
-        <Choice label="Formato" value={format.style} options={Object.entries(NUMBER_STYLES) as [NumberStyle, string][]} onChange={(style) => onChange({ ...format, style })} />
+        <Choice label="Formato" value={format.style} options={Object.entries(NUMBER_STYLES) as [NumberStyle, string][]} onChange={(style) => onChange({ style, decimals: style === 'year' ? null : format.decimals })} />
       </label>
-      <label>
-        <span>Casas decimais</span>
-        <Choice label="Casas decimais" value={String(format.decimals ?? '')} options={DECIMALS} onChange={(text) => onChange({ ...format, decimals: text === '' ? null : Number(text) })} />
-      </label>
+      {format.style !== 'year' && (
+        <label>
+          <span>Casas decimais</span>
+          <Choice label="Casas decimais" value={String(format.decimals ?? '')} options={DECIMALS} onChange={(text) => onChange({ ...format, decimals: text === '' ? null : Number(text) })} />
+        </label>
+      )}
       <p className="muted" role="status">
         Aparece como <strong>{formatNumber(value, format)}</strong>
         {format.style === 'percent' && '. Digite 25 para ter 25%'}
+        {format.style === 'year' && '. Digite 4000 a.C. ou, numa data aproximada, c. 1300'}
       </p>
     </div>
   )

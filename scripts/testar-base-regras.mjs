@@ -17,13 +17,13 @@ const bundle = await rolldown({
       resolveId: (id) => (id === entry ? id : null),
       load: (id) =>
         id === entry
-          ? `export * from ${src('base/expression.ts')}; export * from ${src('base/filters.ts')}; export * from ${src('base/base-doc.ts')}; export * from ${src('base/columns.ts')}; export * from ${src('base/differences.ts')}; export * from ${src('base/number-format.ts')}; export * from ${src('vault/vault-look.ts')}; export * from ${src('vault/links.ts')}; export * from ${src('vault/cover.ts')}; export * from ${src('vault/properties.ts')}; export * from ${src('vault/search.ts')}`
+          ? `export * from ${src('base/expression.ts')}; export * from ${src('base/filters.ts')}; export * from ${src('base/base-doc.ts')}; export * from ${src('base/columns.ts')}; export * from ${src('timeline/dates.ts')}; export * from ${src('base/differences.ts')}; export * from ${src('base/number-format.ts')}; export * from ${src('vault/vault-look.ts')}; export * from ${src('vault/links.ts')}; export * from ${src('vault/cover.ts')}; export * from ${src('vault/properties.ts')}; export * from ${src('vault/search.ts')}`
           : null
     }
   ]
 })
 await bundle.write({ file: join(out, 'regras.mjs'), format: 'esm' })
-const { parseExpression, evaluate, toText, passes, readFilter, readCondition, writeCondition, sourceOf, withSource, demands, BaseDoc, parseBase, LinkResolver, LinkUpdater, changeNote, putProperty, readSearch, folderIn, withFolder, tryColumn, imageIn, compare, applyChanges, revertChanges, formatNumber, toPercent, fromPercent, validLook, makeGradient, lookOf, lookCss } = await import(
+const { parseExpression, evaluate, toText, passes, readFilter, readCondition, writeCondition, sourceOf, withSource, demands, BaseDoc, parseBase, LinkResolver, LinkUpdater, changeNote, putProperty, readSearch, folderIn, withFolder, tryColumn, imageIn, compare, applyChanges, revertChanges, formatNumber, toPercent, fromPercent, sorted, shownAt, typesOf, yearsOf, storedYear, parseMoment, textOf, validLook, makeGradient, lookOf, lookCss } = await import(
   pathToFileURL(join(out, 'regras.mjs')).href
 )
 rmSync(out, { recursive: true, force: true })
@@ -373,6 +373,24 @@ check('e a limpa', withFolder('path:"/Pasta com espaço/" casa #tag', null) === 
 const odd = ['Projeto', "100%_D'Ávila/Sub #2", 'com "aspas"']
 check('a pasta escrita é a pasta lida', odd.every((folder) => folderIn(readSearch(withFolder('casa', folder)).paths[0]) === folder), odd.map((folder) => withFolder('casa', folder)))
 check('um pedaço do caminho não é uma pasta escolhida', ['Projeto', 'Projeto/', '/Projeto', '/'].every((path) => folderIn(path) === null))
+
+// Anos antes de Cristo e datas aproximadas
+const momentIs = (text, wanted) => JSON.stringify(parseMoment(text)) === JSON.stringify(wanted)
+check('lê anos aproximados', momentIs('c. 4000 a.C.', { year: -4000, about: true }) && momentIs('c.1300', { year: 1300, about: true }) && momentIs('C. 476 d.C.', { year: 476, about: true }) && momentIs('cerca de 30 a.C.', { year: -30, about: true }) && momentIs('c. 07/1796', { year: 1796, month: 7, about: true }))
+check('e os muito antigos', momentIs('c. 2500000 a.C.', { year: -2500000, about: true }) && momentIs(-4000, { year: -4000 }))
+check('uma palavra com c não é uma data', [parseMoment('casa'), parseMoment('c.'), parseMoment('c. casa'), parseMoment('capítulo 3'), parseMoment(20240101)].every((at) => at === null))
+check('o que é escrito é lido igual', ['c. 4000 a.C.', '4000 a.C.', 'c. 1300', '476', 'c. 07/1796', '02/07/1796'].every((text) => textOf(parseMoment(text)) === text))
+check('só um ano exato depois de Cristo é gravado como número', storedYear(parseMoment('476')) === 476 && storedYear(parseMoment('476 d.C.')) === 476 && storedYear(parseMoment('-4000')) === '4000 a.C.' && storedYear(parseMoment('c.1300')) === 'c. 1300')
+const YEAR = { style: 'year', decimals: null }
+check('o formato de ano', formatNumber(-4000, YEAR) === '4000 a.C.' && formatNumber(1500, YEAR) === '1500')
+const eras = parseBase('properties:\n  início:\n    type: number\n    format: year\nformulas:\n  duração: fim - note["início"]\n')
+const era = (name, type, start, end) => ({ ...scope, formulas: eras.formulas, years: yearsOf(eras), page: page(`${name}.md`, [prop('início', type, start), prop('fim', 'number', end)]) })
+const eraPages = [era('Barroco', 'text', 'c. 1600', 1750), era('Egito', 'text', 'c. 3100 a.C.', -30), era('Média', 'number', 476, 1453), era('Roma', 'number', -509, 476), era('Vazia', 'text', null, null)]
+check('anos aproximados e exatos ficam em ordem', sorted(eraPages, [{ id: 'note.início', down: false }]).map((item) => item.page.path).join() === 'Egito.md,Roma.md,Média.md,Barroco.md,Vazia.md')
+check('e aparecem com o c.', eraPages.map((item) => toText(shownAt('note.início', item, YEAR))).join() === 'c. 1600,c. 3100 a.C.,476,509 a.C.,', eraPages.map((item) => toText(shownAt('note.início', item, YEAR))))
+check('dá para fazer contas com eles', evaluate(eras.formulas.get('duração'), eraPages[0]) === 150 && evaluate(eras.formulas.get('duração'), eraPages[1]) === 3070)
+check('e filtrar', eraPages.filter((item) => passes(readFilter('note["início"] < -500'), item, new Map())).map((item) => item.page.path).join() === 'Egito.md,Roma.md')
+check('a coluna de anos é de números, mesmo com mais textos', typesOf(eraPages.map((item) => item.page), eras).get('início') === 'number')
 
 console.log(failed ? `${failed} falha(s)` : 'Tudo certo')
 process.exit(failed ? 1 : 0)

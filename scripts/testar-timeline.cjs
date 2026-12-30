@@ -171,6 +171,20 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   bars.push(await bar())
   check('a barra do caminho é igual na timeline, no canvas e na nota', bars[0].startsWith('14px ') && new Set(bars).size === 1, bars.join(' | '))
 
+  // Eras: anos aproximados, e uma que só tem fim
+  const eras = { 'Pré-história': 'fim: c. 4000 a.C.', Antiguidade: 'início: c. 4000 a.C.\nfim: 476', 'Idade Média': 'início: 476\nfim: 1453', Renascimento: 'início: c. 1300\nfim: 1600' }
+  for (const [name, yaml] of Object.entries(eras)) writeFileSync(join(vault, `${name}.md`), `---\n${yaml}\n---\n`)
+  writeFileSync(join(vault, 'Eras.timeline'), JSON.stringify({ nodes: Object.keys(eras).reverse().map((name, i) => ({ id: String(i), type: 'file', file: `${name}.md` })) }))
+  await row('Eras.timeline')
+  check('eras aproximadas ficam em ordem, e a que só tem fim vem antes', await order('Pré-história, até c. 4000 a.C. | Antiguidade, c. 4000 a.C. – 476 | Idade Média, 476 – 1453 | Renascimento, c. 1300 – 1600'), await marks())
+  check('o ponto mostra até quando', await isAt('até c. 4000 a.C. 1 de 4'), await now())
+  await sleep(700)
+  const spare = await run(`(() => { const right = document.querySelector('.time-road').getBoundingClientRect().right; return Math.min(...[...document.querySelectorAll('.time-year')].map((y) => right - y.getBoundingClientRect().right)) })()`)
+  check('um ano comprido cabe ao lado da pista', spare >= 0, spare)
+  if (process.env.MYNOTES_FOTOS) {
+    writeFileSync(join(process.env.MYNOTES_FOTOS, 'eras-timeline.png'), (await t.page.capturePage()).toPNG())
+  }
+
   // Criar e erros
   await t.press('Nova timeline')
   await waitFor(`document.querySelector('.time-empty') || document.querySelector('.name-input')`, 'timeline nova')
