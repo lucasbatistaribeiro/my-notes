@@ -1122,6 +1122,7 @@ export function App() {
               suggest={suggest}
               attach={attach}
               readNote={readNote}
+              resolve={resolveLink}
               openFile={openPath}
               showMenu={setMenu}
               onError={showError}

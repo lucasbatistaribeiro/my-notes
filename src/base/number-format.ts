@@ -1,8 +1,11 @@
+import { yearOf } from '../timeline/dates'
+
 /** Como um número aparece numa base. No arquivo da página, ele continua sendo só o número. */
 export const NUMBER_STYLES = {
   plain: 'Número',
   grouped: 'Com separador de milhar',
   percent: 'Porcentagem (%)',
+  year: 'Ano (a.C. / d.C.)',
   BRL: 'Real (R$)',
   USD: 'Dólar (US$)',
   EUR: 'Euro (€)',
@@ -27,6 +30,7 @@ export function readFormat(style: unknown, decimals: unknown): NumberFormat | nu
 const formatters = new Map<string, Intl.NumberFormat>()
 export function formatNumber(value: number, { style, decimals }: NumberFormat): string {
   if (style === 'plain' && decimals === null) return String(value)
+  if (style === 'year') return yearOf({ year: value })
   const key = `${style} ${decimals}`
   let formatter = formatters.get(key)
   if (!formatter) {

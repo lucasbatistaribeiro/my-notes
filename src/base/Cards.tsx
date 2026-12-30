@@ -5,7 +5,7 @@ import { VirtualList } from '../ui/VirtualList'
 import { cardImageOf, imageIn } from '../vault/cover'
 import type { BaseData, CardOptions } from './base-doc'
 import { CellValue } from './Cell'
-import { valueAt } from './columns'
+import { shownAt, valueAt } from './columns'
 import type { Column } from './dialogs'
 import { isEmpty, Link, type Scope, toText } from './expression'
 
@@ -87,7 +87,7 @@ export function Cards({ ref, label, rows, options, columns, formats, show, image
         <div className="base-card-name">{nameOf(scope)}</div>
         <dl>
           {columns.map(({ id, label, type }) => {
-            const value = id === cover?.id ? null : valueAt(id, scope)
+            const value = id === cover?.id ? null : shownAt(id, scope, formats.get(id))
             if (!(value instanceof Error) && isEmpty(value)) return null
             return (
               <div key={id}>

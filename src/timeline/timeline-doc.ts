@@ -11,10 +11,28 @@ export interface TimelineItem {
   /** Escritas à mão nesta timeline. Valem mais que as propriedades da página. */
   date?: string
   end?: string
+  /** As propriedades com a data desta página, quando ela veio de uma base. Sem elas, valem as da timeline. */
+  startKey?: string
+  /** null: sem fim. */
+  endKey?: string | null
+  [extra: string]: unknown
+}
+/** Um período marcado na pista, como "Era espacial, de 1957 a 1975". */
+export interface TimelineMark {
+  id: string
+  name: string
+  /** O mesmo valor da cor de um post-it. */
+  color: string
+  start: string
+  /** Sem fim, é um ponto: só a linha e a bandeira. */
+  end?: string
+  /** false: só as linhas e as bandeiras, sem a área colorida. */
+  background?: boolean
   [extra: string]: unknown
 }
 export interface TimelineData {
   nodes: TimelineItem[]
+  marks?: TimelineMark[]
   /** As propriedades que têm a data. Sem elas, o app procura pelos nomes mais comuns. */
   startKey?: string
   endKey?: string
@@ -62,8 +80,9 @@ export class TimelineDoc {
     this.file.edit(() => serialize(this.data))
     this.onChange()
   }
-  apply(data: TimelineData) {
-    this.past = [...this.past, this.data].slice(-STEPS)
+  /** same: continua o passo anterior, e desfazer volta os dois juntos. */
+  apply(data: TimelineData, same = false) {
+    if (!same) this.past = [...this.past, this.data].slice(-STEPS)
     this.future = []
     this.show(data)
   }

@@ -1,5 +1,5 @@
 /** As visualizações da base, uma ao lado da outra. Um clique troca, outro abre o menu, e arrastar muda a ordem. */
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowIcon, CardsIcon, NewBaseIcon, PlusIcon } from '../ui/icons'
 import type { MenuItem, MenuState } from '../ui/Menu'
 import { MenuButton } from '../ui/MenuButton'
@@ -32,6 +32,22 @@ export function ViewBar({ doc, at, onPick, showMenu, link }: Props) {
     const slot = found < 0 ? slots.length : found
     return slot === dragged.current || slot === dragged.current! + 1 ? null : slot
   }
+  // Quando a ordem muda, também pelo menu ou ao desfazer, cada uma desliza de onde estava até o lugar novo.
+  const before = useRef({ order: [] as string[], places: new Map<string, { x: number; y: number }>() })
+  useLayoutEffect(() => {
+    const order = views.map(({ name }) => name)
+    const tabs = [...box.current!.querySelectorAll<HTMLElement>('[data-view]')]
+    // offsetLeft não conta as animações que ainda estão andando.
+    const places = new Map(tabs.map((tab) => [tab.title, { x: tab.offsetLeft, y: tab.offsetTop }]))
+    const old = before.current
+    before.current = { order, places }
+    const moved = order.length === old.order.length && order.some((name, i) => name !== old.order[i]) && order.every((name) => old.order.includes(name))
+    if (!moved || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    for (const tab of tabs) {
+      const [from, to] = [old.places.get(tab.title), places.get(tab.title)!]
+      if (from && (from.x !== to.x || from.y !== to.y)) tab.animate([{ transform: `translate(${from.x - to.x}px, ${from.y - to.y}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(0.3, 0, 0.1, 1)' })
+    }
+  })
   const nameProblem = (name: string, i: number) =>
     !name
       ? 'O nome não pode ficar vazio.'
@@ -110,6 +126,7 @@ export function ViewBar({ doc, at, onPick, showMenu, link }: Props) {
             key={i}
             className={`labeled${dropAt === i ? ' drop-before' : dropAt === views.length && i === views.length - 1 ? ' drop-after' : ''}`}
             data-view
+            data-aside={dropAt === null ? undefined : i < dropAt ? 'left' : 'right'}
             aria-pressed={i === at}
             title={name}
             draggable={views.length > 1 && naming === null}
