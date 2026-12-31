@@ -1,5 +1,6 @@
 /** As páginas de uma base, fora dela, e quais propriedades delas são datas. */
-import { type PageInfo, platform } from '../platform'
+import type { PageInfo } from '../platform'
+import { freshPages } from '../ui/pages-store'
 import { isDateName, isEndName, parseMoment } from '../timeline/dates'
 import { isNote } from '../vault/names'
 import { parseBase } from './base-doc'
@@ -17,7 +18,7 @@ export async function pagesOfBase(path: string, text: string, resolve: (target: 
   const data = parseBase(text)
   // Uma base vazia ainda não tem páginas.
   if (!text.trim()) return { pages: [], dates: { sure: [], maybe: [] } }
-  const all = new Map((await platform.pages()).map((page) => [page.path, page]))
+  const all = await freshPages()
   const years = yearsOf(data)
   const scope = { self: all.get(path) ?? null, formulas: data.formulas, years, resolve, pageAt: (path: string) => all.get(path) }
   const pages = [...all.values()].filter((page) => isNote(page.path) && passes(data.filter, { ...scope, page }, new Map()))

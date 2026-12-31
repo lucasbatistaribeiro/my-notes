@@ -1,4 +1,4 @@
-// O que é puro e antes só era conferido pela janela: nomes, ordem da árvore, abas, operações do canvas, marcações, junção da sincronização, gravação de arquivos, observação da pasta e o arquivo aberto.
+// O que é puro e antes só era conferido pela janela: nomes, ordem da árvore, abas, operações do canvas, marcações, junção da sincronização, gravação de arquivos, observação da pasta, o arquivo aberto e as páginas do cofre.
 import { EventEmitter } from 'node:events'
 import { mock } from 'node:test'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -543,6 +543,109 @@ try {
     check('largar o texto para as tentativas', written.length === tried && !file.dirty && disk.text === 'quinta\n', [written, disk])
   } finally {
     mock.timers.reset()
+    delete globalThis.window
+  }
+}
+
+// As páginas do cofre, uma cópia só para todas as telas
+{
+  /** Um índice de mentira: o teste diz o que há no cofre e manda os avisos. */
+  const index = new Map()
+  const put = (path, mtime = 1, props = []) => index.set(path, { path, size: 1, mtime, ctime: 1, tags: [], links: [], props })
+  const asked = []
+  let listener = null
+  let listeners = 0
+  let broken = false
+  globalThis.window = {
+    mynotes: {
+      pages: async (paths) => {
+        asked.push(paths ? paths.join() : 'todas')
+        if (broken) throw new Error('O indexador parou')
+        return (paths ?? [...index.keys()]).flatMap((path) => (index.has(path) ? [{ ...index.get(path) }] : []))
+      },
+      onVaultEvent: (next) => {
+        listener = next
+        listeners++
+        return () => {}
+      }
+    }
+  }
+  const store = await load(['src/ui/pages-store.ts'], 'browser')
+  const settle = async () => {
+    for (let i = 0; i < 5; i++) await new Promise((done) => setImmediate(done))
+  }
+  const tell = async (event) => {
+    listener(event)
+    await settle()
+  }
+  const paths = () => [...(store.currentPages()?.keys() ?? [])].sort().join()
+  try {
+    for (const path of ['a.md', 'b.md', 'Pasta/c.md']) put(path)
+    const seen = [0, 0, 0]
+    const errors = []
+    const stops = seen.map((_, i) => store.watchPages(() => seen[i]++, (error) => errors.push(error.message)))
+    check('antes da primeira leitura não há páginas', store.currentPages() === null)
+    await settle()
+    check('três telas juntas fazem uma leitura só do cofre, e uma assinatura só dos avisos', same(asked, ['todas']) && listeners === 1 && paths() === 'Pasta/c.md,a.md,b.md' && same(seen, [1, 1, 1]), [asked, listeners, seen])
+    const [a, b] = [store.currentPages().get('a.md'), store.currentPages().get('b.md')]
+    put('b.md', 2, [{ key: 'nota', type: 'number', value: 7 }])
+    await tell({ type: 'changed', paths: ['b.md', 'Foto.png'] })
+    check('uma página que muda é a única lida de novo', same(asked, ['todas', 'b.md,Foto.png']) && store.currentPages().get('b.md').props[0].value === 7 && store.currentPages().get('b.md') !== b, asked)
+    check('e as outras continuam as mesmas', store.currentPages().get('a.md') === a)
+    put('nova.md', 3)
+    index.delete('Pasta/c.md')
+    await tell({ type: 'files-changed', files: [{ path: 'nova.md', size: 1, mtime: 3 }, { path: 'a.md', size: 1, mtime: 1 }], gone: ['Pasta/c.md'], folders: [], goneFolders: ['Pasta'] })
+    check('da lista de arquivos, só o que é novo é lido, e o que saiu some', asked.at(-1) === 'nova.md' && paths() === 'a.md,b.md,nova.md', [asked, paths()])
+    const moves = []
+    const stopMoves = store.watchMoves((from, to) => moves.push(`${from} > ${to} com ${paths()}`))
+    index.set('z.md', { ...index.get('nova.md'), path: 'z.md' })
+    index.delete('nova.md')
+    const requests = asked.length
+    await tell({ type: 'moved', from: 'nova.md', to: 'z.md' })
+    check('renomear muda o caminho sem ler nada, e avisa já com o caminho novo', asked.length === requests && same(moves, ['nova.md > z.md com a.md,b.md,z.md']) && store.currentPages().get('z.md').path === 'z.md' && store.currentPages().get('a.md') === a, [moves, asked])
+    stopMoves()
+
+    store.pageWritten('a.md', '---\nnota: 5\n---\ntexto')
+    check('o que o app acabou de gravar aparece antes de o índice responder', store.currentPages().get('a.md').props?.[0]?.key === 'nota', store.currentPages().get('a.md').props)
+    await settle()
+    check('e depois vale o que o índice diz', asked.at(-1) === 'a.md' && same(store.currentPages().get('a.md').props, []), asked)
+
+    stops.forEach((stop) => stop())
+    const before = asked.length
+    put('a.md', 9)
+    put('d.md', 9)
+    await tell({ type: 'changed', paths: ['a.md'] })
+    await tell({ type: 'files-changed', files: [{ path: 'd.md', size: 1, mtime: 9 }], gone: ['b.md'], folders: [], goneFolders: [] })
+    index.delete('b.md')
+    check('sem nenhuma tela usando, as mudanças só ficam anotadas', asked.length === before, asked.slice(before))
+    const stop = store.watchPages(() => {})
+    await settle()
+    check('quem volta lê só o que mudou enquanto esteve fora', same(asked.slice(before), ['a.md,d.md']) && paths() === 'a.md,d.md,z.md' && store.currentPages().get('a.md').mtime === 9, [asked.slice(before), paths()])
+    await tell({ type: 'ready', indexed: 0, removed: 0, total: 3, ms: 1 })
+    check('o cofre lido de novo por inteiro pede todas', asked.at(-1) === 'todas', asked)
+
+    // Outro cofre
+    index.clear()
+    put('outro.md')
+    listener({ type: 'changed', paths: ['a.md'] })
+    listener({ type: 'files', files: [{ path: 'outro.md', size: 1, mtime: 1 }], folders: [] })
+    check('ao abrir outro cofre, as páginas do anterior somem na hora', store.currentPages() === null)
+    await settle()
+    check('e as do cofre novo chegam, sem as respostas atrasadas do anterior', paths() === 'outro.md', paths())
+    check('as do cofre novo são pedidas uma vez', asked.at(-1) === 'todas' && asked.at(-2) === 'a.md', asked.slice(-3))
+
+    const fresh = await store.freshPages()
+    check('quem não está na tela recebe as páginas em dia, sem ler de novo o que já está', fresh === store.currentPages() && asked.at(-1) === 'todas' && asked.at(-2) === 'a.md', asked.slice(-3))
+    broken = true
+    await tell({ type: 'changed', paths: ['outro.md'] })
+    check('uma leitura que falha não apaga o que havia', paths() === 'outro.md' && errors.length === 0, [paths(), errors])
+    const reported = []
+    const stopBroken = store.watchPages(() => {}, (error) => reported.push(error.message))
+    await tell({ type: 'changed', paths: ['outro.md'] })
+    check('e o erro vai para quem está usando as páginas', same(reported, ['O indexador parou']), reported)
+    stopBroken()
+    stop()
+  } finally {
     delete globalThis.window
   }
 }

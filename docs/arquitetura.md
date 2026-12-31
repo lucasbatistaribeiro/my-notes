@@ -143,6 +143,7 @@ Cada cofre tem um banco SQLite no aparelho, fora da pasta do cofre. Ele pode ser
 
 - **Primeira abertura:** o app lê o cofre inteiro em segundo plano e mostra o progresso. A árvore e o editor já podem ser usados, e a busca avisa que está incompleta.
 - **Aberturas seguintes:** compara tamanho e data dos arquivos e lê só o que mudou.
+- **Páginas das bases:** as propriedades de todas as páginas ficam numa cópia só para a janela (`src/ui/pages-store.ts`). As bases, as bases dentro de uma página e a timeline leem dali: o cofre inteiro é lido uma vez, e depois só as páginas que mudam.
 - **Lista de arquivos:** vai inteira do índice para a tela uma vez, ao abrir o cofre. Depois, cada arquivo criado, apagado ou movido manda só a diferença (`src/vault/file-list.ts`).
 - **Busca:** o FTS5 ignora acentos e maiúsculas e encontra pelo começo da palavra.
 - **Tela:** a árvore, os resultados, as notas longas e o canvas desenham só o que está visível.

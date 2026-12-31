@@ -1,7 +1,17 @@
 // Uma base dentro de uma página, com ![[Nome.base]]. Iniciado por testar.mjs.
 const { existsSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
+const { ipcMain } = require('electron')
 const { testCanvas, vault, read, q, check, soon, sleep } = require('./canvas-driver.cjs')
+
+// Conta os pedidos de páginas que a tela faz ao índice: todas, ou só algumas.
+const asked = { all: 0, some: 0 }
+const handle = ipcMain.handle.bind(ipcMain)
+ipcMain.handle = (channel, listener) =>
+  handle(channel, channel !== 'index:pages' ? listener : (event, paths) => {
+    asked[Array.isArray(paths) ? 'some' : 'all']++
+    return listener(event, paths)
+  })
 
 testCanvas(async ({ t, run, key, waitFor, tap, boxOf }) => {
   const fileIs = async (name, file, wanted) => check(name, await soon(() => read(file) === wanted), read(file))
@@ -41,6 +51,7 @@ testCanvas(async ({ t, run, key, waitFor, tap, boxOf }) => {
   await t.click('Itens')
   await t.open('Com base')
   await namesAre('a base aparece dentro da página, e a segunda na visualização pedida', 'Com base,Dois,Sem destino,Um / Com base')
+  check('as duas bases da página leem o cofre uma vez só', asked.all === 1 && asked.some === 0, JSON.stringify(asked))
   check('com a altura do que mostra', await run(`[...document.querySelectorAll('.lp-embed')].every((e) => e.style.minHeight === '' && e.querySelector('.list').scrollHeight <= e.querySelector('.list').clientHeight + 1)`))
   await sleep(1000)
   check('abrir não altera a página nem a base', read('Itens/Com base.md') === embedded && read('Lista.base') === list)
@@ -74,6 +85,7 @@ testCanvas(async ({ t, run, key, waitFor, tap, boxOf }) => {
   await run(`document.querySelector('.lp-embed').querySelectorAll('.base-card')[1].click()`)
   await waitFor(`document.querySelector('header .title')?.textContent === 'Dois'`, 'abrir Dois')
   await goBack('Com base')
+  check('voltar à página não lê o cofre de novo', asked.all === 1, JSON.stringify(asked))
   check('ao voltar, a visualização é a mesma', await soon(async () => (await embeds(`e.querySelector('[aria-pressed=true]')?.textContent`)) === 'Fichas / Daqui'), await embeds(`e.querySelector('[aria-pressed=true]')?.textContent`))
   writeFileSync(join(vault, 'Lista.base'), list.replace('name: Todos', 'name: Tudo'))
   check('uma mudança de fora na base aparece nas duas', await soon(async () => (await embeds(`[...e.querySelectorAll('.base-views .labeled')].map((b) => b.textContent)[0]`)) === 'Tudo / Tudo'))
@@ -94,4 +106,5 @@ testCanvas(async ({ t, run, key, waitFor, tap, boxOf }) => {
   key('Backspace')
   await fileIs('apagar tira a base inteira, só da página', 'Itens/Sem destino.md', '![[Sumida.base]]\n\n![[Lista.base#Nada]]\n\n')
   check('o arquivo da base continua', existsSync(join(vault, 'Lista.base')))
+  check('do começo ao fim, o cofre inteiro foi lido uma vez, e depois só as páginas que mudaram', asked.all === 1 && asked.some > 0, JSON.stringify(asked))
 })

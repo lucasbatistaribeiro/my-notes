@@ -29,7 +29,8 @@ import { type Chosen, demands, type Group, passes, sourceOf, withSource } from '
 import { FormulaDialog } from './FormulaDialog'
 import { ConflictsDialog, PagesDialog } from './ImportDialogs'
 import { fromPercent, type NumberFormat, PLAIN, toPercent } from './number-format'
-import { type Pages, usePages } from './use-pages'
+import { pageWritten, reloadPages } from '../ui/pages-store'
+import { usePages } from '../ui/use-pages'
 import { ViewBar } from './ViewBar'
 
 export interface BaseProps {
@@ -60,7 +61,6 @@ export interface BaseProps {
 
 interface Memory {
   doc: BaseDoc
-  pages: Pages | null
 }
 /** A última visualização de cada base, também dentro de cada página, para voltar a ela depois de abrir uma página. */
 const lastViews = new Map<string, string>()
@@ -88,7 +88,7 @@ export function BaseOrError(props: BaseProps) {
 function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, editNote, openFile, onRename, onTrash, showMenu, onError, embed }: BaseProps) {
   const [memory] = useState<Memory>(() => {
     const before = file.memory.view as Memory | undefined
-    const now = { doc: BaseDoc.of(file, before?.doc), pages: before?.pages ?? null }
+    const now = { doc: BaseDoc.of(file, before?.doc) }
     file.memory.view = now
     return now
   })
@@ -132,15 +132,11 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   const [active, setActive] = useState<Place | null>(null)
   const [editing, setEditing] = useState(false)
   const [naming, setNaming] = useState<string | null>(null)
-  const { pages, load, wrote } = usePages(
-    memory.pages,
-    (from, to) => {
-      setCreated((list) => list.map((path) => movedPath(path, from, to)))
-      setActive((place) => place && { ...place, path: movedPath(place.path, from, to) })
-    },
-    onError
-  )
-  memory.pages = pages
+  // As mesmas de todas as bases abertas: uma leitura só do cofre, e já prontas ao voltar a esta aba.
+  const pages = usePages((from, to) => {
+    setCreated((list) => list.map((path) => movedPath(path, from, to)))
+    setActive((place) => place && { ...place, path: movedPath(place.path, from, to) })
+  }, onError)
 
   // Linhas
   const scopeOf = useMemo(() => {
@@ -195,7 +191,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
     const result = queue.current.then(async () => {
       const text = await editNote(path, (text) => changeNote(text, change))
       if (text === null) throw new Error(`As propriedades de ${titleOf(path)} têm um erro ou um formato que o app não muda. Abra a página para ver.`)
-      void wrote(path, text)
+      void pageWritten(path, text)
     })
     queue.current = result.catch(() => {})
     return result
@@ -208,7 +204,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
         const text = await editNote(path, (text) => changeNote(text, (yaml) => change(yaml, path))).catch(() => null)
         ;(text === null ? failed : done).push(path)
       }
-      await load(done)
+      await reloadPages(done)
       if (failed.length) onError(new Error(`Não deu para mudar ${plural(failed.length, 'página', 'páginas')}: ${failed.slice(0, 5).map(titleOf).join(', ')}${failed.length > 5 ? '…' : ''}`))
     })
     queue.current = result.catch(() => {})
@@ -369,7 +365,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
           return filled === null ? null : applyChanges(filled, fields.map((key) => ({ key, type: types.get(key) ?? 'text', decision: 'add' })))
         })
       if (own) doc.setFilter(null, withSource(doc.data.filter, { chosen: { ...own, pages: [...own.pages, path] } }))
-      await load([path])
+      await reloadPages([path])
       setCreated((list) => [...list, path])
       select({ path, id: view.columns.includes(NAME) ? NAME : view.columns[0] })
       setNaming(path)
@@ -402,9 +398,9 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   const importPages = (chosen: Chosen) => {
     setOpen(null)
     const filter = withSource(data.filter, { chosen })
-    const pages = [...(memory.pages?.values() ?? [])].filter((page) => passes(filter, scopeOf(page), new Map()))
-    const comparison = compare(pages)
-    if (comparison.differences.length) setConflicts({ pages, comparison, chosen })
+    const found = [...(pages?.values() ?? [])].filter((page) => passes(filter, scopeOf(page), new Map()))
+    const comparison = compare(found)
+    if (comparison.differences.length) setConflicts({ pages: found, comparison, chosen })
     else doc.begin(filter, [NAME, ...comparison.keys.map((key) => `note.${key}`)])
   }
   const settle = (changes: Change[]) => {
