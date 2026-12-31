@@ -21,7 +21,7 @@ import { type Property, type PropertyType, type PropertyValue, putProperty, read
 import { BaseDoc, parseBase } from './base-doc'
 import { Cards } from './Cards'
 import { CellEditor, CellValue, type Step } from './Cell'
-import { FILE_FIELDS, GENERAL, keyOf, kindOfColumn, labelOf, NAME, shownAt, sorted, storedYear, tryColumn, typesOf, valueAt, yearsOf } from './columns'
+import { FILE_FIELDS, GENERAL, keyOf, kindOfColumn, labelOf, NAME, shownAt, storedYear, tryColumn, typesOf, valueAt, yearsOf } from './columns'
 import { applyChanges, type Change, compare, type Comparison, revertChanges } from './differences'
 import { type Column, FilterDialog, FormatDialog, NewPropertyDialog, ShowDialog, SortDialog } from './dialogs'
 import { isEmpty, type Node, parseExpression, type Scope, toText } from './expression'
@@ -29,6 +29,7 @@ import { type Chosen, demands, type Group, passes, sourceOf, withSource } from '
 import { FormulaDialog } from './FormulaDialog'
 import { ConflictsDialog, PagesDialog } from './ImportDialogs'
 import { fromPercent, type NumberFormat, PLAIN, toPercent } from './number-format'
+import { rowKeeper } from './rows'
 import { pageWritten, reloadPages } from '../ui/pages-store'
 import { usePages } from '../ui/use-pages'
 import { ViewBar } from './ViewBar'
@@ -139,25 +140,25 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   }, onError)
 
   // Linhas
+  /** O que uma conta pode ver fora da página dela. Só troca quando isso muda, e é assim que as linhas sabem o que calcular de novo. */
+  const world = useMemo(
+    () => ({
+      // Dentro de uma página, this é a página.
+      self: pages?.get(embed?.page ?? file.path) ?? null,
+      resolve,
+      pageAt: (path: string) => pages?.get(path)
+    }),
+    [pages, resolve, file, embed?.page]
+  )
   const scopeOf = useMemo(() => {
-    // Dentro de uma página, this é a página.
-    const self = pages?.get(embed?.page ?? file.path) ?? null
     const years = yearsOf(data)
-    return (page: PageInfo): Scope => ({ page, years, self, formulas: data.formulas, resolve, pageAt: (path) => pages?.get(path) })
-  }, [pages, data, resolve, file, embed?.page])
-  const { rows, inBase, problems } = useMemo(() => {
-    const problems = new Map<string, string>()
-    const scopes = [...(pages?.values() ?? [])].map(scopeOf)
-    // Um arquivo sem nada ainda não tem páginas.
-    const inBase = doc.blank ? [] : scopes.filter((scope) => passes(data.filter, scope, problems))
-    const kept = new Set(created)
-    const passed = new Set(inBase.filter((scope) => passes(view.filter, scope, problems)))
-    const rows = sorted(
-      scopes.filter((scope) => passed.has(scope) || kept.has(scope.page.path)),
-      view.sort
-    )
-    return { rows: view.limit ? rows.slice(0, view.limit) : rows, inBase, problems }
-  }, [pages, scopeOf, data, view, created, doc.blank])
+    return (page: PageInfo): Scope => ({ page, years, self: world.self, formulas: data.formulas, resolve: world.resolve, pageAt: world.pageAt })
+  }, [world, data])
+  const [rowsOf] = useState(rowKeeper)
+  const { rows, inBase, problems } = useMemo(
+    () => rowsOf({ pages: pages?.values() ?? [], scopeOf, world, data, view, blank: doc.blank, kept: created }),
+    [rowsOf, pages, scopeOf, world, data, view, created, doc.blank]
+  )
   const types = useMemo(() => typesOf(inBase.map(({ page }) => page), data), [inBase, data])
   const kindOf = (id: string) => kindOfColumn(id, types, () => rows)
   const source = useMemo(() => sourceOf(data.filter), [data])

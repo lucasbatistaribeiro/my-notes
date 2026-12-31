@@ -30,7 +30,7 @@ export const keyOf = (id: string) => (id.startsWith('note.') ? id.slice(5) : nul
 export const labelOf = (id: string, data?: BaseData) => data?.labels.get(id) ?? FILE_FIELDS[id]?.label ?? (id === 'note.tags' ? 'Tags' : id.slice(id.indexOf('.') + 1))
 
 /** As propriedades com o formato de ano. */
-export const yearsOf = ({ formats }: BaseData) => new Set([...formats].flatMap(([id, { style }]) => (style === 'year' ? (keyOf(id) ?? []) : [])))
+export const yearsOf = ({ formats }: Pick<BaseData, 'formats'>) => new Set([...formats].flatMap(([id, { style }]) => (style === 'year' ? (keyOf(id) ?? []) : [])))
 /** Como um ano fica na página. Só um ano exato depois de Cristo é um número; os outros precisam do "c." ou do "a.C.". */
 export const storedYear = (at: Moment): number | string => (at.about || at.year < 0 || at.month ? textOf(at) : at.year)
 
@@ -107,16 +107,23 @@ export function kindOfColumn(id: string, types: ReadonlyMap<string, PropertyType
   return 'text'
 }
 
-/** Na ordem pedida, com as vazias no fim. Sem ordem, vale o nome. */
-export function sorted(scopes: Scope[], sort: Sort[]): Scope[] {
-  const rows = scopes.map((scope) => ({
-    scope,
-    keys: [...sort.map(({ id }) => id), NAME].map((id) => {
-      const value = valueAt(id, scope)
-      return value instanceof Error ? null : value
-    })
-  }))
-  rows.sort((a, b) => {
+/** Uma linha com os valores pelos quais ela é posta em ordem. */
+export interface Keyed {
+  scope: Scope
+  keys: Value[]
+}
+
+/** Os valores de uma página nas colunas da ordem, com o nome por último. Um erro conta como vazio. */
+export const sortKeys = (scope: Scope, sort: Sort[]): Value[] =>
+  [...sort.map(({ id }) => id), NAME].map((id) => {
+    const value = valueAt(id, scope)
+    return value instanceof Error ? null : value
+  })
+
+/** Compara duas linhas na ordem pedida, com as vazias no fim. Sem ordem, vale o nome. */
+export const rowOrder =
+  (sort: Sort[]) =>
+  (a: Keyed, b: Keyed): number => {
     for (let i = 0; i <= sort.length; i++) {
       const [x, y] = [a.keys[i], b.keys[i]]
       if (isEmpty(x) || isEmpty(y)) {
@@ -127,6 +134,11 @@ export function sorted(scopes: Scope[], sort: Sort[]): Scope[] {
       if (result) return sort[i]?.down ? -result : result
     }
     return a.scope.page.path < b.scope.page.path ? -1 : 1
-  })
-  return rows.map(({ scope }) => scope)
-}
+  }
+
+/** Na ordem pedida. */
+export const sorted = (scopes: Scope[], sort: Sort[]): Scope[] =>
+  scopes
+    .map((scope) => ({ scope, keys: sortKeys(scope, sort) }))
+    .sort(rowOrder(sort))
+    .map(({ scope }) => scope)

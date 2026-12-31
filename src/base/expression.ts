@@ -62,6 +62,31 @@ export interface Scope {
   work?: { steps: number; done: Map<string, Value> }
   /** As fórmulas em cálculo, para achar uma que dependa dela mesma. */
   running?: readonly string[]
+  /** Aqui a conta anota o que usou além da página dela, para quem guarda o resultado saber até quando ele vale. */
+  used?: Used
+}
+export interface Used {
+  /** A própria base, outra página ou o destino de um link. */
+  others?: boolean
+  /** A hora de agora ou um sorteio: o resultado muda sozinho e não pode ser guardado. */
+  volatile?: boolean
+}
+// Tudo o que uma conta vê fora da página dela passa por estas funções, para ficar anotado.
+const resolveIn = (scope: Scope, target: string) => {
+  if (scope.used) scope.used.others = true
+  return scope.resolve(target)
+}
+const pageIn = (scope: Scope, path: string) => {
+  if (scope.used) scope.used.others = true
+  return scope.pageAt(path)
+}
+const selfIn = (scope: Scope) => {
+  if (scope.used) scope.used.others = true
+  return scope.self
+}
+const timeIn = (scope: Scope) => {
+  if (scope.used) scope.used.volatile = true
+  return Date.now()
 }
 
 const DAY = 86_400_000
@@ -276,8 +301,8 @@ const FORMATS: Record<string, (date: Date) => string | number> = {
 export const formatDate = ({ ms }: DateValue, pattern: string) =>
   pattern.replace(/\[([^\]]*)\]|YYYY|YY|M{1,4}|d{3,4}|DD?|HH?|hh?|mm?|ss?|SSS|A|a/g, (token, literal?: string) => literal ?? String(FORMATS[token]?.(new Date(ms)) ?? token))
 
-function relative({ ms }: DateValue) {
-  const gap = ms - Date.now()
+function relative({ ms }: DateValue, scope: Scope) {
+  const gap = ms - timeIn(scope)
   const steps: [Intl.RelativeTimeFormatUnit, number][] = [['year', 365 * DAY], ['month', 30 * DAY], ['week', 7 * DAY], ['day', DAY], ['hour', DAY / 24], ['minute', 60_000]]
   const [unit, size] = steps.find(([, size]) => Math.abs(gap) >= size) ?? ['second', 1000]
   return new Intl.RelativeTimeFormat('pt-BR', { numeric: 'auto' }).format(Math.round(gap / size), unit)
@@ -299,7 +324,7 @@ export function toText(value: Value): string {
 
 /** O arquivo para onde um link, um caminho ou um arquivo leva. */
 const pathOf = (value: Value, scope: Scope): string | null =>
-  value instanceof FileRef ? value.page.path : value instanceof Link ? scope.resolve(value.target) : typeof value === 'string' ? scope.resolve(LINK.exec(value)?.[1] ?? value) : null
+  value instanceof FileRef ? value.page.path : value instanceof Link ? resolveIn(scope, value.target) : typeof value === 'string' ? resolveIn(scope, LINK.exec(value)?.[1] ?? value) : null
 
 function equal(a: Value, b: Value, scope: Scope): boolean {
   if (a === b) return true
@@ -451,14 +476,14 @@ function field(value: Value, name: string, scope: Scope): Value {
     if (Object.hasOwn(sizes, name)) return value.total / sizes[name]
   }
   if (value instanceof Link) {
-    const path = scope.resolve(value.target)
-    const page = path && scope.pageAt(path)
+    const path = resolveIn(scope, value.target)
+    const page = path && pageIn(scope, path)
     if (page) return field(new FileRef(page), name, scope)
   }
   return null
 }
 
-const now = () => new DateValue(Date.now(), true)
+const now = (scope: Scope) => new DateValue(timeIn(scope), true)
 const midnight = ({ ms }: DateValue) => new DateValue(new Date(ms).setHours(0, 0, 0, 0), false)
 const asNumber = (value: Value): number => {
   const number = value instanceof DateValue ? value.ms : value instanceof Duration ? value.total : typeof value === 'string' && !value.trim() ? NaN : value === null || typeof value === 'object' ? NaN : Number(value)
@@ -467,7 +492,7 @@ const asNumber = (value: Value): number => {
 }
 const asFile = (value: Value, scope: Scope) => {
   const path = pathOf(value, scope)
-  const page = path === null ? undefined : scope.pageAt(path)
+  const page = path === null ? undefined : pageIn(scope, path)
   return page ? new FileRef(page) : null
 }
 
@@ -482,9 +507,9 @@ function globalCall(name: string, args: Value[], scope: Scope): Value {
     case 'duration':
       return first instanceof Duration ? first : (toDuration(toText(first)) ?? fail(`"${toText(first)}" não é uma duração`))
     case 'now':
-      return now()
+      return now(scope)
     case 'today':
-      return midnight(now())
+      return midnight(now(scope))
     case 'number':
       return asNumber(first)
     case 'max':
@@ -492,6 +517,7 @@ function globalCall(name: string, args: Value[], scope: Scope): Value {
     case 'min':
       return Math.min(...args.map(asNumber))
     case 'random':
+      if (scope.used) scope.used.volatile = true
       return Math.random()
     case 'list':
       return Array.isArray(first) ? first : first === null ? [] : [first]
@@ -528,7 +554,7 @@ function method(value: Value, name: string, args: Value[], lazy: Lazy, count: nu
     if (name === 'hasProperty') return page.props?.some((item) => item.key === text()) ?? false
     if (name === 'hasLink') {
       const wanted = pathOf(first, scope)
-      return page.links.some((target) => (wanted ? scope.resolve(target) === wanted : target.toLowerCase() === text().toLowerCase()))
+      return page.links.some((target) => (wanted ? resolveIn(scope, target) === wanted : target.toLowerCase() === text().toLowerCase()))
     }
     if (name === 'asLink') return new Link(page.path, second === undefined && first === null ? undefined : text())
   }
@@ -548,7 +574,7 @@ function method(value: Value, name: string, args: Value[], lazy: Lazy, count: nu
     if (name === 'date') return midnight(value)
     if (name === 'time') return formatDate(value, 'HH:mm:ss')
     if (name === 'format') return formatDate(value, text())
-    if (name === 'relative') return relative(value)
+    if (name === 'relative') return relative(value, scope)
   }
   if (typeof value === 'number') {
     if (name === 'abs') return Math.abs(value)
@@ -613,7 +639,10 @@ function compute(node: Node, scope: Scope): Value {
       if (scope.locals && Object.hasOwn(scope.locals, name)) return scope.locals[name]
       if (name === 'file') return new FileRef(scope.page)
       if (name === 'note') return propertiesOf(scope.page, scope)
-      if (name === 'this') return scope.self && new FileRef(scope.self)
+      if (name === 'this') {
+        const self = selfIn(scope)
+        return self && new FileRef(self)
+      }
       return propertyOf(scope.page, name, scope)
     }
     case 'field':

@@ -17,13 +17,13 @@ const bundle = await rolldown({
       resolveId: (id) => (id === entry ? id : null),
       load: (id) =>
         id === entry
-          ? `export * from ${src('base/expression.ts')}; export * from ${src('base/filters.ts')}; export * from ${src('base/base-doc.ts')}; export * from ${src('base/columns.ts')}; export * from ${src('timeline/dates.ts')}; export * from ${src('base/differences.ts')}; export * from ${src('base/number-format.ts')}; export * from ${src('vault/vault-look.ts')}; export * from ${src('vault/links.ts')}; export * from ${src('vault/cover.ts')}; export * from ${src('vault/properties.ts')}; export * from ${src('vault/search.ts')}; export * as palettes from ${src('vault/colors.ts')}`
+          ? `export * from ${src('base/expression.ts')}; export * from ${src('base/filters.ts')}; export * from ${src('base/base-doc.ts')}; export * from ${src('base/columns.ts')}; export * from ${src('base/rows.ts')}; export * from ${src('timeline/dates.ts')}; export * from ${src('base/differences.ts')}; export * from ${src('base/number-format.ts')}; export * from ${src('vault/vault-look.ts')}; export * from ${src('vault/links.ts')}; export * from ${src('vault/cover.ts')}; export * from ${src('vault/properties.ts')}; export * from ${src('vault/search.ts')}; export * as palettes from ${src('vault/colors.ts')}`
           : null
     }
   ]
 })
 await bundle.write({ file: join(out, 'regras.mjs'), format: 'esm' })
-const { palettes, parseExpression, evaluate, toText, passes, readFilter, readCondition, writeCondition, sourceOf, withSource, demands, BaseDoc, parseBase, LinkResolver, LinkUpdater, changeNote, putProperty, readSearch, folderIn, withFolder, tryColumn, imageIn, compare, applyChanges, revertChanges, formatNumber, toPercent, fromPercent, sorted, shownAt, typesOf, yearsOf, storedYear, parseMoment, textOf, validLook, makeGradient, lookOf, lookCss } = await import(
+const { palettes, parseExpression, evaluate, toText, passes, readFilter, readCondition, writeCondition, sourceOf, withSource, demands, BaseDoc, parseBase, LinkResolver, LinkUpdater, changeNote, putProperty, readSearch, folderIn, withFolder, tryColumn, imageIn, compare, applyChanges, revertChanges, formatNumber, toPercent, fromPercent, sorted, rowKeeper, shownAt, typesOf, yearsOf, storedYear, parseMoment, textOf, validLook, makeGradient, lookOf, lookCss } = await import(
   pathToFileURL(join(out, 'regras.mjs')).href
 )
 rmSync(out, { recursive: true, force: true })
@@ -402,6 +402,167 @@ const era = (name, type, start, end) => ({ ...scope, formulas: eras.formulas, ye
 const eraPages = [era('Barroco', 'text', 'c. 1600', 1750), era('Egito', 'text', 'c. 3100 a.C.', -30), era('Média', 'number', 476, 1453), era('Roma', 'number', -509, 476), era('Vazia', 'text', null, null)]
 check('anos aproximados e exatos ficam em ordem', sorted(eraPages, [{ id: 'note.início', down: false }]).map((item) => item.page.path).join() === 'Egito.md,Roma.md,Média.md,Barroco.md,Vazia.md')
 check('e aparecem com o c.', eraPages.map((item) => toText(shownAt('note.início', item, YEAR))).join() === 'c. 1600,c. 3100 a.C.,476,509 a.C.,', eraPages.map((item) => toText(shownAt('note.início', item, YEAR))))
+
+// O que uma conta usou fora da página dela
+const usedBy = (text) => {
+  const used = {}
+  try {
+    evaluate(parseExpression(text), { ...scope, used })
+  } catch {
+    // Uma conta que dá erro também anota o que usou até ali.
+  }
+  return Object.keys(used).filter((key) => used[key]).join()
+}
+const usedAre = (name, wanted, texts) => {
+  const wrong = texts.filter((text) => usedBy(text) !== wanted)
+  check(name, !wrong.length, wrong.map((text) => `${text} anotou "${usedBy(text)}"`).join('; '))
+}
+usedAre('uma conta só com a própria página não anota nada', '', ['nota * 2', 'file.name', 'formula.quatro', 'file.hasTag("bom")', 'gêneros.contains("épico")', 'file.inFolder("Livros")', 'quando.format("YYYY")', 'date("2026-01-01") > quando', 'note["título longo"].lower()', 'file.properties.nota', 'autor.contains("Frank")', 'link("x", "y")'])
+usedAre('a que olha a base, outra página ou o destino de um link anota isso', 'others', ['this.file.name', 'autor.asFile().país', 'autor.país', 'file("Pessoas/Frank Herbert.md")', 'file.hasLink("Frank Herbert")', 'autor == link("Frank Herbert")', 'autor.linksTo("Duna")', 'if(nota > 100, 1, this)'])
+usedAre('e a que usa a hora ou um sorteio também', 'volatile', ['now()', 'today() > quando', 'quando.relative()', 'random() > 2', 'nota + (now() - today()).days'])
+
+// As linhas de uma base, com o que já foi calculado guardado por página
+{
+  /** Os caminhos das páginas em que alguma conta foi feita. */
+  const read = new Set()
+  const watched = (path, props, more) => {
+    const item = page(path, props, more)
+    return Object.defineProperty(item, 'props', { enumerable: true, get: () => (read.add(path), props) })
+  }
+  let looked = 0
+  const worldOf = (all, self = null) => ({
+    self,
+    resolve: (target) => {
+      looked++
+      return [...all.keys()].find((path) => path.toLowerCase().endsWith(`${target.toLowerCase().replace(/\.md$/, '')}.md`)) ?? null
+    },
+    pageAt: (path) => all.get(path)
+  })
+  const baseText = ({ formulas = 'dobro: nota * 2', base = 'file.inFolder("Livros")', filter = 'nota > 2', sort = [['nota', 'DESC']], limit = 0 } = {}) =>
+    `filters:\n  and:\n    - ${base}\nformulas:\n  ${formulas}\n  país: autor.asFile().país\nviews:\n  - type: table\n    name: Tabela\n${limit ? `    limit: ${limit}\n` : ''}    filters:\n      and:\n        - ${filter}\n${sort.length ? `    sort:\n${sort.map(([id, way]) => `      - property: ${id}\n        direction: ${way}\n`).join('')}` : ''}`
+  const ask = (keeper, all, data, world, more = {}) => {
+    const years = yearsOf(data)
+    return keeper({ pages: all.values(), scopeOf: (page) => ({ page, years, self: world.self, formulas: data.formulas, resolve: world.resolve, pageAt: world.pageAt }), world, data, view: data.views[0], ...more })
+  }
+  const brief = ({ rows, inBase, problems }) => ({ rows: rows.map((item) => item.page.path), inBase: inBase.map((item) => item.page.path), problems: [...problems] })
+  const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+  const book = (i, nota = i % 7, more = {}) => watched(`${i % 4 ? 'Livros' : 'Filmes'}/Página ${String(i).padStart(3, '0')}.md`, [prop('nota', 'number', nota), prop('status', 'text', ['lido', 'lendo', null][i % 3]), prop('autor', 'text', `[[Autor ${i % 3}]]`), prop('quando', 'date', `20${10 + (i % 80)}-01-01`)], { links: [`Autor ${i % 3}`], ...more })
+  const author = (i, country) => watched(`Pessoas/Autor ${i}.md`, [prop('país', 'text', country)])
+  const shelf = () => new Map([...Array.from({ length: 40 }, (_, i) => book(i)), author(0, 'Brasil'), author(1, 'Chile'), author(2, 'Angola')].map((item) => [item.path, item]))
+
+  let all = shelf()
+  let world = worldOf(all)
+  const data = parseBase(baseText())
+  const rowsOf = rowKeeper()
+  const first = brief(ask(rowsOf, all, data, world))
+  const byHand = sorted(
+    [...all.values()].map((page) => ({ page, years: yearsOf(data), self: null, formulas: data.formulas, resolve: world.resolve, pageAt: world.pageAt })).filter((item) => passes(data.filter, item, new Map()) && passes(data.views[0].filter, item, new Map())),
+    data.views[0].sort
+  ).map((item) => item.page.path)
+  check('as linhas são as páginas que passam nos dois filtros, na ordem pedida', equal(first.rows, byHand) && first.rows.length === 17 && first.inBase.length === 30 && first.rows[0] === 'Livros/Página 006.md', first)
+  read.clear()
+  check('pedir de novo sem nada mudar não calcula nada', equal(brief(ask(rowsOf, all, data, world)), first) && read.size === 0, [...read])
+
+  const changed = book(5, 99)
+  all = new Map(all).set(changed.path, changed)
+  world = worldOf(all)
+  read.clear()
+  const after = brief(ask(rowsOf, all, data, world))
+  check('gravar uma página calcula só ela', equal([...read], [changed.path]), [...read])
+  check('e ela vai para o lugar certo, como se tudo fosse ordenado de novo', after.rows[0] === changed.path && equal(after, brief(ask(rowKeeper(), all, data, world))), after.rows.slice(0, 3))
+  const out = book(5, 0)
+  all = new Map(all).set(out.path, out)
+  world = worldOf(all)
+  check('a que deixa de passar no filtro sai das linhas', !brief(ask(rowsOf, all, data, world)).rows.includes(out.path))
+  check('a não ser que tenha sido criada agora pela base', brief(ask(rowsOf, all, data, world, { kept: [out.path, 'Filmes/Página 000.md'] })).rows.slice(-2).join() === 'Filmes/Página 000.md,Livros/Página 005.md', brief(ask(rowsOf, all, data, world, { kept: [out.path, 'Filmes/Página 000.md'] })).rows.slice(-3))
+  check('uma base ainda sem nada não tem páginas', equal(brief(ask(rowsOf, all, data, world, { blank: true })), { rows: [], inBase: [], problems: [] }))
+
+  // O que depende de outras páginas
+  const fromLinks = 'file.hasLink("Autor 1") || file.hasLink("Autor 2") || file.inFolder("Pessoas")'
+  const linked = parseBase(baseText({ base: fromLinks, filter: 'nota > 2 || file.inFolder("Pessoas")', sort: [['formula.país', 'ASC'], ['nota', 'ASC']] }))
+  const linkedRows = rowKeeper()
+  const before = brief(ask(linkedRows, all, linked, world))
+  check('um filtro pode seguir os links, e a ordem também', before.inBase.length === 29 && before.rows.length === 16 && before.rows[0] === 'Livros/Página 017.md' && before.rows.at(-1) === 'Pessoas/Autor 2.md', before)
+  looked = 0
+  read.clear()
+  const narrower = parseBase(baseText({ base: fromLinks, filter: 'nota > 4 || file.inFolder("Pessoas")', sort: [['formula.país', 'ASC'], ['nota', 'ASC']] }))
+  const narrowed = brief(ask(linkedRows, all, narrower, world))
+  check('trocar o filtro da visualização não calcula de novo o filtro da base nem a ordem', looked === 0 && narrowed.rows.length === 8 && narrowed.rows[0] === 'Livros/Página 026.md' && equal(narrowed, brief(ask(rowKeeper(), all, narrower, world))), [looked, narrowed.rows])
+  const moved = author(2, 'Zâmbia')
+  all = new Map(all).set(moved.path, moved)
+  world = worldOf(all)
+  looked = 0
+  const followed = brief(ask(linkedRows, all, narrower, world))
+  check('quando outra página muda, o que dependia dela é calculado de novo', looked > 0 && followed.rows[0] === 'Livros/Página 019.md' && followed.rows[3] === 'Livros/Página 026.md' && equal(followed, brief(ask(rowKeeper(), all, narrower, world))), [looked, followed.rows])
+
+  // Erros, hora e limite
+  const broken = parseBase(baseText({ filter: 'nota +' }))
+  const brokenRows = rowKeeper()
+  const withError = brief(ask(brokenRows, all, broken, world))
+  check('uma condição com erro não esconde nada, e o motivo é avisado', withError.rows.length === withError.inBase.length && withError.problems.length === 1 && withError.problems[0][0] === 'nota +', withError.problems)
+  check('e continua avisado quando o resultado já estava guardado', equal(brief(ask(brokenRows, all, broken, world)), withError))
+  const timed = parseBase(baseText({ filter: 'quando < now()' }))
+  const timedRows = rowKeeper()
+  const old = brief(ask(timedRows, all, timed, world))
+  read.clear()
+  check('o que depende da hora é calculado a cada vez', equal(brief(ask(timedRows, all, timed, world)), old) && read.size === old.inBase.length && old.rows.length > 0 && old.rows.length < old.inBase.length, [read.size, old.rows.length, old.inBase.length])
+  const few = brief(ask(rowKeeper(), all, parseBase(baseText({ limit: 3 })), world))
+  check('o limite corta depois de ordenar', few.rows.length === 3 && equal(few.rows, brief(ask(rowsOf, all, data, world)).rows.slice(0, 3)), few.rows)
+
+  // Muitas mudanças seguidas: guardar nunca pode dar um resultado diferente de calcular tudo.
+  let seed = 7
+  const random = (below) => {
+    seed = (seed * 1103515245 + 12345) % 2147483648
+    return Math.floor((seed / 2147483648) * below)
+  }
+  const choices = {
+    formulas: ['dobro: nota * 2', 'dobro: 10 - nota', 'dobro: nota * 2\n  ruim: nota.nada()'],
+    base: ['file.inFolder("Livros")', 'file.ext == "md"', 'file.hasLink("Autor 1") || nota > 5', 'file.hasLink(this) || nota < 4', 'formula.dobro > 4'],
+    filter: ['nota > 2', 'nota +', 'status != "lido"', 'formula.dobro > 6', 'formula.país != "Chile"', 'quando < now()', 'formula.ruim > 1 || nota > 1'],
+    sort: [[], [['nota', 'DESC']], [['nota', 'ASC']], [['status', 'ASC'], ['nota', 'DESC']], [['formula.dobro', 'DESC']], [['formula.país', 'ASC'], ['file.name', 'DESC']], [['quando', 'DESC']]],
+    limit: [0, 0, 5]
+  }
+  const state = { formulas: 0, base: 0, filter: 0, sort: 1, limit: 0 }
+  let kept = []
+  let next = 100
+  const wrong = []
+  const steady = rowKeeper()
+  for (let step = 0; step < 400 && wrong.length < 3; step++) {
+    const what = random(12)
+    const paths = [...all.keys()]
+    const path = paths[random(paths.length)]
+    let did = ''
+    if (what < 4) {
+      // Uma página gravada.
+      const at = Number(/\d+/.exec(path)[0])
+      const item = path.startsWith('Pessoas/') ? author(at, ['Brasil', 'Chile', 'Angola', 'Zâmbia'][random(4)]) : book(at, random(9), random(3) ? {} : { links: ['Autor 1'] })
+      all = new Map(all).set(item.path, item)
+      did = `gravar ${path}`
+    } else if (what === 4) {
+      const item = book(next++, random(9))
+      all = new Map(all).set(item.path, item)
+      did = `criar ${item.path}`
+    } else if (what === 5 && paths.length > 10) {
+      all = new Map(all)
+      all.delete(path)
+      did = `apagar ${path}`
+    } else if (what === 6) {
+      kept = random(2) ? [] : [path, paths[random(paths.length)]]
+      did = `manter ${kept.join()}`
+    } else if (what === 7) did = 'nada'
+    else {
+      const key = ['filter', 'filter', 'sort', 'base', 'formulas', 'limit'][random(6)]
+      state[key] = random(choices[key].length)
+      did = `${key} ${state[key]}`
+    }
+    // Só troca de mundo quando as páginas mudam, como na tela.
+    if (world.pageAt('') !== undefined || all !== world.all) world = Object.assign(worldOf(all, all.get('Pessoas/Autor 2.md') ?? null), { all })
+    const now = parseBase(baseText({ formulas: choices.formulas[state.formulas], base: choices.base[state.base], filter: choices.filter[state.filter], sort: choices.sort[state.sort], limit: choices.limit[state.limit] }))
+    const [got, wanted] = [brief(ask(steady, all, now, world, { kept })), brief(ask(rowKeeper(), all, now, world, { kept }))]
+    if (!equal(got, wanted)) wrong.push({ step, did, state: { ...state }, got: got.rows.slice(0, 6), wanted: wanted.rows.slice(0, 6), problems: [got.problems, wanted.problems] })
+  }
+  check('depois de centenas de mudanças seguidas, as linhas são sempre as de calcular tudo de novo', !wrong.length, wrong)
+}
 check('dá para fazer contas com eles', evaluate(eras.formulas.get('duração'), eraPages[0]) === 150 && evaluate(eras.formulas.get('duração'), eraPages[1]) === 3070)
 check('e filtrar', eraPages.filter((item) => passes(readFilter('note["início"] < -500'), item, new Map())).map((item) => item.page.path).join() === 'Egito.md,Roma.md')
 check('a coluna de anos é de números, mesmo com mais textos', typesOf(eraPages.map((item) => item.page), eras).get('início') === 'number')
