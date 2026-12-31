@@ -1,6 +1,6 @@
 const { mkdirSync, readFileSync, readdirSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
-const { start, sleep, until } = require('./driver.cjs')
+const { start, sleep, until, hold } = require('./driver.cjs')
 
 const vault = process.env.MYNOTES_COFRE
 const read = (name) => readFileSync(join(vault, name), 'utf8')
@@ -61,6 +61,11 @@ async function main() {
   writeFileSync(join(vault, 'Pasta/Criada fora.md'), 'zebra listrada')
   const found = await until(async () => (await search('zebra')) === 'Pasta/Criada fora.md', 'arquivo novo').catch(() => false)
   check('arquivo criado fora do app entra na busca', found)
+  // Outro programa grava e segura o arquivo bem na hora em que o índice vai ler.
+  const lock = hold(join(vault, 'Pasta/Criada fora.md'), 2500, 'girafa pintada')
+  await lock.held
+  await lock.released
+  check('um arquivo ocupado entra na busca quando fica livre', await until(async () => (await search('girafa')) === 'Pasta/Criada fora.md', 'arquivo ocupado', 15_000).catch(() => false))
   check('links inversos', (await run(`window.mynotes.backlinks('CRLF.md').then((p) => p.join())`)) === 'Organização.md')
   check('sintaxe de busca digitada não quebra', (await search('"a* OR (')) !== null)
 

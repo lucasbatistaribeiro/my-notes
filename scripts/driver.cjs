@@ -1,5 +1,6 @@
 // Abre o app compilado e o controla como uma pessoa faria: teclado, mouse e tela.
 const { app, BrowserWindow } = require('electron')
+const { spawn } = require('node:child_process')
 const { join } = require('node:path')
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
@@ -14,6 +15,21 @@ async function until(check, what, timeout = 8_000) {
     if (Date.now() > end) throw new Error(`Tempo esgotado: ${what}`)
     await sleep(20)
   }
+}
+
+/**
+ * Outro programa segurando um arquivo, como o antivírus ou o backup: enquanto isso, ninguém mais lê nem grava nele.
+ * Com text, o texto é gravado antes. held chega quando o arquivo está preso, e released quando foi solto.
+ */
+function hold(file, ms, text) {
+  const script = `${text === undefined ? '' : '[IO.File]::WriteAllText($env:MYNOTES_PRESO, $env:MYNOTES_TEXTO); '}$f = [IO.File]::Open($env:MYNOTES_PRESO, 'Open', 'Read', 'None'); 'preso'; Start-Sleep -Milliseconds ${Number(ms)}; $f.Close()`
+  const child = spawn('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, env: { ...process.env, MYNOTES_PRESO: file, MYNOTES_TEXTO: text ?? '' } })
+  const held = new Promise((done, fail) => {
+    child.stdout.on('data', (part) => String(part).includes('preso') && done())
+    child.on('close', () => fail(new Error(`Não deu para segurar ${file}`)))
+  })
+  const released = new Promise((done) => child.on('close', done))
+  return { held, released }
 }
 
 async function start() {
@@ -116,4 +132,4 @@ async function start() {
   return { app, win, page, errors, run, text, waitFor, frame, saved, still, click, key, type, open, ready, fill, menuOf, press, hideCovers }
 }
 
-module.exports = { start, sleep, until }
+module.exports = { start, sleep, until, hold }

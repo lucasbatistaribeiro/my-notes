@@ -39,10 +39,15 @@ interface Found {
 
 const SCHEMA_VERSION = 6
 const BATCH = 200
+/** De quanto em quanto tempo um arquivo ocupado é tentado de novo. Depois da última, fica para a próxima vez que o cofre for lido por inteiro. */
+const RETRY_AFTER = [1_000, 2_000, 5_000, 15_000, 30_000]
 
 let root = ''
 let db: Database.Database
 let queue: Promise<unknown> = Promise.resolve()
+/** Arquivos que outro programa segurava na hora da leitura, e quantas vezes cada um já foi tentado de novo. */
+const busy = new Map<string, number>()
+let retry: NodeJS.Timeout | undefined
 
 const send = (message: IndexerMessage) => process.parentPort.postMessage(message)
 const emit = (event: VaultEvent) => send({ event })
@@ -131,7 +136,9 @@ function removeIds(ids: number[]) {
   db.transaction(() => ids.forEach((id) => statements.forEach((s) => s.run(id))))()
 }
 
-async function indexFiles(files: Found[], onProgress?: (done: number) => void) {
+/** Devolve os que foram lidos. */
+async function indexFiles(files: Found[], onProgress?: (done: number) => void): Promise<string[]> {
+  const read: string[] = []
   const findId = db.prepare('SELECT id FROM files WHERE path = ?').pluck()
   const addFile = db.prepare('INSERT INTO files (path, size, mtime, ctime, data) VALUES (?, ?, ?, ?, ?)')
   const addNote = db.prepare('INSERT INTO notes (rowid, name, body) VALUES (?, ?, ?)')
@@ -147,7 +154,13 @@ async function indexFiles(files: Found[], onProgress?: (done: number) => void) {
     db.transaction(() => {
       batch.forEach((file, i) => {
         const text = texts[i]
-        if (text === null) return // apagado ou em uso: a próxima conferência tenta de novo
+        if (text === null) {
+          // Apagado ou em uso por outro programa: fica como estava e é tentado de novo daqui a pouco.
+          busy.set(file.path, (busy.get(file.path) ?? -1) + 1)
+          return
+        }
+        busy.delete(file.path)
+        read.push(file.path)
         const old = findId.get(file.path) as number | undefined
         if (old !== undefined) removeIds([old])
         const id = addFile.run(file.path, file.size, file.mtime, file.ctime, isNote(file.path) ? JSON.stringify(splitNote(text).items) : '[]').lastInsertRowid
@@ -164,6 +177,23 @@ async function indexFiles(files: Found[], onProgress?: (done: number) => void) {
     // Deixa as buscas passarem entre um lote e outro.
     await new Promise((next) => setImmediate(next))
   }
+  retryBusy()
+  return read
+}
+
+/** Sem isto, um arquivo que o antivírus ou o backup segurava ficava fora do índice até mudar de novo. */
+function retryBusy() {
+  for (const [path, tries] of busy) if (tries >= RETRY_AFTER.length) busy.delete(path)
+  if (retry || !busy.size) return
+  retry = setTimeout(() => {
+    retry = undefined
+    const waiting = new Map(busy)
+    enqueue(async () => {
+      await updatePaths([...waiting.keys()])
+      // O que não falhou de novo sai da lista: foi lido, sumiu ou já estava em dia.
+      for (const [path, tries] of waiting) if (busy.get(path) === tries) busy.delete(path)
+    })
+  }, RETRY_AFTER[Math.min(...busy.values())])
 }
 
 function saveFolders(folders: string[]) {
@@ -237,10 +267,10 @@ async function updatePaths(paths: string[]) {
     }
   }
   removeIds(gone)
-  await indexFiles(files)
+  const read = await indexFiles(files)
   if (listChanged) emitFiles()
   // Uma edição não muda a lista de arquivos, mas muda as tags e os links que a tela mostra.
-  if (files.length || gone.length) emit({ type: 'indexed', paths: files.map((file) => file.path) })
+  if (read.length || gone.length) emit({ type: 'indexed', paths: read })
 }
 
 /** O app moveu um arquivo ou uma pasta. O conteúdo é o mesmo, então nada precisa ser lido de novo. */

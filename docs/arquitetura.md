@@ -156,7 +156,7 @@ Metas com um cofre de 10 mil notas, todas atingidas nas [medições](desenvolvim
 | Digitar numa nota de 5 MB | Sem atraso perceptível |
 | Mover um canvas de 500 cartões | Sem travar |
 
-**Mudanças feitas fora do app:** o app observa a pasta e atualiza a tela.
+**Mudanças feitas fora do app:** o app observa a pasta e atualiza a tela. Um arquivo que outro programa estava usando na hora da leitura, como o antivírus ou o backup, é tentado de novo sozinho, em intervalos que vão de 1 a 30 segundos.
 
 ## Sincronização experimental
 
