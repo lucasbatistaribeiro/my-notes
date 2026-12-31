@@ -119,6 +119,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   const followed = shown.current.data !== data && shown.current.viewAt === viewAt && data.views[viewAt]?.name !== shown.current.name ? data.views.findIndex(({ name }) => name === shown.current.name) : -1
   const at = followed < 0 ? Math.min(viewAt, data.views.length - 1) : followed
   const view = data.views[at]
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- a cada desenho, de propósito: é assim que a visualização aberta acompanha a ordem delas
   useEffect(() => {
     lastViews.set(place, view.name)
     shown.current = { data, viewAt: at, name: view.name }
@@ -160,7 +161,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
       view.sort
     )
     return { rows: view.limit ? rows.slice(0, view.limit) : rows, inBase, problems }
-  }, [pages, scopeOf, data, view, created])
+  }, [pages, scopeOf, data, view, created, doc.blank])
   const types = useMemo(() => typesOf(inBase.map(({ page }) => page), data), [inBase, data])
   const kindOf = (id: string) => kindOfColumn(id, types, () => rows)
   const source = useMemo(() => sourceOf(data.filter), [data])
@@ -320,15 +321,16 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   const root = useRef<HTMLDivElement>(null)
   const listener = useRef(onKey)
   listener.current = onKey
+  const embedded = !!embed
   useEffect(() => {
     const listen = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement
       if (document.querySelector('dialog[open], .menu') || target instanceof HTMLInputElement) return
-      if ((target === document.body && !embed) || root.current!.contains(target)) listener.current(event)
+      if ((target === document.body && !embedded) || root.current!.contains(target)) listener.current(event)
     }
     window.addEventListener('keydown', listen)
     return () => window.removeEventListener('keydown', listen)
-  }, [])
+  }, [embedded])
 
   /** Começa uma base sem nenhuma página do cofre, só com as que forem criadas nela. */
   const fromScratch = () => {
@@ -380,6 +382,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   // A linha nova pode ter ficado longe do que está na tela.
   useEffect(() => {
     if (naming) setShow(rowAt(naming))
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- só quando o nome começa a ser escrito: as linhas mudam por outros motivos
   }, [naming])
 
   // Janelas e menus

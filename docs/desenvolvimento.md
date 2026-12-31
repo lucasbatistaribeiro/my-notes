@@ -19,6 +19,7 @@ O app pede a pasta de um cofre. Use uma pasta de teste, não as suas notas.
 |---|---|
 | `npm run dev` | Abre o app e recarrega a tela a cada mudança |
 | `npm run typecheck` | Confere os tipos, da tela e do processo principal |
+| `npm run lint` | Confere quem pode importar de quem, as promessas soltas e as dependências dos hooks |
 | `npm test` | Compila e roda todas as baterias num cofre temporário |
 | `node scripts/testar.mjs editor` | Roda só uma bateria, depois de `npm run build` |
 | `npm run test:sync` | Testa a sincronização experimental ([preparar o CouchDB](#preparar-o-couchdb-de-teste)) |
@@ -35,7 +36,7 @@ As baterias são `regras`, `unidade`, `app`, `arquivos`, `editor`, `escrita`, `a
 - `MYNOTES_ZOOM=150` roda uma bateria com as páginas nesse zoom.
 - `npm test` roda três baterias por vez. `MYNOTES_JUNTAS=1` roda uma por vez, para um computador ocupado, e `MYNOTES_LIMITE=240` dá mais tempo a cada uma, em segundos.
 - Quando uma bateria falha, o fim do que o app escreveu de erro aparece junto do resultado.
-- Em todo PR, o GitHub confere os tipos e as baterias `regras` e `unidade`. As outras abrem o app e só rodam no Windows.
+- Em todo PR, o GitHub confere os tipos, o `npm run lint` e as baterias `regras` e `unidade`. As outras abrem o app e só rodam no Windows.
 - Cada bateria usa um cofre e uma pasta de dados temporários, em `.tmp/`.
 
 Entre outras coisas, elas conferem:
@@ -52,7 +53,7 @@ Entre outras coisas, elas conferem:
 
 As regras do projeto, as convenções de código e as receitas estão em [AGENTS.md](../AGENTS.md), para pessoas e para assistentes de IA.
 
-- Rode `npm run typecheck` e as baterias da área que você mudou.
+- Rode `npm run typecheck`, `npm run lint` e as baterias da área que você mudou.
 - Acrescente um teste para o que mudou.
 - Atualize [Recursos](recursos.md) se algo mudou para quem usa.
 - O que aparece em mais de uma área fica em `src/ui`, e os valores de design vêm de `src/theme.css`. Veja [Interface](interface.md) e a [estrutura de pastas](arquitetura.md#estrutura-de-pastas).

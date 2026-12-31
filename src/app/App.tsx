@@ -671,7 +671,7 @@ export function App() {
         }
       }
     }),
-    [links, openPath, create, shown, goToHeading, settings.newNotesFolder]
+    [links, openPath, create, shown, goToHeading, settings.newNotesFolder, setLeftOpen]
   )
 
   const notes = useMemo(() => toEntries(files.filter(({ path }) => opensInApp(path))), [files])
@@ -1247,7 +1247,7 @@ export function App() {
                   files={new Set(files.map(({ path }) => path))}
                   onOpen={(path) => {
                     setPicker(null)
-                    openPath(path)
+                    void openPath(path)
                   }}
                   onUse={applyCopy}
                   onDiscard={discardCopy}

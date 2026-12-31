@@ -4,5 +4,5 @@
     "lib": ["ES2024"],
     "types": ["node"]
   },
-  "include": [".", "../electron.vite.config.ts"]
+  "include": [".", "../electron.vite.config.ts", "../oxlint.config.mts"]
 }

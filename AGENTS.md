@@ -31,6 +31,7 @@ App de notas para Windows, de código aberto e domínio público. As notas são 
 | `npm install` | Instala. O `.npmrc` impede o npm de compilar o SQLite |
 | `npm run dev` | Abre o app e recarrega a cada mudança |
 | `npm run typecheck` | Confere os tipos, da tela e do processo principal |
+| `npm run lint` | Confere as regras de pastas, as promessas soltas e as dependências dos hooks |
 | `npm run build` | Compila para `out/` |
 | `node scripts/testar.mjs <bateria>` | Roda uma bateria de testes. Exige `npm run build` antes |
 | `npm test` | Compila e roda todas as baterias |
@@ -63,7 +64,7 @@ Regras de dependência:
 - A tela fala com o Electron só por `platform.x()`. Nunca use `window.mynotes` direto.
 - O que aparece em mais de uma área fica em `src/ui`. Cada área tem o seu CSS, ao lado do código.
 
-Nenhuma ferramenta verifica os imports ainda, então confira à mão. Há desvios conhecidos, que não devem ser copiados: `vault/markdown-links.ts` importa `editor/wiki-link`, `vault/open-file.ts` importa `platform`, `ui/NoteCard.tsx` importa tipos de `editor`, `base` e `timeline` se importam nos dois sentidos, e `timeline` usa `canvas/operations`.
+`npm run lint` confere essas regras, com a tabela acima escrita no `oxlint.config.mts`. Há desvios conhecidos, liberados nesse arquivo um por um, que não devem ser copiados: `vault/markdown-links.ts` importa `editor/wiki-link`, `vault/open-file.ts` importa `platform`, `ui/NoteCard.tsx` importa tipos de `editor`, `base` e `timeline` se importam nos dois sentidos, e `timeline` usa `canvas/operations`.
 
 ## Regras que não podem ser quebradas
 
@@ -95,7 +96,7 @@ Os valores de design e os componentes estão em [docs/interface.md](docs/interfa
 - **Idioma:** identificadores, classes CSS e canais de IPC em inglês. Comentários, textos da interface, mensagens de erro, nomes de testes e de scripts em português.
 - **Estilo:** sem ponto e vírgula, aspas simples, 2 espaços, sem vírgula no fim, parênteses sempre nas arrow functions. Não há formatador: siga o arquivo vizinho.
 - **Não use:** `any`, `@ts-ignore`, `console.`, `enum` (use objeto constante com `keyof typeof`) nem `export default`.
-- **Promessa solta** leva `void` na frente.
+- **Promessa solta** leva `void` na frente. O `npm run lint` acusa a que não tiver.
 - **Nomes de arquivo:** componentes em `PascalCase.tsx`, módulos em `kebab-case.ts`, hooks em `use-*.ts`.
 - **Constantes de módulo** em MAIÚSCULAS.
 - **Comentários:** uma frase em `/** */`, dizendo o porquê e não o quê.
@@ -136,7 +137,7 @@ As baterias dirigem o app de verdade, por teclado e mouse simulados, num cofre t
 - **Toda mudança ganha uma verificação**, no formato `check('frase em português sobre o comportamento', condição, detalhe)`.
 - **Estado que demora** se espera com `soon` ou `waitFor`, nunca com `sleep` de tempo fixo. Antes de mudar um arquivo por fora, espere a gravação do app chegar ao disco.
 - **Bateria nova:** crie o cofre dela em `scripts/testar.mjs` e registre em `suites`.
-- **Antes de entregar:** `npm run typecheck`, `npm run build` e as baterias da área mudada. Antes de uma versão, todas.
+- **Antes de entregar:** `npm run typecheck`, `npm run lint`, `npm run build` e as baterias da área mudada. Antes de uma versão, todas.
 - **Não rode muitas baterias juntas:** três por vez é o limite seguro, e é o que `npm test` faz. `MYNOTES_JUNTAS=1` roda uma por vez. Uma falha que some ao repetir sozinha é disputa de tempo, e precisa de causa antes de ser ignorada.
 - `MYNOTES_OCULTA=0` mostra a janela. `MYNOTES_FOTOS=<pasta>` salva imagens das telas durante o teste.
 

@@ -293,6 +293,7 @@ function MarkDialog({ mark, onAdd, onChange, onRemove, onClose }: { mark: Partia
     if (onAdd || !good || applied.current === now) return
     applied.current = now
     onChange(fields)
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- now já resume os campos, e as funções mudam a cada desenho
   }, [now, good])
   return (
     <Dialog title={onAdd ? 'Nova marcação' : 'Mudar a marcação'} onClose={onClose}>
@@ -438,6 +439,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
       wanted.current = null
       goTo(added)
     }
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- só quando a lista muda: order já resume dated, e a página da frente é lida na hora
   }, [order, ready])
   const front = dated[Math.round(position)] as Entry | undefined
   if (ready && front && placed.current === order) memory.front = { id: front.id, offset: position - Math.round(position) }

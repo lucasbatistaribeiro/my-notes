@@ -173,7 +173,7 @@ export function FileTree(props: Props) {
     box.current!.querySelector('.list')!.scrollTop = before.top + Math.min(0, moved) * size('row-height')
     // Pelo teclado, o foco segue no primeiro que apareceu.
     if (before.focus) [...box.current!.querySelectorAll<HTMLElement>('.row')].find(({ title }) => title === before.focus)?.focus({ preventScroll: true })
-  }, [whole])
+  }, [whole, rows])
 
   const line = place?.line
   const lineOf = (row: Row) => {
@@ -186,7 +186,7 @@ export function FileTree(props: Props) {
     if (!dropOn || open.has(dropOn)) return
     const timer = setTimeout(() => onToggle(dropOn), OPEN_AFTER)
     return () => clearTimeout(timer)
-    // onToggle muda a cada desenho, e isso não pode recomeçar a contagem.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- onToggle muda a cada desenho, e isso não pode recomeçar a contagem
   }, [dropOn, open])
 
   const placeOf = (event: React.DragEvent, path: string, index: number) => {

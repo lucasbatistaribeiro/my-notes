@@ -16,7 +16,7 @@ interface Props {
 }
 
 export function VaultList({ vaults, current, onShow, onOpen, onPick, onForget, onNew }: Props) {
-  // Só ao aparecer.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- só ao aparecer
   useEffect(onShow, [])
   return (
     <div className="vaults">
