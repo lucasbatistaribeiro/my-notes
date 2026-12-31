@@ -2,7 +2,7 @@
 
 ## Começar
 
-É preciso ter Windows e o Node.js 22 ou mais novo.
+É preciso ter Windows e o Node.js 22.12 ou mais novo.
 
 ```bash
 npm install
@@ -29,7 +29,7 @@ O app pede a pasta de um cofre. Use uma pasta de teste, não as suas notas.
 
 ## Testes
 
-As baterias são `regras`, `app`, `arquivos`, `editor`, `escrita`, `anotacoes`, `zoom`, `tabela`, `canvas`, `grupo`, `base`, `imagem`, `pdf`, `timeline`, `config` e `interface`. Elas controlam o app de verdade, por teclado e mouse simulados.
+As baterias são `regras`, `app`, `arquivos`, `editor`, `escrita`, `anotacoes`, `zoom`, `tabela`, `canvas`, `grupo`, `base`, `imagem`, `pdf`, `timeline`, `config`, `interface`, `animacoes`, `primeiro`, `cofres` e `listas`. Elas controlam o app de verdade, por teclado e mouse simulados. Só `regras` roda sem abrir o app.
 
 - A janela fica oculta e não tira o foco do que você está fazendo. Para ver o teste, use `MYNOTES_OCULTA=0`.
 - `MYNOTES_ZOOM=150` roda uma bateria com as páginas nesse zoom.
@@ -46,6 +46,8 @@ Entre outras coisas, elas conferem:
 - a interface não lê arquivos fora do cofre, e o HTML de uma nota não executa código.
 
 ## Antes de enviar uma mudança
+
+As regras do projeto, as convenções de código e as receitas estão em [AGENTS.md](../AGENTS.md), para pessoas e para assistentes de IA.
 
 - Rode `npm run typecheck` e as baterias da área que você mudou.
 - Acrescente um teste para o que mudou.
