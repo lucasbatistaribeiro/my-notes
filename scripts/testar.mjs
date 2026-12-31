@@ -303,13 +303,17 @@ const zoomFiles = {
 }
 for (const [name, content] of Object.entries(zoomFiles)) writeFileSync(join(zoomVault, name), content)
 
+/** Quanto uma bateria pode demorar. Num computador ocupado, MYNOTES_LIMITE dá mais tempo, em segundos. */
+const LIMIT = (Number(process.env.MYNOTES_LIMITE) || 90) * 1000
+
 /** Roda um teste no app e devolve o que ele escreveu. */
 const play = (script, env, program = electron) =>
   new Promise((done) => {
-    const child = spawn(program, [join(here, script)], { stdio: ['ignore', 'pipe', 'ignore'], timeout: 90_000, env: { ...process.env, ...env } })
+    const child = spawn(program, [join(here, script)], { stdio: ['ignore', 'pipe', 'ignore'], timeout: LIMIT, env: { ...process.env, ...env } })
     let text = ''
     child.stdout.setEncoding('utf8').on('data', (part) => (text += part))
-    child.on('close', (code) => done({ text, ok: code === 0 }))
+    // Sem código de saída, a bateria foi encerrada pelo limite de tempo.
+    child.on('close', (code) => done({ text: code === null ? `${text}\nFALHA a bateria passou de ${LIMIT / 1000} s e foi encerrada` : text, ok: code === 0 }))
   })
 const data = (name) => join(base, `dados-${name}`)
 
