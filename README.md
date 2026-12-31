@@ -99,6 +99,7 @@ O app é feito com Electron, React, TypeScript, CodeMirror, React Flow e SQLite.
 |---|---|
 | [Recursos](docs/recursos.md) | Tudo o que o app faz, configurações e atalhos |
 | [Arquitetura](docs/arquitetura.md) | Como o app funciona por dentro e o formato dos arquivos |
+| [Interface](docs/interface.md) | Valores de design, tipografia, paletas e componentes |
 | [Desenvolvimento](docs/desenvolvimento.md) | Comandos, testes, instalador e medições |
 | [Releases](docs/releases.md) | Como uma versão é publicada |
 | [AGENTS.md](AGENTS.md) | Regras, stack e convenções, para pessoas e assistentes de IA |

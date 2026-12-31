@@ -284,7 +284,7 @@ my-notes/
 │   ├── platform/            # a interface entre a tela e o Electron
 │   ├── sync/                # cliente do CouchDB e junção de versões
 │   ├── ui/                  # componentes compartilhados: botões, menus, barras, avisos, diálogos, cartão de página e ícones
-│   └── theme.css            # cores, cantos, sombras e fontes
+│   └── theme.css            # cores, tipografia, espaços, cantos, sombras, tempos e camadas
 ├── electron/                # processo principal, índice, sincronização e preload
 ├── scripts/                 # testes, medições e ferramentas
 └── docs/                    # esta documentação
@@ -295,4 +295,4 @@ my-notes/
 - O que aparece em mais de uma área fica em `src/ui`. Mudar lá muda em todo o app.
 - `src/ui` não usa nada de `app`, `canvas`, `timeline` ou `base`, e só `main.tsx` usa `app`.
 - Dentro do texto, o CodeMirror trabalha sem o React. `ui/dom.ts` cria os botões, e `ui/open-menu.tsx` abre o mesmo menu do app.
-- Cores, cantos (`--radius-*`), sombras (`--shadow-*`) e fontes vêm de `theme.css`.
+- Cores, tipografia, espaços, cantos, sombras, tempos de animação e camadas vêm de `theme.css`. As paletas ficam em `vault/colors.ts`. A lista completa e os componentes estão em [Interface](interface.md).

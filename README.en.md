@@ -102,6 +102,7 @@ The app is built with Electron, React, TypeScript, CodeMirror, React Flow and SQ
 |---|---|
 | [Recursos](docs/recursos.md) | Everything the app does, settings and shortcuts |
 | [Arquitetura](docs/arquitetura.md) | How the app works inside, and the file formats |
+| [Interface](docs/interface.md) | Design values, typography, palettes and components |
 | [Desenvolvimento](docs/desenvolvimento.md) | Commands, tests, installer and measurements |
 | [Releases](docs/releases.md) | How a version is published |
 | [AGENTS.md](AGENTS.md) | Rules, stack and conventions, for people and AI assistants |

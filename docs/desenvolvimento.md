@@ -52,7 +52,7 @@ As regras do projeto, as convenções de código e as receitas estão em [AGENTS
 - Rode `npm run typecheck` e as baterias da área que você mudou.
 - Acrescente um teste para o que mudou.
 - Atualize [Recursos](recursos.md) se algo mudou para quem usa.
-- O que aparece em mais de uma área fica em `src/ui`, e as cores vêm de `src/theme.css`. Veja a [estrutura de pastas](arquitetura.md#estrutura-de-pastas).
+- O que aparece em mais de uma área fica em `src/ui`, e os valores de design vêm de `src/theme.css`. Veja [Interface](interface.md) e a [estrutura de pastas](arquitetura.md#estrutura-de-pastas).
 - O app nunca pode mudar um arquivo que a pessoa só abriu, nem gravar por cima de uma mudança feita fora dele.
 
 ## Instalador
