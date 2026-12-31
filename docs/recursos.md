@@ -40,7 +40,7 @@ O que o My Notes faz hoje e como usar cada parte.
 - **Abas:** um clique abre na aba atual. `Ctrl`+clique ou o botão do meio abrem em outra. Se o arquivo já estiver em uma aba, o app vai para ela, sem repetir. Dá para arrastar para mudar a ordem e reabrir a última fechada com `Ctrl+Shift+T`.
 - **Histórico:** cada aba tem o seu, com `Alt+←`, `Alt+→` ou os botões laterais do mouse.
 - **Ao voltar para uma aba,** o cursor, a rolagem e o desfazer continuam como estavam. No canvas, a posição do quadro também.
-- **Texto não salvo:** a aba não fecha se a nota ainda tiver um conflito ou um erro ao gravar.
+- **Texto não salvo:** a aba não fecha se a nota ainda tiver um conflito ou um erro ao gravar. Depois de um erro ao gravar, como um arquivo que outro programa está usando, o app tenta de novo sozinho: 1, 3 e 10 segundos depois, e daí a cada 30.
 - **Tema:** o botão ao lado do painel direito alterna entre claro e escuro. Para seguir o Windows, use as configurações.
 - **Painel direito:** links inversos, sumário, anotações e tags. As listas acompanham o que é escrito, no app ou por fora. Clicar numa tag busca as notas dela.
 - **Busca rápida** (`Ctrl+O`): procura pelo nome, sem acentos nem maiúsculas. Sem texto, mostra as últimas notas abertas. Se nada tiver o nome digitado, oferece criar a nota.

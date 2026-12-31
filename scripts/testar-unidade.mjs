@@ -1,5 +1,6 @@
-// O que é puro e antes só era conferido pela janela: nomes, ordem da árvore, abas, operações do canvas, marcações, junção da sincronização, gravação de arquivos e observação da pasta.
+// O que é puro e antes só era conferido pela janela: nomes, ordem da árvore, abas, operações do canvas, marcações, junção da sincronização, gravação de arquivos, observação da pasta e o arquivo aberto.
 import { EventEmitter } from 'node:events'
+import { mock } from 'node:test'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -413,6 +414,95 @@ try {
   check('fechar solta a pasta', opened.at(-1).root === 'outro' && opened.at(-1).closed)
   refusals = 1
   check('se a pasta não abre da primeira vez, o erro é de quem pediu', (() => { try { observe.observeFolder('x', events, fakeWatch, 5); return false } catch { return true } })())
+}
+
+// O arquivo aberto: gravação que falha
+{
+  /** Um cofre de mentira, com um arquivo só. */
+  const disk = { text: 'início\n', hash: 'h0' }
+  const written = []
+  let failing = 0
+  globalThis.window = {
+    mynotes: {
+      readFile: async () => ({ text: disk.text, hash: disk.hash }),
+      writeFile: async (_, text, expected) => {
+        written.push(text)
+        if (failing) {
+          failing--
+          throw new Error('EBUSY: arquivo em uso')
+        }
+        if (expected !== disk.hash) return { ok: false }
+        Object.assign(disk, { text, hash: `h${written.length}` })
+        return { ok: true, hash: disk.hash }
+      }
+    }
+  }
+  const { OpenFile } = await load(['src/vault/open-file.ts'], 'browser')
+  mock.timers.enable({ apis: ['setTimeout'] })
+  /** Deixa as promessas andarem. O relógio só anda com pass. */
+  const drain = async () => {
+    for (let i = 0; i < 5; i++) await new Promise((done) => setImmediate(done))
+  }
+  const pass = async (ms) => {
+    mock.timers.tick(ms)
+    await drain()
+  }
+  try {
+    const file = await OpenFile.open('Nota.md')
+    const states = []
+    file.onStatus = (status) => states.push(typeof status === 'string' ? status : 'erro')
+    failing = 2
+    file.edit(() => 'primeira\n')
+    await pass(800)
+    check('uma gravação que falha mostra o erro e fica pendente', same(states, ['pending', 'erro']) && file.dirty && written.length === 1 && disk.text === 'início\n', [states, written])
+    await pass(999)
+    check('ela não é repetida antes da hora', written.length === 1, written)
+    await pass(1)
+    check('é tentada de novo sozinha, um segundo depois', written.length === 2 && file.dirty, written)
+    await pass(2_999)
+    check('se falha de novo, espera mais', written.length === 2, written)
+    await pass(1)
+    check('e grava quando dá, sem ninguém escrever mais nada', written.length === 3 && disk.text === 'primeira\n' && !file.dirty && states.at(-1) === 'saved', [states, written, disk])
+    await pass(120_000)
+    check('depois de gravar, para de tentar', written.length === 3, written)
+
+    failing = 1
+    file.edit(() => 'segunda\n')
+    await pass(800)
+    await pass(1_000)
+    check('a falha seguinte volta a esperar só um segundo', written.length === 5 && disk.text === 'segunda\n', [written, disk])
+
+    failing = 1
+    file.edit(() => 'terceira\n')
+    await pass(800)
+    file.edit(() => 'quarta\n')
+    await pass(800)
+    check('escrever durante a espera grava o texto novo, sem esperar a nova tentativa', written.at(-1) === 'quarta\n' && disk.text === 'quarta\n' && !file.dirty, [written, disk])
+    const before = written.length
+    await pass(120_000)
+    check('e a tentativa marcada antes não grava de novo', written.length === before, written)
+
+    Object.assign(disk, { text: 'de fora\n', hash: 'fora' })
+    file.edit(() => 'quinta\n')
+    await pass(800)
+    const refused = written.length
+    await pass(120_000)
+    check('uma mudança de fora não é tentada de novo nem coberta', states.at(-1) === 'conflict' && written.length === refused && disk.text === 'de fora\n' && file.dirty, [states, written, disk])
+    await file.keepMine()
+    await drain()
+    check('até a pessoa escolher a versão dela', disk.text === 'quinta\n' && !file.dirty, disk)
+
+    failing = 5
+    file.edit(() => 'sexta\n')
+    await pass(800)
+    const tried = written.length
+    file.discard()
+    await pass(120_000)
+    check('largar o texto para as tentativas', written.length === tried && !file.dirty && disk.text === 'quinta\n', [written, disk])
+  } finally {
+    mock.timers.reset()
+    delete globalThis.window
+  }
 }
 
 console.log(failed ? `${failed} falha(s)` : 'Tudo certo')

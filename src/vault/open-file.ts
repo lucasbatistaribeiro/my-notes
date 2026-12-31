@@ -4,6 +4,8 @@ import { toEditor, toFile } from './text'
 export type SaveStatus = 'saved' | 'pending' | 'conflict' | { error: string }
 
 const SAVE_DELAY = 800
+/** De quanto em quanto tempo uma gravação que falhou é tentada de novo. O último vale daí em diante. */
+const RETRY_AFTER = [1_000, 3_000, 10_000, 30_000]
 
 /** O que o editor usa de um arquivo. O texto de um cartão do canvas também serve. */
 export type Editable = Pick<OpenFile, 'path' | 'text' | 'dirty' | 'memory' | 'edit' | 'flush'>
@@ -16,6 +18,9 @@ export class OpenFile {
   memory: { view?: unknown } = {}
   private getText: (() => string) | null = null
   private timer: ReturnType<typeof setTimeout> | undefined
+  private retryTimer: ReturnType<typeof setTimeout> | undefined
+  /** Quantas gravações seguidas falharam. */
+  private failures = 0
   private saving: Promise<void> = Promise.resolve()
   private conflict = false
 
@@ -54,6 +59,7 @@ export class OpenFile {
 
   flush(): Promise<void> {
     clearTimeout(this.timer)
+    clearTimeout(this.retryTimer)
     const getText = this.getText
     if (!getText || this.conflict) return this.saving
     this.getText = null
@@ -71,10 +77,14 @@ export class OpenFile {
         }
         this.raw = next
         this.hash = result.hash
+        this.failures = 0
         this.settled()
       } catch (error) {
         this.getText ??= getText
         this.report({ error: error instanceof Error ? error.message : String(error) })
+        // Sem isto, o texto só era gravado quando a pessoa escrevesse mais alguma coisa. Um arquivo ocupado costuma ficar livre logo.
+        clearTimeout(this.retryTimer)
+        this.retryTimer = setTimeout(() => void this.flush(), RETRY_AFTER[Math.min(this.failures++, RETRY_AFTER.length - 1)])
       }
     })
     return this.saving
@@ -108,6 +118,7 @@ export class OpenFile {
 
   discard() {
     clearTimeout(this.timer)
+    clearTimeout(this.retryTimer)
     this.getText = null
   }
 }

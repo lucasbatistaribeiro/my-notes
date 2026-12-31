@@ -56,6 +56,21 @@ async function main() {
   const reloaded = await waitFor(`document.querySelector('.cm-content').textContent.includes('nova de fora')`, 'recarregar').catch(() => false)
   check('sem edição pendente, a tela atualiza', reloaded)
 
+  // Gravar num arquivo que outro programa está segurando
+  await open('LF')
+  await saved()
+  const free = read('LF.md')
+  const taken = hold(join(vault, 'LF.md'), 4000)
+  await taken.held
+  key('End', ['control'])
+  await type(' depois')
+  const denied = await waitFor(`!['Salvo', 'Salvando…'].includes(document.querySelector('.save-status').textContent)`, 'gravação recusada', 10_000).then(() => true, () => false)
+  await taken.released
+  check('gravar num arquivo ocupado mostra o erro e não perde o que estava nele', denied && read('LF.md') === free, `${denied} ${JSON.stringify(read('LF.md'))}`)
+  const retried = await until(() => read('LF.md') === `${free} depois`, 'gravar sozinho', 20_000).then(() => true, () => false)
+  check('e o app grava sozinho quando o arquivo fica livre', retried, JSON.stringify(read('LF.md')))
+  await saved()
+
   // Índice
   check('busca ignora acentos e maiúsculas', (await search('MEMORIA organiz')) === 'Organização.md', await search('MEMORIA organiz'))
   writeFileSync(join(vault, 'Pasta/Criada fora.md'), 'zebra listrada')
