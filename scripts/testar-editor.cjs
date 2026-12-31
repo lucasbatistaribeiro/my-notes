@@ -358,7 +358,7 @@ async function main() {
   const pageTitle = () => run(`document.querySelector('.page-title textarea')?.value ?? null`)
   const onTitle = () => run(`document.querySelector('.page-title textarea').focus(); document.querySelector('.page-title textarea').select()`)
   const crumb = (name) => soon(async () => (await t.text('header .title')) === name)
-  check('a página mostra o nome no topo, com 40px', (await pageTitle()) === 'Forma' && (await run(`getComputedStyle(document.querySelector('.page-title textarea')).fontSize`)) === '40px')
+  check('a página mostra o nome no topo, com 36px', (await pageTitle()) === 'Forma' && (await run(`getComputedStyle(document.querySelector('.page-title textarea')).fontSize`)) === '36px')
   await onTitle()
   await write('Forma nova')
   key('Return')

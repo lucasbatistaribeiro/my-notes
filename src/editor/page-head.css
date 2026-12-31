@@ -1,23 +1,23 @@
 /* O topo da página: capa, nome e propriedades, alinhados ao texto. */
 .card-editor .prop select { width: 56px; }
 .card-editor .prop .prop-name { flex: 0 1 90px; }
-.cover { position: relative; width: 100cqw; height: 220px; margin: -24px 0 0 calc(50% - 50cqw); display: grid; place-items: center; overflow: hidden; background: var(--faint); color: var(--muted); font: 14px var(--ui); }
+.cover { position: relative; width: 100cqw; height: 220px; margin: -24px 0 0 calc(50% - 50cqw); display: grid; place-items: center; overflow: hidden; background: var(--faint); color: var(--muted); font: var(--type-body-m)/var(--type-body-m-line) var(--ui); }
 .cover img { width: 100%; height: 100%; object-fit: cover; }
 .cover-actions { position: absolute; right: 24px; bottom: 12px; display: flex; gap: 2px; padding: 2px; background: var(--pop); color: var(--text); border: 1px solid var(--pop-line); border-radius: var(--radius-s); opacity: 0; }
 .cover:hover .cover-actions, .cover-actions:focus-within { opacity: 1; }
-.cover-actions button { font-size: 12px; }
+.cover-actions button { font-size: var(--type-body-s); line-height: var(--type-body-s-line); }
 .card-editor .cover { height: auto; aspect-ratio: 3 / 2; margin-top: -6px; margin-bottom: 12px; }
 /* flow-root: a margem de baixo fica dentro da caixa, senão o editor não a mede e os cliques erram a linha. */
-.page-head { display: flow-root; font: 14px/1.5 var(--ui); }
+.page-head { display: flow-root; font: var(--type-body-m)/var(--type-body-m-line) var(--ui); }
 .page-actions { display: flex; flex-wrap: wrap; gap: 2px; min-height: 28px; margin-left: -4px; color: var(--muted); opacity: 0; }
 .page-head:hover .page-actions, .page-actions:focus-within { opacity: 1; }
 .page-actions button { display: inline-flex; align-items: center; gap: 6px; color: inherit; }
 .page .page-actions { padding-top: 24px; min-height: 52px; }
 .page-title { padding: 4px 0 0 6px; font-family: var(--note-font); }
 .page-title.name-input { display: block; max-width: none; }
-.page-title textarea { display: block; field-sizing: content; width: 100%; padding: 0 0 8px; resize: none; overflow: hidden; font: 700 40px/1.2 var(--note-font); color: var(--text); background: none; border: 0; border-radius: 0; outline: none; }
+.page-title textarea { display: block; field-sizing: content; width: 100%; padding: 0 0 8px; resize: none; overflow: hidden; font: 700 var(--type-display-s)/var(--type-display-s-line) var(--note-font); color: var(--text); background: none; border: 0; border-radius: 0; outline: none; }
 .page-title textarea::placeholder { color: var(--muted); opacity: 0.5; }
-.page-title .problem { position: static; margin-top: 4px; font: 13px var(--ui); background: none; border: 0; padding: 0; }
+.page-title .problem { position: static; margin-top: 4px; font: var(--type-body-m)/var(--type-body-m-line) var(--ui); background: none; border: 0; padding: 0; }
 .props { margin: 4px 0 12px; padding-left: 6px; }
 .page .props { margin-bottom: 20px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
 .props > fieldset { display: contents; }
@@ -53,4 +53,4 @@
 .props-add { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; margin-left: -8px; color: var(--muted); }
 .page .prop ~ .props-add { opacity: 0; }
 .page-head:hover .props-add, .props-add:focus-visible { opacity: 1 !important; }
-.props-warning { margin: 0 auto 6px; padding: 6px 12px; background: var(--warn); border-radius: var(--radius-s); font: 13px/1.5 var(--ui); }
+.props-warning { margin: 0 auto 6px; padding: 6px 12px; background: var(--warn); border-radius: var(--radius-s); font: var(--type-body-m)/var(--type-body-m-line) var(--ui); }

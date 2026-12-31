@@ -33,14 +33,36 @@
   --radius-m: 8px;
   --radius-l: 12px;
   --radius-xl: 14px;
+  /* Tipografia: a escala do Material Design 3, com a fonte do Windows. Cada papel tem o tamanho e a altura da linha.
+     O peso forte é 600, porque a Segoe UI não tem o 500 do Material. */
+  --type-display-l: 57px; --type-display-l-line: 64px;
+  --type-display-m: 45px; --type-display-m-line: 52px;
+  --type-display-s: 36px; --type-display-s-line: 44px;
+  --type-headline-l: 32px; --type-headline-l-line: 40px;
+  --type-headline-m: 28px; --type-headline-m-line: 36px;
+  --type-headline-s: 24px; --type-headline-s-line: 32px;
+  --type-title-l: 22px; --type-title-l-line: 28px;
+  --type-title-m: 16px; --type-title-m-line: 24px;
+  --type-title-s: 14px; --type-title-s-line: 20px;
+  --type-body-l: 16px; --type-body-l-line: 24px;
+  --type-body-m: 14px; --type-body-m-line: 20px;
+  --type-body-s: 12px; --type-body-s-line: 16px;
+  --type-label-l: 14px; --type-label-l-line: 20px;
+  --type-label-m: 12px; --type-label-m-line: 16px;
+  --type-label-s: 11px; --type-label-s-line: 16px;
   --shadow-bar: 0 4px 12px var(--shadow);
   --shadow-pop: 0 8px 24px var(--shadow);
-  font: 14px/1.5 var(--ui);
+  font: var(--type-body-m)/var(--type-body-m-line) var(--ui);
   color: var(--text);
   background: var(--frame);
 }
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--group) transparent; }
 body { margin: 0; overflow: hidden; }
+/* Títulos e textos pequenos sem regra própria também seguem a escala. */
+h1 { font-size: var(--type-headline-m); line-height: var(--type-headline-m-line); }
+h2 { font-size: var(--type-title-l); line-height: var(--type-title-l-line); }
+h3 { font-size: var(--type-title-m); line-height: var(--type-title-m-line); }
+small { font-size: var(--type-body-s); line-height: var(--type-body-s-line); }
 button { font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radius-m); padding: 4px 10px; cursor: pointer; }
 button:hover, button[aria-pressed='true'] { background: var(--hover); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -49,4 +71,4 @@ button:hover, button[aria-pressed='true'] { background: var(--hover); }
 mark { background: var(--select); color: inherit; border-radius: var(--radius-xs); }
 .muted { color: var(--muted); }
 .danger { color: var(--danger); }
-kbd { font: 12px var(--mono); color: var(--muted); margin-left: 8px; }
+kbd { font: var(--type-body-s)/var(--type-body-s-line) var(--mono); color: var(--muted); margin-left: 8px; }

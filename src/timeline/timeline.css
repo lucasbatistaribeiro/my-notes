@@ -22,25 +22,25 @@
 .time-card .card:has(.card-picture) { max-height: 546px; }
 .time-card .card-body { min-height: 0; overflow: hidden; pointer-events: none; }
 .time-card.selected .card { outline: 3px solid var(--accent); }
-.time-date { flex: none; padding: 7px 16px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--on-accent); background: var(--accent); }
+.time-date { flex: none; padding: 7px 16px; font-size: var(--type-title-m); line-height: var(--type-title-m-line); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--on-accent); background: var(--accent); }
 .time-date:empty { display: none; }
 .time-now { position: absolute; top: 14px; left: 20px; display: flex; flex-direction: column; pointer-events: none; }
-.time-now strong { font-size: 30px; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.time-now span { font-size: 12px; color: var(--muted); }
+.time-now strong { font-size: var(--type-headline-l); line-height: var(--type-headline-l-line); font-variant-numeric: tabular-nums; }
+.time-now span { font-size: var(--type-body-s); line-height: var(--type-body-s-line); color: var(--muted); }
 .time-empty { position: absolute; top: 40%; width: 100%; margin: 0; text-align: center; color: var(--muted); pointer-events: none; }
 .time-bar { position: absolute; top: 14px; right: 14px; z-index: 2; }
 .time-bar [aria-pressed='true'] { color: var(--text); }
 .time-strip { position: relative; overflow: hidden; background: var(--side); border-top: 1px solid var(--line); cursor: pointer; touch-action: none; }
 .time-window { position: absolute; top: 0; bottom: 0; background: var(--hover); border: solid var(--group); border-width: 0 1px; }
 .time-mark { position: absolute; top: 0; }
-.time-mark small { position: absolute; top: 2px; translate: -50% 0; font-size: 10px; white-space: nowrap; color: var(--muted); }
+.time-mark small { position: absolute; top: 2px; translate: -50% 0; font-size: var(--type-label-s); line-height: var(--type-label-s-line); white-space: nowrap; color: var(--muted); }
 .time-mark i { position: absolute; width: 8px; height: 8px; margin: 6px 0 0 -4px; border-radius: 2px; rotate: 45deg; background: var(--group); }
 .time-mark[data-front='true'] i { background: var(--accent); }
 /* As marcações: a área na pista e as bandeiras à esquerda. */
 .time-area-floor { fill: var(--mark); opacity: 0.13; }
 .time-area-edge, .time-area-lines { fill: none; stroke: var(--mark); stroke-width: 2; }
 .time-area-edge { stroke-width: 4; }
-.time-flag { position: absolute; display: flex; align-items: center; padding: 0 8px; font-size: 14px; font-weight: 600; line-height: 1; color: #1e1e1e; background: var(--mark); border-radius: 5px; }
+.time-flag { position: absolute; display: flex; align-items: center; padding: 0 8px; font-size: var(--type-label-l); font-weight: 600; line-height: 1; color: #1e1e1e; background: var(--mark); border-radius: 5px; }
 .time-flag:hover { color: #1e1e1e; background: color-mix(in srgb, var(--mark) 85%, #fff); }
 .time-flag > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
 .time-flag[data-end='true'], .time-flag[data-end='true']:hover { color: var(--text); background: color-mix(in srgb, var(--mark) 22%, var(--bg)); box-shadow: inset 0 0 0 1.5px var(--mark); }
