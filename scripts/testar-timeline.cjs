@@ -354,6 +354,8 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   const now2 = await seen()
   check('as bandeiras ficam do lado esquerdo', now2.flags.length >= 3 && now2.flags.every((f) => f.x >= now2.road.x && f.right < now2.road.x + (now2.road.right - now2.road.x) / 2), q(now2.flags))
   const letters = await run(`[...new Set([...document.querySelectorAll('.time-flag')].map((f) => getComputedStyle(f).fontSize))].join()`)
+  const tints = await run(`[getComputedStyle(document.querySelector('.time-flag:not([data-end=true])')).color, getComputedStyle(document.querySelector('.time-floor')).fill].join(' | ')`)
+  check('as bandeiras e a pista têm as cores do tema', ['rgb(30, 30, 30) | rgb(243, 243, 243)', 'rgb(30, 30, 30) | rgb(33, 33, 33)'].includes(tints), tints)
   check('o texto das bandeiras tem 14px, perto e longe', letters === '14px', letters)
   const middles = await run(`(() => {
     const top = document.querySelector('.time-road').getBoundingClientRect().y

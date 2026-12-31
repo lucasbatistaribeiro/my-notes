@@ -15,7 +15,7 @@ Como a aparência do My Notes é montada: os valores de design, os componentes c
 
 ## Regras
 
-1. **Os valores de design vêm de [`src/theme.css`](../src/theme.css).** Não escreva no CSS uma cor, um tamanho de texto, um espaço da escala, um tempo de animação ou uma camada: use a variável.
+1. **Os valores de design vêm de [`src/theme.css`](../src/theme.css).** Não escreva no CSS uma cor, um tamanho de texto, um espaço da escala, um tempo de animação ou uma camada: use a variável. A bateria `regras` confere isso sem abrir o app.
 2. **Precisa de um valor que não existe?** Use o mais próximo. Só crie outro se ele for servir a mais de uma tela, e crie no `theme.css`.
 3. **Antes de criar um botão, menu, diálogo ou campo, procure em [`src/ui`](../src/ui).** O que aparece em mais de uma área fica lá.
 4. **Cada cor tem o valor do tema claro e o do escuro**, com `light-dark()`. Confira a mudança nos dois temas.
@@ -47,7 +47,24 @@ A interface usa só pretos, cinzas e brancos. A cor vem do conteúdo: capas, pos
 | `--group` | A borda dos grupos do canvas e a barra de rolagem |
 | `--shadow` | A cor das sombras |
 
-Algumas áreas têm cores próprias, que só fazem sentido nelas: os cinzas da pista da timeline, o papel branco do PDF e a grade do canvas. Elas ficam no CSS da área.
+Detalhes e desenhos:
+
+| Variável | Para quê |
+|---|---|
+| `--backdrop` | O véu atrás de um diálogo |
+| `--ring`, `--ring-light` | O contorno fino de uma amostra de cor: nos dois temas, ou só no claro |
+| `--switch`, `--switch-knob` | A chave de ligar e desligar e o botão dela |
+| `--on-color` | O texto sobre uma cor de post-it. Igual nos dois temas |
+| `--edge`, `--dots` | As setas e os pontos do fundo do canvas |
+| `--road`, `--road-line`, `--road-tick`, `--road-edge`, `--road-year` | A pista da timeline: o chão, as linhas, as marcas, as bordas e os anos |
+| `--paper-select`, `--paper-link`, `--paper-find`, `--paper-found` | Sobre a folha de um PDF: a seleção, o link, o que a busca achou e o achado da vez |
+
+Como usar:
+
+- **Nenhuma cor é escrita no CSS de uma tela.** Nem código (`#fff`), nem `rgb()`. A bateria `regras` confere.
+- **Para clarear, escurecer ou apagar uma cor,** misture com `white`, `black` ou `transparent`: `color-mix(in srgb, var(--mark) 85%, white)`.
+- **O que é claro nos dois temas,** como a folha de um PDF e os post-its, declara `color-scheme: light` e usa as mesmas variáveis. Elas passam a dar o valor do tema claro.
+- **Máscaras são a exceção.** Em `mask-image` e `-webkit-box-reflect`, a cor só diz quanto aparece.
 
 ## Tipografia
 
@@ -108,6 +125,7 @@ Medidas fora da escala, como 3, 5 e 7px, existem em ajustes finos de alinhamento
 | `--radius-xl` | 14px | Painéis e janelas |
 | `--shadow-bar` | | Barras de botões sobre o conteúdo |
 | `--shadow-pop` | | Menus e diálogos |
+| `--shadow-card` | | Cartões. Só no tema claro |
 
 ## Animações
 

@@ -63,7 +63,7 @@ Regras de dependência:
 - A tela fala com o Electron só por `platform.x()`. Nunca use `window.mynotes` direto.
 - O que aparece em mais de uma área fica em `src/ui`. Cada área tem o seu CSS, ao lado do código.
 
-Nenhuma ferramenta verifica essas regras ainda, então confira os imports à mão. Há desvios conhecidos, que não devem ser copiados: `vault/markdown-links.ts` importa `editor/wiki-link`, `vault/open-file.ts` importa `platform`, `ui/NoteCard.tsx` importa tipos de `editor`, `base` e `timeline` se importam nos dois sentidos, e `timeline` usa `canvas/operations`.
+Nenhuma ferramenta verifica os imports ainda, então confira à mão. Há desvios conhecidos, que não devem ser copiados: `vault/markdown-links.ts` importa `editor/wiki-link`, `vault/open-file.ts` importa `platform`, `ui/NoteCard.tsx` importa tipos de `editor`, `base` e `timeline` se importam nos dois sentidos, e `timeline` usa `canvas/operations`.
 
 ## Regras que não podem ser quebradas
 
@@ -87,6 +87,7 @@ Os valores de design e os componentes estão em [docs/interface.md](docs/interfa
 - **Espaços, cantos, sombras, tempos de animação e camadas** também vêm das variáveis do `theme.css`.
 - **Antes de criar um botão, menu, diálogo ou campo,** procure em `src/ui`.
 - **Confira a mudança no tema claro e no escuro.**
+- `node scripts/testar.mjs regras` confere essas regras sem abrir o app.
 
 ## Convenções de código
 

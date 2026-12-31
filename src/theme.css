@@ -25,6 +25,27 @@
   --warn: light-dark(#ececec, #363636);
   --danger: light-dark(#c02626, #ff8b8b);
   --shadow: light-dark(#0000002e, #0009);
+  /* Detalhes: o véu atrás de um diálogo, o contorno de uma amostra de cor nos dois temas e só no claro,
+     a chave de ligar e desligar com o botão dela, e o texto sobre uma cor de post-it, igual nos dois temas. */
+  --backdrop: light-dark(#0005, #0008);
+  --ring: light-dark(#0000001a, #ffffff1f);
+  --ring-light: light-dark(#0000001f, transparent);
+  --switch: light-dark(#8c8c8c, #707070);
+  --switch-knob: light-dark(#ffffff, #161616);
+  --on-color: #1e1e1e;
+  /* Desenhos: as setas e os pontos do fundo do canvas, e o chão, as linhas, as marcas, as bordas e os anos da pista da timeline. */
+  --edge: light-dark(#8a8a8a, #7a7a7a);
+  --dots: light-dark(#d9d9d9, #353535);
+  --road: light-dark(#f3f3f3, #212121);
+  --road-line: light-dark(#d6d6d6, #383838);
+  --road-tick: light-dark(#a8a8a8, #7d7d7d);
+  --road-edge: light-dark(#7a7a7a, #c4c4c4);
+  --road-year: light-dark(#8c8c8c, #8a8a8a);
+  /* Sobre a folha de um PDF, clara nos dois temas: a seleção, o link, o que a busca achou e o achado da vez. */
+  --paper-select: rgb(0 90 255 / 0.28);
+  --paper-link: rgb(0 90 255 / 0.12);
+  --paper-find: rgb(255 208 0 / 0.4);
+  --paper-found: rgb(255 110 0 / 0.55);
   --ui: 'Segoe UI', system-ui, sans-serif;
   --mono: 'Cascadia Code', Consolas, monospace;
   /* Cantos: etiquetas e campos pequenos, campos, botões, o que flutua e cartões, painéis e janelas. */
@@ -71,6 +92,8 @@
   --type-label-s: 11px; --type-label-s-line: 16px;
   --shadow-bar: 0 4px 12px var(--shadow);
   --shadow-pop: 0 8px 24px var(--shadow);
+  /* A sombra de um cartão, só no tema claro. */
+  --shadow-card: 0 1px 6px light-dark(#00000024, transparent);
   font: var(--type-body-m)/var(--type-body-m-line) var(--ui);
   color: var(--text);
   background: var(--frame);

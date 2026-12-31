@@ -409,11 +409,19 @@ check('nenhum tamanho de texto fora da escala', !loose(/^font(-size)?\s*:[^;]*\d
 check('nenhuma camada alta fora das variáveis', !loose(/^z-index\s*:\s*(?:[6-9]|\d\d+)$/).length, loose(/^z-index\s*:\s*(?:[6-9]|\d\d+)$/))
 check('nenhum tempo da escala escrito à mão', !loose(/^(transition|animation)[\w-]*\s*:.*(?<![\d.])(0\.12|0\.15|0\.18|1\.4)s\b/).length, loose(/^(transition|animation)[\w-]*\s*:.*(?<![\d.])(0\.12|0\.15|0\.18|1\.4)s\b/))
 check('nenhum espaço da escala escrito à mão', !loose(/^(gap|row-gap|column-gap|padding[\w-]*|margin[\w-]*)\s*:(?!.*calc\().*(?<![-\w.(\/])(2|4|6|8|10|12|14|16|20|24|32|48)px\b/).length, loose(/^(gap|row-gap|column-gap|padding[\w-]*|margin[\w-]*)\s*:(?!.*calc\().*(?<![-\w.(\/])(2|4|6|8|10|12|14|16|20|24|32|48)px\b/))
+check('nenhuma cor escrita nas telas', !loose(/^(?!mask|-webkit-box-reflect).*(#[0-9a-f]{3,8}\b|\b(rgba?|hsla?|oklch|oklab)\()/i).length, loose(/^(?!mask|-webkit-box-reflect).*(#[0-9a-f]{3,8}\b|\b(rgba?|hsla?|oklch|oklab)\()/i))
 check('os grifos têm as cores dos post-its, as de sempre', palettes.MARKS.map(({ value, css }) => `${value} ${css}`).join() === 'amarelo #fbd767,verde #85e0a3,azul #80caff,rosa #ffbdf2,roxo #d9b8ff', palettes.MARKS)
 check('as paletas não perderam cores', [palettes.PAPERS, palettes.STICKIES, palettes.CANVAS_COLORS, palettes.TAGS, palettes.GRADIENTS].map((list) => list.length).join() === '12,10,6,9,12')
 const theme = styles.find(({ name }) => name === 'theme.css').text
-const used = new Set(styles.flatMap(({ text }) => [...text.matchAll(/var\((--(?:type|space|time|ease|layer|radius|shadow)-[\w-]+)/g)].map((found) => found[1])))
-check('toda variável de design usada existe no tema', [...used].every((name) => theme.includes(`${name}:`)), [...used].filter((name) => !theme.includes(`${name}:`)))
+const used = new Set(styles.flatMap(({ text }) => [...text.matchAll(/var\((--[a-z][\w-]*)/g)].map((found) => found[1])))
+/** As variáveis que cada tela cria para si, ou que o código preenche. */
+const local = new Set(styles.flatMap(({ text }) => [...text.matchAll(/(--[a-z][\w-]*)\s*:/g)].map((found) => found[1])))
+const code = readdirSync(join(here, '../src'), { recursive: true })
+  .filter((name) => /\.tsx?$/.test(name))
+  .map((name) => readFileSync(join(here, '../src', name), 'utf8'))
+  .join('\n')
+const missing = [...used].filter((name) => !local.has(name) && !code.includes(name))
+check('toda variável usada existe no tema ou na tela', !missing.length, missing)
 
 console.log(failed ? `${failed} falha(s)` : 'Tudo certo')
 process.exit(failed ? 1 : 0)

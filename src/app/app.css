@@ -169,7 +169,7 @@ aside.right .hint { margin: var(--space-6) var(--space-16); }
 .ribbon-vault[data-missing] .vault-square { opacity: 0.35; }
 .ribbon-vaults + .ribbon-square { margin-block: var(--space-8); }
 .ribbon-settings { flex: none; margin-top: auto; }
-.vault-square { flex: none; display: block; width: 32px; height: 32px; padding: 0; border-radius: var(--radius-s); box-shadow: inset 0 0 0 1px light-dark(#0000001a, #ffffff1f); transition: transform var(--time-press); }
+.vault-square { flex: none; display: block; width: 32px; height: 32px; padding: 0; border-radius: var(--radius-s); box-shadow: inset 0 0 0 1px var(--ring); transition: transform var(--time-press); }
 :is(.ribbon-vault, .look-grid button):hover .vault-square, .look-grid .vault-square:hover { transform: scale(1.06); }
 .look { overflow-y: auto; margin: 0 -4px; padding: var(--space-4); }
 .look h3 { margin: 0; font-size: var(--type-title-s); line-height: var(--type-title-s-line); font-weight: 600; }

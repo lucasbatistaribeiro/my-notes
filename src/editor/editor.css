@@ -72,7 +72,7 @@
 .editor[data-mode='view'] .lp-cell ::selection { background: var(--select) !important; }
 .editor[data-mode='annotate'] .lp-mark { cursor: pointer; }
 .format-bar .mark-color, .note-card .mark-color { min-width: 0; display: grid; place-content: center; width: 28px; height: 28px; padding: 0; border-radius: var(--radius-s); }
-.mark-color span { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px light-dark(#0000001f, transparent); }
+.mark-color span { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--ring-light); }
 .mark-color[aria-pressed='true'] span { outline: 2px solid var(--text); outline-offset: 2px; }
 .format-bar .mark-comment { display: flex; align-items: center; gap: var(--space-6); margin-left: var(--space-4); }
 .format-bar svg { display: block; }
