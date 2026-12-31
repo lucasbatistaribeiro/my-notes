@@ -17,13 +17,13 @@ const bundle = await rolldown({
       resolveId: (id) => (id === entry ? id : null),
       load: (id) =>
         id === entry
-          ? `export * from ${src('base/expression.ts')}; export * from ${src('base/filters.ts')}; export * from ${src('base/base-doc.ts')}; export * from ${src('base/columns.ts')}; export * from ${src('timeline/dates.ts')}; export * from ${src('base/differences.ts')}; export * from ${src('base/number-format.ts')}; export * from ${src('vault/vault-look.ts')}; export * from ${src('vault/links.ts')}; export * from ${src('vault/cover.ts')}; export * from ${src('vault/properties.ts')}; export * from ${src('vault/search.ts')}`
+          ? `export * from ${src('base/expression.ts')}; export * from ${src('base/filters.ts')}; export * from ${src('base/base-doc.ts')}; export * from ${src('base/columns.ts')}; export * from ${src('timeline/dates.ts')}; export * from ${src('base/differences.ts')}; export * from ${src('base/number-format.ts')}; export * from ${src('vault/vault-look.ts')}; export * from ${src('vault/links.ts')}; export * from ${src('vault/cover.ts')}; export * from ${src('vault/properties.ts')}; export * from ${src('vault/search.ts')}; export * as palettes from ${src('vault/colors.ts')}`
           : null
     }
   ]
 })
 await bundle.write({ file: join(out, 'regras.mjs'), format: 'esm' })
-const { parseExpression, evaluate, toText, passes, readFilter, readCondition, writeCondition, sourceOf, withSource, demands, BaseDoc, parseBase, LinkResolver, LinkUpdater, changeNote, putProperty, readSearch, folderIn, withFolder, tryColumn, imageIn, compare, applyChanges, revertChanges, formatNumber, toPercent, fromPercent, sorted, shownAt, typesOf, yearsOf, storedYear, parseMoment, textOf, validLook, makeGradient, lookOf, lookCss } = await import(
+const { palettes, parseExpression, evaluate, toText, passes, readFilter, readCondition, writeCondition, sourceOf, withSource, demands, BaseDoc, parseBase, LinkResolver, LinkUpdater, changeNote, putProperty, readSearch, folderIn, withFolder, tryColumn, imageIn, compare, applyChanges, revertChanges, formatNumber, toPercent, fromPercent, sorted, shownAt, typesOf, yearsOf, storedYear, parseMoment, textOf, validLook, makeGradient, lookOf, lookCss } = await import(
   pathToFileURL(join(out, 'regras.mjs')).href
 )
 rmSync(out, { recursive: true, force: true })
@@ -409,6 +409,8 @@ check('nenhum tamanho de texto fora da escala', !loose(/^font(-size)?\s*:[^;]*\d
 check('nenhuma camada alta fora das variáveis', !loose(/^z-index\s*:\s*(?:[6-9]|\d\d+)$/).length, loose(/^z-index\s*:\s*(?:[6-9]|\d\d+)$/))
 check('nenhum tempo da escala escrito à mão', !loose(/^(transition|animation)[\w-]*\s*:.*(?<![\d.])(0\.12|0\.15|0\.18|1\.4)s\b/).length, loose(/^(transition|animation)[\w-]*\s*:.*(?<![\d.])(0\.12|0\.15|0\.18|1\.4)s\b/))
 check('nenhum espaço da escala escrito à mão', !loose(/^(gap|row-gap|column-gap|padding[\w-]*|margin[\w-]*)\s*:(?!.*calc\().*(?<![-\w.(\/])(2|4|6|8|10|12|14|16|20|24|32|48)px\b/).length, loose(/^(gap|row-gap|column-gap|padding[\w-]*|margin[\w-]*)\s*:(?!.*calc\().*(?<![-\w.(\/])(2|4|6|8|10|12|14|16|20|24|32|48)px\b/))
+check('os grifos têm as cores dos post-its, as de sempre', palettes.MARKS.map(({ value, css }) => `${value} ${css}`).join() === 'amarelo #fbd767,verde #85e0a3,azul #80caff,rosa #ffbdf2,roxo #d9b8ff', palettes.MARKS)
+check('as paletas não perderam cores', [palettes.PAPERS, palettes.STICKIES, palettes.CANVAS_COLORS, palettes.TAGS, palettes.GRADIENTS].map((list) => list.length).join() === '12,10,6,9,12')
 const theme = styles.find(({ name }) => name === 'theme.css').text
 const used = new Set(styles.flatMap(({ text }) => [...text.matchAll(/var\((--(?:type|space|time|ease|layer|radius|shadow)-[\w-]+)/g)].map((found) => found[1])))
 check('toda variável de design usada existe no tema', [...used].every((name) => theme.includes(`${name}:`)), [...used].filter((name) => !theme.includes(`${name}:`)))

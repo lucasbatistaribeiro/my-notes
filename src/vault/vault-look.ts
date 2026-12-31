@@ -1,5 +1,5 @@
 /** O quadrado de um cofre na barra da esquerda: um degradê, uma cor ou uma imagem. Fica em .mynotes/aparencia.json. */
-import { PAPERS } from './colors'
+import { GRADIENTS, PAPERS } from './colors'
 import { vaultName } from './names'
 
 interface Spot {
@@ -40,25 +40,9 @@ export function validLook(value: unknown): VaultLook | null {
   return spots.every((spot) => spot !== null) ? { type: 'gradient', base: look.base, spots } : null
 }
 
-/** Cores que ficam bem juntas. A ordem e o lugar delas são sorteados. */
-const SETS = [
-  ['#1fb6ff', '#7a5cff', '#ffffff', '#ff5fa2'],
-  ['#ffb3f4', '#f7a8ff', '#3a2be0', '#ffd6f8'],
-  ['#ff2d2d', '#ff7a00', '#ffc7b8', '#ff4f9a'],
-  ['#8b5cf6', '#d8c4ff', '#4c6fff', '#f4ecff'],
-  ['#0f1f1d', '#7f9a93', '#e8efec', '#2f4a45'],
-  ['#0077b6', '#ff7a1a', '#ffd23f', '#ff8fb1'],
-  ['#ff1e1e', '#c026ff', '#ff9ecf', '#ff5a36'],
-  ['#00c2a8', '#0b4f8a', '#b8fff0', '#5ee0ff'],
-  ['#12b76a', '#d4ff5c', '#05603a', '#a6f4c5'],
-  ['#111111', '#6b6b6b', '#f2f2f2', '#2b2b2b'],
-  ['#ffd84d', '#ff9a3d', '#fff3c4', '#ff6f61'],
-  ['#1b1464', '#5b3df5', '#ff6ec7', '#12c2e9']
-]
-
 /** random: de 0 a 1, como Math.random. */
 export function makeGradient(random: () => number = Math.random): VaultLook {
-  const left = [...SETS[Math.floor(random() * SETS.length)]]
+  const left = [...GRADIENTS[Math.floor(random() * GRADIENTS.length)]]
   const next = () => left.splice(Math.floor(random() * left.length), 1)[0]
   const between = (from: number, to: number) => Math.round(from + random() * (to - from))
   const base = next()

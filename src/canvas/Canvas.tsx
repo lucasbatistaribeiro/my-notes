@@ -46,8 +46,8 @@ import {
   textSize,
 } from './cards'
 import { GroupBar } from './GroupBar'
-import { type BackgroundStyle, BACKGROUND_STYLES, backgroundStyleOf, type CanvasData, type CanvasEdge, type CanvasNode, COLORS, colorOf, isAutoWidth, lookOf, parseCanvas, type Side, type TextStyle, withLook, withTextStyle } from './json-canvas'
-import { STICKIES } from '../vault/colors'
+import { type BackgroundStyle, BACKGROUND_STYLES, backgroundStyleOf, type CanvasData, type CanvasEdge, type CanvasNode, colorOf, isAutoWidth, lookOf, parseCanvas, type Side, type TextStyle, withLook, withTextStyle } from './json-canvas'
+import { CANVAS_COLORS, STICKIES } from '../vault/colors'
 import {
   addItems,
   align,
@@ -317,7 +317,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
       items: [
         { label: edge.label ? 'Editar texto' : 'Escrever texto', run: () => edit(id) },
         'line',
-        { label: 'Cor da seta', colors: COLORS, current: edge.color, choose: (color) => set({ color }) },
+        { label: 'Cor da seta', colors: CANVAS_COLORS, current: edge.color, choose: (color) => set({ color }) },
         'line',
         { label: 'Sem ponta', checked: !start && !end, run: () => set({ fromEnd: undefined, toEnd: 'none' }) },
         { label: 'Ponta no fim', checked: !start && end, run: () => set({ fromEnd: undefined, toEnd: undefined }) },
@@ -495,7 +495,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
       paint(ids, color)
       if (editing) focusBack()
     }
-    const list: MenuItem = { label: 'Cor', colors: papers ? STICKIES : COLORS, required: papers, current, choose }
+    const list: MenuItem = { label: 'Cor', colors: papers ? STICKIES : CANVAS_COLORS, required: papers, current, choose }
     return groups ? [list, { label: 'Sem cor', checked: current === undefined, run: () => choose(undefined) }] : [list]
   }
   /** Um grupo alinha o que tem dentro. Vários itens são alinhados entre si. */

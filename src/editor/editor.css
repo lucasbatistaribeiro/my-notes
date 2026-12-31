@@ -60,12 +60,8 @@
 .add-menu::after { content: 'Fechar menu'; display: block; padding: var(--space-8) 15px; border-top: 1px solid var(--pop-line); font: var(--type-body-m)/var(--type-body-m-line) var(--ui); color: var(--text); cursor: pointer; }
 .cm-line[data-filter]::after { content: attr(data-filter); color: var(--muted); opacity: 0.7; pointer-events: none; }
 .cm-completionDetail { font-style: normal !important; font-size: var(--type-body-s); line-height: var(--type-body-s-line); color: var(--muted); margin: 0 !important; overflow: hidden; text-overflow: ellipsis; }
-/* Grifos e comentários. A mesma cor é mais leve no tema escuro, para o texto claro continuar legível. */
-[data-mark='amarelo'] { --mark: #fbd767; }
-[data-mark='verde'] { --mark: #85e0a3; }
-[data-mark='azul'] { --mark: #80caff; }
-[data-mark='rosa'] { --mark: #ffbdf2; }
-[data-mark='roxo'] { --mark: #d9b8ff; }
+/* Grifos e comentários. A cor de cada um, em --mark, vem da paleta: src/main.tsx cria as regras de [data-mark].
+   A mesma cor é mais leve no tema escuro, para o texto claro continuar legível. */
 .lp-mark, mark[data-mark] { color: inherit; background: light-dark(color-mix(in srgb, var(--mark) 65%, transparent), color-mix(in srgb, var(--mark) 34%, transparent)); border-radius: 3px; padding: 1px 0; -webkit-box-decoration-break: clone; }
 .lp-comment { display: inline-block; margin-left: 3px; color: var(--muted); cursor: pointer; }
 .lp-comment svg { display: block; width: 15px; height: 15px; margin-bottom: -2px; }

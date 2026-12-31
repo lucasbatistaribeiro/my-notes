@@ -1,5 +1,5 @@
 /** Formato JSON Canvas 1.0 (https://jsoncanvas.org). Campos desconhecidos são mantidos. */
-import { PAPERS, STICKIES } from '../vault/colors'
+import { CANVAS_COLORS, PAPERS, STICKIES } from '../vault/colors'
 import { FONTS } from '../vault/vault-settings'
 
 export type Side = 'top' | 'right' | 'bottom' | 'left'
@@ -137,16 +137,6 @@ export function withSettings(data: CanvasData, settings: CanvasSettings): Canvas
 
 export const serializeCanvas = (data: CanvasData) => JSON.stringify(data, null, '\t')
 
-/** As seis cores do formato. O arquivo guarda só o número. */
-export const COLORS = [
-  { value: '1', label: 'Vermelho', css: '#e5484d' },
-  { value: '2', label: 'Laranja', css: '#f0883e' },
-  { value: '3', label: 'Amarelo', css: '#e2b714' },
-  { value: '4', label: 'Verde', css: '#46a758' },
-  { value: '5', label: 'Ciano', css: '#3aa6b9' },
-  { value: '6', label: 'Roxo', css: '#8e6cd9' }
-]
-
 /** As cores que saíram da lista continuam valendo no que já existe. Uma escolhida em outro programa é suavizada. */
 export function paperOf(color?: string) {
   const known = [...STICKIES, ...PAPERS].find(({ value }) => value === (color ?? '#ffffff').toLowerCase())
@@ -172,4 +162,4 @@ export const backgroundStyleOf = ({ backgroundStyle }: CanvasNode): BackgroundSt
   typeof backgroundStyle === 'string' && Object.hasOwn(BACKGROUND_STYLES, backgroundStyle) ? (backgroundStyle as BackgroundStyle) : 'cover'
 
 export const colorOf = (color?: string) =>
-  color && (COLORS.find(({ value }) => value === color)?.css ?? (/^#[0-9a-f]{3,8}$/i.test(color) ? color : undefined))
+  color && (CANVAS_COLORS.find(({ value }) => value === color)?.css ?? (/^#[0-9a-f]{3,8}$/i.test(color) ? color : undefined))

@@ -2,13 +2,9 @@
  * Grifos e comentários de uma página. Eles ficam no próprio texto: ==trecho== é um grifo amarelo, e um comentário de HTML
  * encostado nele guarda a cor, quando foi comentado e o comentário, como em ==trecho==<!--azul 2026-12-29 14:30: ver #datas-->. Outros programas não o mostram.
  */
-export const MARKS = [
-  { value: 'amarelo', label: 'Amarelo', css: '#fbd767' },
-  { value: 'verde', label: 'Verde', css: '#85e0a3' },
-  { value: 'azul', label: 'Azul', css: '#80caff' },
-  { value: 'rosa', label: 'Rosa', css: '#ffbdf2' },
-  { value: 'roxo', label: 'Roxo', css: '#d9b8ff' }
-]
+import { MARKS } from './colors'
+
+export { MARKS }
 
 const NAMES = MARKS.map(({ value }) => value).join('|')
 const PATTERN = `(?<!=)==(?![\\s=])((?:(?!==)[^\\n])*?[^\\s=])==(?!=)(?:<!--(${NAMES})(?: (\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d))?(?:: ([^\\n]*?))?-->)?`
