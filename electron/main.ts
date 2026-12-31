@@ -48,6 +48,8 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'cofre', privileges: { standard:
 let win: BrowserWindow | null = null
 let vault: { root: string; indexer: UtilityProcess; sync: UtilityProcess | null; watcher: FSWatcher; order: VaultOrder } | null = null
 let nextId = 0
+/** As configurações que o app gravou por último, para reconhecer o próprio eco. */
+let ownSettings = ''
 const waiting = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>()
 const writes = new Set<Promise<unknown>>()
 
@@ -155,8 +157,10 @@ async function openVault(root: string) {
       clearTimeout(settingsTimer)
       pokeSync()
       settingsTimer = setTimeout(async () => {
-        const settings = await readSettings(root).catch(() => null)
-        if (!settings || vault?.watcher !== watcher) return
+        // Lê depois das gravações pendentes, e ignora o eco do que o próprio app gravou:
+        // sem isso, o aviso de um clique chegava depois do clique seguinte e desfazia a escolha.
+        const settings = await change(readSettings).catch(() => null)
+        if (!settings || vault?.watcher !== watcher || JSON.stringify(settings) === ownSettings) return
         applySettings(settings)
         emit({ type: 'settings', settings })
       }, 150)
@@ -573,6 +577,7 @@ function registerHandlers() {
   ipcMain.handle('settings:save', (_, changes: unknown) =>
     change(async (root) => {
       const settings = await saveSettings(root, changes)
+      ownSettings = JSON.stringify(settings)
       applySettings(settings)
       return settings
     })
@@ -584,7 +589,7 @@ function registerHandlers() {
   ipcMain.handle('theme:read', () => currentTheme())
   ipcMain.handle('theme:save', async (_, choice: unknown) => {
     const theme = setTheme(choice)
-    if (vault) await change((root) => saveSettings(root, { theme }))
+    if (vault) await change(async (root) => (ownSettings = JSON.stringify(await saveSettings(root, { theme }))))
     return theme
   })
   ipcMain.handle('app:zoom', ({ sender }, direction: unknown) => {
