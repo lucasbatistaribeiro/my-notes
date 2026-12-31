@@ -216,7 +216,7 @@ async function main() {
     return all
   }
   const order = () => JSON.parse(read('.mynotes/ordem.json') ?? '{}')
-  const holds = async (name, folder, wanted) => check(name, await soon(async () => (await inside(folder)) === wanted), await inside(folder))
+  const holds = async (name, folder, wanted) => check(name, await soon(async () => (await inside(folder)) === wanted), `${await inside(folder)}  no disco: ${read('.mynotes/ordem.json')?.replace(/\s+/g, ' ')}`)
   await setOpen('Zona', false)
   await fire('Marca', 'dragstart')
   await fire('Zona', 'dragover')
@@ -310,7 +310,8 @@ async function main() {
   await drop('Abelha', 'Zebra', 0.8)
   await holds('depois de organizar, a ordem continua livre', 'Zona', 'Caixa,Dentro,Marca,Nova,Zebra,Abelha')
 
-  // Outro computador
+  // Outro computador. O arrastar precisa estar no disco: uma mudança daqui ainda por gravar vale mais que a de fora, na mesma pasta.
+  check('o arrastar chega ao disco', await soon(() => order().Zona?.at(-1) === 'Abelha.md'), JSON.stringify(order().Zona))
   const there = order()
   writeFileSync(at('.mynotes/ordem.json'), '{"Zo')
   await sleep(400)
