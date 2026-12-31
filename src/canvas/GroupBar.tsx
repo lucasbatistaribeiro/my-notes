@@ -32,7 +32,7 @@ export function GroupBar({ groups, colors, alignments, backgrounds, onRemove, on
     </MenuButton>
   )
   return (
-    <NodeToolbar nodeId={groups.map((group) => group.id)} isVisible position={Position.Top} align="start" offset={size('control-height') * zoom + space(12)} style={{ zIndex: layer('top') }} className="nodrag nopan">
+    <NodeToolbar nodeId={groups.map((group) => group.id)} isVisible position={Position.Top} align="start" offset={size('control-height') * zoom + space('offset-m')} style={{ zIndex: layer('top') }} className="nodrag nopan">
       <Bar label="Grupo" className="item-bar">
         {menu('Cor', <ColorSample css={same && color ? paperOf(color) : 'transparent'} />, colors, 'color')}
         {groups.length === 1 && (

@@ -85,9 +85,15 @@
   --border-thick: 2px;
   /* O traço dos ícones. */
   --icon-line: 1.4px;
-  /* Espaços: entre elementos, por dentro e por fora. O nome é a medida em pixels. */
+  /* Espaços primitivos, na tabuada do 4, mais o 2 para ajustes finos. O nome é a medida em pixels. As telas usam os papéis abaixo. */
   --space-2: 2px; --space-4: 4px; --space-8: 8px; --space-12: 12px;
   --space-16: 16px; --space-20: 20px; --space-24: 24px; --space-32: 32px; --space-48: 48px;
+  /* Papéis de espaço, cada um do menor (xxs) ao maior (4xl). Por dentro de uma coisa: */
+  --inset-xxs: var(--space-2); --inset-xs: var(--space-4); --inset-s: var(--space-8); --inset-m: var(--space-12); --inset-l: var(--space-16); --inset-xl: var(--space-20); --inset-2xl: var(--space-24); --inset-3xl: var(--space-32); --inset-4xl: var(--space-48);
+  /* Entre duas coisas: */
+  --gap-xxs: var(--space-2); --gap-xs: var(--space-4); --gap-s: var(--space-8); --gap-m: var(--space-12); --gap-l: var(--space-16); --gap-xl: var(--space-20); --gap-2xl: var(--space-24); --gap-3xl: var(--space-32); --gap-4xl: var(--space-48);
+  /* E para tirar uma coisa do lugar: posição, deslize e contas de medida. */
+  --offset-xxs: var(--space-2); --offset-xs: var(--space-4); --offset-s: var(--space-8); --offset-m: var(--space-12); --offset-l: var(--space-16); --offset-xl: var(--space-20); --offset-2xl: var(--space-24); --offset-3xl: var(--space-32); --offset-4xl: var(--space-48);
   /* Tamanhos primitivos, sempre na tabuada do 4. O nome é a medida em pixels. As telas não usam estes: usam os papéis logo abaixo. */
   --size-4: 4px; --size-8: 8px; --size-12: 12px; --size-16: 16px; --size-20: 20px; --size-24: 24px; --size-28: 28px; --size-32: 32px;
   --size-36: 36px; --size-40: 40px; --size-48: 48px; --size-56: 56px; --size-60: 60px; --size-72: 72px; --size-80: 80px; --size-96: 96px;
@@ -153,12 +159,14 @@
   --note-narrow: 688px; --note-normal: 808px; --note-wide: 1008px;
   /* Tempos, nos degraus do Material: a resposta ao toque, menus e avisos que aparecem, o que entra, abre ou desliza,
      uma cor que muda, o progresso, e o que se repete. */
-  --time-press: 0.1s;
-  --time-pop: 0.15s;
-  --time-move: 0.2s;
-  --time-fade: 0.3s;
-  --time-slow: 0.4s;
-  --time-loop: 1.4s;
+  --duration-100: 0.1s; --duration-150: 0.15s; --duration-200: 0.2s; --duration-300: 0.3s; --duration-400: 0.4s; --duration-1400: 1.4s;
+  /* Os papéis de tempo, que as telas usam. */
+  --time-press: var(--duration-100);
+  --time-pop: var(--duration-150);
+  --time-move: var(--duration-200);
+  --time-fade: var(--duration-300);
+  --time-slow: var(--duration-400);
+  --time-loop: var(--duration-1400);
   /* Curvas do Material: a de quase tudo, a de quem entra, a de quem sai e a do que vai e volta.
      A última passa um pouco do ponto, para o que salta na tela. */
   --ease: cubic-bezier(0.2, 0, 0, 1);
@@ -198,8 +206,9 @@
   --scale-pop: 1.12;
   --scale-seed: 0.3;
   /* Pesos: o forte e o do título da página. */
-  --weight-strong: 600;
-  --weight-heavy: 700;
+  --weight-600: 600; --weight-700: 700;
+  --weight-strong: var(--weight-600);
+  --weight-heavy: var(--weight-700);
   /* Alturas de linha sem medida fixa: uma linha só, títulos e textos curtos, uma página e uma nota. */
   --leading-flat: 1;
   --leading-tight: 1.4;
@@ -210,25 +219,32 @@
   --type-code: 0.9em; --type-bullet: 1.15em; --type-tag: 0.92em;
   /* Tipografia: a escala do Material Design 3, com a fonte do Windows. Cada papel tem o tamanho e a altura da linha.
      O peso forte é 600, porque a Segoe UI não tem o 500 do Material. */
-  --type-display-l: 57px; --type-display-l-line: 64px;
-  --type-display-m: 45px; --type-display-m-line: 52px;
-  --type-display-s: 36px; --type-display-s-line: 44px;
-  --type-headline-l: 32px; --type-headline-l-line: 40px;
-  --type-headline-m: 28px; --type-headline-m-line: 36px;
-  --type-headline-s: 24px; --type-headline-s-line: 32px;
-  --type-title-l: 22px; --type-title-l-line: 28px;
-  --type-title-m: 16px; --type-title-m-line: 24px;
-  --type-title-s: 14px; --type-title-s-line: 20px;
-  --type-body-l: 16px; --type-body-l-line: 24px;
-  --type-body-m: 14px; --type-body-m-line: 20px;
-  --type-body-s: 12px; --type-body-s-line: 16px;
-  --type-label-l: 14px; --type-label-l-line: 20px;
-  --type-label-m: 12px; --type-label-m-line: 16px;
-  --type-label-s: 11px; --type-label-s-line: 16px;
+  /* Primitivos: os tamanhos de letra e as alturas de linha. As telas usam os papéis abaixo. */
+  --font-11: 11px; --font-12: 12px; --font-14: 14px; --font-16: 16px; --font-22: 22px; --font-24: 24px; --font-28: 28px; --font-32: 32px; --font-36: 36px; --font-45: 45px; --font-57: 57px;
+  --line-16: 16px; --line-20: 20px; --line-24: 24px; --line-28: 28px; --line-32: 32px; --line-36: 36px; --line-40: 40px; --line-44: 44px; --line-52: 52px; --line-64: 64px;
+  --type-display-l: var(--font-57); --type-display-l-line: var(--line-64);
+  --type-display-m: var(--font-45); --type-display-m-line: var(--line-52);
+  --type-display-s: var(--font-36); --type-display-s-line: var(--line-44);
+  --type-headline-l: var(--font-32); --type-headline-l-line: var(--line-40);
+  --type-headline-m: var(--font-28); --type-headline-m-line: var(--line-36);
+  --type-headline-s: var(--font-24); --type-headline-s-line: var(--line-32);
+  --type-title-l: var(--font-22); --type-title-l-line: var(--line-28);
+  --type-title-m: var(--font-16); --type-title-m-line: var(--line-24);
+  --type-title-s: var(--font-14); --type-title-s-line: var(--line-20);
+  --type-body-l: var(--font-16); --type-body-l-line: var(--line-24);
+  --type-body-m: var(--font-14); --type-body-m-line: var(--line-20);
+  --type-body-s: var(--font-12); --type-body-s-line: var(--line-16);
+  --type-label-l: var(--font-14); --type-label-l-line: var(--line-20);
+  --type-label-m: var(--font-12); --type-label-m-line: var(--line-16);
+  --type-label-s: var(--font-11); --type-label-s-line: var(--line-16);
   /* Elevação: um cartão (só no tema claro), uma barra sobre o conteúdo, e menus e janelas. */
   --elevation-1: 0 1px 6px light-dark(var(--black-14), transparent);
   --elevation-2: 0 4px 12px var(--shadow);
   --elevation-3: 0 8px 24px var(--shadow);
+  /* Os papéis de sombra, que as telas usam: um cartão, uma barra sobre o conteúdo, e menus e janelas. */
+  --shadow-card: var(--elevation-1);
+  --shadow-bar: var(--elevation-2);
+  --shadow-pop: var(--elevation-3);
   font: var(--type-body-m)/var(--type-body-m-line) var(--ui);
   color: var(--text);
   background: var(--frame);
@@ -240,12 +256,12 @@ h1 { font-size: var(--type-headline-m); line-height: var(--type-headline-m-line)
 h2 { font-size: var(--type-title-l); line-height: var(--type-title-l-line); }
 h3 { font-size: var(--type-title-m); line-height: var(--type-title-m-line); }
 small { font-size: var(--type-body-s); line-height: var(--type-body-s-line); }
-button { font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radius-control); padding: var(--space-4) var(--space-12); cursor: pointer; }
+button { font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radius-control); padding: var(--inset-xs) var(--inset-m); cursor: pointer; }
 button:hover, button[aria-pressed='true'] { background: var(--hover); }
-:focus-visible { outline: var(--border-thick) solid var(--accent); outline-offset: calc(-1 * var(--space-2)); }
+:focus-visible { outline: var(--border-thick) solid var(--accent); outline-offset: calc(-1 * var(--offset-xxs)); }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.primary, .primary:hover { background: var(--accent); color: var(--on-accent); padding: var(--space-8) var(--space-20); border-radius: var(--radius-control); font-weight: var(--weight-strong); }
+.primary, .primary:hover { background: var(--accent); color: var(--on-accent); padding: var(--inset-s) var(--inset-xl); border-radius: var(--radius-control); font-weight: var(--weight-strong); }
 mark { background: var(--select); color: inherit; border-radius: var(--radius-small); }
 .muted { color: var(--muted); }
 .danger { color: var(--danger); }
-kbd { font: var(--type-body-s)/var(--type-body-s-line) var(--mono); color: var(--muted); margin-left: var(--space-8); }
+kbd { font: var(--type-body-s)/var(--type-body-s-line) var(--mono); color: var(--muted); margin-left: var(--gap-s); }

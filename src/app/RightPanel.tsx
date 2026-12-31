@@ -114,7 +114,7 @@ export function RightPanel({ view, onView, path, backlinks, headings, notes, ver
               <button
                 key={heading.pos}
                 className="item"
-                style={{ paddingLeft: space(12) + (heading.level - top) * space(16) }}
+                style={{ paddingLeft: space('inset-m') + (heading.level - top) * space('inset-l') }}
                 title={heading.text}
                 onClick={() => onHeading(heading)}
               >

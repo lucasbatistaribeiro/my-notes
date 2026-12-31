@@ -83,9 +83,9 @@ Nenhuma ferramenta verifica os imports ainda, então confira à mão. Há desvio
 Os valores de design e os componentes estão em [docs/interface.md](docs/interface.md). Leia antes de mexer numa tela.
 
 - **Nada é escrito à mão,** no CSS nem no código: cor, tamanho de texto, medida em pixels, canto, borda, opacidade, peso, tempo de animação e camada vêm de uma variável de `src/theme.css`.
-- **Dois níveis de token:** os primitivos (`--size-N`, `--gray-N`, `--radius-N`) ficam só no `theme.css`. As telas usam os papéis (`--control-height`, `--bg`, `--radius-control`).
+- **Dois níveis de token:** os primitivos (`--size-N`, `--space-N`, `--gray-N`, `--radius-N`, `--font-N`, `--duration-N`) ficam só no `theme.css`. As telas usam os papéis (`--control-height`, `--gap-s`, `--bg`, `--radius-control`, `--type-body-m`, `--time-move`).
 - **O que não tem escala própria segue a tabuada do 4:** tamanhos e cantos.
-- **No código,** leia os valores com `src/ui/tokens.ts` (`size('row-height')`, `space(8)`, `time('move')`). Cores ficam só em `src/vault/colors.ts`.
+- **No código,** leia os valores com `src/ui/tokens.ts` (`size('row-height')`, `space('gap-s')`, `time('move')`). Cores ficam só em `src/vault/colors.ts`.
 - **Antes de criar um botão, menu, diálogo ou campo,** procure em `src/ui`.
 - **Confira a mudança no tema claro e no escuro.**
 - `node scripts/testar.mjs regras` confere essas regras sem abrir o app.

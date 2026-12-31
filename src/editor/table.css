@@ -2,7 +2,7 @@
 .lp-row { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; border: var(--border) solid var(--line); border-width: 0 0 var(--border) var(--border); vertical-align: bottom; }
 .lp-row-header { font-weight: var(--weight-strong); background: var(--faint); border-top-width: var(--border); }
 .cm-content .cm-line:has(> .lp-row) { padding-top: 0; padding-bottom: 0; }
-.lp-cell { position: relative; min-width: 0; min-height: var(--control-height); padding: var(--space-8) var(--space-12); border-right: var(--border) solid var(--line); cursor: text; overflow-wrap: anywhere; white-space: pre-wrap; }
+.lp-cell { position: relative; min-width: 0; min-height: var(--control-height); padding: var(--inset-s) var(--inset-m); border-right: var(--border) solid var(--line); cursor: text; overflow-wrap: anywhere; white-space: pre-wrap; }
 .lp-cell:focus-within { box-shadow: inset 0 0 0 var(--border-thick) var(--muted); }
 .lp-cell-text { display: block; min-height: var(--control-tiny); }
 .lp-cell .cm-editor { height: auto; }
@@ -11,10 +11,10 @@
 .lp-cell .cm-editor .cm-line { padding: 0 !important; }
 .lp-row button { position: absolute; z-index: 2; display: grid; place-items: center; padding: 0; color: var(--muted); border-radius: var(--radius-control); opacity: 0; }
 .lp-row button:hover { color: var(--text); background: var(--strong); }
-.lp-cell-menu { top: var(--space-8); right: var(--space-4); width: var(--icon-large); height: var(--control-tiny); background: var(--board); }
+.lp-cell-menu { top: var(--offset-s); right: var(--offset-xs); width: var(--icon-large); height: var(--control-tiny); background: var(--board); }
 .lp-cell:hover > .lp-cell-menu, .lp-cell:focus-within > .lp-cell-menu, .lp-row:hover > :is(.lp-add-row, .lp-add-column) { opacity: 1; }
-.lp-add-column { top: var(--border); bottom: var(--border); right: calc(-1 * var(--space-20)); width: var(--icon-large); background: var(--faint); }
-.lp-add-row { left: 0; right: 0; bottom: calc(-1 * var(--space-20)); height: var(--icon); background: var(--faint); }
+.lp-add-column { top: var(--border); bottom: var(--border); right: calc(-1 * var(--offset-xl)); width: var(--icon-large); background: var(--faint); }
+.lp-add-row { left: 0; right: 0; bottom: calc(-1 * var(--offset-xl)); height: var(--icon); background: var(--faint); }
 .card-editor :is(.lp-add-row, .lp-add-column) { display: none; }
 .cm-content .lp-row-divider { padding: 0 !important; }
 .lp-row-divider { height: 0; overflow: hidden; line-height: 0; }

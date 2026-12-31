@@ -64,8 +64,10 @@ export type SizeRole =
 /** Um tamanho do tema, em pixels, pelo papel: size('row-height') lê --row-height. */
 export const size = (role: SizeRole) => parseFloat(read(`--${role}`))
 
-/** Um espaço do tema, em pixels: space(8) lê --space-8. */
-export const space = (pixels: number) => parseFloat(read(`--space-${pixels}`))
+type Step = 'xxs' | 'xs' | 's' | 'm' | 'l' | 'xl' | '2xl' | '3xl' | '4xl'
+
+/** Um espaço do tema, em pixels, pelo papel: space('gap-s') lê --gap-s. */
+export const space = (role: `${'inset' | 'gap' | 'offset'}-${Step}`) => parseFloat(read(`--${role}`))
 
 /** A espessura de uma borda, e a de uma borda forte. */
 export const border = (kind: 'thin' | 'thick' = 'thin') => parseFloat(read(kind === 'thin' ? '--border' : '--border-thick'))

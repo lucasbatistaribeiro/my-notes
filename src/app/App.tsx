@@ -155,7 +155,7 @@ export function App() {
     if (before.file === file || before.path === path || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     // Um quadro mede a própria posição ao abrir, então só a transparência muda.
     const board = !!content.current?.querySelector('.board')
-    content.current?.animate([{ opacity: 0, transform: board ? 'none' : `translateY(${space(8)}px)` }, { opacity: 1, transform: 'none' }], { duration: time('move'), easing: ease() })
+    content.current?.animate([{ opacity: 0, transform: board ? 'none' : `translateY(${space('offset-s')}px)` }, { opacity: 1, transform: 'none' }], { duration: time('move'), easing: ease() })
   }, [file, path])
 
   const openPath = useCallback(

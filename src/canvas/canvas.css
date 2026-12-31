@@ -5,13 +5,13 @@
 .react-flow__attribution a { color: var(--muted); }
 .selected .card, .selected .group { outline: var(--border-thick) solid var(--accent); }
 /* O nome fica acima do cartão, e de novo como título dentro dele. */
-.card-name { position: absolute; bottom: 100%; left: 0; max-width: 100%; padding: 0 0 var(--space-4) var(--space-2); font-size: var(--type-body-m); line-height: var(--type-body-m-line); color: var(--muted); }
-.card-file { flex: none; padding: var(--space-8) var(--space-16); font-weight: var(--weight-strong); }
+.card-name { position: absolute; bottom: 100%; left: 0; max-width: 100%; padding: 0 0 var(--inset-xs) var(--inset-xxs); font-size: var(--type-body-m); line-height: var(--type-body-m-line); color: var(--muted); }
+.card-file { flex: none; padding: var(--inset-s) var(--inset-l); font-weight: var(--weight-strong); }
 /* Um cartão escolhido rola com a roda do mouse, sem barra. */
 .nowheel .card-body { overflow-y: auto; scrollbar-width: none; }
 .card-editor { flex: 1; min-height: 0; cursor: text; }
-.card-editor .cm-scroller { font-size: var(--type-body-m) !important; line-height: var(--type-body-m-line) !important; padding: var(--space-8) 0; }
-.card-editor .cm-content { max-width: none; padding: 0 var(--space-16) !important; }
+.card-editor .cm-scroller { font-size: var(--type-body-m) !important; line-height: var(--type-body-m-line) !important; padding: var(--inset-s) 0; }
+.card-editor .cm-content { max-width: none; padding: 0 var(--inset-l) !important; }
 .card-editor .cm-scroller { overflow-x: hidden; }
 /* Texto solto e post-it: a letra vem do cartão, e a altura, do que está escrito. */
 .card:is(.free, .sticky) { overflow: visible; }
@@ -30,37 +30,37 @@
 .card.free > * { flex: none; }
 /* A largura do editor vem do texto, e não o contrário. */
 .card.free .cm-scroller { container-type: normal; }
-.card.free .card-body { padding: var(--space-8); }
-.card.free .cm-content { padding: 0 var(--space-8) !important; }
+.card.free .card-body { padding: var(--inset-s); }
+.card.free .cm-content { padding: 0 var(--inset-s) !important; }
 /* O papel é reto, com a ponta de baixo dobrada. Ele fica atrás do texto, que é sempre escuro. */
-.card.sticky { --fold: var(--space-24); position: relative; isolation: isolate; height: auto; min-height: 100%; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.card.sticky { --fold: var(--offset-2xl); position: relative; isolation: isolate; height: auto; min-height: 100%; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .card.sticky::before {
-  content: ''; position: absolute; z-index: -1; inset: 0; filter: drop-shadow(0 var(--space-4) var(--space-4) var(--shadow));
+  content: ''; position: absolute; z-index: -1; inset: 0; filter: drop-shadow(0 var(--offset-xs) var(--offset-xs) var(--shadow));
   background:
     linear-gradient(to top left, transparent 50%, oklch(from var(--paper) calc(l - var(--fold-shade)) calc(c * var(--fold-chroma)) h) 50%) right bottom / var(--fold) var(--fold) no-repeat,
     linear-gradient(to top left, transparent calc(var(--fold) * 0.7071), var(--paper) 0);
 }
 .card.sticky > * { flex: 1 0 auto; color-scheme: light; color: var(--text); }
 .card.sticky > .card-far { flex: none; }
-.card.sticky .card-body { padding: var(--space-16) var(--space-16) var(--space-24); }
-.card.sticky .cm-scroller { padding: var(--space-16) 0 var(--space-24); }
-.card.sticky .cm-content { padding: 0 var(--space-16) !important; }
+.card.sticky .card-body { padding: var(--inset-l) var(--inset-l) var(--inset-2xl); }
+.card.sticky .cm-scroller { padding: var(--inset-l) 0 var(--inset-2xl); }
+.card.sticky .cm-content { padding: 0 var(--inset-l) !important; }
 .text-editor { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.text-style select { min-height: 0; padding: var(--space-4) var(--space-8); font-size: var(--type-body-m); line-height: var(--type-body-m-line); background: none; }
+.text-style select { min-height: 0; padding: var(--inset-xs) var(--inset-s); font-size: var(--type-body-m); line-height: var(--type-body-m-line); background: none; }
 .text-style select:enabled:hover { background: var(--hover); }
-.item-bar .color { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-4) var(--space-4) var(--space-8); color: var(--muted); }
+.item-bar .color { display: flex; align-items: center; gap: var(--gap-xxs); padding: var(--inset-xs) var(--inset-xs) var(--inset-xs) var(--inset-s); color: var(--muted); }
 .item-bar .color span { width: var(--icon-large); height: var(--icon-large); border: var(--border) solid var(--group); border-radius: var(--radius-round); }
 .item-bar .color svg { width: var(--icon); height: var(--icon); }
-.card-missing { margin: auto; padding: var(--space-12); text-align: center; }
+.card-missing { margin: auto; padding: var(--inset-m); text-align: center; }
 .card-missing p { margin: 0; }
 .card-missing small { display: block; color: var(--muted); overflow-wrap: anywhere; }
 .card-missing button { color: var(--accent); }
-.label-input { font: inherit; font-weight: var(--weight-strong); color: var(--text); background: var(--bg); border: var(--border) solid var(--accent); border-radius: var(--radius-small); padding: var(--space-2) var(--space-8); outline: none; }
-.edge-label { position: absolute; padding: var(--space-2) var(--space-8); background: var(--board); border-radius: var(--radius-small); pointer-events: all; cursor: default; }
+.label-input { font: inherit; font-weight: var(--weight-strong); color: var(--text); background: var(--bg); border: var(--border) solid var(--accent); border-radius: var(--radius-small); padding: var(--inset-xxs) var(--inset-s); outline: none; }
+.edge-label { position: absolute; padding: var(--inset-xxs) var(--inset-s); background: var(--board); border-radius: var(--radius-small); pointer-events: all; cursor: default; }
 /* A barra de ferramentas, no jeito do Figma. */
-.bar.tools { gap: var(--space-4); padding: var(--space-8); }
+.bar.tools { gap: var(--gap-xs); padding: var(--inset-s); }
 .tools > div { display: flex; align-items: center; }
-.tools hr { width: var(--border); height: var(--control-tiny); margin: 0 var(--space-4); border: 0; background: var(--pop-line); }
+.tools hr { width: var(--border); height: var(--control-tiny); margin: 0 var(--gap-xs); border: 0; background: var(--pop-line); }
 .tools .icon { width: var(--control-height); height: var(--control-height); color: var(--text); }
 .tools .icon svg { width: var(--icon-large); height: var(--icon-large); }
 .tools .icon[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
@@ -74,14 +74,14 @@
 .sketch rect { fill: var(--faint); stroke: var(--accent); stroke-width: var(--border-thick); }
 .canvas-hint { color: var(--muted); }
 .help { margin: 0; overflow-y: auto; }
-.help > div { display: flex; justify-content: space-between; gap: var(--space-24); padding: var(--space-4) 0; border-bottom: var(--border) solid var(--line); }
+.help > div { display: flex; justify-content: space-between; gap: var(--gap-2xl); padding: var(--inset-xs) 0; border-bottom: var(--border) solid var(--line); }
 .help dd { margin: 0; color: var(--muted); text-align: right; }
 .card-image { width: 100%; height: 100%; object-fit: contain; }
-.card-far { margin: auto; padding: var(--space-16); font-size: var(--type-display-s); line-height: var(--type-display-s-line); font-weight: var(--weight-strong); text-align: center; }
+.card-far { margin: auto; padding: var(--inset-l); font-size: var(--type-display-s); line-height: var(--type-display-s-line); font-weight: var(--weight-strong); text-align: center; }
 .group { width: 100%; height: 100%; border: var(--border-thick) solid var(--group); border-radius: var(--radius-panel); background: var(--faint); }
-.group-image { position: absolute; inset: var(--space-2); border-radius: calc(var(--radius-panel) - var(--border-thick)); }
-.group > span, .group > .label-input { position: absolute; top: calc(-1 * var(--space-32)); left: 0; }
-.group > span { padding: var(--space-4) 0; font-weight: var(--weight-strong); white-space: nowrap; }
+.group-image { position: absolute; inset: var(--offset-xxs); border-radius: calc(var(--radius-panel) - var(--border-thick)); }
+.group > span, .group > .label-input { position: absolute; top: calc(-1 * var(--offset-3xl)); left: 0; }
+.group > span { padding: var(--inset-xs) 0; font-weight: var(--weight-strong); white-space: nowrap; }
 .react-flow__handle { width: var(--icon); height: var(--icon); background: var(--accent); border: var(--border-thick) solid var(--board); opacity: 0; }
 .react-flow__node:hover > .react-flow__handle, .react-flow__handle.connectingto { opacity: 1; }
 .react-flow__resize-control.handle { width: var(--knob); height: var(--knob); border-radius: var(--radius-small); }

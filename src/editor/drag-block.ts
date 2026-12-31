@@ -84,7 +84,7 @@ export function startDrag(view: EditorView, down: PointerEvent, grip: HTMLElemen
     mark.hidden = !target
   }
   const follow = () => {
-    ghost!.style.transform = `translate(${(x + space(12)) / view.scaleX}px, ${(y - space(12)) / view.scaleY}px)`
+    ghost!.style.transform = `translate(${(x + space('offset-m')) / view.scaleX}px, ${(y - space('offset-m')) / view.scaleY}px)`
     aim()
   }
   const roll = () => {

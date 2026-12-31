@@ -78,6 +78,8 @@ Como usar:
 
 ## Tipografia
 
+Os papéis abaixo apontam para os primitivos `--font-N` (tamanho da letra) e `--line-N` (altura da linha), que ficam só no tema. Os pesos `--weight-strong` e `--weight-heavy` apontam para `--weight-600` e `--weight-700`.
+
 A escala é a do [Material Design 3](https://m3.material.io/styles/typography/type-scale-tokens), com a fonte do Windows (`--ui`, Segoe UI). Cada papel tem duas variáveis: o tamanho, em `--type-<papel>`, e a altura da linha, em `--type-<papel>-line`.
 
 | Papel | Tamanho / linha | Onde se usa |
@@ -116,13 +118,24 @@ A altura da linha é em pixels. Por isso, quem muda o tamanho do texto muda a al
 
 ## Espaços
 
-O nome é a medida: `--space-8` são 8px. Valem para `gap`, `padding`, `margin` e para afastar uma coisa da borda (`top`, `left`, `inset`).
+Os espaços têm duas camadas:
 
-`--space-2` `--space-4` `--space-8` `--space-12` `--space-16` `--space-20` `--space-24` `--space-32` `--space-48`
+- **Primitivos:** `--space-N`, na tabuada do 4, mais o 2 para ajustes finos. O nome é a medida em pixels. Só o `theme.css` usa.
+- **Papéis:** dizem que tipo de espaço é. São três famílias, cada uma com os mesmos nove degraus.
 
-Seguem a tabuada do 4, mais o 2 para ajustes finos. Os mais comuns são 8 (entre elementos), 4 (dentro de botões e linhas) e 12 e 16 (dentro de painéis e cartões).
+| Família | Para quê | Onde |
+|---|---|---|
+| `--inset-*` | Por dentro de uma coisa | `padding` |
+| `--gap-*` | Entre duas coisas | `gap` e `margin` |
+| `--offset-*` | Tirar uma coisa do lugar | `top`, `left`, `inset`, `translate` e contas de medida |
 
-Para um valor negativo, use `calc(-1 * var(--space-4))`.
+| Degrau | `xxs` | `xs` | `s` | `m` | `l` | `xl` | `2xl` | `3xl` | `4xl` |
+|---|---|---|---|---|---|---|---|---|---|
+| Pixels | 2 | 4 | 8 | 12 | 16 | 20 | 24 | 32 | 48 |
+
+Os mais comuns são `--gap-s` (entre elementos), `--inset-xs` (dentro de botões e linhas) e `--inset-m` e `--inset-l` (dentro de painéis e cartões).
+
+Para um valor negativo, use `calc(-1 * var(--gap-xs))`.
 
 ## Tamanhos
 
@@ -175,9 +188,11 @@ As telas usam os papéis. Os números (`--radius-4` a `--radius-16`) ficam por b
 | `--border` | 1px | Bordas e linhas |
 | `--border-thick` | 2px | Bordas fortes: foco, seleção, o que está sendo editado |
 | `--icon-line` | 1,4px | O traço dos ícones |
-| `--elevation-1` | | Cartões. Só no tema claro |
-| `--elevation-2` | | Barras de botões sobre o conteúdo |
-| `--elevation-3` | | Menus e janelas |
+| `--shadow-card` | nível 1 | Cartões. Só no tema claro |
+| `--shadow-bar` | nível 2 | Barras de botões sobre o conteúdo |
+| `--shadow-pop` | nível 3 | Menus e janelas |
+
+Os níveis de elevação (`--elevation-1` a `--elevation-3`) são os primitivos, e ficam só no tema.
 
 ## Estados
 
@@ -210,7 +225,7 @@ As misturas de cor (`--mix-*`) e as escalas de movimento (`--scale-*`) também s
 
 ## Animações
 
-Os tempos e as curvas são os do Material Design 3.
+Os tempos e as curvas são os do Material Design 3. Os tempos apontam para os primitivos `--duration-100` a `--duration-400`, que ficam só no tema.
 
 | Variável | Valor | Para quê |
 |---|---|---|
@@ -260,7 +275,8 @@ element.animate(frames, { duration: time('move'), easing: ease() })
 ```
 
 - `size('row-height')` devolve um papel de tamanho. Não existe leitura pelo número.
-- `space(8)`, `border()`, `time('move')`, `ease()` e `layer('top')` devolvem o valor da variável de mesmo nome.
+- `space('gap-s')` devolve um papel de espaço.
+- `border()`, `time('move')`, `ease()` e `layer('top')` devolvem o valor da variável de mesmo nome.
 - Chame dentro de um componente ou de uma função, nunca no topo do arquivo: o tema precisa estar carregado.
 - Cores no código ficam só em [`src/vault/colors.ts`](../src/vault/colors.ts).
 - Ficam de fora os números que não são de design: o tamanho que um cartão do canvas guarda no arquivo, as contas da perspectiva da timeline e o desenho de cada ícone.

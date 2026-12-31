@@ -61,12 +61,12 @@ export function Cards({ ref, label, rows, options, columns, formats, show, image
   }, [ref])
 
   const room = Math.max(options.size, width - size('bar-height'))
-  const across = Math.max(1, Math.floor((room + space(16)) / (options.size + space(16))))
+  const across = Math.max(1, Math.floor((room + space('gap-l')) / (options.size + space('gap-l'))))
   const lines = useMemo(() => Array.from({ length: Math.ceil(rows.length / across) }, (_, i) => rows.slice(i * across, (i + 1) * across)), [rows, across])
   // Todos têm a mesma altura. Se nenhuma página tem imagem, o espaço dela não aparece.
   const covers = useMemo(() => rows.some((scope) => coverFor(scope, options.image)), [rows, options.image])
-  const image = covers ? Math.round(((room + space(16)) / across - space(16)) * options.ratio) : 0
-  const height = image + size('bar-height') + columns.length * size('row-height') + space(8) + 2 * border()
+  const image = covers ? Math.round(((room + space('gap-l')) / across - space('gap-l')) * options.ratio) : 0
+  const height = image + size('bar-height') + columns.length * size('row-height') + space('gap-s') + 2 * border()
 
   const card = (scope: Scope) => {
     const { path } = scope.page
@@ -105,10 +105,10 @@ export function Cards({ ref, label, rows, options, columns, formats, show, image
     <div ref={ref} className="base-cards" role="list" aria-label={label}>
       <VirtualList
         items={lines}
-        rowHeight={height + space(16)}
+        rowHeight={height + space('gap-l')}
         show={show < 0 ? -1 : Math.floor(show / across)}
         render={(line) => (
-          <div key={line[0].page.path} className="base-cards-row" style={{ height: height + space(16), gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))` }}>
+          <div key={line[0].page.path} className="base-cards-row" style={{ height: height + space('gap-l'), gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))` }}>
             {line.map(card)}
           </div>
         )}

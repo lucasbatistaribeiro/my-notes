@@ -47,7 +47,7 @@ export function TextStyleBar({ cards, onChange, colors, showMenu }: TextStylePro
   const same = cards.every((card) => card.color === first.color && lookOf(card) === lookOf(first))
   const color = !same ? 'transparent' : lookOf(first) === 'sticky' ? paperOf(first.color) : (colorOf(first.color) ?? 'var(--text)')
   return (
-    <NodeToolbar nodeId={cards.map((card) => card.id)} isVisible position={Position.Top} align="start" offset={space(16)} style={{ zIndex: layer('top') }} className="nodrag nopan nowheel">
+    <NodeToolbar nodeId={cards.map((card) => card.id)} isVisible position={Position.Top} align="start" offset={space('offset-l')} style={{ zIndex: layer('top') }} className="nodrag nopan nowheel">
       <Bar label="Texto" className="item-bar text-style">
         <MenuButton className="color" label="Cor" items={colors} showMenu={showMenu} above>
           <ColorSample css={color} />

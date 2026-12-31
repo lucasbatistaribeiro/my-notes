@@ -24,7 +24,7 @@ export function Reveal({ side = 'left', open, width, children }: Props) {
     if (before.current === open) return
     before.current = open
     const element = box.current!
-    const full = width + space(8)
+    const full = width + space('offset-s')
     // Um clique no meio do caminho volta de onde o painel está.
     const from = moving.current ? element.getBoundingClientRect().width : open ? 0 : full
     moving.current?.cancel()
@@ -42,7 +42,7 @@ export function Reveal({ side = 'left', open, width, children }: Props) {
 
   if (!mounted) return null
   return (
-    <div ref={box} className={`reveal ${side}`} inert={!open} style={{ '--slide': `${open ? width + space(8) : 0}px`, '--panel': `${width}px` } as CSSProperties}>
+    <div ref={box} className={`reveal ${side}`} inert={!open} style={{ '--slide': `${open ? width + space('offset-s') : 0}px`, '--panel': `${width}px` } as CSSProperties}>
       {children}
     </div>
   )
