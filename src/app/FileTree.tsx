@@ -156,7 +156,27 @@ export function FileTree(props: Props) {
     add(tree.get('')!, 0)
     return out
   }, [tree, open, whole, current, renaming, dropped])
-  const show = useMemo(() => rows.findIndex((row) => row.path === (renaming ?? current)), [rows, renaming, current])
+  /**
+   * A árvore traz para a tela o arquivo aberto e a linha que está sendo renomeada, uma vez cada.
+   * Depois disso a linha pode mudar de lugar, como ao abrir uma pasta acima dela, sem a lista pular de volta.
+   */
+  const [shownFile, setShownFile] = useState<string | null>(null)
+  const [shownInput, setShownInput] = useState<string | null>(null)
+  const file = current ?? null
+  const target = renaming ?? file
+  const at = useMemo(() => rows.findIndex((row) => row.path === target), [rows, target])
+  // Dentro de uma pasta fechada, não fica devendo: abrir a pasta depois também não rola. O que ainda não chegou à lista de arquivos fica para quando chegar.
+  const arrived = useMemo(
+    () => at >= 0 || target === null || tree.has(target) || !!tree.get(folderOf(target))?.children.some((child) => child.path === target),
+    [at, target, tree]
+  )
+  useLayoutEffect(() => {
+    if (!renaming) setShownInput(null)
+    if (!arrived) return
+    if (renaming) setShownInput(renaming)
+    else setShownFile(file)
+  }, [arrived, renaming, file])
+  const show = (renaming ? renaming !== shownInput : file !== shownFile) ? at : -1
 
   // Mostrar tudo não rola a árvore. Mostrar menos mantém a linha clicada embaixo do mouse.
   const box = useRef<HTMLDivElement>(null)

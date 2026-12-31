@@ -461,6 +461,40 @@ async function main() {
   check('arrastar até a linha mostra onde vai ficar', (await state()).includes('before Ver todos'), await state())
   await fire(await more(), 'drop')
   check('e o item solto ali continua à vista', await soon(async () => { const now = await whole(); return now.includes(dragged) && now.at(-1) === dragged }), (await whole()).join())
+  // A árvore vai até o arquivo aberto quando ele muda, e depois não pula mais para ele
+  const inView = () =>
+    run(`(() => { const row = document.querySelector('.tree .row.current'); if (!row) return false; const a = row.getBoundingClientRect(); const b = ${scroller}.getBoundingClientRect(); return a.top >= b.top && a.bottom <= b.bottom })()`)
+  const stays = async () => {
+    await t.still(`${scroller}.scrollTop`)
+    return (await top()) === 0
+  }
+  await run(`${scroller}.scrollTop = 0`)
+  key('o', ['control'])
+  await fill('P060')
+  await soon(async () => (await title()) === 'P060')
+  check('abrir um arquivo traz a linha dele para a tela', (await soon(inView)) && (await top()) > 0, `${await top()}`)
+  mkdirSync(at('Acima'))
+  for (const name of ['um', 'dois', 'três']) writeFileSync(at(`Acima/${name}.md`), 'x')
+  // Volta ao alto antes de cada passo, para um pulo não esconder as linhas do passo seguinte.
+  const toTop = () => run(`${scroller}.scrollTop = 0`)
+  await soon(async () => (await toTop(), /Acima/.test(await rows())))
+  const above = (await names()).split(',')
+  await setOpen('Acima', true)
+  await soon(async () => /três/.test(await rows()))
+  check('abrir uma pasta acima do arquivo aberto não rola a árvore', (await stays()) && above.indexOf('Acima') < above.indexOf('Muitos') && !(await inView()), `${await top()} ${above.slice(0, 6).join()}`)
+  await toTop()
+  await setOpen('Muitos', false)
+  await setOpen('Muitos', true)
+  check('nem fechar e abrir a pasta dele', await stays(), `${await top()}`)
+  await toTop()
+  await menuOf('um')
+  await click('Renomear')
+  await fill('primeiro')
+  const renamed = await soon(async () => existsSync(at('Acima/primeiro.md')) && (await names()).split(',').includes('primeiro'))
+  check('nem renomear outro arquivo', renamed && (await stays()), `${await top()} ${renamed}`)
+  rmSync(at('Acima'), { recursive: true })
+  await soon(async () => !/Acima/.test(await rows()))
+
   await run(`${scroller}.scrollTop = 0`)
   await soon(async () => /Muitos/.test(await rows()))
   rmSync(at('Muitos'), { recursive: true })

@@ -21,7 +21,7 @@ O que o My Notes faz hoje e como usar cada parte.
 - **Excluir:** com `Delete` ou pelo menu. O aviso traz "Desfazer", e a lixeira fica no pé do painel esquerdo.
 - **Imagens:** PNG, JPG, GIF, WebP e SVG abrem numa aba, só para ver. A imagem aparece inteira. Dois cliques ou `1` mostram o tamanho real, e `0` volta. `Ctrl` + rolar muda o zoom, e arrastar move.
 - **PDF:** abre numa aba, só para ler. Dá para rolar, escrever o número da página, selecionar e copiar o texto e buscar com `Ctrl+F`, que não liga para acentos. `Ctrl` + rolar muda o zoom, `1` mostra o tamanho real e `0` ajusta à janela. Enquanto a aba existir, o app volta à página em que você parou. Sites abrem no navegador, e os scripts do PDF não são executados. Um PDF com senha ou com defeito mostra um aviso. As páginas têm sempre as cores do documento, também no tema escuro. Não dá para anotar, nem procurar o texto de um PDF pela busca do cofre.
-- **Árvore:** cada tipo de arquivo tem um ícone, e uma linha liga a pasta aberta ao que está dentro dela. Pastas vazias também aparecem.
+- **Árvore:** cada tipo de arquivo tem um ícone, e uma linha liga a pasta aberta ao que está dentro dela. Pastas vazias também aparecem. Ao abrir um arquivo, a lista vai até ele. Abrir, fechar ou renomear outra coisa depois não tira a lista do lugar.
 - **Pastas grandes:** uma pasta com mais de 100 itens mostra os 50 primeiros e, embaixo, "Ver todos os 490 restantes". Um clique mostra o resto, e "Mostrar menos", no fim, volta. O arquivo aberto aparece mesmo se estiver entre os escondidos.
 
 ### Como os links são atualizados
