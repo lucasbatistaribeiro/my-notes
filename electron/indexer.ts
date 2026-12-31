@@ -239,6 +239,8 @@ async function updatePaths(paths: string[]) {
   removeIds(gone)
   await indexFiles(files)
   if (listChanged) emitFiles()
+  // Uma edição não muda a lista de arquivos, mas muda as tags e os links que a tela mostra.
+  if (files.length || gone.length) emit({ type: 'indexed', paths: files.map((file) => file.path) })
 }
 
 /** O app moveu um arquivo ou uma pasta. O conteúdo é o mesmo, então nada precisa ser lido de novo. */

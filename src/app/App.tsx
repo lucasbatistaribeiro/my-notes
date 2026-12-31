@@ -118,6 +118,8 @@ export function App() {
   const [size, setSize] = useState<{ words: number; characters: number } | null>(null)
   const [index, setIndex] = useState<{ busy: boolean; text: string }>({ busy: true, text: '' })
   const [backlinks, setBacklinks] = useState<string[]>([])
+  /** Muda a cada vez que o índice lê algo de novo, para as tags e os links inversos acompanharem as edições. */
+  const [indexed, setIndexed] = useState(0)
   const [sync, setSync] = useState<SyncInfo | null>(null)
   const [error, setError] = useState('')
   const { ws, file, status, shown, go, reload, moved, borrow, giveBack, readNote, editNote, flushAll, settle, restart } = useWorkspace(setError)
@@ -224,6 +226,7 @@ export function App() {
 
   useEffect(() => {
     const stop = platform.onVaultEvent((event) => {
+      if (event.type === 'files' || event.type === 'indexed' || event.type === 'ready') setIndexed((count) => count + 1)
       if (event.type === 'files') {
         setFiles(event.files)
         setFolders(event.folders)
@@ -299,15 +302,16 @@ export function App() {
     }
   }, [flushAll])
 
+  // Só ao trocar de página: a cada edição a lista é lida de novo, e não pode piscar.
+  useEffect(() => setBacklinks([]), [path])
   useEffect(() => {
-    setBacklinks([])
     if (!path || index.busy) return
     let active = true
     platform.backlinks(path).then((paths) => active && setBacklinks(paths), () => {})
     return () => {
       active = false
     }
-  }, [path, index.busy, files])
+  }, [path, index.busy, indexed])
 
   const showsOutline = rightOpen && rightView === 'outline'
   const showsNotes = rightOpen && rightView === 'notes'
@@ -1191,7 +1195,7 @@ export function App() {
             headings={headings}
             notes={marked}
             onNote={(note) => editor.current?.goTo(note.pos)}
-            version={files}
+            version={indexed}
             onOpen={openPath}
             onHeading={(heading) => editor.current?.goTo(heading.pos)}
             onTag={preview.openTag}

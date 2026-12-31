@@ -85,6 +85,8 @@ export type VaultEvent =
   | { type: 'progress'; done: number; total: number }
   | { type: 'ready'; indexed: number; removed: number; total: number; ms: number }
   | { type: 'changed'; paths: string[] }
+  /** O índice já leu estes arquivos de novo: tags, links e propriedades deles estão em dia. */
+  | { type: 'indexed'; paths: string[] }
   /** As configurações do cofre mudaram, aqui ou em outro computador. */
   | { type: 'settings'; settings: VaultSettings }
   /** O quadrado do cofre aberto mudou, aqui ou em outro computador. */

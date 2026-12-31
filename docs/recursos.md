@@ -42,7 +42,7 @@ O que o My Notes faz hoje e como usar cada parte.
 - **Ao voltar para uma aba,** o cursor, a rolagem e o desfazer continuam como estavam. No canvas, a posição do quadro também.
 - **Texto não salvo:** a aba não fecha se a nota ainda tiver um conflito ou um erro ao gravar.
 - **Tema:** o botão ao lado do painel direito alterna entre claro e escuro. Para seguir o Windows, use as configurações.
-- **Painel direito:** links inversos, sumário, anotações e tags. Clicar numa tag busca as notas dela.
+- **Painel direito:** links inversos, sumário, anotações e tags. As listas acompanham o que é escrito, no app ou por fora. Clicar numa tag busca as notas dela.
 - **Busca rápida** (`Ctrl+O`): procura pelo nome, sem acentos nem maiúsculas. Sem texto, mostra as últimas notas abertas. Se nada tiver o nome digitado, oferece criar a nota.
 - **Paleta de comandos** (`Ctrl+P`): todas as ações do app, com os atalhos.
 - **Busca no cofre** (`Ctrl+Shift+F`, ou `/` fora de um texto): a barra fica sempre no alto do painel esquerdo. Ao escrever, os resultados tomam o lugar dos arquivos, e o X ou `Esc` volta para eles. Aceita palavras e `#tag`. `#projeto` também acha `#projeto/casa`. Mostra os 50 melhores resultados.
