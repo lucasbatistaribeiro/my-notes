@@ -6,10 +6,10 @@
 .pdf-pages { bottom: var(--space-16); left: 50%; transform: translateX(-50%); }
 .pdf-find { top: var(--space-16); left: 50%; transform: translateX(-50%); max-width: calc(100% - var(--size-140)); }
 .pdf-pages input, .pdf-find input { font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-8); padding: var(--space-4) var(--space-8); }
-.pdf-page { display: flex; align-items: center; gap: var(--space-6); padding: 0 var(--space-4); font-size: var(--type-body-s); line-height: var(--type-body-s-line); white-space: nowrap; color: var(--muted); }
+.pdf-page { display: flex; align-items: center; gap: var(--space-8); padding: 0 var(--space-4); font-size: var(--type-body-s); line-height: var(--type-body-s-line); white-space: nowrap; color: var(--muted); }
 .pdf-page input { box-sizing: content-box; padding: var(--space-4) var(--space-4); text-align: center; color: var(--text); }
 .pdf-find input { flex: 1; width: var(--size-220); min-width: var(--size-60); }
-.pdf-count { min-width: var(--size-104); padding: 0 var(--space-6); font-size: var(--type-body-s); line-height: var(--type-body-s-line); text-align: center; white-space: nowrap; color: var(--muted); }
+.pdf-count { min-width: var(--size-104); padding: 0 var(--space-8); font-size: var(--type-body-s); line-height: var(--type-body-s-line); text-align: center; white-space: nowrap; color: var(--muted); }
 .pdf-wait { position: absolute; inset: 20vh 0 auto; margin: 0; text-align: center; color: var(--muted); animation: pdf-wait var(--time-open) var(--time-slow) backwards; }
 @keyframes pdf-wait { from { opacity: 0; } }
 
@@ -48,5 +48,5 @@
 .annotationLayer .popupAnnotation { width: auto; height: auto; pointer-events: none; }
 .annotationLayer .popup { position: absolute; width: max-content; max-width: var(--size-280); padding: var(--space-8) var(--space-12); border: var(--border) solid var(--pop-line); border-radius: var(--radius-8); background: var(--pop); color: var(--text); font-size: var(--type-body-m); line-height: var(--type-body-m-line); white-space: normal; overflow-wrap: break-word; pointer-events: auto; user-select: text; box-shadow: var(--shadow-bar); }
 .annotationLayer .popup .title { font-weight: var(--weight-strong); }
-.annotationLayer .popup .popupDate { margin-left: var(--space-6); color: var(--muted); font-size: var(--type-body-s); line-height: var(--type-body-s-line); }
+.annotationLayer .popup .popupDate { margin-left: var(--space-8); color: var(--muted); font-size: var(--type-body-s); line-height: var(--type-body-s-line); }
 .annotationLayer .popup .popupContent { margin-top: var(--space-4); white-space: pre-wrap; }

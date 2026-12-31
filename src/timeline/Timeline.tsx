@@ -812,7 +812,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
               className="time-flag"
               data-end={end}
               title={markText(mark)}
-              style={{ '--mark': markColor(mark.color), right: width - x, top: y - sizeOf(28) / 2, height: sizeOf(28), maxWidth: Math.max(sizeOf(96), x - space(10)), opacity: fadeAt(distance) } as React.CSSProperties}
+              style={{ '--mark': markColor(mark.color), right: width - x, top: y - sizeOf(28) / 2, height: sizeOf(28), maxWidth: Math.max(sizeOf(96), x - space(12)), opacity: fadeAt(distance) } as React.CSSProperties}
               onClick={(event) => {
                 event.stopPropagation()
                 openMark(mark)
@@ -908,7 +908,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
             {inStrip.map(({ entry, index }) => (
               <div key={entry.id} className="time-mark" style={{ left: (index + 0.5) * gap - shift }} data-front={entry === front}>
                 {index % every === 0 && <small>{markOf(entry)}</small>}
-                <i style={{ top: sizeOf(28) + laneOf(index) * space(10) }} title={`${titleOf(entry.path)}, ${rangeOf(entry)}`} />
+                <i style={{ top: sizeOf(28) + laneOf(index) * space(12) }} title={`${titleOf(entry.path)}, ${rangeOf(entry)}`} />
               </div>
             ))}
           </div>

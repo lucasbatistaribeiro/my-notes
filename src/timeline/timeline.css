@@ -24,17 +24,17 @@
 .time-card.selected .card { outline: var(--size-4) solid var(--accent); }
 .time-date { flex: none; padding: var(--space-8) var(--space-16); font-size: var(--type-title-m); line-height: var(--type-title-m-line); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; color: var(--on-accent); background: var(--accent); }
 .time-date:empty { display: none; }
-.time-now { position: absolute; top: var(--space-14); left: var(--space-20); display: flex; flex-direction: column; pointer-events: none; }
+.time-now { position: absolute; top: var(--space-16); left: var(--space-20); display: flex; flex-direction: column; pointer-events: none; }
 .time-now strong { font-size: var(--type-headline-l); line-height: var(--type-headline-l-line); font-variant-numeric: tabular-nums; }
 .time-now span { font-size: var(--type-body-s); line-height: var(--type-body-s-line); color: var(--muted); }
 .time-empty { position: absolute; top: 40%; width: 100%; margin: 0; text-align: center; color: var(--muted); pointer-events: none; }
-.time-bar { position: absolute; top: var(--space-14); right: var(--space-14); z-index: var(--layer-2); }
+.time-bar { position: absolute; top: var(--space-16); right: var(--space-16); z-index: var(--layer-2); }
 .time-bar [aria-pressed='true'] { color: var(--text); }
 .time-strip { position: relative; overflow: hidden; background: var(--side); border-top: var(--border) solid var(--line); cursor: pointer; touch-action: none; }
 .time-window { position: absolute; top: 0; bottom: 0; background: var(--hover); border: solid var(--group); border-width: 0 var(--border); }
 .time-mark { position: absolute; top: 0; }
 .time-mark small { position: absolute; top: var(--space-2); translate: -50% 0; font-size: var(--type-label-s); line-height: var(--type-label-s-line); white-space: nowrap; color: var(--muted); }
-.time-mark i { position: absolute; width: var(--size-8); height: var(--size-8); margin: var(--space-6) 0 0 calc(-1 * var(--space-4)); border-radius: var(--border-thick); rotate: 45deg; background: var(--group); }
+.time-mark i { position: absolute; width: var(--size-8); height: var(--size-8); margin: var(--space-8) 0 0 calc(-1 * var(--space-4)); border-radius: var(--border-thick); rotate: 45deg; background: var(--group); }
 .time-mark[data-front='true'] i { background: var(--accent); }
 /* As marcações: a área na pista e as bandeiras à esquerda. */
 .time-area-floor { fill: var(--mark); opacity: var(--opacity-wash); }
@@ -47,13 +47,13 @@
 /* A mudança aparece na pista na hora, então a janela não a escurece e fica longe das bandeiras. */
 dialog:has(.time-live) { margin: auto var(--space-24) auto auto; }
 dialog:has(.time-live)::backdrop { background: transparent; }
-.time-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-10); }
-.time-colors { display: flex; flex-wrap: wrap; gap: var(--space-10); padding: var(--space-4); }
+.time-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-12); }
+.time-colors { display: flex; flex-wrap: wrap; gap: var(--space-12); padding: var(--space-4); }
 .time-colors button { width: var(--size-28); height: var(--size-28); padding: 0; border: var(--border) solid var(--group); border-radius: var(--radius-round); }
 .time-colors button[aria-checked='true'] { outline: var(--border-thick) solid var(--text); outline-offset: var(--space-2); }
-.time-form { display: flex; flex-direction: column; gap: var(--space-10); }
+.time-form { display: flex; flex-direction: column; gap: var(--space-12); }
 .time-form label { display: flex; flex-direction: column; gap: var(--space-4); }
 .time-buttons { display: flex; align-items: center; justify-content: space-between; }
-.time-loading { gap: var(--space-14); }
+.time-loading { gap: var(--space-16); }
 .time-loading h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .time-loading strong, .time-loading .hint { font-variant-numeric: tabular-nums; }

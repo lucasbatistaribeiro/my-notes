@@ -69,7 +69,7 @@
   /* O traço dos ícones. */
   --icon-line: 1.4px;
   /* Espaços: entre elementos, por dentro e por fora. O nome é a medida em pixels. */
-  --space-2: 2px; --space-4: 4px; --space-6: 6px; --space-8: 8px; --space-10: 10px; --space-12: 12px; --space-14: 14px;
+  --space-2: 2px; --space-4: 4px; --space-8: 8px; --space-12: 12px;
   --space-16: 16px; --space-20: 20px; --space-24: 24px; --space-32: 32px; --space-36: 36px; --space-48: 48px; --space-56: 56px;
   /* Tamanhos: largura, altura e posição, sempre na tabuada do 4. O nome é a medida em pixels. */
   --size-4: 4px; --size-8: 8px; --size-12: 12px; --size-16: 16px; --size-20: 20px; --size-24: 24px; --size-28: 28px; --size-32: 32px;
@@ -169,7 +169,7 @@ h1 { font-size: var(--type-headline-m); line-height: var(--type-headline-m-line)
 h2 { font-size: var(--type-title-l); line-height: var(--type-title-l-line); }
 h3 { font-size: var(--type-title-m); line-height: var(--type-title-m-line); }
 small { font-size: var(--type-body-s); line-height: var(--type-body-s-line); }
-button { font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radius-8); padding: var(--space-4) var(--space-10); cursor: pointer; }
+button { font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radius-8); padding: var(--space-4) var(--space-12); cursor: pointer; }
 button:hover, button[aria-pressed='true'] { background: var(--hover); }
 :focus-visible { outline: var(--border-thick) solid var(--accent); outline-offset: calc(-1 * var(--space-2)); }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

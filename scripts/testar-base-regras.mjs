@@ -423,8 +423,8 @@ check('os grifos têm as cores dos post-its, as de sempre', palettes.MARKS.map((
 check('as paletas não perderam cores', [palettes.PAPERS, palettes.STICKIES, palettes.CANVAS_COLORS, palettes.TAGS, palettes.GRADIENTS].map((list) => list.length).join() === '12,10,6,9,12')
 const theme = styles.find(({ name }) => name === 'theme.css').text
 const measures = [...theme.matchAll(/--(size|space|radius)-(\d+):\s*([^;]+)/g)]
-const offGrid = measures.filter(([, kind, name, value]) => value.trim() !== `${name}px` || (kind !== 'space' && Number(name) % 4)).map(([text]) => text)
-check('os tamanhos e os cantos seguem a tabuada do 4, e o nome é a medida', measures.length > 40 && !offGrid.length, offGrid)
+const offGrid = measures.filter(([, kind, name, value]) => value.trim() !== `${name}px` || (Number(name) % 4 && name !== '2')).map(([text]) => text)
+check('os espaços, os tamanhos e os cantos seguem a tabuada do 4, e o nome é a medida', measures.length > 40 && !offGrid.length, offGrid)
 const used = new Set(styles.flatMap(({ text }) => [...text.matchAll(/var\((--[a-z][\w-]*)/g)].map((found) => found[1])))
 /** As variáveis que cada tela cria para si, ou que o código preenche. */
 const local = new Set(styles.flatMap(({ text }) => [...text.matchAll(/(--[a-z][\w-]*)\s*:/g)].map((found) => found[1])))

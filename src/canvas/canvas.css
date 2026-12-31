@@ -10,7 +10,7 @@
 /* Um cartão escolhido rola com a roda do mouse, sem barra. */
 .nowheel .card-body { overflow-y: auto; scrollbar-width: none; }
 .card-editor { flex: 1; min-height: 0; cursor: text; }
-.card-editor .cm-scroller { font-size: var(--type-body-m) !important; line-height: var(--type-body-m-line) !important; padding: var(--space-6) 0; }
+.card-editor .cm-scroller { font-size: var(--type-body-m) !important; line-height: var(--type-body-m-line) !important; padding: var(--space-8) 0; }
 .card-editor .cm-content { max-width: none; padding: 0 var(--space-16) !important; }
 .card-editor .cm-scroller { overflow-x: hidden; }
 /* Texto solto e post-it: a letra vem do cartão, e a altura, do que está escrito. */
@@ -30,8 +30,8 @@
 .card.free > * { flex: none; }
 /* A largura do editor vem do texto, e não o contrário. */
 .card.free .cm-scroller { container-type: normal; }
-.card.free .card-body { padding: var(--space-6); }
-.card.free .cm-content { padding: 0 var(--space-6) !important; }
+.card.free .card-body { padding: var(--space-8); }
+.card.free .cm-content { padding: 0 var(--space-8) !important; }
 /* O papel é reto, com a ponta de baixo dobrada. Ele fica atrás do texto, que é sempre escuro. */
 .card.sticky { --fold: var(--size-24); position: relative; isolation: isolate; height: auto; min-height: 100%; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .card.sticky::before {
@@ -42,11 +42,11 @@
 }
 .card.sticky > * { flex: 1 0 auto; color-scheme: light; color: var(--text); }
 .card.sticky > .card-far { flex: none; }
-.card.sticky .card-body { padding: var(--space-14) var(--space-14) var(--space-24); }
-.card.sticky .cm-scroller { padding: var(--space-14) 0 var(--space-24); }
-.card.sticky .cm-content { padding: 0 var(--space-14) !important; }
+.card.sticky .card-body { padding: var(--space-16) var(--space-16) var(--space-24); }
+.card.sticky .cm-scroller { padding: var(--space-16) 0 var(--space-24); }
+.card.sticky .cm-content { padding: 0 var(--space-16) !important; }
 .text-editor { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.text-style select { min-height: 0; padding: var(--space-4) var(--space-6); font-size: var(--type-body-m); line-height: var(--type-body-m-line); background: none; }
+.text-style select { min-height: 0; padding: var(--space-4) var(--space-8); font-size: var(--type-body-m); line-height: var(--type-body-m-line); background: none; }
 .text-style select:enabled:hover { background: var(--hover); }
 .item-bar .color { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-4) var(--space-4) var(--space-8); color: var(--muted); }
 .item-bar .color span { width: var(--size-20); height: var(--size-20); border: var(--border) solid var(--group); border-radius: var(--radius-round); }

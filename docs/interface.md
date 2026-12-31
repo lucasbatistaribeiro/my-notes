@@ -110,9 +110,9 @@ A altura da linha é em pixels. Por isso, quem muda o tamanho do texto muda a al
 
 O nome é a medida: `--space-8` são 8px. Valem para `gap`, `padding`, `margin` e para afastar uma coisa da borda (`top`, `left`, `inset`).
 
-`--space-2` `--space-4` `--space-6` `--space-8` `--space-10` `--space-12` `--space-14` `--space-16` `--space-20` `--space-24` `--space-32` `--space-36` `--space-48` `--space-56`
+`--space-2` `--space-4` `--space-8` `--space-12` `--space-16` `--space-20` `--space-24` `--space-32` `--space-36` `--space-48` `--space-56`
 
-Os mais comuns são 8 (entre elementos), 4 e 6 (dentro de botões e linhas) e 12 e 16 (dentro de painéis e cartões).
+Seguem a tabuada do 4, mais o 2 para ajustes finos. Os mais comuns são 8 (entre elementos), 4 (dentro de botões e linhas) e 12 e 16 (dentro de painéis e cartões).
 
 Para um valor negativo, use `calc(-1 * var(--space-4))`.
 
