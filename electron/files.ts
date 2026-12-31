@@ -88,11 +88,16 @@ export async function readText(file: string): Promise<FileContent> {
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
-/** O antivírus e o backup podem segurar o arquivo por um instante no Windows. */
-export async function renameWithRetry(from: string, to: string) {
+/**
+ * O antivírus e o backup podem segurar o arquivo por um instante no Windows.
+ * stillValid é conferido antes de cada tentativa: com false, nada é trocado.
+ */
+export async function renameWithRetry(from: string, to: string, stillValid: () => Promise<boolean> = async () => true) {
   for (let attempt = 0; ; attempt++) {
+    if (!(await stillValid())) return false
     try {
-      return await rename(from, to)
+      await rename(from, to)
+      return true
     } catch (error) {
       if (attempt >= 5 || missing(error)) throw error
       await wait(40 * 2 ** attempt)
@@ -118,14 +123,14 @@ export async function replaceFile(file: string, data: Buffer, expectedHash: stri
     } finally {
       await handle.close()
     }
-    // Confere no último instante, para não passar por cima de quem gravou enquanto isso.
-    const current = await readIfExists(file)
-    if ((current && sha(current)) !== expectedHash) {
-      await rm(temp, { force: true })
-      return false
+    // Confere no último instante e de novo a cada tentativa, para não passar por cima de quem gravou enquanto isso.
+    const unchanged = async () => {
+      const current = await readIfExists(file)
+      return (current && sha(current)) === expectedHash
     }
-    await renameWithRetry(temp, file)
-    return true
+    if (await renameWithRetry(temp, file, unchanged)) return true
+    await rm(temp, { force: true })
+    return false
   } catch (error) {
     await rm(temp, { force: true })
     throw error
