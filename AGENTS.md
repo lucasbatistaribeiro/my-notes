@@ -36,7 +36,7 @@ App de notas para Windows, de código aberto e domínio público. As notas são 
 | `npm test` | Compila e roda todas as baterias |
 | `npm run instalador` | Gera o instalador em `dist/` |
 
-As baterias são `regras`, `app`, `arquivos`, `editor`, `escrita`, `anotacoes`, `zoom`, `tabela`, `canvas`, `grupo`, `base`, `imagem`, `pdf`, `timeline`, `config`, `interface`, `animacoes`, `primeiro`, `cofres` e `listas`. Só `regras` roda sem abrir o app.
+As baterias são `regras`, `unidade`, `app`, `arquivos`, `editor`, `escrita`, `anotacoes`, `zoom`, `tabela`, `canvas`, `grupo`, `base`, `imagem`, `pdf`, `timeline`, `config`, `interface`, `animacoes`, `primeiro`, `cofres` e `listas`. Só `regras` e `unidade` rodam sem abrir o app.
 
 ## Onde fica cada coisa
 
@@ -99,7 +99,7 @@ Os valores de design e os componentes estão em [docs/interface.md](docs/interfa
 - **Nomes de arquivo:** componentes em `PascalCase.tsx`, módulos em `kebab-case.ts`, hooks em `use-*.ts`.
 - **Constantes de módulo** em MAIÚSCULAS.
 - **Comentários:** uma frase em `/** */`, dizendo o porquê e não o quê.
-- **Lógica sem React** fica em módulo próprio, puro, para poder ser testada sem abrir o app.
+- **Lógica sem React** fica em módulo próprio, puro, para poder ser testada sem abrir o app, na bateria `unidade`.
 - **Textos para quem usa:** português simples e direto, sem termos de código.
 
 ## Receitas

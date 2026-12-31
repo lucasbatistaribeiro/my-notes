@@ -382,6 +382,7 @@ const suites = {
   canvas: () => play('testar-canvas.cjs', { MYNOTES_COFRE: canvasVault, MYNOTES_DADOS: data('canvas') }),
   grupo: () => play('testar-grupo.cjs', { MYNOTES_COFRE: groupVault, MYNOTES_DADOS: data('grupo') }),
   regras: () => play('testar-base-regras.mjs', {}, process.execPath),
+  unidade: () => play('testar-unidade.mjs', {}, process.execPath),
   base: () => play('testar-base.cjs', { MYNOTES_COFRE: baseVault, MYNOTES_DADOS: data('base') }),
   imagem: () => play('testar-imagem.cjs', { MYNOTES_COFRE: imageVault, MYNOTES_DADOS: data('imagem') }),
   pdf: () => play('testar-pdf.cjs', { MYNOTES_COFRE: pdfVault, MYNOTES_DADOS: data('pdf') }),

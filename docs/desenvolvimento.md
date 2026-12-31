@@ -29,13 +29,13 @@ O app pede a pasta de um cofre. Use uma pasta de teste, não as suas notas.
 
 ## Testes
 
-As baterias são `regras`, `app`, `arquivos`, `editor`, `escrita`, `anotacoes`, `zoom`, `tabela`, `canvas`, `grupo`, `base`, `imagem`, `pdf`, `timeline`, `config`, `interface`, `animacoes`, `primeiro`, `cofres` e `listas`. Elas controlam o app de verdade, por teclado e mouse simulados. Só `regras` roda sem abrir o app.
+As baterias são `regras`, `unidade`, `app`, `arquivos`, `editor`, `escrita`, `anotacoes`, `zoom`, `tabela`, `canvas`, `grupo`, `base`, `imagem`, `pdf`, `timeline`, `config`, `interface`, `animacoes`, `primeiro`, `cofres` e `listas`. Elas controlam o app de verdade, por teclado e mouse simulados. Só `regras` e `unidade` rodam sem abrir o app: a primeira confere as regras das bases, dos links e da interface, e a segunda as funções puras, como nomes, abas, ordem da árvore e junção da sincronização.
 
 - A janela fica oculta e não tira o foco do que você está fazendo. Para ver o teste, use `MYNOTES_OCULTA=0`.
 - `MYNOTES_ZOOM=150` roda uma bateria com as páginas nesse zoom.
 - `npm test` roda três baterias por vez. `MYNOTES_JUNTAS=1` roda uma por vez, para um computador ocupado, e `MYNOTES_LIMITE=240` dá mais tempo a cada uma, em segundos.
 - Quando uma bateria falha, o fim do que o app escreveu de erro aparece junto do resultado.
-- Em todo PR, o GitHub confere os tipos e a bateria `regras`. As outras baterias abrem o app e só rodam no Windows.
+- Em todo PR, o GitHub confere os tipos e as baterias `regras` e `unidade`. As outras abrem o app e só rodam no Windows.
 - Cada bateria usa um cofre e uma pasta de dados temporários, em `.tmp/`.
 
 Entre outras coisas, elas conferem:

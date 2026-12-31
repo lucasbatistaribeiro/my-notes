@@ -1,0 +1,363 @@
+// O que é puro e antes só era conferido pela janela: nomes, ordem da árvore, abas, operações do canvas, marcações, junção da sincronização e gravação de arquivos.
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { load } from './carregar.mjs'
+
+const { names, order, tabs, canvas, marks, merge, files, vaultOrder } = await load(
+  {
+    names: 'src/vault/names.ts',
+    order: 'src/vault/order.ts',
+    tabs: 'src/app/tabs.ts',
+    canvas: 'src/canvas/operations.ts',
+    marks: 'src/timeline/marks.ts',
+    merge: 'src/sync/merge.ts',
+    files: 'electron/files.ts',
+    vaultOrder: 'electron/vault-order.ts'
+  },
+  'node'
+)
+
+let failed = 0
+const check = (name, ok, detail = '') => {
+  if (!ok) failed++
+  console.log(`${ok ? 'ok   ' : 'FALHA'} ${name}${ok ? '' : ` ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`}`)
+}
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+/** O erro de uma promessa, ou '' se ela deu certo. */
+const failure = (promise) => promise.then(() => '', (error) => String(error?.message ?? error))
+
+// Nomes
+{
+  const { fileNameProblem, nameProblem, invalidPath, plain, folderOf, baseOf, joinPath, titleOf, kindOf, movedPath, conflictOf, attachmentFolder, vaultIn, cloudFolder, vaultName, plural, canOpen } = names
+  const refused = ['', '   ', '.oculto', 'a/b', 'a\\b', 'a:b', 'a*b', 'a?b', 'a"b', 'a<b', 'a|b', 'fim.', 'fim ', 'CON', 'con.txt', 'COM1', 'lpt9.md', 'x'.repeat(201)]
+  check('um nome que o Windows não aceita é recusado', refused.every((name) => fileNameProblem(name) !== null), refused.filter((name) => fileNameProblem(name) === null))
+  const accepted = ['Nota', 'Nota 1.md', 'Ação & reação', 'console', 'com10', 'a.b.c', 'x'.repeat(200)]
+  check('um nome comum é aceito', accepted.every((name) => fileNameProblem(name) === null), accepted.filter((name) => fileNameProblem(name) !== null))
+  check('o que quebraria um link só é recusado nos nomes escolhidos no app', ['a#b', 'a^b', 'a[b', 'a]b'].every((name) => fileNameProblem(name) === null && nameProblem(name) !== null))
+  check('um caminho é inválido se uma das partes for', invalidPath('Pasta/.git/config') && invalidPath('Pasta//Nota.md') && invalidPath(12) && !invalidPath('Pasta/Sub/Nota.md'))
+  check('comparar ignora acentos e maiúsculas', plain('Ação ÉPICA') === 'acao epica')
+  check('pasta, nome e junção de um caminho', folderOf('a/b/c.md') === 'a/b' && folderOf('c.md') === '' && baseOf('a/b/c.md') === 'c.md' && joinPath('', 'c.md') === 'c.md' && joinPath('a', 'c.md') === 'a/c.md')
+  check('só o que o app edita esconde a extensão', titleOf('a/Nota.md') === 'Nota' && titleOf('a/Quadro.CANVAS') === 'Quadro' && titleOf('a/foto.png') === 'foto.png' && titleOf('a/v1.2.md') === 'v1.2')
+  check('o tipo aparece em canvas, timeline e base, e não numa página', same(['Nota.md', 'Q.canvas', 'T.timeline', 'B.base', 'f.png'].map(kindOf), [null, 'CANVAS', 'TIMELINE', 'BASE', null]))
+  check('o que tem aba: o que o app edita e o que ele só mostra', canOpen('a.md') && canOpen('a.pdf') && canOpen('a.PNG') && !canOpen('a.docx'))
+  check('mover uma pasta leva o que está dentro dela', movedPath('Livros/Duna.md', 'Livros', 'Lidos') === 'Lidos/Duna.md' && movedPath('Livros', 'Livros', 'Lidos') === 'Lidos')
+  check('mover uma pasta não mexe na vizinha de nome parecido', movedPath('Livros 2/Duna.md', 'Livros', 'Lidos') === 'Livros 2/Duna.md')
+  const copy = conflictOf('Pasta/Nota (conflito 2026-03-04 1530).md')
+  check('uma cópia de conflito diz o arquivo e a hora', copy?.original === 'Pasta/Nota.md' && copy.date.getFullYear() === 2026 && copy.date.getMonth() === 2 && copy.date.getDate() === 4 && copy.date.getHours() === 15 && copy.date.getMinutes() === 30, copy)
+  check('a segunda cópia do mesmo minuto também é reconhecida', conflictOf('Nota (conflito 2026-03-04 1530 2).md')?.original === 'Nota.md')
+  check('um arquivo comum não é cópia de conflito', conflictOf('Nota (conflito).md') === null && conflictOf('Nota.md') === null)
+  check('cada tipo de anexo tem a sua subpasta', same(['a.PNG', 'a.pdf', 'a.epub', 'a.docx', 'a.mp4', 'a.pptx', 'a.mp3', 'a.zip'].map(attachmentFolder), ['imgs', 'PDF', 'EPUB', 'word', 'videos', 'powerpoint', 'audio', '']))
+  check('um cofre está direto numa pasta, sem contar maiúsculas nem a barra do fim', vaultIn('C:\\Cofres\\', 'c:\\cofres\\Pessoal') && vaultIn('C:/Cofres', 'C:/Cofres/Pessoal/') && !vaultIn('C:\\Cofres', 'C:\\Cofres\\Sub\\Pessoal'))
+  check('a pasta de nuvem de um caminho', cloudFolder('C:\\Users\\Ana\\OneDrive - Empresa\\Notas') === 'c:\\users\\ana\\onedrive - empresa' && cloudFolder('C:\\Notas') === '')
+  check('o nome de um cofre é a última pasta', vaultName('C:\\Cofres\\Pessoal\\') === 'Pessoal' && vaultName('/home/ana/notas') === 'notas')
+  check('singular e plural', plural(1, 'arquivo', 'arquivos') === '1 arquivo' && plural(0, 'arquivo', 'arquivos') === '0 arquivos')
+}
+
+// Ordem da árvore
+{
+  const { byName, inOrder, placeName, readOrder } = order
+  const child = (name, folder = false) => ({ name, folder })
+  const sorted = (list) => [...list].sort(byName).map(({ name }) => name)
+  check('as pastas vêm antes, e os números contam como números', same(sorted([child('Nota 10.md'), child('Nota 2.md'), child('Zebra', true), child('ação.md'), child('Abelha.md')]), ['Zebra', 'Abelha.md', 'ação.md', 'Nota 2.md', 'Nota 10.md']))
+  const list = [child('a.md'), child('b.md'), child('c.md'), child('P', true)]
+  check('sem ordem guardada, vale o nome', same(inOrder(list, undefined).map(({ name }) => name), ['P', 'a.md', 'b.md', 'c.md']))
+  check('a ordem guardada vale, e o que é novo fica em cima', same(inOrder(list, ['c.md', 'sumiu.md', 'a.md']).map(({ name }) => name), ['P', 'b.md', 'c.md', 'a.md']))
+  check('um nome vai para antes de outro', same(placeName(['a', 'b', 'c'], 'c', 'a'), ['c', 'a', 'b']) && same(placeName(['a', 'b', 'c'], 'a', 'c'), ['b', 'a', 'c']))
+  check('sem outro, o nome vai para cima; com null, para o fim', same(placeName(['a', 'b'], 'x', undefined), ['x', 'a', 'b']) && same(placeName(['a', 'b'], 'a', null), ['b', 'a']))
+  check('antes de um nome que não existe é em cima', same(placeName(['a', 'b'], 'x', 'sumiu'), ['x', 'a', 'b']))
+  check('uma ordem com formato errado é ignorada', readOrder(null).size === 0 && readOrder([['a']]).size === 0 && readOrder('texto').size === 0)
+  check('de uma ordem, só as listas de nomes são lidas', same([...readOrder({ '': ['a', 'b'], Pasta: ['c'], ruim: [1, 2], outra: 'x' })], [['', ['a', 'b']], ['Pasta', ['c']]]))
+}
+
+// Abas
+{
+  const { emptyWorkspace, activeTab, openTab, openPath, goBack, goForward, selectTab, stepTab, closeTabs, reopenTab, moveTab, pathMoved, pathRemoved, forgetPath, saveWorkspace, readWorkspace } = tabs
+  const paths = (ws) => ws.tabs.map((tab) => tab.path)
+  let ws = emptyWorkspace()
+  check('um cofre novo tem uma aba vazia', same(paths(ws), [null]) && activeTab(ws).path === null)
+  ws = openPath(ws, 'a.md')
+  check('abrir numa aba vazia não guarda histórico', same(paths(ws), ['a.md']) && !activeTab(ws).back.length)
+  ws = openPath(ws, 'b.md')
+  check('abrir na mesma aba guarda de onde veio', same(paths(ws), ['b.md']) && same(activeTab(ws).back, ['a.md']))
+  check('abrir o que já está na aba não muda nada', openPath(ws, 'b.md') === ws)
+  ws = goBack(ws)
+  check('voltar leva ao anterior e guarda o caminho de ida', activeTab(ws).path === 'a.md' && same(activeTab(ws).forward, ['b.md']))
+  ws = goForward(ws)
+  check('avançar desfaz o voltar', activeTab(ws).path === 'b.md' && same(activeTab(ws).back, ['a.md']) && !activeTab(ws).forward.length)
+  check('sem histórico, voltar e avançar não mudam nada', goBack(emptyWorkspace()).tabs.length === 1 && goForward(ws) === ws)
+  ws = openPath(ws, 'c.md', true)
+  check('abrir em outra aba cria uma ao lado e vai para ela', same(paths(ws), ['b.md', 'c.md']) && activeTab(ws).path === 'c.md')
+  const again = openPath(ws, 'b.md')
+  check('um arquivo tem no máximo uma aba: abrir de novo leva a ela', same(paths(again), ['b.md', 'c.md']) && activeTab(again).path === 'b.md')
+  const fromNew = openPath(openTab(ws), 'b.md')
+  check('uma aba nova e vazia não fica para trás', same(paths(fromNew), ['b.md', 'c.md']) && activeTab(fromNew).path === 'b.md')
+  check('passar de aba dá a volta', activeTab(stepTab(ws, 1)).path === 'b.md' && activeTab(stepTab(stepTab(ws, -1), -1)).path === 'c.md')
+  check('escolher uma aba que não existe não muda nada', selectTab(ws, 999) === ws)
+
+  let many = ['1.md', '2.md', '3.md'].reduce((now, path, i) => openPath(now, path, i > 0), emptyWorkspace())
+  const [first, second, third] = many.tabs
+  check('fechar a aba do meio deixa a da direita', activeTab(closeTabs(selectTab(many, second.id), (tab) => tab === second)).path === '3.md')
+  check('fechar a última deixa a da esquerda', activeTab(closeTabs(many, (tab) => tab === third)).path === '2.md')
+  check('fechar uma aba que não é a da frente mantém a da frente', activeTab(closeTabs(many, (tab) => tab === first)).path === '3.md')
+  const none = closeTabs(many, () => true)
+  check('fechar todas deixa uma aba vazia', same(paths(none), [null]) && none.closed.length === 3)
+  const back = reopenTab(closeTabs(many, (tab) => tab === first))
+  check('reabrir devolve a aba ao mesmo lugar', same(paths(back), ['1.md', '2.md', '3.md']) && activeTab(back).path === '1.md')
+  check('reabrir numa aba vazia troca essa aba', same(paths(reopenTab(none)), ['3.md']))
+  check('reabrir um arquivo que já está aberto só leva a ele', (() => {
+    const closed = closeTabs(many, (tab) => tab === first)
+    const reopened = reopenTab(openPath(closed, '1.md', true))
+    return paths(reopened).filter((path) => path === '1.md').length === 1 && activeTab(reopened).path === '1.md'
+  })())
+  check('sem aba fechada, reabrir não muda nada', reopenTab(many) === many)
+  check('uma aba vai para antes de outra, ou para o fim', same(paths(moveTab(many, third.id, first.id)), ['3.md', '1.md', '2.md']) && same(paths(moveTab(many, first.id, null)), ['2.md', '3.md', '1.md']) && moveTab(many, first.id, first.id) === many)
+
+  let long = emptyWorkspace()
+  for (let i = 0; i < 60; i++) long = openPath(long, `n${i}.md`)
+  check('o histórico de uma aba guarda os últimos 50', activeTab(long).back.length === 50 && activeTab(long).back[0] === 'n9.md')
+
+  const moved = pathMoved(closeTabs(openPath(openPath(emptyWorkspace(), 'Pasta/a.md'), 'Pasta/b.md', true), (tab) => tab.path === 'Pasta/b.md'), 'Pasta', 'Outra')
+  check('mover uma pasta acompanha as abas, o histórico e as fechadas', same(paths(moved), ['Outra/a.md']) && moved.closed[0].tab.path === 'Outra/b.md')
+  const removed = pathRemoved(openPath(openPath(openPath(emptyWorkspace(), 'Pasta/a.md'), 'fora.md'), 'Pasta/b.md', true), 'Pasta')
+  check('apagar uma pasta fecha as abas dela e limpa o histórico', same(paths(removed), ['fora.md']) && !activeTab(removed).back.length, removed)
+  check('esquecer um caminho mantém as abas', same(paths(forgetPath(many, '1.md')), ['1.md', '2.md', '3.md']))
+
+  const saved = JSON.parse(JSON.stringify(saveWorkspace(selectTab(many, second.id))))
+  const read = readWorkspace(saved)
+  check('as abas gravadas voltam, com a mesma na frente', same(paths(read), ['1.md', '2.md', '3.md']) && activeTab(read).path === '2.md' && !read.closed.length)
+  check('abas gravadas com formato errado viram um cofre novo', [null, {}, { tabs: [] }, { tabs: 'x' }, 7].every((bad) => same(paths(readWorkspace(bad)), [null])))
+  const twice = readWorkspace({ tabs: [{ id: 1, path: 'a.md' }, { id: 2, path: 'b.md' }, { id: 3, path: 'a.md', back: ['x.md', 5] }], active: 3 })
+  check('o mesmo arquivo em duas abas antigas fica só na escolhida', same(paths(twice), ['b.md', 'a.md']) && activeTab(twice).path === 'a.md' && same(activeTab(twice).back, ['x.md']), twice)
+}
+
+// Operações do canvas
+{
+  const { addItems, patchNodes, patchEdges, removeItems, boundsOf, withContents, contentsOf, moveBy, groupItems, outermost, align, arrange, growAround, pick, cloneItems, nearestSide, facingSide, placeBySide, OPPOSITE } = canvas
+  const card = (id, x, y, width = 100, height = 50, more = {}) => ({ id, type: 'text', text: id, x, y, width, height, ...more })
+  const data = {
+    nodes: [card('g', 0, 0, 400, 300, { type: 'group' }), card('a', 20, 20), card('b', 200, 100), card('fora', 600, 0)],
+    edges: [
+      { id: 'ab', fromNode: 'a', toNode: 'b' },
+      { id: 'bf', fromNode: 'b', toNode: 'fora' }
+    ],
+    extra: { mantido: true }
+  }
+  const at = (next, id) => next.nodes.find((node) => node.id === id)
+  check('acrescentar nada devolve o mesmo quadro', addItems(data, {}) === data && addItems(data, { nodes: [card('n', 0, 0)] }).nodes.length === 5)
+  check('mudar para o mesmo valor devolve o mesmo quadro', patchNodes(data, (node) => (node.id === 'a' ? { x: 20 } : undefined)) === data && patchEdges(data, () => undefined) === data)
+  const patched = patchNodes(data, (node) => (node.id === 'a' ? { text: undefined, color: '1' } : undefined))
+  check('um campo com undefined sai do arquivo, e os outros cartões continuam os mesmos', !('text' in at(patched, 'a')) && at(patched, 'a').color === '1' && at(patched, 'b') === at(data, 'b') && patched.extra === data.extra)
+  const removed = removeItems(data, new Set(['b']))
+  check('apagar um cartão leva as setas que ficariam soltas', same(removed.nodes.map((node) => node.id), ['g', 'a', 'fora']) && !removed.edges.length && removeItems(data, new Set(['nada'])) === data)
+  check('o contorno de vários cartões', same(boundsOf([card('x', 10, 20, 30, 40), card('y', -5, 50, 10, 10)]), { x: -5, y: 20, width: 45, height: 40 }))
+  check('um grupo leva o que está dentro dele, pela posição', same([...withContents(data, new Set(['g']))].sort(), ['a', 'b', 'g']) && same([...contentsOf(data, 'g')].sort(), ['a', 'b']) && same([...withContents(data, new Set(['a']))], ['a']))
+  const shifted = moveBy(data, new Set(['a']), { x: 10.4, y: -0.6 })
+  check('mover arredonda para pontos inteiros', at(shifted, 'a').x === 30 && at(shifted, 'a').y === 19 && at(shifted, 'b') === at(data, 'b'))
+  const grouped = groupItems(data, new Set(['b', 'fora']), 'novo')
+  check('um grupo novo envolve os itens com margem e vem antes deles no arquivo', grouped.nodes[0].id === 'novo' && same(boundsOf([grouped.nodes[0]]), { x: 180, y: -20, width: 540, height: 190 }) && groupItems(data, new Set(), 'x') === data)
+  check('dos escolhidos, só se movem os que não estão dentro de um grupo escolhido', same(outermost(data, new Set(['g', 'a', 'fora'])).map((node) => node.id), ['g', 'fora']))
+  const left = align(data, new Set(['a', 'b', 'fora']), 'left')
+  check('alinhar à esquerda leva todos ao da esquerda', ['a', 'b', 'fora'].every((id) => at(left, id).x === 20) && at(left, 'b').y === 100)
+  const bottom = align(data, new Set(['a', 'b']), 'bottom')
+  check('alinhar embaixo conta a altura de cada um', at(bottom, 'a').y === 100 && at(bottom, 'b').y === 100 && align(data, new Set(['a']), 'left') === data)
+  const withGroup = align(data, new Set(['g', 'fora']), 'top')
+  check('alinhar um grupo leva o conteúdo junto', at(withGroup, 'g').y === 0 && at(align({ ...data, nodes: data.nodes.map((node) => (node.id === 'fora' ? { ...node, y: -100 } : node)) }, new Set(['g', 'fora']), 'top'), 'a').y === -80)
+  const row = arrange(data, new Set(['a', 'b', 'fora']), 'row')
+  check('em linha, ficam lado a lado com espaço entre eles', same(['a', 'b', 'fora'].map((id) => [at(row, id).x, at(row, id).y]), [[20, 0], [160, 0], [300, 0]]), row.nodes)
+  const grid = arrange({ nodes: [card('1', 0, 0), card('2', 300, 0), card('3', 0, 200), card('4', 300, 200), card('5', 0, 400)], edges: [] }, new Set(['1', '2', '3', '4', '5']), 'grid')
+  check('em grade, cinco cartões ficam em três colunas', same(grid.nodes.map(({ x, y }) => [x, y]), [[0, 0], [140, 0], [280, 0], [0, 90], [140, 90]]), grid.nodes)
+  const grown = growAround(data, 'g', new Set(['fora']))
+  check('um grupo cresce para caber o que entrou, e nunca encolhe', at(grown, 'g').width === 720 && at(grown, 'g').height === 300 && growAround(data, 'g', new Set(['a'])) === data)
+  const picked = pick(data, new Set(['g']))
+  check('copiar um grupo leva o conteúdo e só as setas entre eles', same(picked.nodes.map((node) => node.id), ['g', 'a', 'b']) && same(picked.edges.map((edge) => edge.id), ['ab']))
+  const cloned = cloneItems(picked, { x: 30, y: 30 })
+  const ids = new Set(cloned.nodes.map((node) => node.id))
+  check('uma cópia tem identificadores novos e as setas apontam para ela', cloned.nodes.every((node) => !data.nodes.some((old) => old.id === node.id)) && ids.size === 3 && ids.has(cloned.edges[0].fromNode) && ids.has(cloned.edges[0].toNode) && cloned.edges[0].id !== 'ab' && cloned.nodes[1].x === 50)
+  const box = { x: 0, y: 0, width: 100, height: 50 }
+  check('o lado mais perto de um ponto', nearestSide(box, { x: 50, y: 2 }) === 'top' && nearestSide(box, { x: 98, y: 25 }) === 'right' && nearestSide(box, { x: 50, y: 49 }) === 'bottom' && nearestSide(box, { x: 1, y: 25 }) === 'left')
+  check('o lado virado para outro cartão', facingSide(box, { ...box, x: 300 }) === 'right' && facingSide(box, { ...box, x: -300 }) === 'left' && facingSide(box, { ...box, y: 300 }) === 'bottom' && facingSide(box, { ...box, y: -300 }) === 'top')
+  check('um cartão novo encosta o meio do lado no ponto', same(placeBySide('left', { x: 10, y: 100 }, 200, 60), { x: 10, y: 70 }) && same(placeBySide('right', { x: 10, y: 100 }, 200, 60), { x: -190, y: 70 }) && same(placeBySide('top', { x: 100, y: 10 }, 200, 60), { x: 0, y: 10 }) && same(placeBySide('bottom', { x: 100, y: 10 }, 200, 60), { x: 0, y: -50 }))
+  check('cada lado tem o seu oposto', Object.entries(OPPOSITE).every(([side, other]) => OPPOSITE[other] === side && side !== other))
+}
+
+// Marcações da timeline
+{
+  const { inOrder, marksOf, placeMarks, marksOnRoad } = marks
+  const year = (value, more = {}) => ({ year: value, ...more })
+  check('o fim de um ano é o começo do seguinte', inOrder(year(1500), year(1500)) && !inOrder(year(1500), year(1499)) && inOrder(year(1500, { month: 6 }), year(1500)))
+  check('um arquivo sem marcações, ou com o campo errado, não tem nenhuma', !marksOf({ nodes: [], edges: [] }).length && !marksOf({ nodes: [], edges: [], marks: 'x' }).length)
+  const pages = [1400, 1500, 1600, 1700].map((value) => year(value))
+  const mark = (start, end, more = {}) => ({ id: `${start}-${end}`, name: 'Período', color: '1', start, end, ...more })
+  check('sem páginas, as marcações não têm onde ficar', !placeMarks([mark('1500', '1600')], []).length)
+  const [period] = placeMarks([mark('1500', '1600')], pages)
+  check('um período vai da página do início à do fim', period.start === 1 && period.end === 2 && !period.point, period)
+  const [point] = placeMarks([mark('1650')], pages)
+  check('uma marcação sem fim é um ponto entre duas páginas', point.point && point.start === point.end && point.start === 2.5, point)
+  const [early] = placeMarks([mark('1000', '1450')], pages)
+  check('antes da primeira página, passa dela no máximo meia página', early.start < 0 && early.start > -0.5 && early.end === 0.5, early)
+  const [late] = placeMarks([mark('1650', '9000')], pages)
+  check('depois da última página, também', late.end > 3 && late.end < 3.5, late)
+  const [small] = placeMarks([mark('1510', '1511')], pages)
+  check('um período curto demais ganha um tamanho mínimo', Math.abs(small.end - small.start - 0.24) < 1e-9, small)
+  check('uma data que não dá para ler, ou um fim antes do início, tira a marcação', !placeMarks([mark('ontem', '1600'), mark('1600', '1500'), mark('1500', 'depois')], pages).length)
+  const placed = placeMarks([mark('1400', '1700'), mark('1500', '1600', { id: 'curta' })], pages)
+  const road = marksOnRoad(placed, 1, 1000, 600, 24, 4)
+  check('na pista, a marcação mais curta é desenhada por cima', road.areas.at(-1).mark.id === 'curta' && road.areas.length === 2, road.areas.map(({ mark }) => mark.id))
+  const tops = road.flags.map((flag) => flag.y)
+  check('duas bandeiras no mesmo lugar ficam uma em cima da outra', road.flags.length >= 2 && tops.every((y, i) => i === 0 || tops[i - 1] - y >= 24 + 4 - 1e-9), tops)
+  check('longe da página da frente, a marcação não é desenhada', !marksOnRoad(placeMarks([mark('1400', '1410')], pages), 3, 1000, 600, 24, 4).areas.length)
+}
+
+// Junção de duas versões, na sincronização
+{
+  const { mergeText, mergeCanvas } = merge
+  const base = 'um\ndois\ntrês\nquatro\n'
+  check('mudanças em linhas diferentes se juntam', mergeText('UM\ndois\ntrês\nquatro\n', base, 'um\ndois\ntrês\nQUATRO\n') === 'UM\ndois\ntrês\nQUATRO\n')
+  check('a mesma linha mudada dos dois lados não se junta', mergeText('um\nDOIS\ntrês\nquatro\n', base, 'um\ndois!\ntrês\nquatro\n') === null)
+  check('a mesma mudança dos dois lados não é conflito', mergeText('um\nDOIS\ntrês\nquatro\n', base, 'um\nDOIS\ntrês\nquatro\n') === 'um\nDOIS\ntrês\nquatro\n')
+  check('se só um lado mudou, vale o dele', mergeText(base, base, 'zero\n' + base) === 'zero\n' + base && mergeText(base + 'cinco\n', base, base) === base + 'cinco\n')
+  check('linhas novas no começo e no fim se juntam', mergeText('zero\n' + base, base, base + 'cinco\n') === 'zero\n' + base + 'cinco\n')
+  check('as quebras de linha do Windows são mantidas', mergeText('A\r\nb\r\nc\r\n', 'a\r\nb\r\nc\r\n', 'a\r\nb\r\nC\r\n') === 'A\r\nb\r\nC\r\n')
+  check('um texto sem quebra no fim continua sem', mergeText('A\nb\nc', 'a\nb\nc', 'a\nb\nc') === 'A\nb\nc')
+
+  const canvasOf = (nodes, edges = [], more = {}) => JSON.stringify({ nodes, edges, ...more })
+  const card = (id, more = {}) => ({ id, type: 'text', text: id, x: 0, y: 0, width: 100, height: 50, ...more })
+  const start = canvasOf([card('a'), card('b')], [{ id: 'ab', fromNode: 'a', toNode: 'b' }], { desconhecido: 1 })
+  const read = (merged) => JSON.parse(merged.text)
+  const apart = mergeCanvas(canvasOf([card('a', { text: 'meu' }), card('b')], [{ id: 'ab', fromNode: 'a', toNode: 'b' }], { desconhecido: 1 }), start, canvasOf([card('a'), card('b', { color: '2' })], [{ id: 'ab', fromNode: 'a', toNode: 'b' }], { desconhecido: 1 }))
+  check('cartões diferentes mudados em cada lado se juntam sem cópia', !apart.clash && read(apart).nodes[0].text === 'meu' && read(apart).nodes[1].color === '2' && read(apart).desconhecido === 1, apart)
+  const fields = mergeCanvas(canvasOf([card('a', { text: 'meu' }), card('b')]), canvasOf([card('a'), card('b')]), canvasOf([card('a', { color: '3' }), card('b')]))
+  check('campos diferentes do mesmo cartão também se juntam', !fields.clash && read(fields).nodes[0].text === 'meu' && read(fields).nodes[0].color === '3')
+  const clash = mergeCanvas(canvasOf([card('a', { text: 'meu' })]), canvasOf([card('a')]), canvasOf([card('a', { text: 'dele' })]))
+  check('o mesmo campo mudado dos dois lados fica com o primeiro e pede uma cópia', clash.clash && read(clash).nodes[0].text === 'meu')
+  const place = mergeCanvas(canvasOf([card('a', { x: 10 })]), canvasOf([card('a')]), canvasOf([card('a', { x: 99 })]))
+  check('posição mudada dos dois lados não pede cópia', !place.clash && read(place).nodes[0].x === 10)
+  const gone = mergeCanvas(canvasOf([card('a')]), start, start)
+  check('um cartão apagado de um lado some, com a seta dele', same(read(gone).nodes.map((node) => node.id), ['a']) && !read(gone).edges.length)
+  const kept = mergeCanvas(canvasOf([card('a')]), start, canvasOf([card('a'), card('b', { text: 'mudou' })], [{ id: 'ab', fromNode: 'a', toNode: 'b' }]))
+  check('apagado de um lado e mudado do outro, o cartão fica', same(read(kept).nodes.map((node) => node.id), ['a', 'b']) && read(kept).nodes[1].text === 'mudou')
+  const added = mergeCanvas(canvasOf([card('a'), card('b'), card('c')]), canvasOf([card('a'), card('b')]), canvasOf([card('a'), card('b'), card('d')]))
+  check('cartões novos dos dois lados entram', same(read(added).nodes.map((node) => node.id), ['a', 'b', 'c', 'd']))
+  check('um canvas vazio vale como sem cartões', same(read(mergeCanvas('', '', canvasOf([card('a')]))).nodes.map((node) => node.id), ['a']))
+  check('um canvas que não dá para ler não é juntado', mergeCanvas('{', start, start) === null && mergeCanvas('[]', start, start) === null && mergeCanvas(canvasOf([card('a'), card('a')]), start, start) === null)
+}
+
+// Gravação de arquivos e caminhos do cofre
+const temp = mkdtempSync(join(tmpdir(), 'my-notes-unidade-'))
+try {
+  const { resolveInVault, replaceFile, writeText, readText, readIfExists, renameWithRetry, isTemp, sha } = files
+  const root = join(temp, 'cofre')
+  mkdirSync(join(root, 'Pasta', 'Sub'), { recursive: true })
+  mkdirSync(join(root, '.mynotes'), { recursive: true })
+  writeFileSync(join(root, 'Pasta', 'Nota.md'), 'texto')
+  check('um caminho do cofre vira um caminho do disco', (await resolveInVault(root, 'Pasta/Sub/Nova.md')) === join(root, 'Pasta', 'Sub', 'Nova.md'))
+  const outside = ['', '.', '..', '../fora.md', 'Pasta/../../fora.md', '.mynotes/settings.json', 'Pasta/.oculta/x.md', 'a\0b', 12, null, join(temp, 'fora.md')]
+  const passed = []
+  for (const path of outside) if (!(await failure(resolveInVault(root, path)))) passed.push(path)
+  check('o que sai do cofre ou entra numa pasta com ponto é recusado', !passed.length, passed)
+
+  const file = join(root, 'Pasta', 'Nota.md')
+  const hashOf = (text) => sha(Buffer.from(text))
+  check('gravar com o hash certo troca o arquivo', (await replaceFile(file, Buffer.from('novo'), hashOf('texto'))) && readFileSync(file, 'utf8') === 'novo')
+  check('gravar com o hash de antes não troca nada', !(await replaceFile(file, Buffer.from('outro'), hashOf('texto'))) && readFileSync(file, 'utf8') === 'novo')
+  check('sem hash, o arquivo não pode existir', !(await replaceFile(file, Buffer.from('outro'), null)) && readFileSync(file, 'utf8') === 'novo')
+  check('sem hash, um arquivo que não existe é criado, com as pastas', (await replaceFile(join(root, 'Nova', 'a.md'), Buffer.from('a'), null)) && readFileSync(join(root, 'Nova', 'a.md'), 'utf8') === 'a')
+  check('nenhum arquivo temporário sobra', !readdirSync(join(root, 'Pasta')).some(isTemp) && !readdirSync(join(root, 'Nova')).some(isTemp), readdirSync(join(root, 'Pasta')))
+  const wrote = await writeText(file, 'ação', hashOf('novo'))
+  check('gravar um texto devolve o hash novo', wrote.ok && wrote.hash === hashOf('ação') && (await readText(file)).hash === wrote.hash)
+  const refused = await writeText(file, 'x', '')
+  check('recriar um arquivo que voltou a existir é recusado', !refused.ok && refused.reason === 'changed' && readFileSync(file, 'utf8') === 'ação')
+  const recreated = await writeText(join(root, 'Pasta', 'Apagada.md'), 'de volta', '')
+  check('recriar um arquivo apagado por fora funciona', recreated.ok && readFileSync(join(root, 'Pasta', 'Apagada.md'), 'utf8') === 'de volta')
+  writeFileSync(join(root, 'bom.md'), Buffer.from([0xef, 0xbb, 0xbf, 0x6f, 0x69]))
+  check('o BOM continua no texto, para voltar ao arquivo', (await readText(join(root, 'bom.md'))).text === '\uFEFFoi')
+  writeFileSync(join(root, 'latin1.md'), Buffer.from([0x61, 0xe7, 0xe3, 0x6f]))
+  check('um arquivo que não está em UTF-8 não é aberto', (await failure(readText(join(root, 'latin1.md')))).includes('UTF-8'))
+  check('um arquivo que não existe é diferente de um que não pôde ser lido', (await readIfExists(join(root, 'nada.md'))) === null && (await readIfExists(join(root, 'nada', 'nada.md'))) === null && !!(await failure(readIfExists(root))))
+  writeFileSync(join(root, 'de.md'), 'de')
+  check('a troca não acontece se o arquivo deixou de valer', !(await renameWithRetry(join(root, 'de.md'), join(root, 'para.md'), async () => false)) && existsSync(join(root, 'de.md')) && !existsSync(join(root, 'para.md')))
+  check('os temporários do app, com o nome novo e o antigo, são reconhecidos', isTemp('.mynotes-123e4567-e89b-12d3-a456-426614174000.tmp') && isTemp('.mynotion-123e4567-e89b-12d3-a456-426614174000.tmp') && !isTemp('nota.tmp') && !isTemp('.mynotes-x.tmp'))
+
+  // A ordem da árvore, em .mynotes/ordem.json
+  const { VaultOrder, ORDER } = vaultOrder
+  const orderFile = join(root, ORDER)
+  const entry = (path) => ({ path, size: 1, mtime: 1 })
+  const errors = []
+  const pending = new Set()
+  const open = async () => {
+    const order = new VaultOrder(root, (saving) => pending.add(saving), (error) => errors.push(String(error?.message ?? error)))
+    await order.load()
+    return order
+  }
+  const settle = async () => {
+    while (pending.size) {
+      const all = [...pending]
+      pending.clear()
+      await Promise.all(all)
+    }
+  }
+  const onDisk = () => JSON.parse(readFileSync(orderFile, 'utf8'))
+  const listed = (order, folder) => new Map(order.entries()).get(folder)
+
+  writeFileSync(orderFile, JSON.stringify({ '': ['b.md', 'a.md'], Antiga: ['x.md'] }))
+  let tree = await open()
+  check('a ordem gravada é lida ao abrir', same(listed(tree, ''), ['b.md', 'a.md']) && same(listed(tree, 'Antiga'), ['x.md']))
+  tree.listing([entry('a.md'), entry('b.md')], [])
+  tree.ready = true
+  tree.listing([entry('a.md'), entry('b.md'), entry('nova.md'), entry('Pasta/1.md')], ['Pasta'])
+  check('o que é novo numa pasta fica em cima', same(listed(tree, ''), ['Pasta', 'nova.md', 'b.md', 'a.md']), listed(tree, ''))
+  check('uma pasta que acabou de chegar fica em ordem de nome, sem nada gravado', listed(tree, 'Pasta') === undefined)
+  await settle()
+  check('gravar a ordem mantém a das pastas que não mudaram', same(onDisk()[''], ['Pasta', 'nova.md', 'b.md', 'a.md']) && same(onDisk().Antiga, ['x.md']) && !errors.length, [onDisk(), errors])
+
+  tree.moved('b.md', 'renomeada.md')
+  check('renomear mantém o lugar', same(listed(tree, ''), ['Pasta', 'nova.md', 'renomeada.md', 'a.md']))
+  // No app, a lista de arquivos chega do índice depois de cada mudança.
+  tree.listing([entry('a.md'), entry('renomeada.md'), entry('nova.md'), entry('Pasta/1.md')], ['Pasta'])
+  tree.moved('a.md', 'Pasta/a.md')
+  check('mudar de pasta tira de uma e põe em cima na outra', same(listed(tree, ''), ['Pasta', 'nova.md', 'renomeada.md']) && same(listed(tree, 'Pasta'), ['a.md', '1.md']), [listed(tree, ''), listed(tree, 'Pasta')])
+  tree.listing([entry('renomeada.md'), entry('nova.md'), entry('Pasta/a.md'), entry('Pasta/1.md')], ['Pasta'])
+  tree.moved('Pasta', 'Outra')
+  check('renomear uma pasta leva a ordem de dentro dela', same(listed(tree, 'Outra'), ['a.md', '1.md']) && listed(tree, 'Pasta') === undefined && same(listed(tree, ''), ['Outra', 'nova.md', 'renomeada.md']))
+  tree.listing([entry('nova.md'), entry('renomeada.md'), entry('Outra/a.md'), entry('Outra/1.md')], ['Outra'])
+  tree.moved('renomeada.md', 'renomeada.md', null)
+  check('arrastar para o fim da mesma pasta', same(listed(tree, ''), ['Outra', 'nova.md', 'renomeada.md']))
+  tree.moved('renomeada.md', 'renomeada.md', 'Outra')
+  check('arrastar para antes de outro item', same(listed(tree, ''), ['renomeada.md', 'Outra', 'nova.md']))
+
+  tree.trash('t1', 'nova.md')
+  tree.listing([entry('renomeada.md'), entry('Outra/a.md'), entry('Outra/1.md')], ['Outra'])
+  check('o que vai para a lixeira sai da ordem quando sai da lista', same(listed(tree, ''), ['renomeada.md', 'Outra']), listed(tree, ''))
+  tree.restored('t1', 'nova.md')
+  check('desfazer devolve ao mesmo lugar', same(listed(tree, ''), ['renomeada.md', 'Outra', 'nova.md']), listed(tree, ''))
+
+  tree.listing([entry('renomeada.md'), entry('nova.md'), entry('Outra/a.md'), entry('Outra/1.md'), entry('Outra/10.md'), entry('Outra/2.md')], ['Outra'])
+  await tree.organize('Outra', 'name')
+  check('organizar por nome conta os números', same(listed(tree, 'Outra'), ['1.md', '2.md', '10.md', 'a.md']), listed(tree, 'Outra'))
+  await tree.organize('Outra', 'nameDown')
+  check('organizar de Z a A', same(listed(tree, 'Outra'), ['a.md', '10.md', '2.md', '1.md']), listed(tree, 'Outra'))
+  await tree.organize('Outra', ['2.md', 'sumiu.md', 7, 'a.md'])
+  check('voltar a uma ordem anterior ignora o que não existe mais', same(listed(tree, 'Outra'), ['2.md', 'a.md']), listed(tree, 'Outra'))
+  check('uma ordem desconhecida, ou de uma pasta que saiu, é recusada', !!(await failure(tree.organize('Outra', 'tamanho'))) && !!(await failure(tree.organize('Sumiu', 'name'))))
+  await settle()
+  check('tudo o que mudou chega ao arquivo', same(onDisk()[''], ['renomeada.md', 'Outra', 'nova.md']) && same(onDisk().Outra, ['2.md', 'a.md']) && !('Pasta' in onDisk()) && !errors.length, [onDisk(), errors])
+
+  writeFileSync(orderFile, '{ "": ["a.md"')
+  await tree.load()
+  check('um arquivo de ordem pela metade não muda a ordem em uso', same(listed(tree, ''), ['renomeada.md', 'Outra', 'nova.md']))
+  tree.moved('nova.md', 'nova.md', 'renomeada.md')
+  await settle()
+  check('e a próxima gravação o conserta com a ordem em uso', same(onDisk()[''], ['nova.md', 'renomeada.md', 'Outra']) && same(onDisk().Outra, ['2.md', 'a.md']) && !errors.length, [onDisk(), errors])
+  writeFileSync(orderFile, JSON.stringify({ '': ['Outra', 'nova.md', 'renomeada.md'], Outra: ['a.md', '2.md'] }))
+  await tree.load()
+  check('uma ordem gravada por outro computador passa a valer', same(listed(tree, ''), ['Outra', 'nova.md', 'renomeada.md']) && same(listed(tree, 'Outra'), ['a.md', '2.md']))
+  rmSync(orderFile)
+  tree = await open()
+  check('sem o arquivo, o cofre abre sem ordem guardada', !tree.entries().length)
+} finally {
+  rmSync(temp, { recursive: true, force: true })
+}
+
+console.log(failed ? `${failed} falha(s)` : 'Tudo certo')
+process.exit(failed ? 1 : 0)
