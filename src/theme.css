@@ -10,6 +10,7 @@
   --line: light-dark(#e4e4e4, #333333);
   --text: light-dark(#1a1a1a, #f0f0f0);
   --muted: light-dark(#626262, #9c9c9c);
+  --text-soft: color-mix(in srgb, var(--text) 78%, var(--muted));
   --quote: light-dark(#4d4d4d, #c4c4c4);
   --accent: light-dark(#111111, #ffffff);
   --on-accent: light-dark(#ffffff, #111111);
@@ -33,6 +34,11 @@
   --switch: light-dark(#8c8c8c, #707070);
   --switch-knob: light-dark(#ffffff, #161616);
   --on-color: #1e1e1e;
+  /* O cinza que apaga, no tema escuro, uma cor vinda de outro programa. */
+  --paper-fade: #b4b4b4;
+  /* A dobra de um post-it: quanto ela escurece e quanto ganha de cor. */
+  --fold-shade: 0.14;
+  --fold-chroma: 1.15;
   /* Desenhos: as setas e os pontos do fundo do canvas, e o chão, as linhas, as marcas, as bordas e os anos da pista da timeline. */
   --edge: light-dark(#8a8a8a, #7a7a7a);
   --dots: light-dark(#d9d9d9, #353535);
@@ -48,31 +54,89 @@
   --paper-found: rgb(255 110 0 / 0.55);
   --ui: 'Segoe UI', system-ui, sans-serif;
   --mono: 'Cascadia Code', Consolas, monospace;
-  /* Cantos: etiquetas e campos pequenos, campos, botões, o que flutua e cartões, painéis e janelas. */
-  --radius-xs: 4px;
-  --radius-s: 6px;
-  --radius-m: 8px;
-  --radius-l: 12px;
-  --radius-xl: 14px;
+  /* Cantos, na tabuada do 4: etiquetas, campos e botões, o que flutua e cartões, painéis e janelas, e o quadrado grande de um cofre.
+     Depois, o círculo e a pílula. */
+  --radius-4: 4px;
+  --radius-8: 8px;
+  --radius-12: 12px;
+  --radius-16: 16px;
+  --radius-20: 20px;
+  --radius-round: 50%;
+  --radius-pill: 999px;
+  /* Linhas: a espessura de uma borda e a de uma borda forte, como o foco. */
+  --border: 1px;
+  --border-thick: 2px;
+  /* O traço dos ícones. */
+  --icon-line: 1.4px;
   /* Espaços: entre elementos, por dentro e por fora. O nome é a medida em pixels. */
-  --space-2: 2px; --space-4: 4px; --space-6: 6px; --space-8: 8px; --space-10: 10px; --space-12: 12px;
-  --space-14: 14px; --space-16: 16px; --space-20: 20px; --space-24: 24px; --space-32: 32px; --space-48: 48px;
-  /* Tempos: resposta ao toque, menus e avisos que aparecem, o que entra ou desliza, progresso, e o que se repete. */
+  --space-2: 2px; --space-4: 4px; --space-6: 6px; --space-8: 8px; --space-10: 10px; --space-12: 12px; --space-14: 14px;
+  --space-16: 16px; --space-20: 20px; --space-24: 24px; --space-32: 32px; --space-36: 36px; --space-48: 48px; --space-56: 56px;
+  /* Tamanhos: largura, altura e posição, sempre na tabuada do 4. O nome é a medida em pixels. */
+  --size-4: 4px; --size-8: 8px; --size-12: 12px; --size-16: 16px; --size-20: 20px; --size-24: 24px; --size-28: 28px; --size-32: 32px;
+  --size-36: 36px; --size-40: 40px; --size-44: 44px; --size-48: 48px; --size-52: 52px; --size-56: 56px; --size-60: 60px; --size-72: 72px;
+  --size-80: 80px; --size-92: 92px; --size-96: 96px; --size-104: 104px; --size-140: 140px; --size-160: 160px; --size-180: 180px; --size-192: 192px;
+  --size-200: 200px; --size-220: 220px; --size-232: 232px; --size-240: 240px; --size-260: 260px; --size-280: 280px; --size-288: 288px; --size-300: 300px;
+  --size-320: 320px; --size-324: 324px; --size-360: 360px; --size-380: 380px; --size-400: 400px; --size-420: 420px; --size-460: 460px; --size-480: 480px;
+  --size-520: 520px; --size-548: 548px; --size-560: 560px; --size-600: 600px; --size-680: 680px;
+  /* A largura do texto de uma nota: estreita, normal e larga. Com 48px de cada lado, onde ficam o + e a alça. */
+  --note-narrow: 688px; --note-normal: 808px; --note-wide: 1008px;
+  /* Tempos, do mais curto ao mais longo: a espera antes de um desenho, a resposta ao toque, menus e avisos que aparecem,
+     o que entra ou desliza, um diálogo que abre, uma cor que muda, o progresso, e o que se repete. */
+  --time-wait: 0.1s;
   --time-press: 0.12s;
   --time-pop: 0.15s;
   --time-move: 0.18s;
+  --time-open: 0.2s;
+  --time-fade: 0.3s;
   --time-slow: 0.4s;
   --time-loop: 1.4s;
   /* Curvas: a de quase tudo, e a que passa um pouco do ponto, para o que salta na tela. */
   --ease: cubic-bezier(0.3, 0, 0.1, 1);
   --ease-pop: cubic-bezier(0.2, 0.8, 0.2, 1);
-  /* Camadas do que fica por cima da tela, de baixo para cima. Dentro de um componente, use 0 a 5. */
+  /* Camadas. Dentro de um componente, de trás para a frente: */
+  --layer-below: -1; --layer-0: 0; --layer-1: 1; --layer-2: 2; --layer-3: 3; --layer-4: 4; --layer-5: 5;
+  /* E o que fica por cima da tela, de baixo para cima: */
   --layer-splitter: 6;
   --layer-notice: 14;
   --layer-toast: 15;
   --layer-menu: 20;
   --layer-drag: 30;
   --layer-label: 100;
+  --layer-top: 1000;
+  /* Opacidades: uma área mal marcada, o que está desligado, o que é secundário e o que quase não perde força. */
+  --opacity-wash: 0.12;
+  --opacity-off: 0.4;
+  --opacity-soft: 0.6;
+  --opacity-near: 0.8;
+  /* Misturas de cor: quanto de um grifo aparece no tema claro e no escuro, de uma bandeira com o mouse em cima,
+     de uma marcação aberta, do brilho do progresso e do reflexo de um cartão. */
+  --mix-mark: 65%;
+  --mix-mark-dark: 34%;
+  --mix-hover: 85%;
+  --mix-wash: 22%;
+  --mix-shine: 75%;
+  --mix-reflect: 30%;
+  /* No canvas: uma cor vinda de outro programa, suavizada no tema claro e no escuro, e a borda e o fundo de um grupo. */
+  --mix-paper: 45%;
+  --mix-paper-dark: 30%;
+  --mix-group-line: 82%;
+  --mix-group: 20%;
+  /* Escalas de movimento: um diálogo que abre, o mouse em cima, um salto e o começo de algo que cresce. */
+  --scale-press: 0.98;
+  --scale-hover: 1.06;
+  --scale-pop: 1.12;
+  --scale-seed: 0.3;
+  /* Pesos: o forte e o do título da página. */
+  --weight-strong: 600;
+  --weight-heavy: 700;
+  /* Alturas de linha sem medida fixa: uma linha só, títulos e textos curtos, uma página e uma nota. */
+  --leading-flat: 1;
+  --leading-tight: 1.4;
+  --leading-page: 1.5;
+  --leading-note: 1.6;
+  /* Dentro de uma nota, os tamanhos acompanham o texto: os títulos, o código, o marcador de lista e a tag. */
+  --type-h1: 2em; --type-h2: 1.5em; --type-h3: 1.375em; --type-h4: 1em;
+  --type-code: 0.9em; --type-bullet: 1.15em; --type-tag: 0.92em;
   /* Tipografia: a escala do Material Design 3, com a fonte do Windows. Cada papel tem o tamanho e a altura da linha.
      O peso forte é 600, porque a Segoe UI não tem o 500 do Material. */
   --type-display-l: 57px; --type-display-l-line: 64px;
@@ -105,12 +169,12 @@ h1 { font-size: var(--type-headline-m); line-height: var(--type-headline-m-line)
 h2 { font-size: var(--type-title-l); line-height: var(--type-title-l-line); }
 h3 { font-size: var(--type-title-m); line-height: var(--type-title-m-line); }
 small { font-size: var(--type-body-s); line-height: var(--type-body-s-line); }
-button { font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radius-m); padding: var(--space-4) var(--space-10); cursor: pointer; }
+button { font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radius-8); padding: var(--space-4) var(--space-10); cursor: pointer; }
 button:hover, button[aria-pressed='true'] { background: var(--hover); }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+:focus-visible { outline: var(--border-thick) solid var(--accent); outline-offset: calc(-1 * var(--space-2)); }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.primary, .primary:hover { background: var(--accent); color: var(--on-accent); padding: var(--space-8) 18px; border-radius: var(--radius-m); font-weight: 600; }
-mark { background: var(--select); color: inherit; border-radius: var(--radius-xs); }
+.primary, .primary:hover { background: var(--accent); color: var(--on-accent); padding: var(--space-8) var(--space-20); border-radius: var(--radius-8); font-weight: var(--weight-strong); }
+mark { background: var(--select); color: inherit; border-radius: var(--radius-4); }
 .muted { color: var(--muted); }
 .danger { color: var(--danger); }
 kbd { font: var(--type-body-s)/var(--type-body-s-line) var(--mono); color: var(--muted); margin-left: var(--space-8); }

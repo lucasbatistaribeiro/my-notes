@@ -82,9 +82,9 @@ Nenhuma ferramenta verifica os imports ainda, então confira à mão. Há desvio
 
 Os valores de design e os componentes estão em [docs/interface.md](docs/interface.md). Leia antes de mexer numa tela.
 
-- **Nenhum tamanho de texto fora da escala.** Use um papel `--type-*` de `src/theme.css`, com a altura da linha do mesmo papel.
-- **Nenhuma cor escrita no CSS de uma tela.** As da interface vêm de `src/theme.css`, com o valor do tema claro e o do escuro. As paletas de conteúdo ficam em `src/vault/colors.ts`.
-- **Espaços, cantos, sombras, tempos de animação e camadas** também vêm das variáveis do `theme.css`.
+- **Nada é escrito à mão,** no CSS nem no código: cor, tamanho de texto, medida em pixels, canto, borda, opacidade, peso, tempo de animação e camada vêm de uma variável de `src/theme.css`.
+- **O que não tem escala própria segue a tabuada do 4:** tamanhos (`--size-N`) e cantos (`--radius-N`).
+- **No código,** leia os valores com `src/ui/tokens.ts` (`size(28)`, `space(8)`, `time('move')`). Cores ficam só em `src/vault/colors.ts`.
 - **Antes de criar um botão, menu, diálogo ou campo,** procure em `src/ui`.
 - **Confira a mudança no tema claro e no escuro.**
 - `node scripts/testar.mjs regras` confere essas regras sem abrir o app.

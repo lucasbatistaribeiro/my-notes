@@ -1,15 +1,15 @@
 /* Uma página dentro de um cartão, no canvas e na timeline. */
 .card-body table { width: 100%; border-collapse: collapse; }
-.card-body :is(th, td) { padding: var(--space-4) var(--space-8); text-align: left; vertical-align: top; border: 1px solid var(--line); }
-.card-body th { font-weight: 600; background: var(--faint); }
+.card-body :is(th, td) { padding: var(--space-4) var(--space-8); text-align: left; vertical-align: top; border: var(--border) solid var(--line); }
+.card-body th { font-weight: var(--weight-strong); background: var(--faint); }
 /* A borda só aparece com uma cor escolhida. No tema claro, a sombra separa o cartão do quadro, que também é branco. */
-.card { width: 100%; height: 100%; display: flex; flex-direction: column; background: var(--card); border: 0 solid; border-radius: var(--radius-l); box-shadow: var(--shadow-card); overflow: hidden; }
+.card { width: 100%; height: 100%; display: flex; flex-direction: column; background: var(--card); border: 0 solid; border-radius: var(--radius-12); box-shadow: var(--shadow-card); overflow: hidden; }
 .card-body h1.card-title { margin: var(--space-12) 0; font-size: var(--type-headline-s); line-height: var(--type-headline-s-line); overflow-wrap: anywhere; }
 /* Num cartão largo e baixo, a imagem deixa lugar para o nome. */
-.card-picture { display: block; width: calc(100% + 32px); aspect-ratio: 3 / 2; max-height: 60%; margin: -4px -16px 0; object-fit: cover; }
+.card-picture { display: block; width: calc(100% + var(--size-32)); aspect-ratio: 3 / 2; max-height: 60%; margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-16)) 0; object-fit: cover; }
 .card-props { margin-bottom: var(--space-16); font-size: var(--type-body-m); line-height: var(--type-body-m-line); }
 .card-props dl { margin: var(--space-6) 0 0; }
-.card-props dl > div { display: flex; gap: var(--space-12); padding: 5px 0; }
+.card-props dl > div { display: flex; gap: var(--space-12); padding: var(--space-4) 0; }
 .card-props dt { flex: 0 0 34%; min-width: 0; display: flex; align-items: center; align-self: flex-start; gap: var(--space-8); color: var(--muted); }
 .card-props dt svg { flex: none; }
 .card-props dd { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }

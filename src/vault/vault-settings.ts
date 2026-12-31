@@ -8,9 +8,9 @@ export const FONTS = {
 }
 /** Com 48px de cada lado, onde ficam o + e a alça. */
 export const WIDTHS = {
-  estreita: { label: 'Estreita', css: '688px' },
-  normal: { label: 'Normal', css: '808px' },
-  larga: { label: 'Larga', css: '1008px' },
+  estreita: { label: 'Estreita', css: 'var(--note-narrow)' },
+  normal: { label: 'Normal', css: 'var(--note-normal)' },
+  larga: { label: 'Larga', css: 'var(--note-wide)' },
   total: { label: 'Toda a janela', css: 'none' }
 }
 

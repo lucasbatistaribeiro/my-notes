@@ -1,3 +1,4 @@
+import { ease, space, time } from '../ui/tokens'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { CanvasOrError } from '../canvas/Canvas'
@@ -30,7 +31,7 @@ import { Menu, type MenuState } from '../ui/Menu'
 import { Empty, Notice, Problem, Toast } from '../ui/messages'
 import { type Command, CommandPalette, QuickOpen } from '../ui/Picker'
 import { Presence } from '../ui/Presence'
-import { RIGHT_MIN, RIGHT_VIEWS, RightPanel, type RightView } from './RightPanel'
+import { rightMin, RIGHT_VIEWS, RightPanel, type RightView } from './RightPanel'
 import { SearchBox, SearchResults } from './SearchPanel'
 import { readSetting, saveSetting, useSetting } from '../ui/settings'
 import { FileToolbar, Sidebar } from './Sidebar'
@@ -95,8 +96,8 @@ export function App() {
   const [leftOpen, setLeftOpen] = useSetting<boolean>('painel-esquerdo', true)
   const [leftWidth, setLeftWidth] = useSetting<number>('largura-esquerda', 280)
   const [rightOpen, setRightOpen] = useSetting<boolean>('painel-direito', false)
-  const [savedRight, setRightWidth] = useSetting<number>('largura-direita', RIGHT_MIN)
-  const rightWidth = Math.max(RIGHT_MIN, savedRight)
+  const [savedRight, setRightWidth] = useSetting<number>('largura-direita', rightMin())
+  const rightWidth = Math.max(rightMin(), savedRight)
   const [savedView, setRightView] = useSetting<string>('vista-direita', 'links')
   const rightView: RightView = savedView in RIGHT_VIEWS ? (savedView as RightView) : 'links'
   const [picker, setPicker] = useState<'quick' | 'commands' | 'vaults' | 'settings' | null>(null)
@@ -154,7 +155,7 @@ export function App() {
     if (before.file === file || before.path === path || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     // Um quadro mede a própria posição ao abrir, então só a transparência muda.
     const board = !!content.current?.querySelector('.board')
-    content.current?.animate([{ opacity: 0, transform: board ? 'none' : 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(0.3, 0, 0.1, 1)' })
+    content.current?.animate([{ opacity: 0, transform: board ? 'none' : `translateY(${space(6)}px)` }, { opacity: 1, transform: 'none' }], { duration: time('move'), easing: ease() })
   }, [file, path])
 
   const openPath = useCallback(
@@ -1175,7 +1176,7 @@ export function App() {
       <Reveal side="right" open={rightOpen} width={rightWidth}>
         <aside className="right">
           <div className="window-bar" />
-          <Splitter side="right" min={RIGHT_MIN} width={rightWidth} onChange={setRightWidth} />
+          <Splitter side="right" min={rightMin()} width={rightWidth} onChange={setRightWidth} />
           <RightPanel
             view={rightView}
             onView={setRightView}

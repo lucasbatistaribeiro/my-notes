@@ -1,3 +1,4 @@
+import { size } from '../ui/tokens'
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { currentCompletions } from '@codemirror/autocomplete'
@@ -162,7 +163,7 @@ export function Editor({ file, page, mode = 'edit', zoom = 100, onZoom, preview,
     const embeds: Embeds = {
       add(box, target, view) {
         let ready = false
-        box.style.minHeight = `${embedHeights.get(target) ?? 200}px`
+        box.style.minHeight = `${embedHeights.get(target) ?? size(200)}px`
         const watcher = new ResizeObserver(() => {
           if (ready && box.offsetHeight) embedHeights.set(target, box.offsetHeight)
           view.requestMeasure()

@@ -169,7 +169,7 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   await row('Ano.md')
   await waitFor(`document.querySelector('.cm-content')`, 'nota')
   bars.push(await bar())
-  check('a barra do caminho é igual na timeline, no canvas e na nota', bars[0].startsWith('14px ') && new Set(bars).size === 1, bars.join(' | '))
+  check('a barra do caminho é igual na timeline, no canvas e na nota', bars[0].startsWith('16px ') && new Set(bars).size === 1, bars.join(' | '))
 
   // Eras: anos aproximados, e uma que só tem fim
   const eras = { 'Pré-história': 'fim: c. 4000 a.C.', Antiguidade: 'início: c. 4000 a.C.\nfim: 476', 'Idade Média': 'início: 476\nfim: 1453', Renascimento: 'início: c. 1300\nfim: 1600' }

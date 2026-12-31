@@ -44,7 +44,7 @@ export const addMenu = {
         const dom = document.createElement('span')
         dom.className = 'add-icon'
         if (option.level) dom.dataset.level = String(option.level)
-        dom.innerHTML = svg(20, `<path d="${DRAWINGS[option.icon]}"/>`, 1.5)
+        dom.innerHTML = svg(20, `<path d="${DRAWINGS[option.icon]}"/>`)
         return dom
       }
     }

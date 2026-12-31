@@ -1,3 +1,4 @@
+import { layer, space } from '../ui/tokens'
 import { NodeToolbar, Position } from '@xyflow/react'
 import { Bar } from '../ui/Bar'
 import { ColorSample } from '../ui/ColorSample'
@@ -46,7 +47,7 @@ export function TextStyleBar({ cards, onChange, colors, showMenu }: TextStylePro
   const same = cards.every((card) => card.color === first.color && lookOf(card) === lookOf(first))
   const color = !same ? 'transparent' : lookOf(first) === 'sticky' ? paperOf(first.color) : (colorOf(first.color) ?? 'var(--text)')
   return (
-    <NodeToolbar nodeId={cards.map((card) => card.id)} isVisible position={Position.Top} align="start" offset={14} style={{ zIndex: 1000 }} className="nodrag nopan nowheel">
+    <NodeToolbar nodeId={cards.map((card) => card.id)} isVisible position={Position.Top} align="start" offset={space(14)} style={{ zIndex: layer('top') }} className="nodrag nopan nowheel">
       <Bar label="Texto" className="item-bar text-style">
         <MenuButton className="color" label="Cor" items={colors} showMenu={showMenu} above>
           <ColorSample css={color} />

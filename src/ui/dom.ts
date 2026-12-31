@@ -1,7 +1,8 @@
 /** Peças para dentro do texto, onde o CodeMirror trabalha sem o React. */
 
-export const svg = (size: number, drawing: string, stroke = 1.4) =>
-  `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${drawing}</svg>`
+/** size: o lado do desenho, na medida em que ele foi feito. O traço e o tamanho na tela vêm do tema. */
+export const svg = (size: number, drawing: string) =>
+  `<svg class="glyph" viewBox="0 0 ${size} ${size}" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${drawing}</svg>`
 
 interface ButtonOptions {
   label: string

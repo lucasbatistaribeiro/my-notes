@@ -1,3 +1,4 @@
+import { ease, space, time } from './tokens'
 import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 
 interface Props {
@@ -9,7 +10,6 @@ interface Props {
   children: ReactNode
 }
 // O mesmo espaço entre os painéis, em app.css.
-const GAP = 8
 
 /** Um painel que desliza ao abrir e fechar. Mudar a largura não tem animação, para acompanhar o mouse. */
 export function Reveal({ side = 'left', open, width, children }: Props) {
@@ -24,13 +24,13 @@ export function Reveal({ side = 'left', open, width, children }: Props) {
     if (before.current === open) return
     before.current = open
     const element = box.current!
-    const full = width + GAP
+    const full = width + space(8)
     // Um clique no meio do caminho volta de onde o painel está.
     const from = moving.current ? element.getBoundingClientRect().width : open ? 0 : full
     moving.current?.cancel()
     element.dataset.moving = ''
-    const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220
-    const animation = element.animate([{ '--slide': `${from}px` }, { '--slide': `${open ? full : 0}px` }], { duration, easing: 'cubic-bezier(0.3, 0, 0.1, 1)' })
+    const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : time('open')
+    const animation = element.animate([{ '--slide': `${from}px` }, { '--slide': `${open ? full : 0}px` }], { duration, easing: ease() })
     moving.current = animation
     animation.onfinish = () => {
       moving.current = null
@@ -42,7 +42,7 @@ export function Reveal({ side = 'left', open, width, children }: Props) {
 
   if (!mounted) return null
   return (
-    <div ref={box} className={`reveal ${side}`} inert={!open} style={{ '--slide': `${open ? width + GAP : 0}px`, '--panel': `${width}px` } as CSSProperties}>
+    <div ref={box} className={`reveal ${side}`} inert={!open} style={{ '--slide': `${open ? width + space(8) : 0}px`, '--panel': `${width}px` } as CSSProperties}>
       {children}
     </div>
   )

@@ -1,3 +1,4 @@
+import { space } from './tokens'
 import { type ReactNode, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -17,7 +18,7 @@ export function DragLabel({ children, onEnd }: { children: ReactNode; onEnd(): v
       window.addEventListener(kind, run, { capture: true, signal: listening.signal })
     const hide = (hidden: boolean) => box.current!.toggleAttribute('hidden', hidden)
     on('dragover', ({ clientX, clientY }) => {
-      box.current!.style.translate = `${clientX + 14}px ${clientY - 14}px`
+      box.current!.style.translate = `${clientX + space(14)}px ${clientY - space(14)}px`
       hide(false)
     })
     // Sem destino, o mouse saiu da janela.

@@ -38,6 +38,10 @@ export const STICKIES = [
   sticky('5', 'Ciano', '#75d7f0')
 ]
 
+/** A cor de um cartão sem cor, e o desenho dos comentários de um PDF que não trazem um. */
+export const BLANK = '#ffffff'
+export const PDF_NOTE = { fill: '#ffe27a', line: '#6b5a00' }
+
 /** As cores dos grifos são cinco das cores dos post-its. O texto guarda o nome. */
 const stickyCss = (value: string) => STICKIES.find((color) => color.value === value)!.css
 export const MARKS = [

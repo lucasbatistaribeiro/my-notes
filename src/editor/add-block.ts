@@ -43,7 +43,7 @@ function newBlock(state: EditorState, pos: number, above: boolean): { from: numb
 
 /** O desenho tem 16 px de altura. */
 const tool = (name: string, label: string, title: string, drawing: string) => {
-  const dom = domButton({ label, title, className: `${name} icon`, html: svg(18, drawing, 1.5) })
+  const dom = domButton({ label, title, className: `${name} icon`, html: svg(18, drawing) })
   dom.tabIndex = -1
   return dom
 }

@@ -63,10 +63,9 @@ export interface Flag {
 }
 
 const OUT = 0.024
-/** A altura de uma bandeira. O texto tem 14px em qualquer distância. */
-export const FLAG = 27
 /** O que as marcações desenham na pista: a área colorida, as linhas das pontas e as bandeiras, do lado esquerdo. */
-export function marksOnRoad(placed: PlacedMark[], position: number, width: number, height: number) {
+/** tall: a altura de uma bandeira. gap: o espaço entre duas, uma em cima da outra. */
+export function marksOnRoad(placed: PlacedMark[], position: number, width: number, height: number, tall: number, gap: number) {
   const x = (distance: number, side: number, out = 0) => width * (0.5 + side * halfAt(distance) - out * scaleAt(distance))
   const point = (distance: number, side: number, out = 0) => `${x(distance, side, out).toFixed(1)} ${(height * heightAt(distance)).toFixed(1)}`
   const flags: Flag[] = []
@@ -93,8 +92,8 @@ export function marksOnRoad(placed: PlacedMark[], position: number, width: numbe
   flags.sort((a, b) => b.y - a.y || Number(a.end) - Number(b.end))
   let top = Infinity
   for (const flag of flags) {
-    flag.y = Math.min(flag.y, top - 3)
-    top = flag.y - FLAG
+    flag.y = Math.min(flag.y, top - gap)
+    top = flag.y - tall
   }
   return { areas, flags }
 }

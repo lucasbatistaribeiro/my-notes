@@ -1,4 +1,5 @@
 /** Páginas do cofre em ordem de data, numa pista em perspectiva. A roda do mouse anda no tempo. */
+import { size as sizeOf, space } from '../ui/tokens'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Bar } from '../ui/Bar'
 import { Dialog, useModal } from '../ui/Dialog'
@@ -24,7 +25,7 @@ import { folderOf, isBase, isNote, joinPath, titleOf } from '../vault/names'
 import type { OpenFile } from '../vault/open-file'
 import type { Property } from '../vault/properties'
 import { endOf, isEndName, type Moment, orderOf, parseMoment, startOf, textOf, yearOf } from './dates'
-import { FLAG, inOrder, marksOf, marksOnRoad, placeMarks } from './marks'
+import { inOrder, marksOf, marksOnRoad, placeMarks } from './marks'
 import { fadeAt, FAR, halfAt, heightAt, laneOf, NEAR, roadAt, scaleAt } from './perspective'
 import { parseTimeline, TimelineDoc, type TimelineItem, type TimelineMark } from './timeline-doc'
 
@@ -56,7 +57,6 @@ interface Memory {
   front?: { id: string; offset: number }
 }
 
-const STRIP = 60
 const STRIP_GAP = 34
 const markText = ({ name, start, end }: TimelineMark) => `${name}, ${start}${end ? ` – ${end}` : ''}`
 const markColor = (color: string) => STICKIES.find(({ value }) => value === color)?.css ?? STICKIES[2].css
@@ -457,7 +457,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
   const placedMarks = useMemo(() => placeMarks(marksOf(data), dated.map((entry) => (entry.start ?? entry.end)!)), [data, dated])
   /** Vale para todas as timelines deste aparelho. */
   const [showStrip, setShowStrip] = useSetting<boolean>('faixa-timeline', true)
-  const strip = showStrip ? STRIP : 0
+  const strip = showStrip ? sizeOf(60) : 0
   const height = Math.max(0, size.height - strip)
 
   const [selected, setSelected] = useState<string | null>(null)
@@ -716,7 +716,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
   const every = Math.ceil(90 / gap)
 
   const road = useMemo(() => roadAt(position, width, height), [position, width, height])
-  const onRoad = useMemo(() => marksOnRoad(placedMarks, position, width, height), [placedMarks, position, width, height])
+  const onRoad = useMemo(() => marksOnRoad(placedMarks, position, width, height, sizeOf(28), space(4)), [placedMarks, position, width, height])
   const near = part(Math.ceil(position + NEAR), Math.floor(position + FAR) + 1)
   const cardScale = Math.max(0.3, Math.min(height / 1150, width * 0.0005))
   const yearSize = Math.min(height * 0.116, width * 0.042)
@@ -812,7 +812,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
               className="time-flag"
               data-end={end}
               title={markText(mark)}
-              style={{ '--mark': markColor(mark.color), right: width - x, top: y - FLAG / 2, height: FLAG, maxWidth: Math.max(96, x - 10), opacity: fadeAt(distance) } as React.CSSProperties}
+              style={{ '--mark': markColor(mark.color), right: width - x, top: y - sizeOf(28) / 2, height: sizeOf(28), maxWidth: Math.max(sizeOf(96), x - space(10)), opacity: fadeAt(distance) } as React.CSSProperties}
               onClick={(event) => {
                 event.stopPropagation()
                 openMark(mark)
@@ -908,7 +908,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
             {inStrip.map(({ entry, index }) => (
               <div key={entry.id} className="time-mark" style={{ left: (index + 0.5) * gap - shift }} data-front={entry === front}>
                 {index % every === 0 && <small>{markOf(entry)}</small>}
-                <i style={{ top: 28 + laneOf(index) * 10 }} title={`${titleOf(entry.path)}, ${rangeOf(entry)}`} />
+                <i style={{ top: sizeOf(28) + laneOf(index) * space(10) }} title={`${titleOf(entry.path)}, ${rangeOf(entry)}`} />
               </div>
             ))}
           </div>

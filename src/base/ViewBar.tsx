@@ -1,4 +1,5 @@
 /** As visualizações da base, uma ao lado da outra. Um clique troca, outro abre o menu, e arrastar muda a ordem. */
+import { ease, time } from '../ui/tokens'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowIcon, CardsIcon, NewBaseIcon, PlusIcon } from '../ui/icons'
 import type { MenuItem, MenuState } from '../ui/Menu'
@@ -45,7 +46,7 @@ export function ViewBar({ doc, at, onPick, showMenu, link }: Props) {
     if (!moved || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     for (const tab of tabs) {
       const [from, to] = [old.places.get(tab.title), places.get(tab.title)!]
-      if (from && (from.x !== to.x || from.y !== to.y)) tab.animate([{ transform: `translate(${from.x - to.x}px, ${from.y - to.y}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(0.3, 0, 0.1, 1)' })
+      if (from && (from.x !== to.x || from.y !== to.y)) tab.animate([{ transform: `translate(${from.x - to.x}px, ${from.y - to.y}px)` }, { transform: 'none' }], { duration: time('fade'), easing: ease() })
     }
   })
   const nameProblem = (name: string, i: number) =>

@@ -1,3 +1,4 @@
+import { layer, size, space } from '../ui/tokens'
 import { NodeToolbar, Position, useViewportStore } from '@xyflow/react'
 import { Bar } from '../ui/Bar'
 import { ColorSample } from '../ui/ColorSample'
@@ -31,7 +32,7 @@ export function GroupBar({ groups, colors, alignments, backgrounds, onRemove, on
     </MenuButton>
   )
   return (
-    <NodeToolbar nodeId={groups.map((group) => group.id)} isVisible position={Position.Top} align="start" offset={34 * zoom + 10} style={{ zIndex: 1000 }} className="nodrag nopan">
+    <NodeToolbar nodeId={groups.map((group) => group.id)} isVisible position={Position.Top} align="start" offset={size(36) * zoom + space(10)} style={{ zIndex: layer('top') }} className="nodrag nopan">
       <Bar label="Grupo" className="item-bar">
         {menu('Cor', <ColorSample css={same && color ? paperOf(color) : 'transparent'} />, colors, 'color')}
         {groups.length === 1 && (

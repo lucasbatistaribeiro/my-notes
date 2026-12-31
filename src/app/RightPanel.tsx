@@ -1,3 +1,4 @@
+import { size, space } from '../ui/tokens'
 import { useEffect, useState } from 'react'
 import { platform, type TagCount } from '../platform'
 import { folderOf, isNote, titleOf } from '../vault/names'
@@ -8,7 +9,8 @@ import { Hint } from '../ui/messages'
 
 export const RIGHT_VIEWS = { links: 'Links', outline: 'Sumário', notes: 'Anotações', tags: 'Tags' }
 /** As quatro abas cabem inteiras. */
-export const RIGHT_MIN = 288
+/** A menor largura do painel direito. */
+export const rightMin = () => size(288)
 export type RightView = keyof typeof RIGHT_VIEWS
 
 const order = new Intl.Collator('pt-BR', { numeric: true })
@@ -86,7 +88,7 @@ export function RightPanel({ view, onView, path, backlinks, headings, notes, ver
         (backlinks.length ? (
           <VirtualList
             items={backlinks}
-            rowHeight={46}
+            rowHeight={size(48)}
             render={(source) => (
               <button
                 key={source}
@@ -107,12 +109,12 @@ export function RightPanel({ view, onView, path, backlinks, headings, notes, ver
         (isPage && headings.length ? (
           <VirtualList
             items={headings}
-            rowHeight={28}
+            rowHeight={size(28)}
             render={(heading) => (
               <button
                 key={heading.pos}
                 className="item"
-                style={{ paddingLeft: 10 + (heading.level - top) * 14 }}
+                style={{ paddingLeft: space(10) + (heading.level - top) * space(14) }}
                 title={heading.text}
                 onClick={() => onHeading(heading)}
               >
@@ -137,7 +139,7 @@ export function RightPanel({ view, onView, path, backlinks, headings, notes, ver
         (tags.length ? (
           <VirtualList
             items={tags}
-            rowHeight={28}
+            rowHeight={size(28)}
             render={({ tag, count }) => (
               <button key={tag} className="item" title={`Buscar #${tag}`} onClick={() => onTag(tag)}>
                 <span className="ellipsis">#{tag}</span>

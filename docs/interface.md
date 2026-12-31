@@ -6,17 +6,20 @@ Como a aparência do My Notes é montada: os valores de design, os componentes c
 - [Cores](#cores)
 - [Tipografia](#tipografia)
 - [Espaços](#espaços)
-- [Cantos e sombras](#cantos-e-sombras)
+- [Tamanhos](#tamanhos)
+- [Cantos, linhas e sombras](#cantos-linhas-e-sombras)
+- [Opacidades, pesos e alturas de linha](#opacidades-pesos-e-alturas-de-linha)
 - [Animações](#animações)
 - [Camadas](#camadas)
+- [No código](#no-código)
 - [Paletas](#paletas)
 - [Componentes](#componentes)
 - [Estilos por área](#estilos-por-área)
 
 ## Regras
 
-1. **Os valores de design vêm de [`src/theme.css`](../src/theme.css).** Não escreva no CSS uma cor, um tamanho de texto, um espaço da escala, um tempo de animação ou uma camada: use a variável. A bateria `regras` confere isso sem abrir o app.
-2. **Precisa de um valor que não existe?** Use o mais próximo. Só crie outro se ele for servir a mais de uma tela, e crie no `theme.css`.
+1. **Nada é escrito à mão.** Cor, tamanho de texto, medida em pixels, canto, borda, opacidade, peso, tempo de animação e camada vêm de uma variável de [`src/theme.css`](../src/theme.css), no CSS e no código. A bateria `regras` confere isso sem abrir o app.
+2. **Precisa de um valor que não existe?** Use o mais próximo. Se não servir, crie a variável no `theme.css`. O que não tem escala própria segue a tabuada do 4.
 3. **Antes de criar um botão, menu, diálogo ou campo, procure em [`src/ui`](../src/ui).** O que aparece em mais de uma área fica lá.
 4. **Cada cor tem o valor do tema claro e o do escuro**, com `light-dark()`. Confira a mudança nos dois temas.
 5. **As paletas ficam em [`src/vault/colors.ts`](../src/vault/colors.ts)**, e não nos componentes.
@@ -64,7 +67,6 @@ Como usar:
 - **Nenhuma cor é escrita no CSS de uma tela.** Nem código (`#fff`), nem `rgb()`. A bateria `regras` confere.
 - **Para clarear, escurecer ou apagar uma cor,** misture com `white`, `black` ou `transparent`: `color-mix(in srgb, var(--mark) 85%, white)`.
 - **O que é claro nos dois temas,** como a folha de um PDF e os post-its, declara `color-scheme: light` e usa as mesmas variáveis. Elas passam a dar o valor do tema claro.
-- **Máscaras são a exceção.** Em `mask-image` e `-webkit-box-reflect`, a cor só diz quanto aparece.
 
 ## Tipografia
 
@@ -100,48 +102,90 @@ Diferenças em relação ao Material:
 - **Fonte:** Segoe UI no lugar da Roboto, e `--mono` (Cascadia Code) para código.
 - **Peso:** o Material usa 500 em títulos pequenos e rótulos. A Segoe UI não tem esse peso, então o app usa 600.
 - **Espaço entre letras:** zero. Os valores do Material foram pensados para a Roboto.
-- **Dentro de uma nota**, os títulos são em `em` (2, 1,5 e 1,375), para acompanhar o tamanho do texto. Com o texto em 16px, dão 32, 24 e 22. O mesmo vale para os cartões de texto livre do canvas, em que a pessoa escolhe o tamanho.
+- **Dentro de uma nota**, os títulos são em `em` (2, 1,5 e 1,375, em `--type-h1` a `--type-h3`), para acompanhar o tamanho do texto. Com o texto em 16px, dão 32, 24 e 22. O mesmo vale para os cartões de texto livre do canvas, em que a pessoa escolhe o tamanho.
 
 A altura da linha é em pixels. Por isso, quem muda o tamanho do texto muda a altura da linha junto, sempre com o par do mesmo papel.
 
 ## Espaços
 
-O nome é a medida: `--space-8` são 8px. Valem para `gap`, `padding` e `margin`.
+O nome é a medida: `--space-8` são 8px. Valem para `gap`, `padding`, `margin` e para afastar uma coisa da borda (`top`, `left`, `inset`).
 
-`--space-2` `--space-4` `--space-6` `--space-8` `--space-10` `--space-12` `--space-14` `--space-16` `--space-20` `--space-24` `--space-32` `--space-48`
+`--space-2` `--space-4` `--space-6` `--space-8` `--space-10` `--space-12` `--space-14` `--space-16` `--space-20` `--space-24` `--space-32` `--space-36` `--space-48` `--space-56`
 
 Os mais comuns são 8 (entre elementos), 4 e 6 (dentro de botões e linhas) e 12 e 16 (dentro de painéis e cartões).
 
-Medidas fora da escala, como 3, 5 e 7px, existem em ajustes finos de alinhamento e ficam escritas no CSS. Valores negativos e contas com `calc()` também.
+Para um valor negativo, use `calc(-1 * var(--space-4))`.
 
-## Cantos e sombras
+## Tamanhos
+
+Largura, altura e posição usam `--size-N`, sempre na **tabuada do 4**: 4, 8, 12, 16, 20, 24, 28, 32, 36, 40 e assim por diante. O nome é a medida em pixels.
+
+| Medida | Onde aparece |
+|---|---|
+| `--size-16` | Ícones e caixas de marcar |
+| `--size-20`, `--size-24` | Ícones maiores e botões pequenos |
+| `--size-28` | Linhas da árvore, abas, botões só com desenho |
+| `--size-36` | Campos, seletores, linhas das bases e das propriedades |
+| `--size-40`, `--size-48`, `--size-56` | Barras, linhas de configuração |
+
+Precisa de um tamanho que não existe? Crie a variável no `theme.css`, com um múltiplo de 4. A largura do texto de uma nota tem nomes próprios: `--note-narrow`, `--note-normal` e `--note-wide`.
+
+Quando uma medida depende de outras, escreva a conta: `calc((var(--size-36) - var(--size-16)) / 2)` centraliza uma caixa de 16 numa linha de 36.
+
+## Cantos, linhas e sombras
 
 | Variável | Valor | Para quê |
 |---|---|---|
-| `--radius-xs` | 4px | Etiquetas e campos pequenos |
-| `--radius-s` | 6px | Campos |
-| `--radius-m` | 8px | Botões |
-| `--radius-l` | 12px | O que flutua e os cartões |
-| `--radius-xl` | 14px | Painéis e janelas |
+| `--radius-4` | 4px | Etiquetas, grifos e detalhes pequenos |
+| `--radius-8` | 8px | Campos e botões |
+| `--radius-12` | 12px | O que flutua e os cartões |
+| `--radius-16` | 16px | Painéis e janelas |
+| `--radius-20` | 20px | O quadrado grande de um cofre |
+| `--radius-round` | 50% | Círculos |
+| `--radius-pill` | | Pílulas, como a chave de ligar e desligar |
+| `--border` | 1px | Bordas e linhas |
+| `--border-thick` | 2px | Bordas fortes: foco, seleção, o que está sendo editado |
+| `--icon-line` | 1,4px | O traço dos ícones |
 | `--shadow-bar` | | Barras de botões sobre o conteúdo |
 | `--shadow-pop` | | Menus e diálogos |
 | `--shadow-card` | | Cartões. Só no tema claro |
+
+## Opacidades, pesos e alturas de linha
+
+| Variável | Valor | Para quê |
+|---|---|---|
+| `--opacity-wash` | 0,12 | Uma área mal marcada |
+| `--opacity-off` | 0,4 | O que está desligado |
+| `--opacity-soft` | 0,6 | O que é secundário |
+| `--opacity-near` | 0,8 | O que quase não perde força |
+| `--weight-strong` | 600 | Títulos e destaques |
+| `--weight-heavy` | 700 | O título da página |
+| `--leading-flat` | 1 | Uma linha só, como um rótulo dentro de um botão |
+| `--leading-tight` | 1,4 | Títulos e textos curtos dentro de uma nota |
+| `--leading-page`, `--leading-note` | 1,5 e 1,6 | O texto de uma página e o de uma nota |
+
+As misturas de cor (`--mix-*`) e as escalas de movimento (`--scale-*`) também são variáveis, com o uso de cada uma escrito no `theme.css`.
 
 ## Animações
 
 | Variável | Valor | Para quê |
 |---|---|---|
+| `--time-wait` | 0,1 s | A espera antes de um desenho começar |
 | `--time-press` | 0,12 s | Resposta ao toque: mouse em cima, pressionar, ligar e desligar |
-| `--time-pop` | 0,15 s | Menus, diálogos e avisos que aparecem |
+| `--time-pop` | 0,15 s | Menus e avisos que aparecem |
 | `--time-move` | 0,18 s | O que entra na tela ou desliza para o lugar |
+| `--time-open` | 0,2 s | Um diálogo ou um painel que abre |
+| `--time-fade` | 0,3 s | Uma cor que muda, uma aba que troca de lugar |
 | `--time-slow` | 0,4 s | Barras de progresso |
 | `--time-loop` | 1,4 s | O que se repete enquanto algo carrega |
 | `--ease` | | A curva de quase tudo |
 | `--ease-pop` | | Passa um pouco do ponto. Para o que salta na tela |
 
-As animações feitas em código, com `element.animate`, usam os mesmos tempos, escritos em milissegundos. [`Presence`](../src/ui/Presence.tsx) segura na tela o que está saindo até a animação acabar.
+[`Presence`](../src/ui/Presence.tsx) segura na tela o que está saindo até a animação acabar.
 
 ## Camadas
+
+Dentro de um componente, de trás para a frente: `--layer-below`, `--layer-0` e `--layer-1` a `--layer-5`.
 
 Do que fica por cima da tela, de baixo para cima:
 
@@ -153,8 +197,25 @@ Do que fica por cima da tela, de baixo para cima:
 | `--layer-menu` | 20 | Menus |
 | `--layer-drag` | 30 | O bloco que está sendo arrastado |
 | `--layer-label` | 100 | A etiqueta que acompanha o mouse |
+| `--layer-top` | 1000 | As barras do canvas, sobre os cartões |
 
-Dentro de um componente, para pôr uma parte dele sobre a outra, use números de 0 a 5. Os diálogos usam `<dialog>`, que o navegador já põe por cima de tudo.
+Os diálogos usam `<dialog>`, que o navegador já põe por cima de tudo.
+
+## No código
+
+O TypeScript não repete medidas, tempos nem cores. [`src/ui/tokens.ts`](../src/ui/tokens.ts) lê os valores do tema:
+
+```ts
+import { ease, size, space, time } from '../ui/tokens'
+
+rowHeight={size(28)}                                   // --size-28
+element.animate(frames, { duration: time('move'), easing: ease() })
+```
+
+- `size(28)`, `space(8)`, `border()`, `time('move')`, `ease()` e `layer('top')` devolvem o valor da variável de mesmo nome.
+- Chame dentro de um componente ou de uma função, nunca no topo do arquivo: o tema precisa estar carregado.
+- Cores no código ficam só em [`src/vault/colors.ts`](../src/vault/colors.ts).
+- Ficam de fora os números que não são de design: o tamanho que um cartão do canvas guarda no arquivo, as contas da perspectiva da timeline e o desenho de cada ícone.
 
 ## Paletas
 
@@ -239,7 +300,7 @@ Todos em [`src/ui`](../src/ui). O estilo deles fica em `ui.css` e, o dos cartõe
 
 **Outros**
 
-- **Ícones:** em `icons.tsx`, todos com o nome terminado em `Icon`. Desenhe um novo no mesmo traço: 16 por 16, linha de 1,4, sem preenchimento.
+- **Ícones:** em `icons.tsx`, todos com o nome terminado em `Icon`. Desenhe um novo numa área de 16 por 16, sem preenchimento. O tamanho na tela e o traço vêm do tema, pela classe `glyph`.
 - **Preferências deste computador:** `useSetting`, `readSetting` e `saveSetting`, em `settings.ts`. As que valem para o cofre ficam em `.mynotes/settings.json` e têm [outro caminho](../AGENTS.md#receitas).
 - **Fora do React:** dentro do texto, o CodeMirror trabalha sem o React. `dom.ts` cria os botões com a mesma aparência.
 

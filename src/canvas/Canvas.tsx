@@ -1,3 +1,4 @@
+import { time } from '../ui/tokens'
 import {
   Background,
   type Connection,
@@ -280,7 +281,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
       setEditing(id)
       // De longe não daria para ler o que se escreve.
       if (id && flow.getZoom() < DETAIL_ZOOM && doc.data.nodes.some((node) => node.id === id))
-        void flow.fitView({ nodes: [{ id }], maxZoom: 1, duration: 200 })
+        void flow.fitView({ nodes: [{ id }], maxZoom: 1, duration: time('open') })
     },
     [flow, doc]
   )
@@ -466,7 +467,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     doc.apply((data) => groupItems(data, ids, id), { select: new Set([id]) })
     if (cardOf(id)) edit(id)
   }
-  const fit = (ids?: Ids) => void flow.fitView({ nodes: ids && [...ids].map((id) => ({ id })), padding: 0.1, maxZoom: 1, duration: 200 })
+  const fit = (ids?: Ids) => void flow.fitView({ nodes: ids && [...ids].map((id) => ({ id })), padding: 0.1, maxZoom: 1, duration: time('open') })
 
   const toNote = async (id: string) => {
     const text = cardOf(id)?.text ?? ''
@@ -1007,9 +1008,9 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
               <Panel position="top-right">
                 <Bar label="Zoom e histórico" vertical>
                   <ZoomButtons
-                    onIn={() => void flow.zoomIn({ duration: 150 })}
-                    onOut={() => void flow.zoomOut({ duration: 150 })}
-                    onReset={() => void flow.zoomTo(1, { duration: 150 })}
+                    onIn={() => void flow.zoomIn({ duration: time('pop') })}
+                    onOut={() => void flow.zoomOut({ duration: time('pop') })}
+                    onReset={() => void flow.zoomTo(1, { duration: time('pop') })}
                     onFit={() => fit()}
                     fitLabel="Ver tudo"
                     fitShortcut="Shift+1"

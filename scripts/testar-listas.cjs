@@ -22,7 +22,7 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf, node, at, can
   /** Sem o estilo novo, as opções não ficam na página: a lista é uma janela do Windows. */
   const styled = async () => {
     const [box, radius, window] = await run(`(() => { const o = ${open}.options; const r = o[o.selectedIndex].getBoundingClientRect(); return [{ w: r.width, h: r.height, x: r.x, y: r.y, b: r.bottom, e: r.right }, getComputedStyle(o[0]).borderRadius, [innerWidth, innerHeight]] })()`)
-    return box.w > 100 && box.h >= 29 && radius === '8px' && box.x >= 0 && box.y >= 0 && box.e <= window[0] && box.b <= window[1]
+    return box.w > 100 && box.h >= 28 && radius === '8px' && box.x >= 0 && box.y >= 0 && box.e <= window[0] && box.b <= window[1]
   }
   const closed = () => soon(() => run(`!${open}`))
   const valueOf = (label) => run(`document.querySelector('select[aria-label=${q(label)}]').value`)

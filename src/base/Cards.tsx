@@ -1,4 +1,5 @@
 /** As páginas em cards: a Imagem do Card, o nome e as propriedades visíveis. Um clique abre a página. */
+import { border, size, space } from '../ui/tokens'
 import { type ReactNode, type RefObject, useLayoutEffect, useMemo, useState } from 'react'
 import { PropertyIcon } from '../ui/PropertyInput'
 import { VirtualList } from '../ui/VirtualList'
@@ -10,12 +11,6 @@ import type { Column } from './dialogs'
 import { isEmpty, Link, type Scope, toText } from './expression'
 
 // As mesmas medidas de base.css.
-const SIDES = 40
-const GAP = 16
-const NAME = 40
-const PROPERTY = 26
-const END = 8
-const BORDER = 2
 
 interface Cover {
   /** A propriedade de onde ela veio, que não precisa aparecer de novo. */
@@ -65,13 +60,13 @@ export function Cards({ ref, label, rows, options, columns, formats, show, image
     return () => observer.disconnect()
   }, [ref])
 
-  const room = Math.max(options.size, width - SIDES)
-  const across = Math.max(1, Math.floor((room + GAP) / (options.size + GAP)))
+  const room = Math.max(options.size, width - size(40))
+  const across = Math.max(1, Math.floor((room + space(16)) / (options.size + space(16))))
   const lines = useMemo(() => Array.from({ length: Math.ceil(rows.length / across) }, (_, i) => rows.slice(i * across, (i + 1) * across)), [rows, across])
   // Todos têm a mesma altura. Se nenhuma página tem imagem, o espaço dela não aparece.
   const covers = useMemo(() => rows.some((scope) => coverFor(scope, options.image)), [rows, options.image])
-  const image = covers ? Math.round(((room + GAP) / across - GAP) * options.ratio) : 0
-  const height = image + NAME + columns.length * PROPERTY + END + BORDER
+  const image = covers ? Math.round(((room + space(16)) / across - space(16)) * options.ratio) : 0
+  const height = image + size(40) + columns.length * size(28) + space(8) + 2 * border()
 
   const card = (scope: Scope) => {
     const { path } = scope.page
@@ -110,10 +105,10 @@ export function Cards({ ref, label, rows, options, columns, formats, show, image
     <div ref={ref} className="base-cards" role="list" aria-label={label}>
       <VirtualList
         items={lines}
-        rowHeight={height + GAP}
+        rowHeight={height + space(16)}
         show={show < 0 ? -1 : Math.floor(show / across)}
         render={(line) => (
-          <div key={line[0].page.path} className="base-cards-row" style={{ height: height + GAP, gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))` }}>
+          <div key={line[0].page.path} className="base-cards-row" style={{ height: height + space(16), gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))` }}>
             {line.map(card)}
           </div>
         )}
