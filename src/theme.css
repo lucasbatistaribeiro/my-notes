@@ -33,6 +33,25 @@
   --radius-m: 8px;
   --radius-l: 12px;
   --radius-xl: 14px;
+  /* Espaços: entre elementos, por dentro e por fora. O nome é a medida em pixels. */
+  --space-2: 2px; --space-4: 4px; --space-6: 6px; --space-8: 8px; --space-10: 10px; --space-12: 12px;
+  --space-14: 14px; --space-16: 16px; --space-20: 20px; --space-24: 24px; --space-32: 32px; --space-48: 48px;
+  /* Tempos: resposta ao toque, menus e avisos que aparecem, o que entra ou desliza, progresso, e o que se repete. */
+  --time-press: 0.12s;
+  --time-pop: 0.15s;
+  --time-move: 0.18s;
+  --time-slow: 0.4s;
+  --time-loop: 1.4s;
+  /* Curvas: a de quase tudo, e a que passa um pouco do ponto, para o que salta na tela. */
+  --ease: cubic-bezier(0.3, 0, 0.1, 1);
+  --ease-pop: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Camadas do que fica por cima da tela, de baixo para cima. Dentro de um componente, use 0 a 5. */
+  --layer-splitter: 6;
+  --layer-notice: 14;
+  --layer-toast: 15;
+  --layer-menu: 20;
+  --layer-drag: 30;
+  --layer-label: 100;
   /* Tipografia: a escala do Material Design 3, com a fonte do Windows. Cada papel tem o tamanho e a altura da linha.
      O peso forte é 600, porque a Segoe UI não tem o 500 do Material. */
   --type-display-l: 57px; --type-display-l-line: 64px;
@@ -63,12 +82,12 @@ h1 { font-size: var(--type-headline-m); line-height: var(--type-headline-m-line)
 h2 { font-size: var(--type-title-l); line-height: var(--type-title-l-line); }
 h3 { font-size: var(--type-title-m); line-height: var(--type-title-m-line); }
 small { font-size: var(--type-body-s); line-height: var(--type-body-s-line); }
-button { font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radius-m); padding: 4px 10px; cursor: pointer; }
+button { font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radius-m); padding: var(--space-4) var(--space-10); cursor: pointer; }
 button:hover, button[aria-pressed='true'] { background: var(--hover); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.primary, .primary:hover { background: var(--accent); color: var(--on-accent); padding: 8px 18px; border-radius: var(--radius-m); font-weight: 600; }
+.primary, .primary:hover { background: var(--accent); color: var(--on-accent); padding: var(--space-8) 18px; border-radius: var(--radius-m); font-weight: 600; }
 mark { background: var(--select); color: inherit; border-radius: var(--radius-xs); }
 .muted { color: var(--muted); }
 .danger { color: var(--danger); }
-kbd { font: var(--type-body-s)/var(--type-body-s-line) var(--mono); color: var(--muted); margin-left: 8px; }
+kbd { font: var(--type-body-s)/var(--type-body-s-line) var(--mono); color: var(--muted); margin-left: var(--space-8); }

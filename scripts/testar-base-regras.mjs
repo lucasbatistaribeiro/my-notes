@@ -1,5 +1,5 @@
-// As regras das bases e dos links, sem abrir o app: expressões, filtros e o que é gravado no arquivo.
-import { mkdtempSync, rmSync } from 'node:fs'
+// As regras das bases, dos links e da interface, sem abrir o app: expressões, filtros, o que é gravado no arquivo e os valores de design.
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -391,6 +391,27 @@ check('e aparecem com o c.', eraPages.map((item) => toText(shownAt('note.início
 check('dá para fazer contas com eles', evaluate(eras.formulas.get('duração'), eraPages[0]) === 150 && evaluate(eras.formulas.get('duração'), eraPages[1]) === 3070)
 check('e filtrar', eraPages.filter((item) => passes(readFilter('note["início"] < -500'), item, new Map())).map((item) => item.page.path).join() === 'Egito.md,Roma.md')
 check('a coluna de anos é de números, mesmo com mais textos', typesOf(eraPages.map((item) => item.page), eras).get('início') === 'number')
+
+// A interface: os valores de design vêm das variáveis de src/theme.css. Veja docs/interface.md.
+const styles = readdirSync(join(here, '../src'), { recursive: true })
+  .filter((name) => name.endsWith('.css'))
+  .map((name) => ({ name: name.replaceAll('\\', '/'), text: readFileSync(join(here, '../src', name), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '') }))
+/** As declarações que casam com o padrão, fora das variáveis do tema. */
+const loose = (pattern) =>
+  styles.flatMap(({ name, text }) =>
+    text
+      .split(/[;{}]/)
+      .map((part) => part.trim())
+      .filter((part) => !part.startsWith('--') && pattern.test(part))
+      .map((part) => `${name}: ${part}`)
+  )
+check('nenhum tamanho de texto fora da escala', !loose(/^font(-size)?\s*:[^;]*\d(px|pt|rem)\b/).length, loose(/^font(-size)?\s*:[^;]*\d(px|pt|rem)\b/))
+check('nenhuma camada alta fora das variáveis', !loose(/^z-index\s*:\s*(?:[6-9]|\d\d+)$/).length, loose(/^z-index\s*:\s*(?:[6-9]|\d\d+)$/))
+check('nenhum tempo da escala escrito à mão', !loose(/^(transition|animation)[\w-]*\s*:.*(?<![\d.])(0\.12|0\.15|0\.18|1\.4)s\b/).length, loose(/^(transition|animation)[\w-]*\s*:.*(?<![\d.])(0\.12|0\.15|0\.18|1\.4)s\b/))
+check('nenhum espaço da escala escrito à mão', !loose(/^(gap|row-gap|column-gap|padding[\w-]*|margin[\w-]*)\s*:(?!.*calc\().*(?<![-\w.(\/])(2|4|6|8|10|12|14|16|20|24|32|48)px\b/).length, loose(/^(gap|row-gap|column-gap|padding[\w-]*|margin[\w-]*)\s*:(?!.*calc\().*(?<![-\w.(\/])(2|4|6|8|10|12|14|16|20|24|32|48)px\b/))
+const theme = styles.find(({ name }) => name === 'theme.css').text
+const used = new Set(styles.flatMap(({ text }) => [...text.matchAll(/var\((--(?:type|space|time|ease|layer|radius|shadow)-[\w-]+)/g)].map((found) => found[1])))
+check('toda variável de design usada existe no tema', [...used].every((name) => theme.includes(`${name}:`)), [...used].filter((name) => !theme.includes(`${name}:`)))
 
 console.log(failed ? `${failed} falha(s)` : 'Tudo certo')
 process.exit(failed ? 1 : 0)

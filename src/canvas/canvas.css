@@ -5,13 +5,13 @@
 .react-flow__attribution a { color: var(--muted); }
 .selected .card, .selected .group { outline: 2px solid var(--accent); }
 /* O nome fica acima do cartão, e de novo como título dentro dele. */
-.card-name { position: absolute; bottom: 100%; left: 0; max-width: 100%; padding: 0 0 4px 2px; font-size: var(--type-body-m); line-height: var(--type-body-m-line); color: var(--muted); }
-.card-file { flex: none; padding: 8px 16px; font-weight: 600; }
+.card-name { position: absolute; bottom: 100%; left: 0; max-width: 100%; padding: 0 0 var(--space-4) var(--space-2); font-size: var(--type-body-m); line-height: var(--type-body-m-line); color: var(--muted); }
+.card-file { flex: none; padding: var(--space-8) var(--space-16); font-weight: 600; }
 /* Um cartão escolhido rola com a roda do mouse, sem barra. */
 .nowheel .card-body { overflow-y: auto; scrollbar-width: none; }
 .card-editor { flex: 1; min-height: 0; cursor: text; }
-.card-editor .cm-scroller { font-size: var(--type-body-m) !important; line-height: var(--type-body-m-line) !important; padding: 6px 0; }
-.card-editor .cm-content { max-width: none; padding: 0 16px !important; }
+.card-editor .cm-scroller { font-size: var(--type-body-m) !important; line-height: var(--type-body-m-line) !important; padding: var(--space-6) 0; }
+.card-editor .cm-content { max-width: none; padding: 0 var(--space-16) !important; }
 .card-editor .cm-scroller { overflow-x: hidden; }
 /* Texto solto e post-it: a letra vem do cartão, e a altura, do que está escrito. */
 .card:is(.free, .sticky) { overflow: visible; }
@@ -30,8 +30,8 @@
 .card.free > * { flex: none; }
 /* A largura do editor vem do texto, e não o contrário. */
 .card.free .cm-scroller { container-type: normal; }
-.card.free .card-body { padding: 6px; }
-.card.free .cm-content { padding: 0 6px !important; }
+.card.free .card-body { padding: var(--space-6); }
+.card.free .cm-content { padding: 0 var(--space-6) !important; }
 /* O papel é reto, com a ponta de baixo dobrada. Ele fica atrás do texto, que é sempre escuro. */
 .card.sticky { --fold: 22px; position: relative; isolation: isolate; height: auto; min-height: 100%; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .card.sticky::before {
@@ -42,25 +42,25 @@
 }
 .card.sticky > * { flex: 1 0 auto; color-scheme: light; color: var(--text); }
 .card.sticky > .card-far { flex: none; }
-.card.sticky .card-body { padding: 14px 14px 22px; }
-.card.sticky .cm-scroller { padding: 14px 0 22px; }
-.card.sticky .cm-content { padding: 0 14px !important; }
+.card.sticky .card-body { padding: var(--space-14) var(--space-14) 22px; }
+.card.sticky .cm-scroller { padding: var(--space-14) 0 22px; }
+.card.sticky .cm-content { padding: 0 var(--space-14) !important; }
 .text-editor { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.text-style select { min-height: 0; padding: 5px 6px; font-size: var(--type-body-m); line-height: var(--type-body-m-line); background: none; }
+.text-style select { min-height: 0; padding: 5px var(--space-6); font-size: var(--type-body-m); line-height: var(--type-body-m-line); background: none; }
 .text-style select:enabled:hover { background: var(--hover); }
-.item-bar .color { display: flex; align-items: center; gap: 2px; padding: 5px 4px 5px 8px; color: var(--muted); }
+.item-bar .color { display: flex; align-items: center; gap: var(--space-2); padding: 5px var(--space-4) 5px var(--space-8); color: var(--muted); }
 .item-bar .color span { width: 18px; height: 18px; border: 1px solid var(--group); border-radius: 50%; }
 .item-bar .color svg { width: 14px; height: 14px; }
-.card-missing { margin: auto; padding: 12px; text-align: center; }
+.card-missing { margin: auto; padding: var(--space-12); text-align: center; }
 .card-missing p { margin: 0; }
 .card-missing small { display: block; color: var(--muted); overflow-wrap: anywhere; }
 .card-missing button { color: var(--accent); }
-.label-input { font: inherit; font-weight: 600; color: var(--text); background: var(--bg); border: 1px solid var(--accent); border-radius: var(--radius-xs); padding: 2px 8px; outline: none; }
-.edge-label { position: absolute; padding: 2px 8px; background: var(--board); border-radius: var(--radius-xs); pointer-events: all; cursor: default; }
+.label-input { font: inherit; font-weight: 600; color: var(--text); background: var(--bg); border: 1px solid var(--accent); border-radius: var(--radius-xs); padding: var(--space-2) var(--space-8); outline: none; }
+.edge-label { position: absolute; padding: var(--space-2) var(--space-8); background: var(--board); border-radius: var(--radius-xs); pointer-events: all; cursor: default; }
 /* A barra de ferramentas, no jeito do Figma. */
-.bar.tools { gap: 4px; padding: 7px; }
+.bar.tools { gap: var(--space-4); padding: 7px; }
 .tools > div { display: flex; align-items: center; }
-.tools hr { width: 1px; height: 24px; margin: 0 4px; border: 0; background: var(--pop-line); }
+.tools hr { width: 1px; height: 24px; margin: 0 var(--space-4); border: 0; background: var(--pop-line); }
 .tools .icon { width: 34px; height: 34px; color: var(--text); }
 .tools .icon svg { width: 18px; height: 18px; }
 .tools .icon[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
@@ -74,10 +74,10 @@
 .sketch rect { fill: var(--faint); stroke: var(--accent); stroke-width: 1.5; }
 .canvas-hint { color: var(--muted); }
 .help { margin: 0; overflow-y: auto; }
-.help > div { display: flex; justify-content: space-between; gap: 24px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.help > div { display: flex; justify-content: space-between; gap: var(--space-24); padding: 5px 0; border-bottom: 1px solid var(--line); }
 .help dd { margin: 0; color: var(--muted); text-align: right; }
 .card-image { width: 100%; height: 100%; object-fit: contain; }
-.card-far { margin: auto; padding: 16px; font-size: var(--type-display-s); line-height: var(--type-display-s-line); font-weight: 600; text-align: center; }
+.card-far { margin: auto; padding: var(--space-16); font-size: var(--type-display-s); line-height: var(--type-display-s-line); font-weight: 600; text-align: center; }
 .group { width: 100%; height: 100%; border: 2px solid var(--group); border-radius: var(--radius-xl); background: var(--faint); }
 .group-image { position: absolute; inset: 2px; border-radius: calc(var(--radius-xl) - 2px); }
 .group > span, .group > .label-input { position: absolute; top: -32px; left: 0; }
