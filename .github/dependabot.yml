@@ -1,0 +1,11 @@
+# Só correções de segurança: o app abre PDF e HTML de terceiros.
+# As versões novas são trocadas à mão, depois de rodar os testes.
+# Só vale com os alertas e as correções de segurança do Dependabot ligados nas configurações do repositório.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    # Zero desliga os PRs de versão nova. Os de segurança não contam neste limite.
+    open-pull-requests-limit: 0
