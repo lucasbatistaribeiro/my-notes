@@ -378,11 +378,25 @@ check('um pedaço do caminho não é uma pasta escolhida', ['Projeto', 'Projeto/
 const momentIs = (text, wanted) => JSON.stringify(parseMoment(text)) === JSON.stringify(wanted)
 check('lê anos aproximados', momentIs('c. 4000 a.C.', { year: -4000, about: true }) && momentIs('c.1300', { year: 1300, about: true }) && momentIs('C. 476 d.C.', { year: 476, about: true }) && momentIs('cerca de 30 a.C.', { year: -30, about: true }) && momentIs('c. 07/1796', { year: 1796, month: 7, about: true }))
 check('e os muito antigos', momentIs('c. 2500000 a.C.', { year: -2500000, about: true }) && momentIs(-4000, { year: -4000 }))
+check('o sinal de menos e o a.C. não se anulam', momentIs('-44 a.C.', { year: -44 }) && momentIs('44 a.C.', { year: -44 }) && momentIs('-44', { year: -44 }))
+check('antes de Cristo, os bissextos são 1, 5 e 9 a.C.', !!parseMoment('29/02/1 a.C.') && !!parseMoment('29/02/5 a.C.') && !parseMoment('29/02/4 a.C.') && !parseMoment('29/02/2 a.C.') && !!parseMoment('29/02/2024') && !parseMoment('29/02/1900') && !parseMoment('0'))
 check('uma palavra com c não é uma data', [parseMoment('casa'), parseMoment('c.'), parseMoment('c. casa'), parseMoment('capítulo 3'), parseMoment(20240101)].every((at) => at === null))
 check('o que é escrito é lido igual', ['c. 4000 a.C.', '4000 a.C.', 'c. 1300', '476', 'c. 07/1796', '02/07/1796'].every((text) => textOf(parseMoment(text)) === text))
 check('só um ano exato depois de Cristo é gravado como número', storedYear(parseMoment('476')) === 476 && storedYear(parseMoment('476 d.C.')) === 476 && storedYear(parseMoment('-4000')) === '4000 a.C.' && storedYear(parseMoment('c.1300')) === 'c. 1300')
 const YEAR = { style: 'year', decimals: null }
 check('o formato de ano', formatNumber(-4000, YEAR) === '4000 a.C.' && formatNumber(1500, YEAR) === '1500')
+const chain = new Map([['f0', parseExpression('1')], ...Array.from({ length: 40 }, (_, i) => [`f${i + 1}`, parseExpression(`formula.f${i} + formula.f${i}`)])])
+const chainBegan = Date.now()
+check('fórmulas encadeadas são calculadas uma vez cada', evaluate(parseExpression('formula.f40'), { ...scope, formulas: chain }) === 2 ** 40 && Date.now() - chainBegan < 500, Date.now() - chainBegan)
+const heavy = (() => {
+  try {
+    evaluate(parseExpression('[1,2,3,4,5,6,7,8,9,10].map([1,2,3,4,5,6,7,8,9,10].map([1,2,3,4,5,6,7,8,9,10].map([1,2,3,4,5,6,7,8,9,10].map([1,2,3,4,5,6,7,8,9,10].map([1,2,3,4,5,6,7,8,9,10].map(value))))))'), scope)
+    return 'sem erro'
+  } catch (error) {
+    return error.message
+  }
+})()
+check('uma fórmula pesada demais para com um erro', heavy === 'A fórmula é pesada demais para calcular', heavy)
 const eras = parseBase('properties:\n  início:\n    type: number\n    format: year\nformulas:\n  duração: fim - note["início"]\n')
 const era = (name, type, start, end) => ({ ...scope, formulas: eras.formulas, years: yearsOf(eras), page: page(`${name}.md`, [prop('início', type, start), prop('fim', 'number', end)]) })
 const eraPages = [era('Barroco', 'text', 'c. 1600', 1750), era('Egito', 'text', 'c. 3100 a.C.', -30), era('Média', 'number', 476, 1453), era('Roma', 'number', -509, 476), era('Vazia', 'text', null, null)]
