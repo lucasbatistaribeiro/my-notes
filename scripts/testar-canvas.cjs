@@ -388,7 +388,7 @@ testCanvas(async ({ t, run, key, type, waitFor, click, page, frame, mouse, down,
   await editing(false)
   const textId = nodesOf()[1].id
   // O tamanho final é acertado e gravado logo depois de sair do texto.
-  await sleep(1500)
+  await t.saved()
   const { height: low, width: narrow } = nodesOf()[1]
   // Em pontos do quadro, a caixa tem a largura das letras mais a margem.
   const slack = () => run(`(() => { const n = ${node(textId)}; const r = document.createRange(); r.selectNodeContents(n.querySelector('.card-body')); return n.offsetWidth - r.getBoundingClientRect().width / new DOMMatrix(getComputedStyle(document.querySelector('.react-flow__viewport')).transform).a })()`)

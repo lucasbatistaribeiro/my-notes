@@ -44,7 +44,7 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   check('cada tipo do seu jeito', (await textOf('Duna', 'quando')) === '31/01/2026' && (await textOf('Duna', 'autor')) === 'Frank Herbert' && (await run(`${cell('Duna', 'gêneros')}.querySelectorAll('.chip').length`)) === 2)
   check('as fórmulas são calculadas, e um erro aparece', (await textOf('Duna', 'dobro')) === '18' && (await textOf('Duna', 'ruim')) === 'Erro')
   check('com um aviso no alto', (await notices()).startsWith('A fórmula “ruim” não dá certo.') && !(await notices()).includes('dobro'), await notices())
-  await sleep(1000)
+  await t.saved()
   check('abrir não altera o arquivo', read('Livros.base') === original)
 
   // Editar

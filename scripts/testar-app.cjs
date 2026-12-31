@@ -21,9 +21,9 @@ async function main() {
   // Abrir não altera
   const before = { crlf: read('CRLF.md'), lf: read('LF.md'), canvas: read('Quadro.canvas') }
   await open('LF')
-  await sleep(1000)
+  await t.saved()
   await open('CRLF')
-  await sleep(1000)
+  await t.saved()
   check('abrir uma nota não altera o arquivo', read('LF.md') === before.lf && read('CRLF.md') === before.crlf)
 
   // Editar só muda o trecho editado

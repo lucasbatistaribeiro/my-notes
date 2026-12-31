@@ -26,7 +26,7 @@ async function main() {
     check(name, await soon(() => read() === text), q(read()))
   }
   const same = async (name) => {
-    await sleep(1000)
+    await t.saved()
     check(name, read() === text, q(read()))
   }
   const photo = async (name) => process.env.MYNOTES_FOTOS && (await sleep(250), writeFileSync(join(process.env.MYNOTES_FOTOS, `notas-${name}.png`), (await t.page.capturePage()).toPNG()))

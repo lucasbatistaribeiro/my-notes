@@ -3,6 +3,8 @@ const { app, BrowserWindow } = require('electron')
 const { join } = require('node:path')
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
+/** Quanto tempo o app precisa ficar sem nada para gravar, para o teste acreditar. */
+const QUIET = 200
 
 async function until(check, what, timeout = 8_000) {
   const end = Date.now() + timeout
@@ -39,6 +41,22 @@ async function start() {
   }
   const text = (selector) => run(`document.querySelector(${JSON.stringify(selector)})?.textContent ?? ''`)
   const waitFor = (code, what, timeout) => until(() => run(`!!(${code})`), what ?? code, timeout)
+  /** Dois quadros desenhados: o que a tela fez com o último passo já aparece. */
+  const frame = () => run('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))')
+  /** Espera o app não ter mais nada para gravar no arquivo aberto. Vem antes de conferir que um arquivo NÃO mudou, sem apostar no tempo do salvamento. */
+  const saved = async () => {
+    let since = Date.now()
+    await until(async () => {
+      if ((await text('.save-status')) !== 'Salvo') since = Date.now()
+      return Date.now() - since >= QUIET
+    }, 'gravar o que falta', 15_000)
+  }
+  /** Espera a tela parar: o valor fica igual por alguns quadros seguidos. É o fim de uma animação, sem apostar no tempo dela. */
+  const still = (code, frames = 6) =>
+    Promise.race([
+      run(`new Promise((done) => { let last; let same = 0; const step = () => { const now = JSON.stringify(${code}); same = now === last ? same + 1 : 0; last = now; if (same >= ${frames}) done(true); else requestAnimationFrame(step) }; step() })`),
+      sleep(8_000).then(() => Promise.reject(new Error(`Tempo esgotado: a tela não para (${code})`)))
+    ])
   const click = (label) =>
     waitFor(
       `(() => { const b = [...document.querySelectorAll('button')].find((b) => !b.closest('dialog:not([open]), [data-leaving]') && b.textContent.trim() === ${JSON.stringify(label)}); b?.click(); return !!b })()`,
@@ -95,7 +113,7 @@ async function start() {
     win.on('show', () => errors.push('a janela do teste apareceu'))
     win.on('focus', () => errors.push('a janela do teste tomou o foco'))
   }
-  return { app, win, page, errors, run, text, waitFor, click, key, type, open, ready, fill, menuOf, press, hideCovers }
+  return { app, win, page, errors, run, text, waitFor, frame, saved, still, click, key, type, open, ready, fill, menuOf, press, hideCovers }
 }
 
 module.exports = { start, sleep, until }

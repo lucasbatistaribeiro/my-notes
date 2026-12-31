@@ -75,7 +75,7 @@ async function main() {
   await linesAre('nenhuma marca aparece', ['Título', 'O Charles Eames foi um designer. Veja o site dele e a memória.', '•\u00a0item'.replace('\u00a0', ' '), ' tarefa', 'citação', ''])
   for (const [text, n] of [['Charles', 3], ['designer', 2], ['Título', 2], ['item', 1], ['tarefa', 2], ['citação', 3]]) await clickAt(text, n)
   await linesAre('nem depois de clicar em cada linha', ['Título', 'O Charles Eames foi um designer. Veja o site dele e a memória.', '• item', ' tarefa', 'citação', ''])
-  await sleep(900)
+  await t.saved()
   check('clicar não muda o arquivo', read() === original, q(read()))
 
   // Escrever em volta e dentro de um negrito

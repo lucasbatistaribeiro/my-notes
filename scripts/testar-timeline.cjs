@@ -11,6 +11,14 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   const order = (wanted) => soon(async () => (await marks()) === wanted)
   const now = () => run(`document.querySelector('.time-now')?.innerText.replace(/\\s+/g, ' ')`)
   const isAt = (wanted) => soon(async () => (await now()) === wanted)
+  /** Espera a pista parar de andar. */
+  const calm = () => t.still(`[document.querySelector('.time-now')?.innerText, ...[...document.querySelectorAll('.time-card, .time-flag, .time-window')].map((e) => e.getAttribute('style'))]`)
+  /** Volta à primeira página e espera a pista chegar lá. */
+  const home = async () => {
+    key('Home')
+    await soon(async () => / 1 de /.test(await now()))
+    await calm()
+  }
   const card = (name) => `[...document.querySelectorAll('.time-card')].find((c) => c.querySelector('.card-title')?.textContent === ${q(name)})?.querySelector('.card')`
   const middle = async (name) => {
     await waitFor(card(name), `cartão ${name}`)
@@ -39,7 +47,7 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   check('o cartão é o da página, com a data em cima', await run(`(() => { const c = ${card('Romano')}; return c.querySelector('.time-date').textContent === '44 a.C.' && c.textContent.includes('Propriedades') })()`))
   check('com a Imagem do Card, no nome antigo e com as capas ocultas', await soon(() => run(`${card('Romano')}.querySelector('.card-picture')?.naturalWidth === 1`)))
   check('a capa da página não aparece no cartão', await run(`(() => { const c = ${card('Ano')}; return !c.querySelector('.card-picture') && !/capa/.test(c.textContent) })()`))
-  await sleep(1000)
+  await t.saved()
   check('abrir não altera o arquivo', read('Linha.timeline') === original)
 
   // Andar no tempo
@@ -69,10 +77,10 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   check('arrastar na faixa também', await isAt('44 a.C. 1 de 4'), await now())
 
   // Cartões
-  await sleep(600)
+  await calm()
   await tap(await middle('Ano'))
   check('clicar num cartão o traz para a frente', await isAt('1900 2 de 4'), await now())
-  await sleep(600)
+  await calm()
   const arrow = await run(`(() => {
     const face = document.querySelector('.time-card.selected .time-face')
     const [back, front] = ['::before', '::after'].map((p) => getComputedStyle(face, p))
@@ -103,7 +111,7 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   check('ao voltar, continua no mesmo ponto', await isAt('1900 2 de 4'), await now())
 
   // Mudanças
-  await sleep(600)
+  await calm()
   await menu(await middle('Ano'), 'Mudar a data')
   await waitFor(`document.querySelector('.time-form')`, 'data')
   check('a data da página aparece como sugestão', (await run(`document.querySelector('.time-form input').placeholder`)) === 'Da página: 1900')
@@ -137,7 +145,7 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   undo()
   check('a pasta inteira é um passo só', await line((d) => d.nodes.length === 6), read('Linha.timeline'))
   await tap(await middle('Dia'))
-  await sleep(500)
+  await calm()
   key('Delete')
   check('Delete tira da timeline, sem apagar a página', (await line((d) => !names(d).includes('Dia.md'))) && existsSync(join(vault, 'Dia.md')), read('Linha.timeline'))
   undo()
@@ -178,7 +186,7 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   await row('Eras.timeline')
   check('eras aproximadas ficam em ordem, e a que só tem fim vem antes', await order('Pré-história, até c. 4000 a.C. | Antiguidade, c. 4000 a.C. – 476 | Idade Média, 476 – 1453 | Renascimento, c. 1300 – 1600'), await marks())
   check('o ponto mostra até quando', await isAt('até c. 4000 a.C. 1 de 4'), await now())
-  await sleep(700)
+  await calm()
   const spare = await run(`(() => { const right = document.querySelector('.time-road').getBoundingClientRect().right; return Math.min(...[...document.querySelectorAll('.time-year')].map((y) => right - y.getBoundingClientRect().right)) })()`)
   check('um ano comprido cabe ao lado da pista', spare >= 0, spare)
   if (process.env.MYNOTES_FOTOS) {
@@ -367,13 +375,13 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   check('a linha de baixo tem só as datas, com a altura de sempre', plainStrip === 60 && now2.strip.bottom - now2.strip.y === 60 && now2.strip.text === '1956195819591960196319721976' + '1987', q(now2.strip))
   key('Home')
   for (let i = 0; i < 4; i++) key('Up')
-  await sleep(900)
+  await soon(async () => / 5 de /.test(await now()))
+  await calm()
   const inside = await seen()
   check('dentro do período, o nome continua à vista', inside.flags.some((f) => f.text === 'Era espacial' && f.y > inside.road.y && f.bottom < inside.road.bottom) && !inside.flags.some((f) => f.text === 'Rádios'), q(inside.flags))
   if (process.env.MYNOTES_FOTOS) {
     writeFileSync(join(process.env.MYNOTES_FOTOS, 'marcas-dentro.png'), (await t.page.capturePage()).toPNG())
-    key('Home')
-    await sleep(900)
+    await home()
     writeFileSync(join(process.env.MYNOTES_FOTOS, 'marcas.png'), (await t.page.capturePage()).toPNG())
   }
   await run(`[...document.querySelectorAll('.time-flag')].find((f) => f.textContent === 'Era espacial').click()`)
@@ -422,8 +430,7 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
     const at = (x) => floor.isPointInFill(new DOMPoint(x, p.y))
     return { touches: at(p.x - 3) && !at(p.x + 3) && p.x > floor.getBBox().width / 2, floors: document.querySelectorAll('.time-area-floor').length, edges: document.querySelectorAll('.time-area-edge').length, lines: document.querySelectorAll('.time-area-lines').length }
   })()`)
-  key('Home')
-  await sleep(900)
+  await home()
   const full = await reach()
   check('as linhas vão até a borda direita da pista', full.touches, q(full))
   check('e há um fundo para cada marcação', full.floors === 2 && full.edges === 2, q(full))
@@ -453,8 +460,7 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   const without = await layout()
   check('o botão esconde a linha de baixo, e a pista ocupa o lugar', withStrip.strip && withStrip.left === 60 && withStrip.on === 'true' && !without.strip && without.left === 0 && without.on === 'false', q([withStrip, without]))
   if (process.env.MYNOTES_FOTOS) writeFileSync(join(process.env.MYNOTES_FOTOS, 'sem-linha.png'), (await t.page.capturePage()).toPNG())
-  key('Home')
-  await sleep(700)
+  await home()
   key('Up')
   check('sem ela, a rolagem continua', await isAt('1958 2 de 8'), await now())
   await row('Museu.timeline')
@@ -467,8 +473,7 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   check('o mesmo botão mostra de novo, sem mudar o arquivo', (await layout()).strip && read('Rams.timeline') === saved)
 
   // Sem fim: só a linha e a bandeira
-  key('Home')
-  await sleep(900)
+  await home()
   const beforePoint = await reach()
   await mark('Fundação', '1957', '', 'Lilás')
   check('sem fim, não há fundo para escolher', await run(`!document.querySelector('dialog[open] [type=checkbox]')`))
