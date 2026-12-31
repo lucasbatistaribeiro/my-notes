@@ -77,6 +77,19 @@ function closeVault() {
   waiting.clear()
 }
 
+/** A última troca de cofre pedida. */
+let switching: Promise<unknown> = Promise.resolve()
+
+/**
+ * Uma troca de cofre por vez, na ordem em que foram pedidas.
+ * Duas aberturas juntas se intercalavam: valia a que demorava mais e não a pedida por último, e a tela podia ficar num cofre com o app lendo outro.
+ */
+function switchVault<T>(task: () => Promise<T>): Promise<T> {
+  const result = switching.then(task)
+  switching = result.catch(() => {})
+  return result
+}
+
 /** O índice de um cofre, fora da pasta dele. */
 function indexOf(root: string) {
   const id = createHash('sha1').update(root.toLowerCase()).digest('hex')
@@ -86,13 +99,17 @@ function indexOf(root: string) {
 /** Muda a pasta inteira de um cofre. Se ele estiver aberto, fecha antes, para nada segurar a pasta, e volta se der errado. */
 async function withFolder<T>(root: string, task: () => Promise<T>): Promise<T> {
   await guardVault(root)
-  const open = vault?.root === root
-  if (open) {
+  // Na fila das trocas, para não fechar no meio de uma abertura.
+  const open = await switchVault(async () => {
+    if (vault?.root !== root) return false
     while (writes.size) await Promise.all(writes)
-    const stopped = [vault!.indexer, vault!.sync].map((process) => process && stopProcess(process))
+    const old = vault
+    if (old?.root !== root) return false
+    const stopped = [old.indexer, old.sync].map((process) => process && stopProcess(process))
     closeVault()
     await Promise.race([Promise.all(stopped), new Promise((done) => setTimeout(done, 3000))])
-  }
+    return true
+  })
   const result = task()
   const settled = result.then(() => {}, () => {}).finally(() => writes.delete(settled))
   writes.add(settled)
@@ -108,7 +125,10 @@ async function withFolder<T>(root: string, task: () => Promise<T>): Promise<T> {
   }
 }
 
-async function openVault(root: string) {
+const openVault = (root: string) => switchVault(() => openNow(root))
+
+/** Só de dentro da fila das trocas. De fora, é openVault. */
+async function openNow(root: string) {
   if (!(await stat(root)).isDirectory()) throw new Error('O cofre precisa ser uma pasta')
   // Numa pasta em que não dá para gravar, o cofre abre com as configurações padrão.
   await adoptOldFolder(root).catch(() => {})
@@ -455,19 +475,24 @@ async function updateLinks(root: string, path: string, source: string, updater: 
 }
 
 function registerHandlers() {
-  ipcMain.handle('vault:initial', async () => {
-    await markHome()
-    const last = testVault || (await lastVault())
-    return last && ((await isFree())(last) || (await isInHome(last))) && (await isFolder(last)) ? openVault(last) : null
-  })
+  ipcMain.handle('vault:initial', () =>
+    switchVault(async () => {
+      await markHome()
+      const last = testVault || (await lastVault())
+      return last && ((await isFree())(last) || (await isInHome(last))) && (await isFolder(last)) ? openNow(last) : null
+    })
+  )
   ipcMain.handle('vault:list', () => shownVaults())
-  ipcMain.handle('vault:open', async (_, path: unknown) => {
-    const known = (await knownVaults()).find((other) => other === path)
-    if (!known) throw new Error('Esse cofre não está na lista')
-    if (isDownloading(known)) throw new Error('Este cofre ainda está sendo baixado.')
-    if (!(await isInHome(known)) && !(await isFree())(known)) throw new Error('Esse cofre está fora da pasta dos cofres.')
-    return openVault(known)
-  })
+  // As conferências também entram na fila: assim a ordem das trocas é a dos pedidos, e não a de quem conferiu mais rápido.
+  ipcMain.handle('vault:open', (_, path: unknown) =>
+    switchVault(async () => {
+      const known = (await knownVaults()).find((other) => other === path)
+      if (!known) throw new Error('Esse cofre não está na lista')
+      if (isDownloading(known)) throw new Error('Este cofre ainda está sendo baixado.')
+      if (!(await isInHome(known)) && !(await isFree())(known)) throw new Error('Esse cofre está fora da pasta dos cofres.')
+      return openNow(known)
+    })
+  )
   ipcMain.handle('vault:forget', async (_, path: unknown) => {
     await forgetVault(String(path))
     return shownVaults()
@@ -518,10 +543,12 @@ function registerHandlers() {
   ipcMain.handle('vault:home', () => vaultsHome())
   ipcMain.handle('vault:bring', (_, path: unknown, move: unknown) => bringVault(path, move === true))
   ipcMain.handle('vault:cancel-bring', () => bringing?.abort())
-  ipcMain.handle('vault:close', async () => {
-    while (writes.size) await Promise.all(writes)
-    closeVault()
-  })
+  ipcMain.handle('vault:close', () =>
+    switchVault(async () => {
+      while (writes.size) await Promise.all(writes)
+      closeVault()
+    })
+  )
   let found: string[] = []
   ipcMain.handle('vault:find-homes', async () => {
     const homes = await foundHomes()
@@ -545,7 +572,7 @@ function registerHandlers() {
     })
     return result.canceled ? null : setVaultsHome(result.filePaths[0], create === true)
   })
-  ipcMain.handle('vault:create', async (_, name: unknown) => openVault(await createVault(name)))
+  ipcMain.handle('vault:create', (_, name: unknown) => switchVault(async () => openNow(await createVault(name))))
   ipcMain.handle('file:read', async (_, path: unknown) => {
     const file = await resolveInVault(currentVault().root, path)
     return viewOnly(file) ? readStamp(file) : readText(file)
