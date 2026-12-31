@@ -6,6 +6,14 @@ import { withoutNotes } from '../vault/annotations'
 
 export type PageMode = 'edit' | 'view' | 'annotate'
 
+const MODES: readonly string[] = ['edit', 'view', 'annotate'] satisfies PageMode[]
+
+/** Os modos guardados de um cofre. O que não for um modo conhecido é ignorado, para um dado estragado não derrubar a tela. */
+export function readModes(saved: unknown): Record<string, PageMode> {
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {}
+  return Object.fromEntries(Object.entries(saved).filter(([, mode]) => MODES.includes(mode as string))) as Record<string, PageMode>
+}
+
 /** Mudanças do próprio app, como um link que acompanha um arquivo renomeado. Elas valem em qualquer modo. */
 export const fromApp = Annotation.define<boolean>()
 

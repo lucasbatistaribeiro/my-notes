@@ -9,7 +9,7 @@ import { ImageView } from '../image/ImageView'
 import { TimelineOrError } from '../timeline/Timeline'
 import type { Suggestions } from '../editor/complete'
 import { Editor, type EditorHandle } from '../editor/Editor'
-import type { PageMode } from '../editor/lock'
+import { type PageMode, readModes } from '../editor/lock'
 import { type FileEntry, platform, type RecentVault, type UpdateState } from '../platform'
 import { type Note, notesOf } from '../vault/annotations'
 import { LinkResolver } from '../vault/links'
@@ -28,6 +28,7 @@ import { Dialog } from '../ui/Dialog'
 import { IconButton } from '../ui/IconButton'
 import { Reveal } from '../ui/Reveal'
 import { Menu, type MenuState } from '../ui/Menu'
+import { ErrorBoundary } from '../ui/ErrorBoundary'
 import { Empty, Notice, Problem, Toast } from '../ui/messages'
 import { type Command, CommandPalette, QuickOpen } from '../ui/Picker'
 import { Presence } from '../ui/Presence'
@@ -193,7 +194,7 @@ export function App() {
       const saved = (readSetting(`cofre:${root}`) ?? {}) as { workspace?: unknown; recent?: unknown }
       setVault(root)
       setRecent(Array.isArray(saved.recent) ? saved.recent.filter((path) => typeof path === 'string') : [])
-      setModes((readSetting(`modos:${root}`) ?? {}) as Record<string, PageMode>)
+      setModes(readModes(readSetting(`modos:${root}`)))
       setIndex({ busy: true, text: '' })
       setError('')
       setOpenFolders(new Set())
@@ -1083,6 +1084,7 @@ export function App() {
           </Notice>
         )}
         <section className="content" ref={content}>
+          <ErrorBoundary scope={file ? String(fileKey(file)) : ''}>
           {!file ? (
             <Empty>
               <p>Abra uma nota, um canvas, uma timeline ou uma base.</p>
@@ -1159,6 +1161,7 @@ export function App() {
               onEdit={onEdit}
             />
           )}
+          </ErrorBoundary>
         </section>
         <StatusBar
           index={index.text}
