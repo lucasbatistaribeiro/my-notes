@@ -9,6 +9,9 @@ function colorFor(text: string) {
   return TAG_COLORS[sum % TAG_COLORS.length].css
 }
 
+/** A cor escolhida para uma opção, ou a que sai do texto. */
+export const colorOf = (text: string, color?: string) => TAG_COLORS.find(({ value }) => value === color)?.css ?? colorFor(text)
+
 interface Props {
   text: string
   /** A propriedade de onde vem o valor. A cor escolhida para a opção vale mais que a do texto. */
@@ -20,7 +23,7 @@ interface Props {
 export function Tag({ text, property, children }: Props) {
   const color = useOptionColor(property, text)
   return (
-    <span className="chip" style={{ background: TAG_COLORS.find(({ value }) => value === color)?.css ?? colorFor(text) }}>
+    <span className="chip" style={{ background: colorOf(text, color) }}>
       {text}
       {children}
     </span>

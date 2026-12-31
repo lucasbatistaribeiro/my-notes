@@ -37,6 +37,7 @@ import { Empty, Notice, Problem, Toast } from '../ui/messages'
 import { forgetPages, freshPages, reloadPages } from '../ui/pages-store'
 import { connectLists, showLists } from '../ui/property-lists'
 import { type Command, CommandPalette, QuickOpen } from '../ui/Picker'
+import { OptionsDialog } from '../ui/OptionsDialog'
 import { Presence } from '../ui/Presence'
 import { rightMin, RIGHT_VIEWS, RightPanel, type RightView } from './RightPanel'
 import { SearchBox, SearchResults } from './SearchPanel'
@@ -763,7 +764,10 @@ export function App() {
     if (failed.length) setError(`A opção não mudou de nome em: ${failed.map(titleOf).join(', ')}.`)
   }
   useLayoutEffect(() => showLists(settings.propertyLists), [settings.propertyLists])
-  useLayoutEffect(() => connectLists({ save: (propertyLists) => changeSettings({ propertyLists }), rename: (...change) => void run(() => renameOption(...change)) }))
+  useLayoutEffect(() => connectLists({ save: (propertyLists) => changeSettings({ propertyLists }), rename: (...change) => void run(() => renameOption(...change)), edit: (key) => setListing(key) }))
+
+  /** A propriedade com a lista de opções aberta para mudar. */
+  const [listing, setListing] = useState<string | null>(null)
 
   /** Renomear e excluir como estão agora, para as bases não receberem funções novas a cada desenho. */
   const acts = useRef({ rename, trash })
@@ -1275,6 +1279,7 @@ export function App() {
           </Dialog>
         )}
       </Presence>
+      <Presence>{listing !== null && <OptionsDialog name={listing} onClose={() => setListing(null)} />}</Presence>
       <Presence>{newVaultDialog}</Presence>
       <Presence>{outsideDialog}</Presence>
       <Presence>

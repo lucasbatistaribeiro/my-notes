@@ -330,6 +330,8 @@ Todos em [`src/ui`](../src/ui). O estilo deles fica em `ui.css` e, o dos cartõe
 |---|---|
 | `NameInput` | Renomear no lugar. `Enter` e sair do campo gravam, e `Esc` desiste |
 | `OptionInput` | O campo de uma propriedade do tipo lista, com as opções embaixo. Quem o usa é o `PropertyInput` |
+| `OptionsDialog` | A janela com a lista inteira de opções de uma propriedade. Abre com `editList` |
+| `OptionColors` | As cores de uma opção, no campo e na janela |
 | `PropertyInput`, `NewProperty` | O campo de uma propriedade, conforme o tipo dela, e a criação de uma nova |
 | `Setting`, `CheckSetting`, `ChoiceSetting` | Uma linha da página de configurações |
 | `ColorSample` | A cor em uso, dentro do botão que abre a lista de cores |

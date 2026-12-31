@@ -11,6 +11,8 @@ import { Empty, Hint, Notice } from '../ui/messages'
 import { NameInput } from '../ui/NameInput'
 import { FilePicker } from '../ui/Picker'
 import { Presence } from '../ui/Presence'
+import { editList } from '../ui/property-lists'
+import { hasOptions } from '../ui/PropertyInput'
 import { PropertyIcon } from '../ui/PropertyInput'
 import { VirtualList } from '../ui/VirtualList'
 import { changeNote } from '../vault/cover'
@@ -529,6 +531,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   )
   const hide = (id: string) => doc.hideColumn(at, id, columnOf(id).type)
   const headMenu = (id: string): MenuItem[] => {
+    const key = keyOf(id)
     const place = view.columns.indexOf(id)
     const now = view.sort.length === 1 && view.sort[0].id === id ? view.sort[0] : null
     const shift = (by: number) => {
@@ -541,6 +544,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
       ...(view.sort.some((item) => item.id === id) ? [{ label: 'Tirar a ordem', run: () => doc.setSort(at, view.sort.filter((item) => item.id !== id)) }] : []),
       'line',
       ...formulaMenu(id),
+      ...(key !== null && hasOptions({ key, type: columnOf(id).type }) ? [{ label: 'Editar opções…', run: () => editList(key) }] : []),
       ...((kindOf(id) === 'number' && !id.startsWith('file.')) || (kindOf(id) === 'text' && allYears(id)) ? [{ label: 'Formato do número…', run: () => setFormatting(id) }] : []),
       { label: 'Mudar o nome', run: () => setLabeling(id) },
       ...(place > 0 ? [{ label: 'Mover para a esquerda', run: () => shift(-1) }] : []),

@@ -1,14 +1,14 @@
 /** O campo de uma propriedade do tipo lista: as etiquetas escolhidas e, embaixo, as opções que a pessoa criou. */
 import { type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { TAG_COLORS } from '../vault/colors'
 import { plain } from '../vault/names'
 import { addOption, changeOption, type ListOption, moveOption, pickOption, removeOption, renameValue, sameName, usedOptions } from '../vault/property-lists'
 import { ChevronIcon, ChevronUpIcon, CloseIcon, MoreIcon } from './icons'
 import { IconButton } from './IconButton'
 import { Hint, Problem } from './messages'
+import { OptionColors } from './OptionColors'
 import { freshPages } from './pages-store'
-import { currentList, renameInPages, saveList, useList } from './property-lists'
+import { currentList, editList, renameInPages, saveList, useList } from './property-lists'
 import { Tag } from './Tag'
 import { space } from './tokens'
 
@@ -184,6 +184,18 @@ export function OptionInput({ label, name, items, onChange }: Props) {
                     Só uma opção por página
                   </button>
                 )}
+                <button
+                  className="option-single"
+                  tabIndex={-1}
+                  title="Ver a lista inteira, criar, renomear, trocar a cor e mudar a ordem"
+                  onClick={() => {
+                    // Antes, para o campo terminar o que estava aberto.
+                    input.current!.blur()
+                    editList(name)
+                  }}
+                >
+                  Editar opções…
+                </button>
               </>
             )}
           </Floating>,
@@ -278,11 +290,7 @@ function OptionForm({ option, taken, first, last, onMove, onColor, onRename, onD
     >
       <input ref={input} aria-label="Nome da opção" spellCheck={false} value={name} onChange={(event) => setName(event.target.value)} />
       {repeated && <Problem>Já existe uma opção com esse nome.</Problem>}
-      <div className="option-colors" role="radiogroup" aria-label="Cor da opção">
-        {TAG_COLORS.map(({ value, label, css }) => (
-          <button key={value} role="radio" aria-checked={option.color === value} aria-label={label} title={label} style={{ background: css }} onClick={() => onColor(value)} />
-        ))}
-      </div>
+      <OptionColors color={option.color} onPick={onColor} />
       <div className="option-moves">
         <IconButton label="Mover para cima" disabled={first} onClick={() => onMove(-1)}>
           <ChevronUpIcon />
