@@ -466,12 +466,34 @@ async function main() {
   rmSync(at('Muitos'), { recursive: true })
   await soon(async () => !/Muitos/.test(await rows()))
 
+  // Renomear enquanto o índice lê muita coisa
+  // Notas com texto, para o índice ficar ocupado tempo bastante.
+  const filling = 'palavra '.repeat(300)
+  mkdirSync(at('Cheia'))
+  for (let i = 0; i < 4000; i++) writeFileSync(at(`Cheia/n${i}.md`), `nota ${i}\n${filling}\n`)
+  await waitFor(`/Indexando/.test(document.querySelector('.index-status')?.textContent)`, 'índice ocupado', 30_000)
+  const times = await run(`(async () => {
+    const start = performance.now()
+    const moved = window.mynotes.move('Cheia/n1.md', 'Cheia/renomeada.md').then(() => performance.now() - start)
+    const { hash } = await window.mynotes.readFile('Cheia/n2.md')
+    const wrote = await window.mynotes.writeFile('Cheia/n2.md', 'gravada\\n', hash).then(() => performance.now() - start)
+    const busy = /Indexando/.test(document.querySelector('.index-status')?.textContent)
+    return { busy, wrote: Math.round(wrote), moved: Math.round(await moved) }
+  })()`)
+  check('renomear com o índice ocupado não segura as gravações', times.busy && times.wrote < times.moved && read('Cheia/n2.md') === 'gravada\n', JSON.stringify(times))
+  check('e o nome muda quando o índice termina', existsSync(at('Cheia/renomeada.md')) && !existsSync(at('Cheia/n1.md')))
+  rmSync(at('Cheia'), { recursive: true })
+  await soon(async () => !/Cheia/.test(await rows()))
+
   check('sem erros no console', t.errors.length === 0, t.errors.join(' | '))
   const temporary = () => readdirSync(vault, { recursive: true }).some((f) => f.endsWith('.tmp'))
   check('sem temporários', await soon(() => !temporary()))
 
   // Fechar logo depois de mudar a ordem
+  const unsorted = await names()
   await call('organize', '', 'nameDown')
+  // A resposta chega antes de a árvore ser desenhada de novo.
+  await soon(async () => (await names()) !== unsorted)
   const wanted = await names()
   t.app.on('will-quit', () => {
     const [first] = order()['']

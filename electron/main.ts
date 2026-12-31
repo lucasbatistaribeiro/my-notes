@@ -339,19 +339,43 @@ function change<T>(task: (root: string) => Promise<T>): Promise<T> {
   return result
 }
 
-/** links: corrige os links mesmo se a opção de atualizá-los estiver desligada. */
-async function move(root: string, from: string, to: string, before?: string | null, links = false): Promise<MoveResult> {
+/** Um renomear por vez, do pedido ao fim. */
+let moves: Promise<unknown> = Promise.resolve()
+
+/**
+ * Renomeia ou muda de pasta. A pergunta ao índice é feita antes de entrar na fila de gravações:
+ * durante a indexação inicial a resposta demora, e os salvamentos não podem ficar esperando por ela.
+ * Uma mudança por vez, porque a resposta só chega depois da lista de arquivos da mudança anterior, e é dessa lista que a ordem da árvore parte.
+ */
+function moveInVault(from: string, to: string, before?: string | null, links = false): Promise<MoveResult> {
+  const { root } = currentVault()
+  const result = moves.then(async () => {
+    if (vault?.root !== root) throw new Error('Cofre fechado')
+    await resolveInVault(root, from)
+    await resolveInVault(root, to)
+    const linking = from === to ? null : ((await ask({ type: 'linking', from, to })) as Linking)
+    return change((root) => move(root, from, to, before, links, linking))
+  })
+  // O app espera por ela antes de fechar, como espera pelas gravações.
+  const done = result.catch(() => {}).finally(() => writes.delete(done))
+  moves = done
+  writes.add(done)
+  return result
+}
+
+/** links: corrige os links mesmo se a opção de atualizá-los estiver desligada. linking: o que o índice sabia dos links antes da mudança. */
+async function move(root: string, from: string, to: string, before: string | null | undefined, links: boolean, linking: Linking | null): Promise<MoveResult> {
   await resolveInVault(root, from)
   await resolveInVault(root, to)
   const { indexer, order } = currentVault()
-  if (from === to) {
+  if (from === to || !linking) {
     if (before !== undefined) {
       order.moved(from, to, before)
       emit({ type: 'order', order: order.entries() })
     }
     return { path: to, updated: 0, failed: [] }
   }
-  const { paths, sources } = (await ask({ type: 'linking', from, to })) as Linking
+  const { paths, sources } = linking
   await moveItem(root, from, to)
   order.moved(from, to, before)
   const settings = await loadSettings(root)
@@ -396,7 +420,7 @@ async function organizeAttachments(): Promise<OrganizeResult> {
     if (vault?.root !== root) break
     emit({ type: 'organizing', done, total: paths.length })
     try {
-      const { failed } = await change(async (root) => move(root, path, await organizedPath(root, attachmentsFolder, path), undefined, true))
+      const { failed } = await moveInVault(path, await organizedPath(root, attachmentsFolder, path), undefined, true)
       result.moved++
       result.failed = [...new Set([...result.failed, ...failed])]
     } catch {
@@ -547,9 +571,7 @@ function registerHandlers() {
   ipcMain.handle('attachments:organize', () => (organizing ??= organizeAttachments().finally(() => (organizing = null))))
   ipcMain.handle('folder:create', (_, parent: unknown) => change((root) => createFolder(root, String(parent))))
   ipcMain.handle('file:duplicate', (_, path: unknown) => change((root) => duplicate(root, String(path))))
-  ipcMain.handle('item:move', (_, from: unknown, to: unknown, before: unknown) =>
-    change((root) => move(root, String(from), String(to), typeof before === 'string' || before === null ? before : undefined))
-  )
+  ipcMain.handle('item:move', (_, from: unknown, to: unknown, before: unknown) => moveInVault(String(from), String(to), typeof before === 'string' || before === null ? before : undefined))
   ipcMain.handle('folder:organize', (_, folder: unknown, by: unknown) =>
     change(async () => {
       const { order } = currentVault()
