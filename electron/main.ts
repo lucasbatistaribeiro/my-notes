@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, type FSWatcher, mkdirSync, watch } from 'node:fs'
+import { type FSWatcher, mkdirSync, statSync, watch } from 'node:fs'
 import { readFile, rm, stat } from 'node:fs/promises'
 import { dirname, extname, join, sep } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, shell, utilityProcess, type UtilityProcess } from 'electron'
@@ -39,7 +39,13 @@ else if (process.env.MYNOTES_DADOS) app.setPath('userData', process.env.MYNOTES_
 const testVault = app.isPackaged ? undefined : process.env.MYNOTES_COFRE
 // Nos testes a janela não aparece, para não atrapalhar quem está usando o computador.
 // No app instalado, quem diz é um arquivo na pasta de dados do teste, que continua valendo quando a atualização reabre o app.
-const hidden = app.isPackaged ? existsSync(join(app.getPath('userData'), 'janela-oculta')) : process.env.MYNOTES_OCULTA === '1'
+// Ele só vale por meia hora: se sobrar de um teste, o app volta a aparecer.
+const HIDDEN_FOR = 30 * 60_000
+const hiddenByFile = () => {
+  const made = statSync(join(app.getPath('userData'), 'janela-oculta'), { throwIfNoEntry: false })?.mtimeMs
+  return made !== undefined && Date.now() - made < HIDDEN_FOR
+}
+const hidden = app.isPackaged ? hiddenByFile() : process.env.MYNOTES_OCULTA === '1'
 // Sincronização experimental, só nos testes: {"url", "user", "password"}.
 const testSync = app.isPackaged ? undefined : process.env.MYNOTES_SYNC
 
