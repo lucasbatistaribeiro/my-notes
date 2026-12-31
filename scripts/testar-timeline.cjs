@@ -49,6 +49,10 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   check('a capa da página não aparece no cartão', await run(`(() => { const c = ${card('Ano')}; return !c.querySelector('.card-picture') && !/capa/.test(c.textContent) })()`))
   await t.saved()
   check('abrir não altera o arquivo', read('Linha.timeline') === original)
+  const tools = t.given(`(props) => props.value?.suggest && props.value.attach && props.value.preview`)
+  await run(`window.before = ${tools}?.value; true`)
+  await t.redraw()
+  check('o app se desenhar de novo não troca as ferramentas dos cartões', await run(`!!window.before && window.before === ${tools}.value`))
 
   // Andar no tempo
   const place = await boxOf(`document.querySelector('.time-road')`)

@@ -136,6 +136,7 @@ As baterias dirigem o app de verdade, por teclado e mouse simulados, num cofre t
 - **Nunca teste num cofre real.** Só nos temporários.
 - **Toda mudança ganha uma verificação**, no formato `check('frase em português sobre o comportamento', condição, detalhe)`.
 - **Estado que demora** se espera com `soon` ou `waitFor`, nunca com `sleep` de tempo fixo. Antes de conferir que um arquivo não mudou, `t.saved()` espera o app não ter mais nada para gravar. O fim de uma animação se espera com `t.still()`. Antes de mudar um arquivo por fora, espere a gravação do app chegar ao disco.
+- **Desenho à toa:** o que o app entrega às telas não pode mudar a cada desenho, ou um aviso redesenha todos os cartões. `t.given()` lê o que uma tela recebeu e `t.redraw()` faz o app se desenhar de novo, para comparar.
 - **Bateria nova:** crie o cofre dela em `scripts/testar.mjs` e registre em `suites`.
 - **Antes de entregar:** `npm run typecheck`, `npm run lint`, `npm run build` e as baterias da área mudada. Antes de uma versão, todas.
 - **Não rode muitas baterias juntas:** três por vez é o limite seguro, e é o que `npm test` faz. `MYNOTES_JUNTAS=1` roda uma por vez. Uma falha que some ao repetir sozinha é disputa de tempo, e precisa de causa antes de ser ignorada.

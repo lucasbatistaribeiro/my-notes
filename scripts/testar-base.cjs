@@ -46,6 +46,11 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   check('com um aviso no alto', (await notices()).startsWith('A fórmula “ruim” não dá certo.') && !(await notices()).includes('dobro'), await notices())
   await t.saved()
   check('abrir não altera o arquivo', read('Livros.base') === original)
+  const tools = t.given(`(props) => typeof props.onRename === 'function' && typeof props.loadTags === 'function' && !!props.file`)
+  await run(`window.before = { ...${tools} }; true`)
+  await t.redraw()
+  const changed = await run(`Object.keys(window.before).filter((key) => key !== 'file' && window.before[key] !== ${tools}[key]).join()`)
+  check('o app se desenhar de novo não troca o que a base recebe dele', changed === '', changed)
 
   // Editar
   await tapCell('Emma', 'nota')

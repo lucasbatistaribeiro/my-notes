@@ -547,6 +547,12 @@ testCanvas(async ({ t, run, key, type, waitFor, click, page, frame, mouse, down,
   check('o HTML de um cartão não traz janela, campo, classe nem estilo', !html.dialog && html.inputs === 1 && html.attrs === '', JSON.stringify(html))
   check('e a caixa de uma tarefa continua, desligada', html.box === 'checkbox:true:true', html.box)
 
+  // As ferramentas que os cartões usam: se o app entregasse outras a cada desenho, todos os cartões seriam desenhados de novo a cada aviso
+  const tools = t.given(`(props) => props.value?.suggest && props.value.attach && props.value.preview`)
+  await run(`window.before = ${tools}?.value; true`)
+  await t.redraw()
+  check('o app se desenhar de novo não troca as ferramentas dos cartões', await run(`!!window.before && window.before === ${tools}.value`))
+
   await run(`[...document.querySelectorAll('.row')].find((r) => r.title === 'Errado.canvas').click()`)
   check('canvas com erro avisa e não é alterado', (await soon(async () => (await t.text('.empty')).includes('erro no arquivo'))) && read('Errado.canvas') === '{"nodes":[{"id":"a"}]}')
 })

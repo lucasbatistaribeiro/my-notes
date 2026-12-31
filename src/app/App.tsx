@@ -68,6 +68,8 @@ function shortcutOf(event: KeyboardEvent) {
 
 /** O zoom das páginas, em porcentagem. */
 const ZOOM = { min: 50, max: 200, step: 10 }
+/** As tags do cofre, das mais usadas para as menos. */
+const loadTags = async () => (await platform.tags()).sort((a, b) => b.count - a.count).map(({ tag }) => tag)
 
 const SYNC_TEXT = { syncing: 'Sincronizando…', synced: 'Sincronizado', offline: 'Sem internet', error: 'Erro ao sincronizar', paused: 'Sincronização pausada' }
 
@@ -690,25 +692,29 @@ export function App() {
 
   const notes = useMemo(() => toEntries(files.filter(({ path }) => opensInApp(path))), [files])
   const embeds = useMemo(() => toEntries(files.filter(({ path }) => !opensInApp(path))), [files])
-  const suggest: Suggestions = {
-    paths: (text, embed) => findPaths(embed ? [...embeds, ...notes] : notes, recent, text, 50),
-    linkTo: (path) => {
-      const full = path.replace(/\.md$/i, '')
-      const name = baseOf(full)
-      return links.resolve(name) === path ? name : full
-    },
-    headings: async (target) => {
-      const path = target.trim() ? links.resolve(target) : null
-      if (target.trim() && !path) return []
-      const text = path && path !== shown.current?.path ? toEditor((await platform.readFile(path)).text) : (editor.current?.text() ?? '')
-      // Numa base, no lugar dos títulos vêm as visualizações.
-      if (path && isBase(path)) return parseBase(text).views.map(({ name }) => name)
-      return outline(text).map((heading) => heading.text)
-    },
-    tags: async () => (await platform.tags()).sort((a, b) => b.count - a.count).map(({ tag }) => tag)
-  }
+  // O que os cartões e as bases recebem só muda quando o cofre muda. Se mudasse a cada desenho do app, um aviso ou a barra de baixo desenhariam de novo todos os cartões.
+  const suggest = useMemo<Suggestions>(
+    () => ({
+      paths: (text, embed) => findPaths(embed ? [...embeds, ...notes] : notes, recent, text, 50),
+      linkTo: (path) => {
+        const full = path.replace(/\.md$/i, '')
+        const name = baseOf(full)
+        return links.resolve(name) === path ? name : full
+      },
+      headings: async (target) => {
+        const path = target.trim() ? links.resolve(target) : null
+        if (target.trim() && !path) return []
+        const text = path && path !== shown.current?.path ? toEditor((await platform.readFile(path)).text) : (editor.current?.text() ?? '')
+        // Numa base, no lugar dos títulos vêm as visualizações.
+        if (path && isBase(path)) return parseBase(text).views.map(({ name }) => name)
+        return outline(text).map((heading) => heading.text)
+      },
+      tags: loadTags
+    }),
+    [embeds, notes, recent, links, shown]
+  )
   /** Guarda um arquivo na pasta de anexos. Devolve o caminho. */
-  const store = async (item: File) => {
+  const store = useCallback(async (item: File) => {
     try {
       // O que vem de uma captura de tela se chama sempre image.png.
       const pasted = item.name === 'image.png'
@@ -719,33 +725,42 @@ export function App() {
       setError(`${item.name}: ${messageOf(e)}`)
       return null
     }
-  }
-  const attach = async (item: File) => {
-    const path = await store(item)
-    if (!path) return null
-    // O nome basta se nenhum outro arquivo do cofre tiver o mesmo.
-    const name = baseOf(path)
-    const known = links.resolve(name)
-    const link = !known || known === path ? name : path
-    return /\.(png|jpe?g|gif|webp|svg)$/i.test(name) ? `![[${link}]]` : `[[${link}]]`
-  }
+  }, [])
+  const attach = useCallback(
+    async (item: File) => {
+      const path = await store(item)
+      if (!path) return null
+      // O nome basta se nenhum outro arquivo do cofre tiver o mesmo.
+      const name = baseOf(path)
+      const known = links.resolve(name)
+      const link = !known || known === path ? name : path
+      return /\.(png|jpe?g|gif|webp|svg)$/i.test(name) ? `![[${link}]]` : `[[${link}]]`
+    },
+    [store, links]
+  )
 
+  /** Renomear e excluir como estão agora, para as bases não receberem funções novas a cada desenho. */
+  const acts = useRef({ rename, trash })
+  acts.current = { rename, trash }
   /** O que uma base usa do app, numa aba ou dentro de uma página. */
-  const baseTools: Omit<BaseProps, 'file'> = {
-    folders,
-    newNotes: settings.newNotesFolder,
-    resolve: resolveLink,
-    imageUrl: preview.imageUrl,
-    openLink: preview.openLink,
-    loadTags: suggest.tags,
-    // A página pode ser a que está na tela, com a base dentro dela.
-    editNote: (path, change) => (editor.current?.file.path === path ? editor.current.edit(change) : editNote(path, change)),
-    openFile: openPath,
-    onRename: (path, name) => rename({ path, folder: false }, name),
-    onTrash: (path) => trash({ path, folder: false }),
-    showMenu: setMenu,
-    onError: showError
-  }
+  const baseTools = useMemo<Omit<BaseProps, 'file'>>(
+    () => ({
+      folders,
+      newNotes: settings.newNotesFolder,
+      resolve: resolveLink,
+      imageUrl: preview.imageUrl,
+      openLink: preview.openLink,
+      loadTags,
+      // A página pode ser a que está na tela, com a base dentro dela.
+      editNote: (path, change) => (editor.current?.file.path === path ? editor.current.edit(change) : editNote(path, change)),
+      openFile: openPath,
+      onRename: (path, name) => acts.current.rename({ path, folder: false }, name),
+      onTrash: (path) => acts.current.trash({ path, folder: false }),
+      showMenu: setMenu,
+      onError: showError
+    }),
+    [folders, settings.newNotesFolder, resolveLink, preview, editNote, openPath, showError]
+  )
 
   /** Abre outro cofre. Com o que está aberto gravado antes. */
   const change = async (open: () => Promise<string | null>) => {

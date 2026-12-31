@@ -113,6 +113,29 @@ async function start() {
     )
     await waitFor(`document.querySelector('.menu')`, 'menu')
   }
+  /**
+   * O que o app entrega a uma tela, tirado da árvore do React: os valores do primeiro componente que passa no teste.
+   * Serve para conferir que o app não entrega funções novas a cada desenho, o que redesenharia tudo o que as usa. Devolve o código, para rodar na página.
+   */
+  const given = (test) => `(() => {
+    const host = document.getElementById('root')
+    const stack = [host[Object.keys(host).find((key) => key.startsWith('__reactContainer$'))].stateNode.current]
+    while (stack.length) {
+      const fiber = stack.pop()
+      const props = fiber.memoizedProps
+      if (props && typeof props === 'object' && (${test})(props)) return props
+      if (fiber.sibling) stack.push(fiber.sibling)
+      if (fiber.child) stack.push(fiber.child)
+    }
+    return null
+  })()`
+  /** Faz o app se desenhar de novo sem mudar nada na tela aberta: abre e fecha a paleta de comandos. */
+  const redraw = async () => {
+    key('p', ['control'])
+    await waitFor(`document.querySelector('dialog[open]') && document.activeElement?.tagName === 'INPUT'`, 'paleta de comandos')
+    key('Escape')
+    await waitFor(`!document.querySelector('dialog')`, 'paleta fechada')
+  }
   const press = (label) => waitFor(`(() => { const b = document.querySelector('button[aria-label=${JSON.stringify(label)}]'); b?.click(); return !!b })()`, label)
   /** Começa de novo com as capas ocultas nas páginas. */
   const hideCovers = async () => {
@@ -129,7 +152,7 @@ async function start() {
     win.on('show', () => errors.push('a janela do teste apareceu'))
     win.on('focus', () => errors.push('a janela do teste tomou o foco'))
   }
-  return { app, win, page, errors, run, text, waitFor, frame, saved, still, click, key, type, open, ready, fill, menuOf, press, hideCovers }
+  return { app, win, page, errors, run, text, waitFor, frame, saved, still, click, key, type, open, ready, fill, menuOf, press, hideCovers, given, redraw }
 }
 
 module.exports = { start, sleep, until, hold }
