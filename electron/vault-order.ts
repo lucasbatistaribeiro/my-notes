@@ -97,7 +97,7 @@ export class VaultOrder {
   }
 
   /** Recebe a lista de arquivos do cofre e põe o que é novo em cima. */
-  listing(files: FileEntry[], folders: string[]) {
+  listing(files: Iterable<Pick<FileEntry, 'path'>>, folders: Iterable<string>) {
     const now = new Map<string, Map<string, Child>>([['', new Map()]])
     const add = (path: string, folder: boolean) => {
       const parent = folderOf(path)

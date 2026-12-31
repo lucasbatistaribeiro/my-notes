@@ -12,6 +12,7 @@ import { Editor, type EditorHandle } from '../editor/Editor'
 import { type PageMode, readModes } from '../editor/lock'
 import { type FileEntry, platform, type RecentVault, type UpdateState } from '../platform'
 import { type Note, notesOf } from '../vault/annotations'
+import { changedFiles, changedFolders } from '../vault/file-list'
 import { LinkResolver } from '../vault/links'
 import { baseOf, canOpen, conflictOf, folderOf, isBase, isImage, isPdf, joinPath, kindOf, movedPath, opensInApp, plain, plural, titleOf, vaultName, viewOnly } from '../vault/names'
 import { toEditor } from '../vault/text'
@@ -240,10 +241,14 @@ export function App() {
       )
     }
     const stop = platform.onVaultEvent((event) => {
-      if (event.type === 'files' || event.type === 'indexed' || event.type === 'ready') setIndexed((count) => count + 1)
+      if (event.type === 'files' || event.type === 'files-changed' || event.type === 'indexed' || event.type === 'ready') setIndexed((count) => count + 1)
       if (event.type === 'files') {
         setFiles(event.files)
         setFolders(event.folders)
+        if (event.order) setOrder(new Map(event.order))
+      } else if (event.type === 'files-changed') {
+        setFiles((files) => changedFiles(files, event))
+        setFolders((folders) => changedFolders(folders, event))
         if (event.order) setOrder(new Map(event.order))
       } else if (event.type === 'order') setOrder(new Map(event.order))
       else if (event.type === 'moved') {

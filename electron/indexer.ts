@@ -3,6 +3,7 @@ import { rmSync } from 'node:fs'
 import { readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import Database from 'better-sqlite3'
+import { type FileList, fileList, listChange } from '../src/vault/file-list'
 import { LinkResolver } from '../src/vault/links'
 import { splitNote } from '../src/vault/cover'
 import { baseOf, isBase, isBoard, isNote, movedPath, plain } from '../src/vault/names'
@@ -99,13 +100,22 @@ function prepareDatabase(file: string) {
 
 let resolver: LinkResolver | null = null
 
+/** A lista de arquivos que a tela já tem. */
+let listed: FileList<FileEntry> | null = null
+
+/** Manda a lista de arquivos: inteira da primeira vez, e depois só o que mudou nela. */
+function emitList(files: FileEntry[], folders: string[]) {
+  const next = fileList(files, folders)
+  const old = listed
+  listed = next
+  if (!old) return emit({ type: 'files', files, folders })
+  const change = listChange(old, next)
+  if (change) emit({ type: 'files-changed', ...change })
+}
+
 const emitFiles = () => {
   resolver = null
-  emit({
-    type: 'files',
-    files: db.prepare('SELECT path, size, mtime FROM files').all() as FileEntry[],
-    folders: db.prepare('SELECT path FROM folders').pluck().all() as string[]
-  })
+  emitList(db.prepare('SELECT path, size, mtime FROM files').all() as FileEntry[], db.prepare('SELECT path FROM folders').pluck().all() as string[])
 }
 
 async function walk(folder: string, found: Found[], folders: string[]) {
@@ -224,7 +234,7 @@ async function rescan() {
   const removed = [...known.values()].filter((f) => !present.has(f.path)).map((f) => f.id)
 
   // A árvore já pode ser usada enquanto o texto é indexado.
-  if (changed.length || removed.length || foldersChanged) emit({ type: 'files', files: found.map(({ path, size, mtime }) => ({ path, size, mtime })), folders })
+  if (changed.length || removed.length || foldersChanged) emitList(found.map(({ path, size, mtime }) => ({ path, size, mtime })), folders)
   removeIds(removed)
   await indexFiles(changed, (done) => emit({ type: 'progress', done, total: changed.length }))
   emit({

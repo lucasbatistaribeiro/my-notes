@@ -25,6 +25,9 @@ async function main() {
   const call = (method, ...args) =>
     run(`window.mynotes[${JSON.stringify(method)}](...${JSON.stringify(args)}).then((r) => r ?? 'ok', (e) => 'ERRO ' + e.message)`)
   await t.ready()
+  // Os avisos da lista de arquivos que chegam à tela, do começo ao fim da bateria.
+  await run(`window.lists = []; window.mynotes.onVaultEvent((e) => { if (e.type === 'files' || e.type === 'files-changed') window.lists.push([e.type, e.files.length, (e.gone ?? []).length, e.folders.length, (e.goneFolders ?? []).length].join(' ')) }); 0`)
+  const lists = () => run(`window.lists`)
 
   // Árvore
   check('a árvore mostra pastas vazias e esconde as com ponto', (await rows()) === '▸Pasta,▸Vazia,Alvo,Foto.png,Gêmea,Links,Quadro', await rows())
@@ -518,6 +521,16 @@ async function main() {
   check('e o nome muda quando o índice termina', existsSync(at('Cheia/renomeada.md')) && !existsSync(at('Cheia/n1.md')))
   rmSync(at('Cheia'), { recursive: true })
   await soon(async () => !/Cheia/.test(await rows()))
+
+  // A lista de arquivos chega inteira só ao abrir o cofre
+  const sent = (await lists()).length
+  writeFileSync(at('Uma a mais.md'), 'x')
+  await soon(async () => /Uma a mais/.test(await rows()))
+  check('um arquivo criado chega à tela sozinho, sem a lista inteira', (await lists()).slice(sent).join() === 'files-changed 1 0 0 0', (await lists()).slice(sent).join())
+  rmSync(at('Uma a mais.md'))
+  await soon(async () => !/Uma a mais/.test(await rows()))
+  check('e um apagado também', (await lists()).slice(sent + 1).join() === 'files-changed 0 1 0 0', (await lists()).slice(sent + 1).join())
+  check('em toda a bateria, a lista inteira não foi mandada de novo', sent > 20 && (await lists()).every((list) => list.startsWith('files-changed')), `${sent} ${(await lists()).filter((list) => !list.startsWith('files-changed')).join()}`)
 
   check('sem erros no console', t.errors.length === 0, t.errors.join(' | '))
   const temporary = () => readdirSync(vault, { recursive: true }).some((f) => f.endsWith('.tmp'))

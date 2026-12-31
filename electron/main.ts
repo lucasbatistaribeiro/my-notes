@@ -3,7 +3,7 @@ import { mkdirSync, statSync } from 'node:fs'
 import { readFile, rm, stat } from 'node:fs/promises'
 import { dirname, extname, join, sep } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, shell, utilityProcess, type UtilityProcess } from 'electron'
-import type { MoveResult, OrganizeResult, VaultEvent } from '../src/platform/types'
+import type { FileEntry, MoveResult, OrganizeResult, VaultEvent } from '../src/platform/types'
 import { LinkUpdater } from '../src/vault/links'
 import { fileNameProblem, isBase, isBoard, isPdf, movedPath, opensInApp, vaultIn, vaultName, viewOnly } from '../src/vault/names'
 import { readPart, readStamp, readText, resolveInVault, writeText } from './files'
@@ -19,6 +19,7 @@ import { setSpelling, textMenu } from './spelling'
 import { checkUpdates, installUpdate, startUpdates, updateState } from './updates'
 import { loadSettings, readSettings, saveSettings } from './vault-settings'
 import { ORDER, VaultOrder } from './vault-order'
+import { applyChange, type FileList, fileList } from '../src/vault/file-list'
 import { type Observer, observeFolder } from './observe'
 import type { VaultSettings } from '../src/vault/vault-settings'
 import { attach, createFile, createFolder, duplicate, listTrash, looseAttachments, moveItem, moveToTrash, organizedPath, purge, restore } from './vault-files'
@@ -146,13 +147,17 @@ async function openNow(root: string) {
   mkdirSync(join(db, '..'), { recursive: true })
 
   const indexer = utilityProcess.fork(join(__dirname, 'indexer.js'))
+  /** A lista de arquivos como a tela a tem. O índice manda a lista inteira uma vez, e depois só as diferenças. */
+  let list: FileList<FileEntry> | null = null
   indexer.on('message', (message: IndexerMessage) => {
     if (vault?.indexer !== indexer) return // aviso atrasado do cofre anterior
     if ('event' in message) {
       const { event } = message
       if (event.type === 'ready') order.ready = true
-      if (event.type !== 'files') return emit(event)
-      order.listing(event.files, event.folders)
+      if (event.type === 'files') list = fileList(event.files, event.folders)
+      else if (event.type === 'files-changed' && list) applyChange(list, event)
+      else return emit(event)
+      order.listing(list.files.values(), list.folders)
       // Vão juntos, para nada mudar de lugar em duas etapas.
       return emit({ ...event, order: order.entries() })
     }

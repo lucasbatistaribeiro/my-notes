@@ -59,12 +59,18 @@ export function usePages(known: Pages | null, onMoved: (from: string, to: string
         const { from, to } = event
         show(new Map([...(latest.current ?? [])].map(([path, page]) => [movedPath(path, from, to), { ...page, path: movedPath(path, from, to) }])))
         calls.current.onMoved(from, to)
-      } else if (event.type === 'files') {
+      } else if (event.type === 'files' || event.type === 'files-changed') {
         const now = latest.current ?? new Map()
         const stale = event.files.filter(({ path, size, mtime }) => now.get(path)?.mtime !== mtime || now.get(path)?.size !== size).map(({ path }) => path)
         if (stale.length > MANY) return void load()
+        // A lista inteira diz o que ficou. A mudança diz o que saiu.
         const left = new Set(event.files.map(({ path }) => path))
-        if ([...now.keys()].some((path) => !left.has(path))) show(new Map([...now].filter(([path]) => left.has(path))))
+        const gone = event.type === 'files' ? [...now.keys()].filter((path) => !left.has(path)) : event.gone.filter((path) => now.has(path))
+        if (gone.length) {
+          const next = new Map(now)
+          for (const path of gone) next.delete(path)
+          show(next)
+        }
         if (stale.length) void load(stale)
       }
     })

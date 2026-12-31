@@ -77,7 +77,10 @@ export interface SearchResult {
 }
 
 export type VaultEvent =
+  /** A lista inteira de arquivos: a primeira de um cofre aberto. */
   | { type: 'files'; files: FileEntry[]; folders: string[]; order?: [string, string[]][] }
+  /** Só o que mudou na lista desde o aviso anterior: os arquivos novos ou com outro tamanho ou data, e o que saiu. */
+  | { type: 'files-changed'; files: FileEntry[]; gone: string[]; folders: string[]; goneFolders: string[]; order?: [string, string[]][] }
   /** A ordem da árvore mudou, aqui ou em outro computador. */
   | { type: 'order'; order: [string, string[]][] }
   /** Enviado antes de qualquer aviso de mudança, para a nota aberta acompanhar o arquivo. */

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { load } from './carregar.mjs'
 
-const { names, order, tabs, canvas, marks, merge, files, vaultOrder, observe } = await load(
+const { names, order, tabs, canvas, marks, merge, files, vaultOrder, observe, fileList } = await load(
   {
     names: 'src/vault/names.ts',
     order: 'src/vault/order.ts',
@@ -16,7 +16,8 @@ const { names, order, tabs, canvas, marks, merge, files, vaultOrder, observe } =
     merge: 'src/sync/merge.ts',
     files: 'electron/files.ts',
     vaultOrder: 'electron/vault-order.ts',
-    observe: 'electron/observe.ts'
+    observe: 'electron/observe.ts',
+    fileList: 'src/vault/file-list.ts'
   },
   'node'
 )
@@ -360,6 +361,40 @@ try {
   check('sem o arquivo, o cofre abre sem ordem guardada', !tree.entries().length)
 } finally {
   rmSync(temp, { recursive: true, force: true })
+}
+
+// A lista de arquivos e as diferenças dela
+{
+  const { applyChange, changedFiles, changedFolders, listChange } = fileList
+  const entry = (path, size = 1, mtime = 1) => ({ path, size, mtime })
+  const old = fileList.fileList([entry('a.md'), entry('b.md'), entry('Pasta/c.md')], ['Pasta', 'Vazia'])
+  const next = fileList.fileList([entry('a.md'), entry('b.md', 2), entry('Pasta/d.md'), entry('Nova/e.md', 1, 5)], ['Pasta', 'Nova'])
+  const change = listChange(old, next)
+  check('a mudança traz só o que é novo, o que mudou e o que saiu', same(change, { files: [entry('b.md', 2), entry('Pasta/d.md'), entry('Nova/e.md', 1, 5)], gone: ['Pasta/c.md'], folders: ['Nova'], goneFolders: ['Vazia'] }), change)
+  check('listas iguais não têm mudança', listChange(old, fileList.fileList([entry('Pasta/c.md'), entry('b.md'), entry('a.md')], ['Vazia', 'Pasta'])) === null)
+  check('uma data diferente conta como mudança', same(listChange(old, fileList.fileList([entry('a.md', 1, 9), entry('b.md'), entry('Pasta/c.md')], ['Pasta', 'Vazia'])), { files: [entry('a.md', 1, 9)], gone: [], folders: [], goneFolders: [] }))
+  const listed = fileList.fileList([...old.files.values()], [...old.folders])
+  applyChange(listed, change)
+  check('aplicar a mudança leva à lista nova', listChange(listed, next) === null && listChange(next, listed) === null)
+  const shown = changedFiles([...old.files.values()], change)
+  check('na lista da tela, o que fica não sai do lugar e o novo vai para o fim', same(shown.map(({ path, size }) => `${path}:${size}`), ['a.md:1', 'b.md:2', 'Pasta/d.md:1', 'Nova/e.md:1']), shown)
+  check('e as pastas também', same(changedFolders(['Pasta', 'Vazia'], change), ['Pasta', 'Nova']))
+  check('aplicar duas vezes não duplica', same(changedFiles(shown, change), shown) && same(changedFolders(changedFolders(['Pasta', 'Vazia'], change), change), ['Pasta', 'Nova']))
+  // Muitas listas ao acaso: a mudança sempre leva de uma à outra.
+  let seed = 7
+  const random = (n) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n
+  const randomList = () => fileList.fileList(Array.from({ length: random(30) }, () => entry(`n${random(40)}.md`, random(3), random(3))), Array.from({ length: random(8) }, () => `P${random(10)}`))
+  const sorted = (list) => [[...list.files.values()].map(({ path, size, mtime }) => `${path} ${size} ${mtime}`).sort(), [...list.folders].sort()]
+  let wrong = 0
+  for (let i = 0; i < 300; i++) {
+    const [from, to] = [randomList(), randomList()]
+    const step = listChange(from, to)
+    const files = step ? changedFiles([...from.files.values()], step) : [...from.files.values()]
+    const folders = step ? changedFolders([...from.folders], step) : [...from.folders]
+    if (step) applyChange(from, step)
+    if (!same(sorted(from), sorted(to)) || !same(sorted(fileList.fileList(files, folders)), sorted(to)) || files.length !== to.files.size) wrong++
+  }
+  check('com 300 pares de listas ao acaso, a mudança sempre leva de uma à outra', wrong === 0, wrong)
 }
 
 // Observar a pasta do cofre
