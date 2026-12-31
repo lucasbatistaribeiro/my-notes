@@ -132,7 +132,8 @@ export async function replaceFile(file: string, data: Buffer, expectedHash: stri
   }
 }
 
+/** Sem hash esperado, o arquivo não pode existir: é como a tela pede para recriar um arquivo apagado por fora. */
 export async function writeText(file: string, text: string, expectedHash: string): Promise<WriteResult> {
   const data = Buffer.from(text, 'utf8')
-  return (await replaceFile(file, data, expectedHash)) ? { ok: true, hash: sha(data) } : { ok: false, reason: 'changed' }
+  return (await replaceFile(file, data, expectedHash || null)) ? { ok: true, hash: sha(data) } : { ok: false, reason: 'changed' }
 }

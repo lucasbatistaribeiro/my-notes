@@ -91,7 +91,11 @@ export class OpenFile {
 
   /** Mantém o texto do editor e grava por cima da versão de fora. */
   async keepMine() {
-    this.hash = (await platform.readFile(this.path)).hash
+    // Apagado por fora, o arquivo não tem hash: a gravação só vale se ele continuar sem existir.
+    this.hash = await platform.readFile(this.path).then(
+      ({ hash }) => hash,
+      () => ''
+    )
     this.conflict = false
     await this.flush()
   }
