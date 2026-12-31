@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { type FSWatcher, mkdirSync, statSync, watch } from 'node:fs'
+import { mkdirSync, statSync } from 'node:fs'
 import { readFile, rm, stat } from 'node:fs/promises'
 import { dirname, extname, join, sep } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, shell, utilityProcess, type UtilityProcess } from 'electron'
@@ -19,6 +19,7 @@ import { setSpelling, textMenu } from './spelling'
 import { checkUpdates, installUpdate, startUpdates, updateState } from './updates'
 import { loadSettings, readSettings, saveSettings } from './vault-settings'
 import { ORDER, VaultOrder } from './vault-order'
+import { type Observer, observeFolder } from './observe'
 import type { VaultSettings } from '../src/vault/vault-settings'
 import { attach, createFile, createFolder, duplicate, listTrash, looseAttachments, moveItem, moveToTrash, organizedPath, purge, restore } from './vault-files'
 
@@ -52,7 +53,7 @@ const testSync = app.isPackaged ? undefined : process.env.MYNOTES_SYNC
 protocol.registerSchemesAsPrivileged([{ scheme: 'cofre', privileges: { standard: true, secure: true } }])
 
 let win: BrowserWindow | null = null
-let vault: { root: string; indexer: UtilityProcess; sync: UtilityProcess | null; watcher: FSWatcher; order: VaultOrder } | null = null
+let vault: { root: string; indexer: UtilityProcess; sync: UtilityProcess | null; watcher: Observer; order: VaultOrder } | null = null
 let nextId = 0
 /** As configurações que o app gravou por último, para reconhecer o próprio eco. */
 let ownSettings = ''
@@ -154,10 +155,12 @@ async function openVault(root: string) {
   let timer: NodeJS.Timeout | undefined
   let settingsTimer: NodeJS.Timeout | undefined
   let orderTimer: NodeJS.Timeout | undefined
+  /** Verdadeiro enquanto este for o cofre aberto. */
+  const open = () => vault?.indexer === indexer
   const pokeSync = () => {
-    if (vault?.watcher === watcher) vault.sync?.postMessage({ type: 'changed' } satisfies SyncRequest)
+    if (open()) vault!.sync?.postMessage({ type: 'changed' } satisfies SyncRequest)
   }
-  const watcher = watch(root, { recursive: true }, (_, name) => {
+  const changedOnDisk = (name: string | null) => {
     const path = name?.replaceAll('\\', '/')
     if (path === '.mynotes/settings.json') {
       clearTimeout(settingsTimer)
@@ -166,7 +169,7 @@ async function openVault(root: string) {
         // Lê depois das gravações pendentes, e ignora o eco do que o próprio app gravou:
         // sem isso, o aviso de um clique chegava depois do clique seguinte e desfazia a escolha.
         const settings = await change(readSettings).catch(() => null)
-        if (!settings || vault?.watcher !== watcher || JSON.stringify(settings) === ownSettings) return
+        if (!settings || !open() || JSON.stringify(settings) === ownSettings) return
         applySettings(settings)
         emit({ type: 'settings', settings })
       }, 150)
@@ -177,7 +180,7 @@ async function openVault(root: string) {
       pokeSync()
       orderTimer = setTimeout(async () => {
         await order.load()
-        if (vault?.watcher === watcher) emit({ type: 'order', order: order.entries() })
+        if (open()) emit({ type: 'order', order: order.entries() })
       }, 150)
       return
     }
@@ -198,8 +201,16 @@ async function openVault(root: string) {
       changed = new Set()
       missed = false
     }, 150)
+  }
+  const watcher = observeFolder(root, {
+    change: changedOnDisk,
+    lost: () => open() && emit({ type: 'error', message: 'A pasta do cofre não está acessível. O app volta a acompanhar as mudanças assim que ela voltar.' }),
+    back() {
+      if (!open()) return
+      post({ type: 'rescan' })
+      pokeSync()
+    }
   })
-  watcher.on('error', (error) => emit({ type: 'error', message: `A pasta deixou de ser observada: ${error.message}` }))
 
   vault = { root, indexer, sync: null, watcher, order }
   // A lista é só um atalho: se não der para gravar, o cofre abre do mesmo jeito.

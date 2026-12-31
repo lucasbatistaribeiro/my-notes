@@ -225,6 +225,20 @@ export function App() {
   }, [shownPath])
 
   useEffect(() => {
+    /** Confere se o arquivo aberto mudou fora do app. */
+    const checkShown = () => {
+      const file = shown.current
+      if (!file) return
+      file.changedOutside().then(
+        (changed) => {
+          if (!changed || shown.current !== file) return
+          // Com edição pendente, a gravação percebe a mudança e pergunta.
+          if (file.dirty) void file.flush()
+          else void reload(file)
+        },
+        () => shown.current === file && setError(`${titleOf(file.path)} foi apagado ou movido fora do app.`)
+      )
+    }
     const stop = platform.onVaultEvent((event) => {
       if (event.type === 'files' || event.type === 'indexed' || event.type === 'ready') setIndexed((count) => count + 1)
       if (event.type === 'files') {
@@ -244,8 +258,11 @@ export function App() {
       }
       else if (event.type === 'settings') setSettings(event.settings)
       else if (event.type === 'progress') setIndex({ busy: true, text: `Indexando ${event.done} de ${event.total}` })
-      else if (event.type === 'ready')
+      else if (event.type === 'ready') {
         setIndex({ busy: false, text: `${event.total} arquivos, ${event.indexed} lidos em ${event.ms} ms` })
+        // O cofre foi lido de novo por inteiro: pode ter mudado algo de que nenhum aviso falou.
+        checkShown()
+      }
       else if (event.type === 'sync') {
         if (event.state === 'off') setSync(null)
         else if (event.progress) setSync(syncProgress(event.progress))
@@ -257,19 +274,7 @@ export function App() {
       } else if (event.type === 'downloaded') setToast({ text: `O cofre ${vaultName(event.path)} foi baixado e está na barra.` })
       else if (event.type === 'bringing') setOutside((now) => now && { ...now, busy: now.busy && { ...now.busy, percent: event.total ? (event.done / event.total) * 100 : 100 } })
       else if (event.type === 'error') setError(event.message)
-      else if (event.type === 'changed') {
-        const file = shown.current
-        if (!file || !event.paths.includes(file.path)) return
-        file.changedOutside().then(
-          (changed) => {
-            if (!changed || shown.current !== file) return
-            // Com edição pendente, a gravação percebe a mudança e pergunta.
-            if (file.dirty) void file.flush()
-            else void reload(file)
-          },
-          () => shown.current === file && setError(`${titleOf(file.path)} foi apagado ou movido fora do app.`)
-        )
-      }
+      else if (event.type === 'changed' && shown.current && event.paths.includes(shown.current.path)) checkShown()
     })
     platform
       .openInitialVault()

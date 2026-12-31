@@ -1,10 +1,11 @@
-// O que é puro e antes só era conferido pela janela: nomes, ordem da árvore, abas, operações do canvas, marcações, junção da sincronização e gravação de arquivos.
+// O que é puro e antes só era conferido pela janela: nomes, ordem da árvore, abas, operações do canvas, marcações, junção da sincronização, gravação de arquivos e observação da pasta.
+import { EventEmitter } from 'node:events'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { load } from './carregar.mjs'
 
-const { names, order, tabs, canvas, marks, merge, files, vaultOrder } = await load(
+const { names, order, tabs, canvas, marks, merge, files, vaultOrder, observe } = await load(
   {
     names: 'src/vault/names.ts',
     order: 'src/vault/order.ts',
@@ -13,7 +14,8 @@ const { names, order, tabs, canvas, marks, merge, files, vaultOrder } = await lo
     marks: 'src/timeline/marks.ts',
     merge: 'src/sync/merge.ts',
     files: 'electron/files.ts',
-    vaultOrder: 'electron/vault-order.ts'
+    vaultOrder: 'electron/vault-order.ts',
+    observe: 'electron/observe.ts'
   },
   'node'
 )
@@ -357,6 +359,60 @@ try {
   check('sem o arquivo, o cofre abre sem ordem guardada', !tree.entries().length)
 } finally {
   rmSync(temp, { recursive: true, force: true })
+}
+
+// Observar a pasta do cofre
+{
+  /** Um watch de mentira: os testes dizem quando ele falha ao abrir e quando dá erro depois de aberto. */
+  const opened = []
+  let refusals = 0
+  const fakeWatch = (root, options, listener) => {
+    if (refusals) {
+      refusals--
+      throw new Error('ENOENT')
+    }
+    const watcher = Object.assign(new EventEmitter(), { root, options, listener, closed: false, close: () => (watcher.closed = true) })
+    opened.push(watcher)
+    return watcher
+  }
+  const seen = []
+  const events = { change: (name) => seen.push(`mudou ${name}`), lost: () => seen.push('perdeu'), back: () => seen.push('voltou') }
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+  const until = async (test) => {
+    for (let i = 0; i < 200 && !test(); i++) await wait(5)
+    return test()
+  }
+  const observer = observe.observeFolder('cofre', events, fakeWatch, 5)
+  check('a pasta é observada com as subpastas', opened.length === 1 && opened[0].root === 'cofre' && opened[0].options.recursive === true)
+  opened[0].listener('change', 'Pasta\\nota.md')
+  opened[0].listener('rename', null)
+  check('as mudanças chegam com o nome, ou sem ele', same(seen, ['mudou Pasta\\nota.md', 'mudou null']), seen)
+  seen.length = 0
+  opened[0].emit('error', new Error('EPERM'))
+  check('depois de um erro, a pasta é solta', opened[0].closed)
+  check('e volta a ser observada sozinha, sem aviso de perda', (await until(() => opened.length === 2)) && same(seen, ['voltou']), seen)
+  opened[1].listener('change', 'depois.md')
+  check('as mudanças seguintes chegam', seen.at(-1) === 'mudou depois.md', seen)
+  seen.length = 0
+  refusals = 3
+  opened[1].emit('error', new Error('EPERM'))
+  check('com a pasta fora do ar, avisa uma vez só e continua tentando', (await until(() => opened.length === 3)) && same(seen, ['perdeu', 'voltou']), seen)
+  opened[0].emit('error', new Error('atrasado'))
+  await wait(30)
+  check('um erro atrasado de quem já foi solto não muda nada', opened.length === 3 && !opened[2].closed)
+  refusals = 1000
+  opened[2].emit('error', new Error('EPERM'))
+  await until(() => seen.includes('perdeu') && refusals < 998)
+  observer.close()
+  const left = refusals
+  await wait(60)
+  check('fechar o cofre para as tentativas', refusals === left && opened.length === 3, [refusals, left])
+  refusals = 0
+  const second = observe.observeFolder('outro', events, fakeWatch, 5)
+  second.close()
+  check('fechar solta a pasta', opened.at(-1).root === 'outro' && opened.at(-1).closed)
+  refusals = 1
+  check('se a pasta não abre da primeira vez, o erro é de quem pediu', (() => { try { observe.observeFolder('x', events, fakeWatch, 5); return false } catch { return true } })())
 }
 
 console.log(failed ? `${failed} falha(s)` : 'Tudo certo')
