@@ -1,10 +1,11 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Theme, UpdateState, VaultEvent } from '../src/platform/types'
+import type { Platform, Theme, UpdateState, VaultEvent } from '../src/platform/types'
 import type { Organize } from '../src/vault/order'
 import type { VaultLook } from '../src/vault/vault-look'
 import type { VaultSettings } from '../src/vault/vault-settings'
 
-contextBridge.exposeInMainWorld('mynotes', {
+/** O contrato confere a ponte: um método renomeado ou esquecido deixa de compilar. */
+const bridge = {
   pickVault: () => ipcRenderer.invoke('vault:pick'),
   vaultsHome: () => ipcRenderer.invoke('vault:home'),
   pickVaultsHome: (create: boolean) => ipcRenderer.invoke('vault:pick-home', create),
@@ -79,4 +80,6 @@ contextBridge.exposeInMainWorld('mynotes', {
     ipcRenderer.on('vault:event', handler)
     return () => ipcRenderer.off('vault:event', handler)
   }
-})
+} satisfies Omit<Platform, 'assetUrl'>
+
+contextBridge.exposeInMainWorld('mynotes', bridge)
