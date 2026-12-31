@@ -1,8 +1,10 @@
 /** Páginas do cofre em ordem de data, numa pista em perspectiva. A roda do mouse anda no tempo. */
 import { size as sizeOf, space } from '../ui/tokens'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { pagesNow } from '../ui/pages-store'
+import { usePagesAt } from '../ui/use-pages'
 import { Bar } from '../ui/Bar'
-import { Dialog, useModal } from '../ui/Dialog'
+import { Dialog } from '../ui/Dialog'
 import { DRAG } from '../ui/drag'
 import { HistoryButtons } from '../ui/HistoryButtons'
 import { IconButton } from '../ui/IconButton'
@@ -13,18 +15,16 @@ import { Empty, Hint } from '../ui/messages'
 import { type EditorTools, Note, ToolsContext } from '../ui/NoteCard'
 import { FilePicker } from '../ui/Picker'
 import { Presence } from '../ui/Presence'
-import { ProgressBar } from '../ui/ProgressBar'
 import { CheckSetting, Setting } from '../ui/Setting'
 import { useSetting } from '../ui/settings'
 import { newId } from '../canvas/operations'
 import { type FileEntry, type PageInfo, platform } from '../platform'
-import { splitNote } from '../vault/cover'
 import { type DateKeys, pagesOfBase } from '../base/base-pages'
 import { STICKIES } from '../vault/colors'
 import { folderOf, isBase, isNote, joinPath, titleOf } from '../vault/names'
 import type { OpenFile } from '../vault/open-file'
-import type { Property } from '../vault/properties'
 import { endOf, isEndName, type Moment, orderOf, parseMoment, startOf, textOf, yearOf } from './dates'
+import { type LazyTexts, lazyTexts } from './lazy-texts'
 import { inOrder, marksOf, marksOnRoad, placeMarks } from './marks'
 import { fadeAt, FAR, halfAt, heightAt, laneOf, NEAR, roadAt, scaleAt } from './perspective'
 import { parseTimeline, TimelineDoc, type TimelineItem, type TimelineMark } from './timeline-doc'
@@ -41,18 +41,18 @@ export interface TimelineProps extends EditorTools {
   onError(error: unknown): void
 }
 
-/** null: o arquivo não existe mais ou não pôde ser lido. */
-type Page = { text: string; items: Property[] } | null
 interface Entry {
   id: string
   path: string
-  page: Page
+  /** A página, como está no índice. null: o arquivo não existe mais. undefined: o índice ainda não respondeu. */
+  page: PageInfo | null | undefined
   start: Moment | null
   end: Moment | null
 }
 interface Memory {
   doc: TimelineDoc
-  pages: Map<string, Page>
+  /** O texto dos cartões já lidos, para aparecerem na hora ao voltar a esta aba. */
+  texts: LazyTexts
   /** A página da frente e quanto falta para a seguinte. */
   front?: { id: string; offset: number }
 }
@@ -63,70 +63,29 @@ const markColor = (color: string) => STICKIES.find(({ value }) => value === colo
 /** Quanto rolar para andar uma página. */
 const WHEEL = 240
 
-/** Quantas páginas são lidas ao mesmo tempo ao trazer uma base ou uma pasta. */
-const AT_ONCE = 16
-/** O progresso só aparece se a leitura demorar mais do que isto. */
-const PATIENCE = 250
-
-const readPage = async (path: string, readNote: (path: string) => Promise<string>): Promise<Page> => {
-  const text = await readNote(path).catch(() => null)
-  return text === null ? null : { text, items: splitNote(text).items ?? [] }
-}
-
-function usePages(paths: string[], known: Map<string, Page>, readNote: (path: string) => Promise<string>) {
-  const [pages, setPages] = useState(known)
-  const latest = useRef({ paths, readNote })
-  latest.current = { paths, readNote }
-  const load = useCallback(async (list: string[]) => {
-    const read = await Promise.all(list.map(async (path): Promise<[string, Page]> => [path, await readPage(path, latest.current.readNote)]))
-    setPages((old) => new Map([...old, ...read]))
-  }, [])
-  /** Páginas que já foram lidas antes de entrar na timeline. */
-  const put = useCallback((read: Map<string, Page>) => setPages((old) => new Map([...old, ...read])), [])
-  const have = useRef(pages)
-  have.current = pages
-  const opened = useRef(false)
-  const key = paths.join('\n')
-  useEffect(() => {
-    // Lidas de novo ao abrir: podem ter mudado enquanto a timeline estava fechada.
-    // Depois disso, só faltam as que entraram agora.
-    const list = key ? key.split('\n').filter((path) => !opened.current || !have.current.has(path)) : []
-    opened.current = true
-    if (list.length) void load(list)
-  }, [key, load])
-  useEffect(
-    () =>
-      platform.onVaultEvent((event) => {
-        if (event.type !== 'changed') return
-        const inside = new Set(latest.current.paths)
-        const changed = event.paths.filter((path) => inside.has(path))
-        if (changed.length) void load(changed)
-        // Uma que saiu da timeline é lida de novo se voltar.
-        const old = event.paths.filter((path) => !inside.has(path) && have.current.has(path))
-        if (old.length) setPages((pages) => new Map([...pages].filter(([path]) => !old.includes(path))))
-      }),
-    [load]
-  )
-  return { pages, put, ready: paths.every((path) => pages.has(path)) }
-}
+/** O texto é lido para os cartões da pista e para alguns além deles, que assim já estão prontos ao chegar. */
+const BEHIND = 3
+const AHEAD = 10
 
 const rangeOf = ({ start, end }: Entry) => (start ? textOf(start) + (end ? ` – ${textOf(end)}` : '') : end ? `até ${textOf(end)}` : '')
 /** Só com o fim, a página fica no lugar dele: "até c. 4000 a.C.". */
 const placeOf = ({ start, end }: Entry) => orderOf((start ?? end)!)
 const markOf = ({ start, end }: Entry) => (start ? yearOf(start) : `até ${yearOf(end!)}`)
 
-/** O mesmo cartão de página do canvas, com a data em cima. */
-const PageCard = memo(function PageCard({ entry }: { entry: Entry }) {
+/** O mesmo cartão de página do canvas, com a data em cima. text: undefined enquanto não foi lido, e o cartão mostra só o nome. null: o arquivo não pôde ser lido. */
+const PageCard = memo(function PageCard({ entry, text }: { entry: Entry; text: string | null | undefined }) {
   return (
     <div className="card">
       <div className="time-date">{rangeOf(entry)}</div>
-      {entry.page ? (
-        <Note path={entry.path} text={entry.page.text} />
+      {entry.page && text !== null ? (
+        <Note path={entry.path} text={text ?? ''} />
       ) : (
-        <div className="card-missing">
-          <p>Arquivo não encontrado</p>
-          <small>{entry.path}</small>
-        </div>
+        entry.page !== undefined && (
+          <div className="card-missing">
+            <p>Arquivo não encontrado</p>
+            <small>{entry.path}</small>
+          </div>
+        )
       )}
     </div>
   )
@@ -167,30 +126,6 @@ function DateDialog({ entry, item, onSave, onRemove, onClose }: { entry: Entry; 
         </div>
       </form>
     </Dialog>
-  )
-}
-
-/** Nada entra na timeline antes do fim, então cancelar a deixa como estava. */
-function LoadingDialog({ name, done, total, onCancel }: { name: string; done: number; total: number; onCancel(): void }) {
-  const percent = Math.floor((100 * done) / total)
-  return (
-    <dialog {...useModal(onCancel)} aria-label={`Trazendo ${name}`}>
-      <div className="dialog time-loading">
-        <div className="dialog-title">
-          <h2>Trazendo {name}</h2>
-          <strong>{percent}%</strong>
-        </div>
-        <ProgressBar label={`Trazendo ${name}`} percent={percent} />
-        <div className="time-buttons">
-          <Hint>
-            {done.toLocaleString('pt-BR')} de {total.toLocaleString('pt-BR')} páginas
-          </Hint>
-          <button data-focus onClick={onCancel}>
-            Cancelar
-          </button>
-        </div>
-      </div>
-    </dialog>
   )
 }
 
@@ -361,7 +296,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
   const [memory] = useState<Memory>(() => {
     const before = file.memory.view as Memory | undefined
     const doc = TimelineDoc.of(file, before?.doc)
-    const now = { doc, pages: before?.pages ?? new Map(), front: before?.front }
+    const now = { doc, texts: before?.texts ?? lazyTexts(readNote), front: before?.front }
     file.memory.view = now
     return now
   })
@@ -377,15 +312,16 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
 
   const pathOf = (item: TimelineItem) => (typeof item.file === 'string' ? item.file : '')
   const paths = useMemo(() => [...new Set(data.nodes.map(pathOf))].filter(isNote), [data])
-  const { pages, put, ready } = usePages(paths, memory.pages, readNote)
-  memory.pages = pages
+  // As datas vêm do índice: o texto de uma página só é lido quando o cartão dela está perto da frente.
+  const pages = usePagesAt(paths, onError)
+  const ready = useMemo(() => paths.every((path) => pages.has(path)), [paths, pages])
 
   const { dated, undated } = useMemo(() => {
     const all = data.nodes.flatMap((item): Entry[] => {
       const path = pathOf(item)
       if (!isNote(path)) return []
-      const page = pages.get(path) ?? null
-      const items = page?.items ?? []
+      const page = pages.get(path)
+      const items = page?.props ?? []
       return [{ id: item.id, path, page, start: parseMoment(item.date) ?? startOf(items, item.startKey ?? data.startKey), end: parseMoment(item.end) ?? endOf(items, item.endKey === undefined ? data.endKey : item.endKey) }]
     })
     return {
@@ -514,51 +450,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
     if (nodes.length) doc.apply({ ...doc.data, nodes: [...doc.data.nodes, ...nodes] })
     return nodes
   }
-  const dateOf = (page: Page) => startOf(page?.items ?? [], doc.data.startKey) ?? endOf(page?.items ?? [], doc.data.endKey)
-  const [loading, setLoading] = useState<{ name: string; done: number; total: number } | null>(null)
-  const job = useRef<{ stopped: boolean } | null>(null)
-  const cancel = () => {
-    if (job.current) job.current.stopped = true
-    job.current = null
-    setLoading(null)
-  }
-  useEffect(() => () => void (job.current && (job.current.stopped = true)), [])
-  /** Lê as páginas antes de elas entrarem na timeline. null: a pessoa cancelou. */
-  const bring = async (name: string, paths: string[]): Promise<Map<string, Page> | null> => {
-    if (job.current) return null
-    const mine = (job.current = { stopped: false })
-    const read = new Map<string, Page>()
-    const total = paths.length
-    const began = performance.now()
-    let shown = 0
-    const show = () => {
-      const now = performance.now()
-      if (mine.stopped || now - began < PATIENCE || now - shown < 50) return
-      shown = now
-      setLoading({ name, done: read.size, total })
-    }
-    // Um arquivo parado, à espera da nuvem, também precisa mostrar a janela.
-    const late = setTimeout(show, PATIENCE + 10)
-    const changed = new Set<string>()
-    const stop = platform.onVaultEvent((event) => event.type === 'changed' && event.paths.forEach((path) => changed.add(path)))
-    const take = async (left: string[]) => {
-      for (let path = left.pop(); path !== undefined && !mine.stopped; path = left.pop()) {
-        read.set(path, await readPage(path, readNote))
-        show()
-      }
-    }
-    const all = (list: string[]) => Promise.all(Array.from({ length: AT_ONCE }, () => take(list)))
-    try {
-      await all([...paths].reverse())
-      // As que mudaram enquanto as outras eram lidas.
-      await all(paths.filter((path) => changed.has(path)))
-      return mine.stopped ? null : read
-    } finally {
-      clearTimeout(late)
-      stop()
-      if (job.current === mine) cancel()
-    }
-  }
+  const dateOf = (page?: PageInfo | null) => startOf(page?.props ?? [], doc.data.startKey) ?? endOf(page?.props ?? [], doc.data.endKey)
   /** Uma página sem data pede a data logo, porque sem ela não há onde ficar. */
   const addPage = async (path: string) => {
     try {
@@ -568,7 +460,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
         setSelected(old)
         return index < 0 ? setDating(old) : goTo(index)
       }
-      const start = dateOf(await readPage(path, readNote))
+      const start = dateOf((await pagesNow([path])).get(path))
       const [{ id }] = add([path])
       wanted.current = id
       setSelected(id)
@@ -578,24 +470,25 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
     }
   }
   const addFolder = async (folder: string) => {
-    const have = known()
-    const list = files.map(({ path }) => path).filter((path) => isNote(path) && path.startsWith(`${folder}/`) && !have.has(path.toLowerCase()))
-    const read = await bring(titleOf(folder), list)
-    if (!read) return
-    const inside = list.filter((path) => dateOf(read.get(path)!))
-    put(new Map(inside.map((path) => [path, read.get(path)!])))
-    add(inside)
-    const out = list.length - inside.length
-    if (!list.length) onError(new Error(`Não há páginas novas em ${folder}.`))
-    else if (out) onError(new Error(out === 1 ? '1 página ficou de fora, porque não tem data.' : `${out} páginas ficaram de fora, porque não têm data.`))
+    try {
+      const have = known()
+      const list = files.map(({ path }) => path).filter((path) => isNote(path) && path.startsWith(`${folder}/`) && !have.has(path.toLowerCase()))
+      // As datas vêm do índice: nenhum texto é lido para saber quais entram.
+      const found = await pagesNow(list)
+      const inside = list.filter((path) => dateOf(found.get(path)))
+      add(inside)
+      const out = list.length - inside.length
+      if (!list.length) onError(new Error(`Não há páginas novas em ${folder}.`))
+      else if (out) onError(new Error(out === 1 ? '1 página ficou de fora, porque não tem data.' : `${out} páginas ficaram de fora, porque não têm data.`))
+    } catch (error) {
+      onError(error)
+    }
   }
   /** A base à espera da escolha da data. */
   const [dropped, setDropped] = useState<Dropped | null>(null)
   /** Entram as páginas com data. As que já estavam ficam, e passam a usar a data escolhida. */
-  const addPages = async ({ path, pages: found }: Dropped, keys: Keys) => {
+  const addPages = ({ path, pages: found }: Dropped, keys: Keys) => {
     const list = found.filter((page) => hasDate(page, keys))
-    const read = await bring(titleOf(path), list.map((page) => page.path).filter((path) => !pages.has(path)))
-    if (!read) return false
     const now = doc.data
     const same = (a: Moment | null, b: Moment | null) => (a && textOf(a)) === (b && textOf(b))
     // Se a timeline já acharia as mesmas datas sozinha, não há o que guardar em cada página.
@@ -605,13 +498,8 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
     const coming = new Set(list.map((page) => page.path.toLowerCase()))
     const fresh = list.filter((page) => !have.has(page.path.toLowerCase())).map((page) => ({ id: newId(), type: 'file', file: page.path, ...own }))
     const changed = now.nodes.some((node) => coming.has(pathOf(node).toLowerCase()) && (node.startKey !== own.startKey || node.endKey !== own.endKey))
-    if (!fresh.length && !changed) {
-      onError(new Error(`As páginas de ${titleOf(path)} já estão nesta timeline.`))
-      return true
-    }
-    put(read)
+    if (!fresh.length && !changed) return onError(new Error(`As páginas de ${titleOf(path)} já estão nesta timeline.`))
     doc.apply({ ...now, nodes: [...now.nodes.map((node) => (coming.has(pathOf(node).toLowerCase()) ? { ...node, ...own } : node)), ...fresh] })
-    return true
   }
   const addBase = async (path: string) => {
     try {
@@ -623,7 +511,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
       if (all.length > 1) return setDropped(base)
       const [key] = all
       const keys: Keys = isEndName(key) ? { endKey: key } : { startKey: key }
-      if (!(await addPages(base, keys))) return
+      addPages(base, keys)
       const out = pages.filter((page) => !hasDate(page, keys)).length
       if (out) onError(new Error(out === 1 ? '1 página ficou de fora, porque não tem data.' : `${out} páginas ficaram de fora, porque não têm data.`))
     } catch (error) {
@@ -720,13 +608,42 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
   const road = useMemo(() => roadAt(position, width, height), [position, width, height])
   const onRoad = useMemo(() => marksOnRoad(placedMarks, position, width, height, sizeOf('row-height'), space('gap-xs')), [placedMarks, position, width, height])
   const near = part(Math.ceil(position + NEAR), Math.floor(position + FAR) + 1)
+  const { texts } = memory
+  const [, redraw] = useState(0)
+  useLayoutEffect(() => {
+    texts.read = readNote
+    texts.onChange = () => redraw((count) => count + 1)
+    return () => {
+      texts.onChange = () => {}
+    }
+  }, [texts, readNote])
+  /** O que foi pedido da última vez, para não pedir de novo a cada quadro. */
+  const sought = useRef('')
+  // O texto dos cartões perto da frente, a começar pelos mais próximos. A posição que vale é a de at: quando a lista muda, a pista só se ajusta depois do desenho.
+  useLayoutEffect(() => {
+    if (!ready) return
+    const { position, target } = at.current
+    const goal = Math.round(target)
+    // Num salto longo, só o texto do destino: as páginas do caminho passam depressa demais para valer a leitura.
+    const far = Math.abs(goal - position) > AHEAD
+    const center = far ? goal : position
+    const list = [...new Set((far ? [goal] : [Math.round(position), goal]).flatMap((middle) => Array.from({ length: BEHIND + AHEAD + 1 }, (_, i) => middle - BEHIND + i)))]
+      .filter((index) => dated[index]?.page)
+      .sort((a, b) => Math.abs(a - center) - Math.abs(b - center))
+      // O carimbo muda quando o arquivo muda, e é o sinal para ler o texto de novo.
+      .map((index) => ({ path: dated[index].path, stamp: `${dated[index].page!.mtime}:${dated[index].page!.size}` }))
+    const key = list.map(({ path, stamp }) => `${stamp}|${path}`).join('\n')
+    if (key === sought.current) return
+    sought.current = key
+    texts.want(list)
+  })
   const cardScale = Math.max(0.3, Math.min(height / 1150, width * 0.0005))
   const yearSize = Math.min(height * 0.116, width * 0.042)
   const tools = useMemo(() => ({ preview, suggest, attach }), [preview, suggest, attach])
   const entryOf = (id: string) => [...dated, ...undated].find((entry) => entry.id === id)
   const datingEntry = dating && ready ? entryOf(dating) : undefined
   const keys = useMemo(
-    () => [...new Set([...pages.values()].flatMap((page) => page?.items.map((item) => item.key) ?? []))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    () => [...new Set([...pages.values()].flatMap((page) => page?.props?.map((item) => item.key) ?? []))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
     [pages]
   )
   const lastClick = useRef<string | null>(null)
@@ -841,7 +758,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
                 onContextMenu={(event) => cardMenu(event, entry)}
               >
                 <div className="time-face">
-                  <PageCard entry={entry} />
+                  <PageCard entry={entry} text={texts.get(entry.path)} />
                 </div>
               </div>
             )
@@ -944,14 +861,13 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
           />
         )}
       </Presence>
-      <Presence>{loading && <LoadingDialog {...loading} onCancel={cancel} />}</Presence>
       <Presence>
         {dropped && (
           <BaseDatesDialog
             dropped={dropped}
             onAdd={(keys) => {
               setDropped(null)
-              void addPages(dropped, keys).catch(onError)
+              addPages(dropped, keys)
             }}
             onClose={() => setDropped(null)}
           />

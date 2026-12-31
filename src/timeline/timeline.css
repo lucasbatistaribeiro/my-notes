@@ -54,6 +54,3 @@ dialog:has(.time-live)::backdrop { background: transparent; }
 .time-form { display: flex; flex-direction: column; gap: var(--gap-m); }
 .time-form label { display: flex; flex-direction: column; gap: var(--gap-xs); }
 .time-buttons { display: flex; align-items: center; justify-content: space-between; }
-.time-loading { gap: var(--gap-l); }
-.time-loading h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.time-loading strong, .time-loading .hint { font-variant-numeric: tabular-nums; }

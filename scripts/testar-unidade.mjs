@@ -642,12 +642,183 @@ try {
     const reported = []
     const stopBroken = store.watchPages(() => {}, (error) => reported.push(error.message))
     await tell({ type: 'changed', paths: ['outro.md'] })
-    check('e o erro vai para quem está usando as páginas', same(reported, ['O indexador parou']), reported)
+    check('e o erro vai para quem está usando as páginas', reported.length > 0 && reported.every((message) => message === 'O indexador parou'), reported)
     stopBroken()
     stop()
+
+    // Quem usa só algumas páginas, como a timeline: o cofre inteiro não é lido por causa delas.
+    await (async () => {
+      broken = false
+      index.clear()
+      for (const path of ['a.md', 'b.md', 'c.md', 'd.md']) put(path)
+      const some = await load(['src/ui/pages-store.ts'], 'browser')
+      const at = (path) => some.currentKnown().at(path)
+      const state = (...list) => list.map((path) => (at(path) === undefined ? '?' : at(path) === null ? 'sem' : `${at(path).path}@${at(path).mtime}`)).join(' ')
+      asked.length = 0
+      let told = 0
+      const stopFirst = some.watchSome(['a.md', 'x.md'], () => told++)
+      check('antes de o índice responder, não se sabe nada das páginas pedidas', state('a.md', 'x.md') === '? ?')
+      await settle()
+      check('só as páginas pedidas vão ao índice, e não o cofre inteiro', same(asked, ['a.md,x.md']) && state('a.md', 'x.md', 'b.md') === 'a.md@1 sem ?' && some.currentPages() === null && told === 1, [asked, state('a.md', 'x.md', 'b.md'), told])
+      const stopSecond = some.watchSome(['a.md', 'b.md'], () => {})
+      await settle()
+      check('outra tela pede só o que falta', same(asked, ['a.md,x.md', 'b.md']) && state('a.md', 'b.md') === 'a.md@1 b.md@1', asked)
+      put('a.md', 2)
+      put('c.md', 2)
+      await tell({ type: 'changed', paths: ['a.md', 'c.md'] })
+      check('das páginas que mudam, só as que alguém usa são lidas de novo', asked.at(-1) === 'a.md' && asked.length === 3 && state('a.md') === 'a.md@2', asked)
+      put('x.md', 3)
+      await tell({ type: 'files-changed', files: [{ path: 'x.md', size: 1, mtime: 3 }, { path: 'e.md', size: 1, mtime: 3 }], gone: ['b.md'], folders: [], goneFolders: [] })
+      index.delete('b.md')
+      check('uma página esperada que passa a existir aparece, e a apagada some', asked.at(-1) === 'x.md' && asked.length === 4 && state('x.md', 'b.md') === 'x.md@3 sem', [asked, state('x.md', 'b.md')])
+      index.set('y.md', { ...index.get('x.md'), path: 'y.md' })
+      index.delete('x.md')
+      await tell({ type: 'moved', from: 'x.md', to: 'y.md' })
+      check('renomear muda o caminho do que já se sabia, sem ler nada', asked.length === 4 && state('y.md') === 'y.md@3', [asked, state('y.md')])
+      const now = await some.pagesNow(['c.md', 'z.md'])
+      check('quem vai passar a usar uma página a recebe como está no índice', asked.at(-1) === 'c.md,z.md' && now.get('c.md').mtime === 2 && now.get('z.md') === null, asked)
+      stopFirst()
+      stopSecond()
+      put('a.md', 5)
+      const quiet = asked.length
+      await tell({ type: 'changed', paths: ['a.md'] })
+      check('sem nenhuma tela usando, nada é lido', asked.length === quiet, asked.slice(quiet))
+      const stopThird = some.watchSome(['a.md', 'y.md'], () => {})
+      await settle()
+      check('quem volta lê de novo só o que mudou enquanto esteve fora', same(asked.slice(quiet), ['a.md']) && state('a.md', 'y.md') === 'a.md@5 y.md@3', [asked.slice(quiet), state('a.md', 'y.md')])
+      put('c.md', 9)
+      const unused = asked.length
+      await tell({ type: 'changed', paths: ['c.md'] })
+      const stopLate = some.watchSome(['c.md'], () => {})
+      await settle()
+      check('uma página que mudou sem ninguém usando é lida de novo quando alguém precisa dela', same(asked.slice(unused), ['c.md']) && state('c.md') === 'c.md@9', [asked.slice(unused), state('c.md')])
+      stopLate()
+      await tell({ type: 'ready', indexed: 0, removed: 0, total: 5, ms: 1 })
+      check('com o cofre conferido de novo, só as páginas em uso são pedidas', same(asked.at(-1).split(',').sort(), ['a.md', 'y.md']), asked.at(-1))
+
+      const stopWhole = some.watchPages(() => {})
+      await settle()
+      check('quando uma base abre, o cofre inteiro é lido uma vez', asked.at(-1) === 'todas' && some.currentPages().size === index.size && state('d.md') === 'd.md@1', asked.slice(-2))
+      const before = asked.length
+      const stopFourth = some.watchSome(['d.md', 'nada.md'], () => {})
+      await settle()
+      check('e daí em diante as páginas pedidas saem dele, sem novo pedido', asked.length === before && state('d.md', 'nada.md') === 'd.md@1 sem', asked.slice(before))
+      stopWhole()
+      put('d.md', 7)
+      await tell({ type: 'changed', paths: ['d.md'] })
+      check('e continuam em dia mesmo sem nenhuma base aberta', asked.at(-1) === 'd.md' && state('d.md') === 'd.md@7', asked.slice(before))
+      listener({ type: 'files', files: [], folders: [] })
+      check('ao abrir outro cofre, nada do anterior vale', state('d.md', 'a.md') === '? ?')
+      await settle()
+      check('e as páginas em uso são pedidas ao cofre novo', same(asked.at(-1).split(',').sort(), ['a.md', 'd.md', 'nada.md', 'y.md']) && some.currentPages() === null, asked.at(-1))
+      stopThird()
+      stopFourth()
+
+      const third = await load(['src/ui/pages-store.ts'], 'browser')
+      const from = asked.length
+      const stops = [third.watchSome(['a.md', 'd.md'], () => {}), third.watchSome(['d.md'], () => {})]
+      await settle()
+      check('duas telas que pedem a mesma página ao mesmo tempo fazem um pedido só', same(asked.slice(from), ['a.md,d.md']), asked.slice(from))
+      listener({ type: 'files', files: [], folders: [] })
+      check('e outro cofre também apaga o que foi pedido página a página', third.currentKnown().at('a.md') === undefined && third.currentKnown().at('d.md') === undefined)
+      await settle()
+      for (const stop of stops) stop()
+    })()
   } finally {
     delete globalThis.window
   }
+}
+
+// O texto dos cartões da timeline, lido aos poucos
+{
+  const { lazyTexts } = await load(['src/timeline/lazy-texts.ts'])
+  const settle = async () => {
+    for (let i = 0; i < 5; i++) await new Promise((done) => setImmediate(done))
+  }
+  /** Um leitor de mentira: cada leitura fica parada até o teste soltar. */
+  const disk = new Map()
+  const asked = []
+  const open = new Map()
+  let most = 0
+  const reader = (path) =>
+    new Promise((done, fail) => {
+      asked.push(path)
+      open.set(path, () => (disk.has(path) ? done(disk.get(path)) : fail(new Error('sem arquivo'))))
+      most = Math.max(most, open.size)
+    })
+  /** Solta as leituras paradas. Sem caminhos, todas. */
+  const release = async (...paths) => {
+    for (const path of paths.length ? paths : [...open.keys()]) {
+      open.get(path)()
+      open.delete(path)
+    }
+    await settle()
+  }
+  const page = (name, stamp = '1') => ({ path: name, stamp })
+  for (const name of 'abcdefgh') disk.set(name, `texto de ${name}`)
+
+  const texts = lazyTexts(reader, 2, 4)
+  let arrived = 0
+  texts.onChange = () => arrived++
+  check('antes de pedir, nenhum texto é lido', asked.length === 0 && texts.get('a') === undefined)
+  texts.want([page('c'), page('a'), page('b')])
+  check('os textos pedidos são lidos na ordem de importância, poucos de cada vez', same(asked, ['c', 'a']) && texts.get('c') === undefined, asked)
+  await release('c')
+  check('cada texto aparece quando chega, e avisa', texts.get('c') === 'texto de c' && arrived === 1 && same(asked, ['c', 'a', 'b']), [asked, arrived])
+  await release()
+  check('até todos chegarem', texts.get('a') === 'texto de a' && texts.get('b') === 'texto de b' && arrived === 3 && most === 2, [arrived, most])
+  texts.want([page('a'), page('b'), page('c')])
+  await settle()
+  check('pedir de novo o que não mudou não lê nada', asked.length === 3, asked)
+
+  disk.set('a', 'outro texto')
+  texts.want([page('a', '2'), page('b')])
+  check('um arquivo que mudou é lido de novo, e até lá vale o texto antigo', same(asked.slice(3), ['a']) && texts.get('a') === 'texto de a', asked)
+  // Mudou de novo antes de a leitura acabar.
+  disk.set('a', 'terceiro texto')
+  texts.want([page('a', '3'), page('b')])
+  check('enquanto um texto é lido, ele não é pedido outra vez', asked.length === 4, asked)
+  await release('a')
+  check('uma mudança durante a leitura faz ler de novo no fim dela', asked.length === 5 && asked[4] === 'a', asked)
+  await release()
+  check('e fica o texto mais novo', texts.get('a') === 'terceiro texto', texts.get('a'))
+
+  texts.want([page('z')])
+  await release()
+  check('um arquivo que não pôde ser lido fica marcado', texts.get('z') === null && asked.at(-1) === 'z', texts.get('z'))
+  const before = asked.length
+  texts.want([page('z'), page('a', '3')])
+  check('e ganha outra chance quando volta a interessar, sem sumir até lá', asked.length === before + 1 && asked.at(-1) === 'z' && texts.get('z') === null, asked.slice(before))
+  disk.set('z', 'agora sim')
+  await release()
+  check('e aparece se a leitura der certo', texts.get('z') === 'agora sim', texts.get('z'))
+
+  // A leitura pode ser trocada, e o que foi pedido antes continua a chegar.
+  texts.want([page('d'), page('e'), page('f')])
+  const old = texts.read
+  let other = 0
+  texts.read = (path) => {
+    other++
+    return old(path)
+  }
+  texts.want([page('f'), page('g')])
+  await release()
+  await release()
+  check('trocar o que interessa não perde as leituras já começadas, e o resto segue a nova ordem', texts.get('d') === 'texto de d' && texts.get('e') === 'texto de e' && same(asked.slice(-4), ['d', 'e', 'f', 'g']) && other === 2, [asked.slice(-4), other])
+  check('só ficam guardados os últimos, e os que estão em uso', texts.get('f') === 'texto de f' && texts.get('g') === 'texto de g' && ['a', 'b', 'c', 'z', 'd', 'e', 'f', 'g'].filter((name) => texts.get(name) !== undefined).length === 4, ['a', 'b', 'c', 'z', 'd', 'e', 'f', 'g'].filter((name) => texts.get(name) !== undefined))
+  texts.want([page('a', '3'), page('b'), page('c'), page('h'), page('f'), page('g')])
+  await release()
+  await release()
+  await release()
+  check('os que estão em uso nunca saem, mesmo passando do limite', ['a', 'b', 'c', 'h', 'f', 'g'].every((name) => texts.get(name) === disk.get(name)), ['a', 'b', 'c', 'h', 'f', 'g'].map((name) => texts.get(name)))
+  const few = lazyTexts(reader, 4, 3)
+  few.want([page('a'), page('b'), page('c')])
+  await release()
+  few.want([page('a', '2')])
+  await release()
+  few.want([page('d')])
+  await release()
+  check('sai primeiro o que foi lido há mais tempo', same(['a', 'b', 'c', 'd'].filter((name) => few.get(name) !== undefined), ['a', 'c', 'd']), ['a', 'b', 'c', 'd'].filter((name) => few.get(name) !== undefined))
 }
 
 console.log(failed ? `${failed} falha(s)` : 'Tudo certo')

@@ -259,64 +259,57 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   key('Escape')
   await noDialog()
 
-  // Uma base grande, com a leitura dos arquivos mais lenta, como a de uma pasta na nuvem
+  // Uma base grande, com arquivos lentos de ler, como os de uma pasta na nuvem: as datas vêm do índice, e o texto só é lido para os cartões perto da frente
   const MANY = 400
   mkdirSync(join(vault, 'Grande'))
-  for (let i = 0; i < MANY; i++) writeFileSync(join(vault, `Grande/G${String(i).padStart(3, '0')}.md`), `---\nano: ${1500 + i}\n---\ntexto\n`)
+  for (let i = 0; i < MANY; i++) writeFileSync(join(vault, `Grande/G${String(i).padStart(3, '0')}.md`), `---\nano: ${1500 + i}\n---\ntexto ${i}\n`)
   writeFileSync(join(vault, 'Grande.base'), 'filters:\n  and:\n    - file.inFolder("Grande")\nviews:\n  - type: table\n    name: Tabela\n    order:\n      - file.name\n')
   await soon(() => run(`window.mynotes.pages().then((l) => l.filter((p) => p.path.startsWith('Grande/') && p.props?.length).length === ${MANY})`))
   const { ipcMain } = require('electron')
   const reading = ipcMain._invokeHandlers.get('file:read')
-  let [reads, wait] = [0, 50]
+  /** Cada leitura do texto de uma página da base, na ordem. */
+  const log = []
+  const pagesRead = () => [...new Set(log)].sort()
   ipcMain.removeHandler('file:read')
   ipcMain.handle('file:read', async (...args) => {
     if (String(args[1]).startsWith('Grande/')) {
-      reads++
-      await sleep(wait)
+      log.push(String(args[1]))
+      await sleep(50)
     }
     return reading(...args)
   })
-  const loading = `document.querySelector('dialog[open] .time-loading')`
-  const percents = async (until) => {
-    const seen = []
-    for (const end = Date.now() + 15000; Date.now() < end; ) {
-      const now = await run(`${loading} && [${loading}.querySelector('strong').textContent, ${loading}.querySelector('[role=progressbar]').getAttribute('aria-valuenow'), ${loading}.querySelector('.hint').textContent]`)
-      if (now) seen.push(now)
-      if (now ? parseInt(now[0]) >= until : seen.length) break
-      await sleep(30)
-    }
-    return seen
-  }
-  const quiet = read('Museu.timeline')
   const before2 = await marks()
   await dropFromTree('Grande.base')
-  const part = await percents(30)
-  check('uma base grande mostra a porcentagem', part.length > 1 && part.every(([text, now], i) => /^\d+%$/.test(text) && (now ?? '0') === String(parseInt(text)) && (!i || parseInt(text) >= parseInt(part[i - 1][0]))) && / de 400 páginas$/.test(part.at(-1)[2]), q(part))
-  if (process.env.MYNOTES_FOTOS) writeFileSync(join(process.env.MYNOTES_FOTOS, 'progresso.png'), (await t.page.capturePage()).toPNG())
-  check('nada entra antes do fim', read('Museu.timeline') === quiet && (await marks()) === before2)
-  await t.click('Cancelar')
-  await noDialog()
-  const stopped = reads
-  await sleep(700)
-  check('cancelar deixa a timeline como estava', read('Museu.timeline') === quiet && (await marks()) === before2, await marks())
-  check('e para de ler', reads - stopped <= 16 && reads < MANY, `${stopped} ${reads}`)
-  await dropFromTree('Grande.base')
-  await percents(10)
-  key('Escape')
-  await noDialog()
-  await sleep(300)
-  check('Esc também cancela', read('Museu.timeline') === quiet)
-  await dropFromTree('Grande.base')
-  const whole = await percents(101)
-  check('até o fim, todas entram juntas', whole.length > 3 && (await museum((d) => d.nodes.length === MANY + 4)) && (await noDialog()), q(whole.at(-1)))
-  await sleep(300)
-  const after = reads
-  undo()
+  check('uma base grande entra de uma vez, sem esperar a leitura dos arquivos', (await museum((d) => d.nodes.length === MANY + 4)) && log.length <= 20 && !(await run(`!!document.querySelector('dialog')`)), log.length)
+  check('com as páginas em ordem, pela data que está no índice', await soon(async () => (await marks()).includes('G349, 1849 | G350, 1850 | Ponte, 04/03/1850 | G351, 1851')), (await marks()).slice(0, 200))
+  check('a página que estava na frente continua na frente', await isAt('1850 352 de 404'), await now())
+  await calm()
+  const bodyOf = (name) => run(`${card(name)}?.textContent ?? ''`)
+  check('o cartão mostra o texto da página quando ele chega', await soon(async () => (await bodyOf('G351')).includes('texto 351')), await bodyOf('G351'))
+  check('e só é lido o texto das páginas perto da frente', log.length > 0 && log.length <= 20 && log.every((path) => Math.abs(Number(/\d+/.exec(path)[0]) - 351) <= 12), pagesRead().join())
+  key('Home')
+  check('ir para o começo lê o texto de lá', (await isAt('1500 1 de 404')) && (await soon(async () => (await bodyOf('G000')).includes('texto 0'))), await bodyOf('G000'))
+  await calm()
+  check('sem ler o das páginas do caminho', log.length <= 40 && !log.some((path) => /G(1|2)\d\d/.test(path)), pagesRead().join())
+  writeFileSync(join(vault, 'Grande/G000.md'), '---\nano: 1500\n---\noutro texto\n')
+  check('uma mudança de fora no texto aparece no cartão', await soon(async () => (await bodyOf('G000')).includes('outro texto')), await bodyOf('G000'))
+  writeFileSync(join(vault, 'Grande/G001.md'), '---\nano: 1950\n---\ntexto 1\n')
+  check('e uma na data muda a página de lugar', await soon(async () => (await marks()).startsWith('G000, 1500 | G002, 1502 | G003')), (await marks()).slice(0, 80))
+  await calm()
+  const after = log.length
+  const open = await tabs()
+  await doubleTap(await middle('G000'))
+  await soon(async () => (await tabs()) === open + 1 && (await run(`document.querySelector('header .title')?.textContent`)) === 'G000')
+  key('Tab', ['control', 'shift'])
+  await waitFor(`document.querySelector('.timeline')`, 'voltar à timeline')
+  // Só a página aberta na outra aba foi lida, pelo editor.
+  check('voltar à timeline mostra os cartões sem ler nada de novo', (await isAt('1500 1 de 404')) && (await soon(async () => (await bodyOf('G000')).includes('outro texto'))) && log.slice(after).every((path) => path === 'Grande/G000.md'), `${await now()} ${log.slice(after).join()}`)
+  const back = log.length
+  await run(`document.querySelector('[aria-label="Desfazer"]').click()`)
   check('desfazer tira todas num passo', (await museum((d) => d.nodes.length === 4)) && (await order(before2)), await marks())
-  wait = 0
   await run(`document.querySelector('[aria-label="Refazer"]').click()`)
-  check('refazer não lê tudo de novo', (await museum((d) => d.nodes.length === MANY + 4)) && reads === after, `${after} ${reads}`)
-  undo()
+  check('refazer não lê tudo de novo', (await museum((d) => d.nodes.length === MANY + 4)) && (await soon(async () => (await now()).endsWith(' de 404'))) && log.length - back <= 14, log.slice(back).join())
+  await run(`document.querySelector('[aria-label="Desfazer"]').click()`)
   await museum((d) => d.nodes.length === 4)
   ipcMain.removeHandler('file:read')
   ipcMain.handle('file:read', reading)

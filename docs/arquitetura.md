@@ -143,7 +143,8 @@ Cada cofre tem um banco SQLite no aparelho, fora da pasta do cofre. Ele pode ser
 
 - **Primeira abertura:** o app lê o cofre inteiro em segundo plano e mostra o progresso. A árvore e o editor já podem ser usados, e a busca avisa que está incompleta.
 - **Aberturas seguintes:** compara tamanho e data dos arquivos e lê só o que mudou.
-- **Páginas das bases:** as propriedades de todas as páginas ficam numa cópia só para a janela (`src/ui/pages-store.ts`). As bases, as bases dentro de uma página e a timeline leem dali: o cofre inteiro é lido uma vez, e depois só as páginas que mudam.
+- **Páginas das bases e da timeline:** as propriedades das páginas ficam numa cópia só para a janela (`src/ui/pages-store.ts`). As bases e as bases dentro de uma página usam o cofre inteiro: ele é lido uma vez, e depois só as páginas que mudam. A timeline pede ao índice só as páginas dela, e usa as do cofre inteiro se uma base já o leu.
+- **Cartões da timeline:** as datas vêm do índice, e o texto só é lido para os cartões perto da frente (`src/timeline/lazy-texts.ts`). Abrir uma timeline com milhares de páginas não lê milhares de arquivos. Enquanto o índice confere o cofre, ao abrir o app, a timeline espera por ele, como as bases.
 - **Linhas de uma base:** o resultado dos filtros e os valores da ordem ficam guardados por página (`src/base/rows.ts`). Gravar uma página calcula só ela e a põe no lugar. O que depende de outras páginas é refeito quando alguma muda, e o que depende da hora, a cada vez.
 - **Lista de arquivos:** vai inteira do índice para a tela uma vez, ao abrir o cofre. Depois, cada arquivo criado, apagado ou movido manda só a diferença (`src/vault/file-list.ts`).
 - **Busca:** o FTS5 ignora acentos e maiúsculas e encontra pelo começo da palavra.
