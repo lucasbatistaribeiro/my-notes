@@ -14,7 +14,7 @@ async function main() {
   const t = await start()
   const { run, open, type, key, waitFor, click } = t
   const saved = () => waitFor(`document.querySelector('.save-status')?.textContent === 'Salvo'`, 'salvar')
-  const attempt = (path) => run(`window.mynotes.readFile(${JSON.stringify(path)}).then(() => 'leu', () => 'recusou')`)
+  const attempt = (path, method = 'readFile') => run(`window.mynotes[${JSON.stringify(method)}](${JSON.stringify(path)}).then(() => 'leu', () => 'recusou')`)
   const search = (query) => run(`window.mynotes.search(${JSON.stringify(query)}).then((r) => r.hits.map((h) => h.path).join())`)
   await t.ready()
 
@@ -120,8 +120,10 @@ async function main() {
 
   // Segurança
   const refused = []
-  for (const path of ['../segredo.md', join(vault, '../segredo.md'), '.obsidian/app.json', 'Pasta/../../segredo.md', '']) refused.push(await attempt(path))
+  for (const path of ['../segredo.md', join(vault, '../segredo.md'), '.obsidian/app.json', 'Pasta/../../segredo.md', '']) refused.push(await attempt(path), await attempt(path, 'fileHash'))
   check('caminhos fora do cofre são recusados', refused.every((r) => r === 'recusou'), refused.join())
+  const stamps = await run(`Promise.all(['LF.md', 'CRLF.md', 'Quadro.canvas'].map(async (path) => (await window.mynotes.readFile(path)).hash === (await window.mynotes.fileHash(path)))).then((same) => same.join())`)
+  check('o hash pedido sozinho é o mesmo que vem com o texto', stamps === 'true,true,true' && /^[0-9a-f]{40}$/.test(await run(`window.mynotes.fileHash('LF.md')`)), stamps)
   check('a interface não tem acesso ao Node', await run(`typeof require === 'undefined' && typeof process === 'undefined'`))
   await click('Latin1')
   const encoding = await waitFor(`document.querySelector('[role=alert]')?.textContent.includes('UTF-8')`, 'aviso UTF-8').catch(() => false)

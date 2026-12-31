@@ -24,6 +24,7 @@ const bridge = {
   deleteVault: (path: string) => ipcRenderer.invoke('vault:delete', path),
   setVaultLook: (path: string, look: VaultLook) => ipcRenderer.invoke('vault:look', path, look),
   readFile: (path: string) => ipcRenderer.invoke('file:read', path),
+  fileHash: (path: string) => ipcRenderer.invoke('file:hash', path),
   readPart: (path: string, begin: number, end: number) => ipcRenderer.invoke('file:read-part', path, begin, end),
   writeFile: (path: string, text: string, expectedHash: string) =>
     ipcRenderer.invoke('file:write', path, text, expectedHash),

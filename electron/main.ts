@@ -577,6 +577,8 @@ function registerHandlers() {
     const file = await resolveInVault(currentVault().root, path)
     return viewOnly(file) ? readStamp(file) : readText(file)
   })
+  // Lido aos poucos e sem virar texto: é o que a tela pede a cada mudança no arquivo aberto, inclusive depois das gravações do próprio app.
+  ipcMain.handle('file:hash', async (_, path: unknown) => (await readStamp(await resolveInVault(currentVault().root, path))).hash)
   ipcMain.handle('file:read-part', async (_, path: unknown, begin: unknown, end: unknown) => {
     const file = await resolveInVault(currentVault().root, path)
     if (!isPdf(file)) throw new Error('Este tipo de arquivo não é lido por partes')

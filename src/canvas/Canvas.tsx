@@ -475,7 +475,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     const clean = first.replace(/[\\/:*?"<>|#^[\]\0-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).replace(/^[.\s]+|[.\s]+$/g, '')
     try {
       const path = await platform.createFile(joinPath(folderOf(file.path), `${nameProblem(clean) ? 'Sem título' : clean}.md`))
-      const { hash } = await platform.readFile(path)
+      const hash = await platform.fileHash(path)
       if (!(await platform.writeFile(path, text, hash)).ok) throw new Error('A nota nova mudou antes de receber o texto. O cartão continua como estava.')
       doc.apply((data) => patchNodes(data, (node) => (node.id === id ? { type: 'file', file: path, text: undefined, mynotes: undefined, ...(lookOf(node) && FILE_SIZE) } : undefined)))
     } catch (error) {

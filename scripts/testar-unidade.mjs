@@ -422,9 +422,11 @@ try {
   const disk = { text: 'início\n', hash: 'h0' }
   const written = []
   let failing = 0
+  let [texts, hashes] = [0, 0]
   globalThis.window = {
     mynotes: {
-      readFile: async () => ({ text: disk.text, hash: disk.hash }),
+      readFile: async () => (texts++, { text: disk.text, hash: disk.hash }),
+      fileHash: async () => (hashes++, disk.hash),
       writeFile: async (_, text, expected) => {
         written.push(text)
         if (failing) {
@@ -449,6 +451,11 @@ try {
   }
   try {
     const file = await OpenFile.open('Nota.md')
+    const unchanged = await file.changedOutside()
+    Object.assign(disk, { text: 'outro\n', hash: 'h-fora' })
+    const changed = await file.changedOutside()
+    Object.assign(disk, { text: 'início\n', hash: 'h0' })
+    check('saber se o arquivo mudou por fora não traz o texto de novo', !unchanged && changed && texts === 1 && hashes === 2, [unchanged, changed, texts, hashes])
     const states = []
     file.onStatus = (status) => states.push(typeof status === 'string' ? status : 'erro')
     failing = 2
@@ -490,7 +497,7 @@ try {
     check('uma mudança de fora não é tentada de novo nem coberta', states.at(-1) === 'conflict' && written.length === refused && disk.text === 'de fora\n' && file.dirty, [states, written, disk])
     await file.keepMine()
     await drain()
-    check('até a pessoa escolher a versão dela', disk.text === 'quinta\n' && !file.dirty, disk)
+    check('até a pessoa escolher a versão dela', disk.text === 'quinta\n' && !file.dirty && texts === 1, [disk, texts])
 
     failing = 5
     file.edit(() => 'sexta\n')

@@ -211,6 +211,8 @@ export interface Platform {
   /** Muda o quadrado de um cofre da lista. Fica guardado no próprio cofre. */
   setVaultLook(path: string, look: VaultLook): Promise<RecentVault[]>
   readFile(path: string): Promise<FileContent>
+  /** Só o hash, para saber se o arquivo mudou sem trazer o texto de novo. */
+  fileHash(path: string): Promise<string>
   /** Lê um PDF por partes, para um arquivo grande não ir inteiro para a memória. O fim não entra e pode passar do tamanho. */
   readPart(path: string, begin: number, end: number): Promise<FilePart>
   /** Só grava se o arquivo ainda tiver o hash esperado. */
