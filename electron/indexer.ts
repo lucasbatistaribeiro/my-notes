@@ -1,4 +1,5 @@
 /** Processo separado: lê o cofre e mantém o índice SQLite sem travar a interface. */
+import { rmSync } from 'node:fs'
 import { readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import Database from 'better-sqlite3'
@@ -47,8 +48,25 @@ const send = (message: IndexerMessage) => process.parentPort.postMessage(message
 const emit = (event: VaultEvent) => send({ event })
 const linkName = (path: string) => baseOf(path).replace(/\.md$/i, '').toLowerCase()
 
+/** O índice é um cache: se o arquivo estiver corrompido, é apagado e refeito a partir do cofre. */
 function openDatabase(file: string) {
+  try {
+    prepareDatabase(file)
+  } catch {
+    try {
+      db?.close()
+    } catch {
+      // Um banco que não abriu pode não fechar.
+    }
+    for (const suffix of ['', '-wal', '-shm']) rmSync(file + suffix, { force: true })
+    prepareDatabase(file)
+  }
+}
+
+function prepareDatabase(file: string) {
   db = new Database(file)
+  // Lê o arquivo inteiro uma vez: um banco estragado costuma abrir e só falhar na primeira consulta.
+  if (db.pragma('quick_check', { simple: true }) !== 'ok') throw new Error('Índice corrompido')
   db.pragma('journal_mode = WAL')
   db.pragma('synchronous = NORMAL')
   db.function('plain', { deterministic: true }, (text) => plain(String(text)))
