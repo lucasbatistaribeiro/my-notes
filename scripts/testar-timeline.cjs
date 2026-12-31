@@ -318,6 +318,12 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   ipcMain.removeHandler('file:read')
   ipcMain.handle('file:read', reading)
 
+  // No Windows, maiúsculas e minúsculas não distinguem um arquivo: uma timeline escrita com outra caixa continua achando a página
+  writeFileSync(join(vault, 'Caixa.timeline'), JSON.stringify({ nodes: [{ id: 'r', type: 'file', file: 'ROMANO.md' }, { id: 'a', type: 'file', file: 'ano.MD' }] }))
+  await row('Caixa.timeline')
+  check('um caminho com outras maiúsculas acha a página, com a data dela', await soon(async () => /(^| \| )ROMANO, \d/.test(await marks()) && /(^| \| )ano, 1900/.test(await marks())), await marks())
+  check('e o cartão mostra o texto, e não que o arquivo sumiu', await soon(() => run(`(() => { const c = ${card('ROMANO')}; return !!c && c.textContent.includes('Propriedades') && !c.querySelector('.card-missing') })()`)), await run(`${card('ROMANO')}?.textContent ?? ''`))
+
   // Marcações: um período com nome e cor
   const products = { SK4: 1956, T3: 1958, T1000: 1963, TP1: 1959, 'Vitsœ 606': 1960, 'Aromaster': 1972, ET22: 1976, AB1: 1987 }
   for (const [name, year] of Object.entries(products)) writeFileSync(join(vault, `${name}.md`), `---\nano: ${year}\n---\n`)

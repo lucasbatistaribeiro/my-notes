@@ -311,7 +311,10 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
   }, [doc, file])
 
   const pathOf = (item: TimelineItem) => (typeof item.file === 'string' ? item.file : '')
-  const paths = useMemo(() => [...new Set(data.nodes.map(pathOf))].filter(isNote), [data.nodes])
+  /** O caminho de cada arquivo como está no cofre. No Windows, maiúsculas e minúsculas não distinguem um arquivo, mas o índice guarda o caminho como ele é. */
+  const real = useMemo(() => new Map(files.map(({ path }) => [path.toLowerCase(), path])), [files])
+  const realOf = useCallback((path: string) => real.get(path.toLowerCase()) ?? path, [real])
+  const paths = useMemo(() => [...new Set(data.nodes.map(pathOf).filter(isNote).map(realOf))], [data.nodes, realOf])
   // As datas vêm do índice: o texto de uma página só é lido quando o cartão dela está perto da frente.
   const pages = usePagesAt(paths, onError)
   const ready = useMemo(() => paths.every((path) => pages.has(path)), [paths, pages])
@@ -320,7 +323,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
     const all = data.nodes.flatMap((item): Entry[] => {
       const path = pathOf(item)
       if (!isNote(path)) return []
-      const page = pages.get(path)
+      const page = pages.get(realOf(path))
       const items = page?.props ?? []
       return [{ id: item.id, path, page, start: parseMoment(item.date) ?? startOf(items, item.startKey ?? data.startKey), end: parseMoment(item.end) ?? endOf(items, item.endKey === undefined ? data.endKey : item.endKey) }]
     })
@@ -328,7 +331,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
       dated: all.filter((entry) => entry.start || entry.end).sort((a, b) => placeOf(a) - placeOf(b) || Number(!!a.start) - Number(!!b.start) || a.path.localeCompare(b.path, 'pt-BR')),
       undated: all.filter((entry) => !entry.start && !entry.end)
     }
-  }, [data, pages])
+  }, [data, pages, realOf])
 
   // A posição é contada em páginas. A tela segue o destino aos poucos.
   const last = Math.max(0, dated.length - 1)
