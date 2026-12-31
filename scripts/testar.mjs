@@ -150,6 +150,7 @@ const canvasFiles = {
     edges: []
   }),
   'Errado.canvas': '{"nodes":[{"id":"a"}]}',
+  'Html.canvas': JSON.stringify({ nodes: [{ id: 'h', type: 'text', text: '<dialog open>janela</dialog><input value="campo"><b class="menu" style="color:red">forte</b>\n\n- [x] feita', x: 0, y: 0, width: 300, height: 200 }], edges: [] }),
   'Ficha.canvas': JSON.stringify({ nodes: [{ id: 'f', type: 'file', file: 'Ficha.md', x: 0, y: 0, width: 400, height: 500 }], edges: [] }),
   'Ficha.md': '\uFEFF---\r\nnascimento: 1907-06-17\r\nviva: true\r\nlivro: "[[Outra nota|Livro]]"\r\nvazia:\r\nestilos:\r\n  - Um\r\n  - Dois\r\ntags: [design]\r\ncover: "[[Ponto.png]]"\r\n---\r\n# ficha\r\ncorpo\r\n',
   'Pasta/Nota.md': 'conteúdo da nota\n',
