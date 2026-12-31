@@ -66,6 +66,8 @@ As regras do projeto, as convenções de código e as receitas estão em [AGENTS
 - **Aviso do Windows:** o instalador não tem assinatura digital, que é paga. Por isso o SmartScreen pode avisar na primeira vez. Clique em "Mais informações" e em "Executar assim mesmo".
 - **Desinstalar:** não apaga os cofres nem as preferências.
 
+O `npm run build` para com um aviso quando o processo principal usa uma biblioteca que o instalador não leva (`scripts/conferir-pacote.mjs`). Ela precisa entrar em `files`, no `electron-builder.yml`, ou ser embutida pelo `electron.vite.config.ts`.
+
 `node scripts/testar-pacote.mjs` confere o programa empacotado.
 
 `node scripts/testar-atualizacao.mjs` instala uma cópia de teste com o nome antigo do app, `mynotion-teste`, e a atualiza de verdade para `My Notes Teste`, sem tocar no app instalado. Leva cerca de 2 minutos.

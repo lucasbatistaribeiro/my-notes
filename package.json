@@ -7,7 +7,7 @@
   "main": "out/main/main.js",
   "scripts": {
     "dev": "install-electron && electron-vite dev",
-    "build": "electron-vite build && node scripts/licencas.mjs",
+    "build": "electron-vite build && node scripts/conferir-pacote.mjs && node scripts/licencas.mjs",
     "start": "install-electron && electron-vite preview",
     "instalador": "npm run build && electron-builder --win --publish never",
     "typecheck": "tsc --noEmit && tsc --noEmit -p electron",

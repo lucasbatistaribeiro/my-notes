@@ -125,7 +125,7 @@ Os valores de design e os componentes estão em [docs/interface.md](docs/interfa
 3. Índice em `electron/indexer.ts` e atualização de links em `electron/main.ts`.
 4. Tipo na sincronização, em `electron/sync/engine.ts`.
 
-**Dependência nova no processo principal:** além do `package.json`, ela precisa entrar em `files` no `electron-builder.yml` ou ser embutida pelo `electron.vite.config.ts`. Sem isso, funciona no desenvolvimento e quebra no app instalado. Confira com `node scripts/testar-pacote.mjs`.
+**Dependência nova no processo principal:** além do `package.json`, ela precisa entrar em `files` no `electron-builder.yml` ou ser embutida pelo `electron.vite.config.ts`. Sem isso, funciona no desenvolvimento e quebra no app instalado. O `npm run build` confere isso e para com um aviso (`scripts/conferir-pacote.mjs`). O programa empacotado se confere com `node scripts/testar-pacote.mjs`.
 
 ## Testes
 
