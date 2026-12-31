@@ -53,11 +53,11 @@ class PanelWidget extends WidgetType {
   ) {
     super()
   }
-  eq(other: PanelWidget) {
+  override eq(other: PanelWidget) {
     const [page, old] = [this.page, other.page]
     return page?.name === old?.name && page?.editing === old?.editing && page?.coversHidden === old?.coversHidden && page?.locked === old?.locked && !other.items === !this.items && other.yaml === this.yaml && other.adding === this.adding && other.cover?.url === this.cover?.url && other.image?.url === this.image?.url
   }
-  get estimatedHeight() {
+  override get estimatedHeight() {
     return (this.page ? 140 : 40) + (this.items?.length ?? 0) * 38 + ((this.page ? this.cover && !this.page.coversHidden : this.image) ? 220 : 0)
   }
   toDOM(view: EditorView) {
@@ -67,7 +67,7 @@ class PanelWidget extends WidgetType {
     this.updateDOM(box, view)
     return box
   }
-  updateDOM(box: HTMLElement, view: EditorView) {
+  override updateDOM(box: HTMLElement, view: EditorView) {
     const root = roots.get(box)
     if (!root) return false
     root.render(
@@ -98,17 +98,17 @@ class PanelWidget extends WidgetType {
     )
     return true
   }
-  destroy(box: HTMLElement) {
+  override destroy(box: HTMLElement) {
     // O React não deixa desmontar enquanto ele mesmo está montando outra tela.
     setTimeout(() => roots.get(box)?.unmount())
   }
-  ignoreEvent() {
+  override ignoreEvent() {
     return true
   }
 }
 
 class WarningWidget extends WidgetType {
-  eq() {
+  override eq() {
     return true
   }
   toDOM() {

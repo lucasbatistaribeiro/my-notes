@@ -122,7 +122,7 @@ export function openPdf(box: HTMLDivElement, file: OpenFile, events: PdfEvents) 
   thread.addEventListener('error', fail, { signal })
 
   class Parts extends PDFDataRangeTransport {
-    requestDataRange(begin: number, end: number) {
+    override requestDataRange(begin: number, end: number) {
       readPart(file, begin, end, this.length).then(({ data }) => signal.aborted || this.onDataRange(begin, data), fail)
     }
   }

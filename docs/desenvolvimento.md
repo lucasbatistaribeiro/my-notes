@@ -18,7 +18,7 @@ O app pede a pasta de um cofre. Use uma pasta de teste, não as suas notas.
 | Comando | O que faz |
 |---|---|
 | `npm run dev` | Abre o app e recarrega a tela a cada mudança |
-| `npm run typecheck` | Confere os tipos |
+| `npm run typecheck` | Confere os tipos, da tela e do processo principal |
 | `npm test` | Compila e roda todas as baterias num cofre temporário |
 | `node scripts/testar.mjs editor` | Roda só uma bateria, depois de `npm run build` |
 | `npm run test:sync` | Testa a sincronização experimental ([preparar o CouchDB](#preparar-o-couchdb-de-teste)) |

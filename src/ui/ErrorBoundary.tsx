@@ -4,7 +4,7 @@ type Props = { children: ReactNode; /** Muda quando o conteúdo muda, para a tel
 
 /** Um erro numa tela não pode deixar a janela em branco: mostra o que houve e deixa tentar de novo. */
 export class ErrorBoundary extends Component<Props, { error: Error | null; scope?: string }> {
-  state: { error: Error | null; scope?: string } = { error: null, scope: this.props.scope }
+  override state: { error: Error | null; scope?: string } = { error: null, scope: this.props.scope }
 
   static getDerivedStateFromError(error: unknown) {
     return { error: error instanceof Error ? error : new Error(String(error)) }
@@ -14,7 +14,7 @@ export class ErrorBoundary extends Component<Props, { error: Error | null; scope
     return props.scope === state.scope ? null : { error: null, scope: props.scope }
   }
 
-  render() {
+  override render() {
     const { error } = this.state
     if (!error) return this.props.children
     return (

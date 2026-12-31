@@ -30,7 +30,7 @@ App de notas para Windows, de código aberto e domínio público. As notas são 
 |---|---|
 | `npm install` | Instala. O `.npmrc` impede o npm de compilar o SQLite |
 | `npm run dev` | Abre o app e recarrega a cada mudança |
-| `npm run typecheck` | Confere os tipos |
+| `npm run typecheck` | Confere os tipos, da tela e do processo principal |
 | `npm run build` | Compila para `out/` |
 | `node scripts/testar.mjs <bateria>` | Roda uma bateria de testes. Exige `npm run build` antes |
 | `npm test` | Compila e roda todas as baterias |
@@ -59,7 +59,7 @@ Regras de dependência:
 
 - Só `src/main.tsx` importa `src/app`.
 - `src/ui` não importa `app`, `canvas`, `timeline` nem `base`.
-- `src` nunca importa `electron` nem módulos `node:`. A tela roda em sandbox.
+- `src` nunca importa `electron` nem módulos `node:`. A tela roda em sandbox. O `tsconfig.json` da raiz confere a tela sem os tipos do Node, e o `electron/tsconfig.json` confere o processo principal sem os da tela.
 - A tela fala com o Electron só por `platform.x()`. Nunca use `window.mynotes` direto.
 - O que aparece em mais de uma área fica em `src/ui`. Cada área tem o seu CSS, ao lado do código.
 

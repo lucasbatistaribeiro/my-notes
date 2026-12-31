@@ -10,7 +10,7 @@
     "build": "electron-vite build && node scripts/licencas.mjs",
     "start": "install-electron && electron-vite preview",
     "instalador": "npm run build && electron-builder --win --publish never",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p electron",
     "gerar-cofre": "node scripts/gerar-cofre.mjs",
     "test": "npm run build && node scripts/testar.mjs",
     "test:sync": "npm run build && node scripts/testar-sync.mjs",

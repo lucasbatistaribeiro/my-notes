@@ -7,9 +7,12 @@
     "jsx": "react-jsx",
     "strict": true,
     "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["node", "vite/client"]
+    "types": ["vite/client"]
   },
-  "include": ["src", "electron", "electron.vite.config.ts"]
+  "include": ["src"]
 }
