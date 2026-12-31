@@ -532,6 +532,21 @@ testCanvas(async ({ t, run, key, type, waitFor, click, page, frame, mouse, down,
   await t.fill('Ponto')
   check('escolher uma imagem do cofre', await file('Novo.canvas', (d) => d.nodes.length === 5 && d.nodes[4].file === 'Ponto.png'), read('Novo.canvas'))
 
+  // Colar o que outro programa pôs na área de transferência
+  const pasted = (text) =>
+    run(`(() => { const data = new DataTransfer(); data.setData('application/x-mynotes-canvas', ${q(text)}); document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true })); return document.querySelectorAll('.react-flow__node').length })()`)
+  const cards = await run(`document.querySelectorAll('.react-flow__node').length`)
+  const afterBad = [await pasted('isto não é um canvas'), await pasted('{"nodes":[{"id":"z"}]}'), await pasted('{"nodes":"x"}')]
+  await sleep(300)
+  check('colar dados inválidos não cria cartões nem quebra o quadro', afterBad.every((n) => n === cards) && (await run(`document.querySelectorAll('.react-flow__node').length`)) === cards && (await file('Novo.canvas', (d) => d.nodes.length === cards)), afterBad.join())
+
+  // HTML escrito num cartão
+  await canvas('Html')
+  await waitFor(`document.querySelector('.card-body b')`, 'cartão com HTML')
+  const html = await run(`(() => { const body = document.querySelector('.card-body'); const box = body.querySelector('input'); return { dialog: !!body.querySelector('dialog'), inputs: body.querySelectorAll('input').length, box: box?.type + ':' + box?.disabled + ':' + box?.checked, attrs: body.querySelector('b').getAttributeNames().join() } })()`)
+  check('o HTML de um cartão não traz janela, campo, classe nem estilo', !html.dialog && html.inputs === 1 && html.attrs === '', JSON.stringify(html))
+  check('e a caixa de uma tarefa continua, desligada', html.box === 'checkbox:true:true', html.box)
+
   await run(`[...document.querySelectorAll('.row')].find((r) => r.title === 'Errado.canvas').click()`)
   check('canvas com erro avisa e não é alterado', (await soon(async () => (await t.text('.empty')).includes('erro no arquivo'))) && read('Errado.canvas') === '{"nodes":[{"id":"a"}]}')
 })

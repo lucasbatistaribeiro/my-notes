@@ -817,7 +817,14 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     const items = data.getData(CLIPBOARD)
     const text = data.getData('text/plain')
     if (items) {
-      const copied = JSON.parse(items) as Items
+      // O que vem da área de transferência pode ter sido posto por outro programa: passa pelo mesmo validador de um arquivo.
+      let copied: Items
+      try {
+        copied = parseCanvas(items)
+      } catch {
+        return
+      }
+      if (!copied.nodes.length) return
       const { x, y, width, height } = boundsOf(copied.nodes)
       insert(copied, { x: at.x - x - width / 2, y: at.y - y - height / 2 })
     } else if (data.files.length && !text) void addFiles([...data.files], at)
