@@ -306,15 +306,25 @@ for (const [name, content] of Object.entries(zoomFiles)) writeFileSync(join(zoom
 
 /** Quanto uma bateria pode demorar. Num computador ocupado, MYNOTES_LIMITE dá mais tempo, em segundos. */
 const LIMIT = (Number(process.env.MYNOTES_LIMITE) || 90) * 1000
+/** Quantas baterias rodam ao mesmo tempo. Todas juntas disputam a máquina e falham por tempo. */
+const TOGETHER = Number(process.env.MYNOTES_JUNTAS) || 3
+const ERRORS_KEPT = 2000
 
 /** Roda um teste no app e devolve o que ele escreveu. */
 const play = (script, env, program = electron) =>
   new Promise((done) => {
-    const child = spawn(program, [join(here, script)], { stdio: ['ignore', 'pipe', 'ignore'], timeout: LIMIT, env: { ...process.env, ...env } })
+    const child = spawn(program, [join(here, script)], { stdio: ['ignore', 'pipe', 'pipe'], timeout: LIMIT, env: { ...process.env, ...env } })
     let text = ''
+    let problems = ''
     child.stdout.setEncoding('utf8').on('data', (part) => (text += part))
-    // Sem código de saída, a bateria foi encerrada pelo limite de tempo.
-    child.on('close', (code) => done({ text: code === null ? `${text}\nFALHA a bateria passou de ${LIMIT / 1000} s e foi encerrada` : text, ok: code === 0 }))
+    // O que o app escreve de erro só aparece se a bateria falhar, e só o fim, onde costuma estar a causa.
+    child.stderr.setEncoding('utf8').on('data', (part) => (problems = (problems + part).slice(-ERRORS_KEPT)))
+    child.on('close', (code) => {
+      // Sem código de saída, a bateria foi encerrada pelo limite de tempo.
+      const ending = code === null ? `\nFALHA a bateria passou de ${LIMIT / 1000} s e foi encerrada` : ''
+      const errors = code !== 0 && problems.trim() ? `\nErros do app:\n${problems.trim()}` : ''
+      done({ text: text + ending + errors, ok: code === 0 })
+    })
   })
 const data = (name) => join(base, `dados-${name}`)
 
@@ -397,13 +407,18 @@ const suites = {
     return { text: first.text + second.text, ok: second.ok }
   }
 }
-// Cada bateria tem cofre e dados próprios, então rodam ao mesmo tempo.
+// Cada bateria tem cofre e dados próprios, então podem rodar ao mesmo tempo, poucas por vez.
 const chosen = Object.entries(suites).filter(([name]) => !process.argv[2] || name === process.argv[2])
-const results = await Promise.all(
-  chosen.map(async ([name, suite]) => {
-    const result = await suite()
-    console.log(`\n${name}\n${result.text.trim()}`)
-    return result.ok
+const results = []
+const waiting = [...chosen]
+await Promise.all(
+  Array.from({ length: Math.min(TOGETHER, waiting.length) }, async () => {
+    for (let next = waiting.shift(); next; next = waiting.shift()) {
+      const [name, suite] = next
+      const result = await suite()
+      console.log(`\n${name}\n${result.text.trim()}`)
+      results.push(result.ok)
+    }
   })
 )
 const failed = results.includes(false)

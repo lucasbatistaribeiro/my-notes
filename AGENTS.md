@@ -137,7 +137,7 @@ As baterias dirigem o app de verdade, por teclado e mouse simulados, num cofre t
 - **Estado que demora** se espera com `soon` ou `waitFor`, nunca com `sleep` de tempo fixo. Antes de mudar um arquivo por fora, espere a gravação do app chegar ao disco.
 - **Bateria nova:** crie o cofre dela em `scripts/testar.mjs` e registre em `suites`.
 - **Antes de entregar:** `npm run typecheck`, `npm run build` e as baterias da área mudada. Antes de uma versão, todas.
-- **Não rode muitas baterias juntas:** três por vez é o limite seguro. Uma falha que some ao repetir sozinha é disputa de tempo, e precisa de causa antes de ser ignorada.
+- **Não rode muitas baterias juntas:** três por vez é o limite seguro, e é o que `npm test` faz. `MYNOTES_JUNTAS=1` roda uma por vez. Uma falha que some ao repetir sozinha é disputa de tempo, e precisa de causa antes de ser ignorada.
 - `MYNOTES_OCULTA=0` mostra a janela. `MYNOTES_FOTOS=<pasta>` salva imagens das telas durante o teste.
 
 ## Git e versões

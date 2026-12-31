@@ -33,6 +33,9 @@ As baterias são `regras`, `app`, `arquivos`, `editor`, `escrita`, `anotacoes`, 
 
 - A janela fica oculta e não tira o foco do que você está fazendo. Para ver o teste, use `MYNOTES_OCULTA=0`.
 - `MYNOTES_ZOOM=150` roda uma bateria com as páginas nesse zoom.
+- `npm test` roda três baterias por vez. `MYNOTES_JUNTAS=1` roda uma por vez, para um computador ocupado, e `MYNOTES_LIMITE=240` dá mais tempo a cada uma, em segundos.
+- Quando uma bateria falha, o fim do que o app escreveu de erro aparece junto do resultado.
+- Em todo PR, o GitHub confere os tipos e a bateria `regras`. As outras baterias abrem o app e só rodam no Windows.
 - Cada bateria usa um cofre e uma pasta de dados temporários, em `.tmp/`.
 
 Entre outras coisas, elas conferem:
