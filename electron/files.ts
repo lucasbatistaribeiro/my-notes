@@ -45,8 +45,9 @@ export async function resolveInVault(root: string, path: unknown): Promise<strin
     throw new Error('Caminho fora do cofre')
   }
   // Um atalho dentro do cofre também não pode levar para fora dele.
+  // O caminho real também desfaz os nomes curtos do Windows, como GIT~1, que chegariam a uma pasta com ponto.
   const realRel = relative(await realpath(root), await realpath(await existingAncestor(full)))
-  if (isAbsolute(realRel) || realRel.split(sep)[0] === '..') throw new Error('Caminho fora do cofre')
+  if (isAbsolute(realRel) || realRel.split(sep).some((part) => part.startsWith('.'))) throw new Error('Caminho fora do cofre')
   return full
 }
 
