@@ -44,8 +44,13 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   check('cada tipo do seu jeito', (await textOf('Duna', 'quando')) === '31/01/2026' && (await textOf('Duna', 'autor')) === 'Frank Herbert' && (await run(`${cell('Duna', 'gêneros')}.querySelectorAll('.chip').length`)) === 2)
   check('as fórmulas são calculadas, e um erro aparece', (await textOf('Duna', 'dobro')) === '18' && (await textOf('Duna', 'ruim')) === 'Erro')
   check('com um aviso no alto', (await notices()).startsWith('A fórmula “ruim” não dá certo.') && !(await notices()).includes('dobro'), await notices())
-  await sleep(1000)
+  await t.saved()
   check('abrir não altera o arquivo', read('Livros.base') === original)
+  const tools = t.given(`(props) => typeof props.onRename === 'function' && typeof props.loadTags === 'function' && !!props.file`)
+  await run(`window.before = { ...${tools} }; true`)
+  await t.redraw()
+  const changed = await run(`Object.keys(window.before).filter((key) => key !== 'file' && window.before[key] !== ${tools}[key]).join()`)
+  check('o app se desenhar de novo não troca o que a base recebe dele', changed === '', changed)
 
   // Editar
   await tapCell('Emma', 'nota')
@@ -453,7 +458,9 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   check('uma condição que o app não conhece aparece como foi escrita', await run(`document.querySelector('.base-code').value === 'html("x")'`))
   await close()
 
-  // Uma base nova
+  // Uma base nova, criada onde está a seleção da árvore: aqui, na raiz
+  await run(`[...document.querySelectorAll('.row')].find((r) => r.title === 'Livros.base').click()`)
+  await soon(() => run(`document.querySelector('.row.current')?.title === 'Livros.base'`))
   await t.press('Nova base')
   await waitFor(`document.activeElement?.closest('header .name-input')`, 'nome da base')
   await t.fill('Tudo')

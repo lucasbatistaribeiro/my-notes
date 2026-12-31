@@ -1,4 +1,5 @@
 /** Arrastar um bloco pela alça: a sombra segue o mouse, e uma linha mostra onde ele vai ficar. */
+import { space } from '../ui/tokens'
 import { BlockType, type EditorView } from '@codemirror/view'
 import { type Block, blockOf, blocksBetween, gapAt, moveBlock, slotOf } from './move-block'
 
@@ -83,7 +84,7 @@ export function startDrag(view: EditorView, down: PointerEvent, grip: HTMLElemen
     mark.hidden = !target
   }
   const follow = () => {
-    ghost!.style.transform = `translate(${(x + 12) / view.scaleX}px, ${(y - 12) / view.scaleY}px)`
+    ghost!.style.transform = `translate(${(x + space('offset-m')) / view.scaleX}px, ${(y - space('offset-m')) / view.scaleY}px)`
     aim()
   }
   const roll = () => {

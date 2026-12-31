@@ -154,7 +154,7 @@ export class RowWidget extends WidgetType {
   private same(other: RowWidget) {
     return other.mode === this.mode && other.header === this.header && other.last === this.last && other.found === this.found && other.cells.length === this.cells.length
   }
-  eq(other: RowWidget) {
+  override eq(other: RowWidget) {
     return this.same(other) && other.cells.join('\0') === this.cells.join('\0')
   }
   toDOM(view: EditorView) {
@@ -184,7 +184,7 @@ export class RowWidget extends WidgetType {
     if (this.last) dom.append(tool('lp-add-row', 'Adicionar linha', PLUS, () => change(dom, 'row-below', 0)))
     return dom
   }
-  updateDOM(dom: HTMLElement, _view: EditorView, from: RowWidget) {
+  override updateDOM(dom: HTMLElement, _view: EditorView, from: RowWidget) {
     const row = rows.get(dom)
     if (!row || !this.same(from)) return false
     const changed = this.cells.flatMap((text, column) => (text === from.cells[column] ? [] : [column]))
@@ -203,11 +203,11 @@ export class RowWidget extends WidgetType {
     row.widget = this
     return true
   }
-  destroy(dom: HTMLElement) {
+  override destroy(dom: HTMLElement) {
     const active = rows.get(dom)?.active
     if (active) active.editor.destroy()
   }
-  ignoreEvent() {
+  override ignoreEvent() {
     return true
   }
 }

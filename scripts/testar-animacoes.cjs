@@ -57,7 +57,7 @@ testCanvas(async ({ t, run, key, click, waitFor }) => {
   await frames(row('Uma'), 'section.content')
   const typed = await frames(`document.querySelector('.cm-content').focus(); document.execCommand('insertText', false, 'x');`, 'section.content')
   check('escrever não anima nada', typed.every((f) => f.o === 1), q(typed.map((f) => f.o)))
-  await sleep(900)
+  await t.saved()
 
   // Menu e aviso
   enters('um menu aparece aos poucos', await frames(`document.querySelector('.tree').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 300 }));`, '.menu'))

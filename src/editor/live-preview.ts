@@ -39,7 +39,7 @@ class EmbedWidget extends WidgetType {
   ) {
     super()
   }
-  eq(other: EmbedWidget) {
+  override eq(other: EmbedWidget) {
     return other.target === this.target
   }
   toDOM(view: EditorView) {
@@ -48,10 +48,10 @@ class EmbedWidget extends WidgetType {
     this.embeds.add(box, this.target, view)
     return box
   }
-  destroy(box: HTMLElement) {
+  override destroy(box: HTMLElement) {
     this.embeds.remove(box)
   }
-  ignoreEvent() {
+  override ignoreEvent() {
     return true
   }
 }
@@ -68,7 +68,7 @@ class ImageWidget extends WidgetType {
   ) {
     super()
   }
-  eq(other: ImageWidget) {
+  override eq(other: ImageWidget) {
     return other.url === this.url && other.label === this.label && other.alone === this.alone
   }
   toDOM(view: EditorView) {
@@ -94,7 +94,7 @@ class CheckboxWidget extends WidgetType {
   constructor(readonly checked: boolean) {
     super()
   }
-  eq(other: CheckboxWidget) {
+  override eq(other: CheckboxWidget) {
     return other.checked === this.checked
   }
   toDOM(view: EditorView) {
@@ -109,13 +109,13 @@ class CheckboxWidget extends WidgetType {
     }
     return box
   }
-  ignoreEvent() {
+  override ignoreEvent() {
     return true
   }
 }
 
 class BulletWidget extends WidgetType {
-  eq() {
+  override eq() {
     return true
   }
   toDOM() {
@@ -128,7 +128,7 @@ class BulletWidget extends WidgetType {
 
 /** Fica no fim de um grifo com comentário. */
 class CommentWidget extends WidgetType {
-  eq() {
+  override eq() {
     return true
   }
   toDOM() {
@@ -137,7 +137,7 @@ class CommentWidget extends WidgetType {
     dom.innerHTML = svg(16, '<path d="M3 3.5h10a.5.5 0 0 1 .5.5v6.5a.5.5 0 0 1-.5.5H8l-3 2.5V11H3a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5z"/>')
     return dom
   }
-  ignoreEvent() {
+  override ignoreEvent() {
     return false
   }
 }

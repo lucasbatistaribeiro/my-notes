@@ -73,7 +73,7 @@ Design/
 │   └── cadeira-14.jpg
 ├── Início.md
 └── .mynotes/
-    ├── settings.json       # tema, fonte, pasta de anexos e outras preferências
+    ├── settings.json       # tema, fonte, pasta de anexos, opções das listas e outras preferências
     ├── aparencia.json      # o quadrado do cofre na barra: degradê, cor ou uma cópia pequena da imagem
     └── trash/              # lixeira do cofre
 ```
@@ -143,6 +143,11 @@ Cada cofre tem um banco SQLite no aparelho, fora da pasta do cofre. Ele pode ser
 
 - **Primeira abertura:** o app lê o cofre inteiro em segundo plano e mostra o progresso. A árvore e o editor já podem ser usados, e a busca avisa que está incompleta.
 - **Aberturas seguintes:** compara tamanho e data dos arquivos e lê só o que mudou.
+- **Opções das listas:** ficam no campo `propertyLists` das configurações do cofre, uma lista por nome de propriedade, com `options` (`name` e `color`) e `single`. As páginas guardam só os nomes. A janela tem uma cópia em `src/ui/property-lists.ts`, e as regras estão em `src/vault/property-lists.ts`. A lista só é criada quando a pessoa muda algo nela.
+- **Páginas das bases e da timeline:** as propriedades das páginas ficam numa cópia só para a janela (`src/ui/pages-store.ts`). As bases e as bases dentro de uma página usam o cofre inteiro: ele é lido uma vez, e depois só as páginas que mudam. A timeline pede ao índice só as páginas dela, e usa as do cofre inteiro se uma base já o leu.
+- **Cartões da timeline:** as datas vêm do índice, e o texto só é lido para os cartões perto da frente (`src/timeline/lazy-texts.ts`). Abrir uma timeline com milhares de páginas não lê milhares de arquivos. Enquanto o índice confere o cofre, ao abrir o app, a timeline espera por ele, como as bases.
+- **Linhas de uma base:** o resultado dos filtros e os valores da ordem ficam guardados por página (`src/base/rows.ts`). Gravar uma página calcula só ela e a põe no lugar. O que depende de outras páginas é refeito quando alguma muda, e o que depende da hora, a cada vez.
+- **Lista de arquivos:** vai inteira do índice para a tela uma vez, ao abrir o cofre. Depois, cada arquivo criado, apagado ou movido manda só a diferença (`src/vault/file-list.ts`).
 - **Busca:** o FTS5 ignora acentos e maiúsculas e encontra pelo começo da palavra.
 - **Tela:** a árvore, os resultados, as notas longas e o canvas desenham só o que está visível.
 - **Anexos:** entram no índice pelo nome. O texto dentro de PDFs não é indexado.
@@ -156,7 +161,7 @@ Metas com um cofre de 10 mil notas, todas atingidas nas [medições](desenvolvim
 | Digitar numa nota de 5 MB | Sem atraso perceptível |
 | Mover um canvas de 500 cartões | Sem travar |
 
-**Mudanças feitas fora do app:** o app observa a pasta e atualiza a tela.
+**Mudanças feitas fora do app:** o app observa a pasta e atualiza a tela. Um arquivo que outro programa estava usando na hora da leitura, como o antivírus ou o backup, é tentado de novo sozinho, em intervalos que vão de 1 a 30 segundos. Se a pasta deixar de ser observada, como acontece num disco externo ou de rede que sai do ar, o app volta a observar assim que der e lê o cofre de novo (`electron/observe.ts`).
 
 ## Sincronização experimental
 
@@ -284,7 +289,7 @@ my-notes/
 │   ├── platform/            # a interface entre a tela e o Electron
 │   ├── sync/                # cliente do CouchDB e junção de versões
 │   ├── ui/                  # componentes compartilhados: botões, menus, barras, avisos, diálogos, cartão de página e ícones
-│   └── theme.css            # cores, cantos, sombras e fontes
+│   └── theme.css            # cores, tipografia, espaços, cantos, sombras, tempos e camadas
 ├── electron/                # processo principal, índice, sincronização e preload
 ├── scripts/                 # testes, medições e ferramentas
 └── docs/                    # esta documentação
@@ -295,4 +300,4 @@ my-notes/
 - O que aparece em mais de uma área fica em `src/ui`. Mudar lá muda em todo o app.
 - `src/ui` não usa nada de `app`, `canvas`, `timeline` ou `base`, e só `main.tsx` usa `app`.
 - Dentro do texto, o CodeMirror trabalha sem o React. `ui/dom.ts` cria os botões, e `ui/open-menu.tsx` abre o mesmo menu do app.
-- Cores, cantos (`--radius-*`), sombras (`--shadow-*`) e fontes vêm de `theme.css`.
+- Cores, tipografia, espaços, cantos, sombras, tempos de animação e camadas vêm de `theme.css`. As paletas ficam em `vault/colors.ts`. A lista completa e os componentes estão em [Interface](interface.md).

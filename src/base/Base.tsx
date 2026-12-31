@@ -1,4 +1,5 @@
 /** As páginas do cofre numa tabela ou em cards. Na tabela, cada linha é uma página, e cada coluna é uma propriedade dela. */
+import { size } from '../ui/tokens'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type FileEntry, type PageInfo, platform } from '../platform'
 import { Dialog } from '../ui/Dialog'
@@ -20,7 +21,7 @@ import { type Property, type PropertyType, type PropertyValue, putProperty, read
 import { BaseDoc, parseBase } from './base-doc'
 import { Cards } from './Cards'
 import { CellEditor, CellValue, type Step } from './Cell'
-import { FILE_FIELDS, GENERAL, keyOf, kindOfColumn, labelOf, NAME, shownAt, sorted, storedYear, tryColumn, typesOf, valueAt, yearsOf } from './columns'
+import { FILE_FIELDS, GENERAL, keyOf, kindOfColumn, labelOf, NAME, shownAt, storedYear, tryColumn, typesOf, valueAt, yearsOf } from './columns'
 import { applyChanges, type Change, compare, type Comparison, revertChanges } from './differences'
 import { type Column, FilterDialog, FormatDialog, NewPropertyDialog, ShowDialog, SortDialog } from './dialogs'
 import { isEmpty, type Node, parseExpression, type Scope, toText } from './expression'
@@ -28,7 +29,9 @@ import { type Chosen, demands, type Group, passes, sourceOf, withSource } from '
 import { FormulaDialog } from './FormulaDialog'
 import { ConflictsDialog, PagesDialog } from './ImportDialogs'
 import { fromPercent, type NumberFormat, PLAIN, toPercent } from './number-format'
-import { type Pages, usePages } from './use-pages'
+import { rowKeeper } from './rows'
+import { pageWritten, reloadPages } from '../ui/pages-store'
+import { usePages } from '../ui/use-pages'
 import { ViewBar } from './ViewBar'
 
 export interface BaseProps {
@@ -59,7 +62,6 @@ export interface BaseProps {
 
 interface Memory {
   doc: BaseDoc
-  pages: Pages | null
 }
 /** A última visualização de cada base, também dentro de cada página, para voltar a ela depois de abrir uma página. */
 const lastViews = new Map<string, string>()
@@ -68,10 +70,6 @@ interface Place {
   id: string
 }
 
-const ROW = 36
-const WIDTH = 180
-const NAME_WIDTH = 280
-const MIN_WIDTH = 60
 
 const blank = (value: PropertyValue | undefined) => value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length)
 
@@ -91,7 +89,7 @@ export function BaseOrError(props: BaseProps) {
 function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, editNote, openFile, onRename, onTrash, showMenu, onError, embed }: BaseProps) {
   const [memory] = useState<Memory>(() => {
     const before = file.memory.view as Memory | undefined
-    const now = { doc: BaseDoc.of(file, before?.doc), pages: before?.pages ?? null }
+    const now = { doc: BaseDoc.of(file, before?.doc) }
     file.memory.view = now
     return now
   })
@@ -122,6 +120,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   const followed = shown.current.data !== data && shown.current.viewAt === viewAt && data.views[viewAt]?.name !== shown.current.name ? data.views.findIndex(({ name }) => name === shown.current.name) : -1
   const at = followed < 0 ? Math.min(viewAt, data.views.length - 1) : followed
   const view = data.views[at]
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- a cada desenho, de propósito: é assim que a visualização aberta acompanha a ordem delas
   useEffect(() => {
     lastViews.set(place, view.name)
     shown.current = { data, viewAt: at, name: view.name }
@@ -134,36 +133,32 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   const [active, setActive] = useState<Place | null>(null)
   const [editing, setEditing] = useState(false)
   const [naming, setNaming] = useState<string | null>(null)
-  const { pages, load, wrote } = usePages(
-    memory.pages,
-    (from, to) => {
-      setCreated((list) => list.map((path) => movedPath(path, from, to)))
-      setActive((place) => place && { ...place, path: movedPath(place.path, from, to) })
-    },
-    onError
-  )
-  memory.pages = pages
+  // As mesmas de todas as bases abertas: uma leitura só do cofre, e já prontas ao voltar a esta aba.
+  const pages = usePages((from, to) => {
+    setCreated((list) => list.map((path) => movedPath(path, from, to)))
+    setActive((place) => place && { ...place, path: movedPath(place.path, from, to) })
+  }, onError)
 
   // Linhas
+  /** O que uma conta pode ver fora da página dela. Só troca quando isso muda, e é assim que as linhas sabem o que calcular de novo. */
+  const world = useMemo(
+    () => ({
+      // Dentro de uma página, this é a página.
+      self: pages?.get(embed?.page ?? file.path) ?? null,
+      resolve,
+      pageAt: (path: string) => pages?.get(path)
+    }),
+    [pages, resolve, file, embed?.page]
+  )
   const scopeOf = useMemo(() => {
-    // Dentro de uma página, this é a página.
-    const self = pages?.get(embed?.page ?? file.path) ?? null
     const years = yearsOf(data)
-    return (page: PageInfo): Scope => ({ page, years, self, formulas: data.formulas, resolve, pageAt: (path) => pages?.get(path) })
-  }, [pages, data, resolve, file, embed?.page])
-  const { rows, inBase, problems } = useMemo(() => {
-    const problems = new Map<string, string>()
-    const scopes = [...(pages?.values() ?? [])].map(scopeOf)
-    // Um arquivo sem nada ainda não tem páginas.
-    const inBase = doc.blank ? [] : scopes.filter((scope) => passes(data.filter, scope, problems))
-    const kept = new Set(created)
-    const passed = new Set(inBase.filter((scope) => passes(view.filter, scope, problems)))
-    const rows = sorted(
-      scopes.filter((scope) => passed.has(scope) || kept.has(scope.page.path)),
-      view.sort
-    )
-    return { rows: view.limit ? rows.slice(0, view.limit) : rows, inBase, problems }
-  }, [pages, scopeOf, data, view, created])
+    return (page: PageInfo): Scope => ({ page, years, self: world.self, formulas: data.formulas, resolve: world.resolve, pageAt: world.pageAt })
+  }, [world, data])
+  const [rowsOf] = useState(rowKeeper)
+  const { rows, inBase, problems } = useMemo(
+    () => rowsOf({ pages: pages?.values() ?? [], scopeOf, world, data, view, blank: doc.blank, kept: created }),
+    [rowsOf, pages, scopeOf, world, data, view, created, doc.blank]
+  )
   const types = useMemo(() => typesOf(inBase.map(({ page }) => page), data), [inBase, data])
   const kindOf = (id: string) => kindOfColumn(id, types, () => rows)
   const source = useMemo(() => sourceOf(data.filter), [data])
@@ -188,8 +183,8 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   ].flatMap((id) => columns.filter((column) => column.id === id))
   const columnOf = (id: string): Column => columns.find((column) => column.id === id) ?? { id, label: labelOf(id, data), type: 'text' }
   const [sizing, setSizing] = useState<{ id: string; width: number } | null>(null)
-  const widthOf = (id: string) => (sizing?.id === id ? sizing.width : (view.widths.get(id) ?? (id === NAME ? NAME_WIDTH : WIDTH)))
-  const template = `${view.columns.map((id) => `${widthOf(id)}px`).join(' ')} ${ROW}px`
+  const widthOf = (id: string) => (sizing?.id === id ? sizing.width : (view.widths.get(id) ?? (id === NAME ? size('column-wide') : size('column'))))
+  const template = `${view.columns.map((id) => `${widthOf(id)}px`).join(' ')} ${size('control-height')}px`
 
   // Mudanças nas páginas, uma por vez
   const queue = useRef<Promise<unknown>>(Promise.resolve())
@@ -197,7 +192,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
     const result = queue.current.then(async () => {
       const text = await editNote(path, (text) => changeNote(text, change))
       if (text === null) throw new Error(`As propriedades de ${titleOf(path)} têm um erro ou um formato que o app não muda. Abra a página para ver.`)
-      void wrote(path, text)
+      void pageWritten(path, text)
     })
     queue.current = result.catch(() => {})
     return result
@@ -210,7 +205,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
         const text = await editNote(path, (text) => changeNote(text, (yaml) => change(yaml, path))).catch(() => null)
         ;(text === null ? failed : done).push(path)
       }
-      await load(done)
+      await reloadPages(done)
       if (failed.length) onError(new Error(`Não deu para mudar ${plural(failed.length, 'página', 'páginas')}: ${failed.slice(0, 5).map(titleOf).join(', ')}${failed.length > 5 ? '…' : ''}`))
     })
     queue.current = result.catch(() => {})
@@ -323,15 +318,16 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   const root = useRef<HTMLDivElement>(null)
   const listener = useRef(onKey)
   listener.current = onKey
+  const embedded = !!embed
   useEffect(() => {
     const listen = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement
       if (document.querySelector('dialog[open], .menu') || target instanceof HTMLInputElement) return
-      if ((target === document.body && !embed) || root.current!.contains(target)) listener.current(event)
+      if ((target === document.body && !embedded) || root.current!.contains(target)) listener.current(event)
     }
     window.addEventListener('keydown', listen)
     return () => window.removeEventListener('keydown', listen)
-  }, [])
+  }, [embedded])
 
   /** Começa uma base sem nenhuma página do cofre, só com as que forem criadas nela. */
   const fromScratch = () => {
@@ -370,7 +366,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
           return filled === null ? null : applyChanges(filled, fields.map((key) => ({ key, type: types.get(key) ?? 'text', decision: 'add' })))
         })
       if (own) doc.setFilter(null, withSource(doc.data.filter, { chosen: { ...own, pages: [...own.pages, path] } }))
-      await load([path])
+      await reloadPages([path])
       setCreated((list) => [...list, path])
       select({ path, id: view.columns.includes(NAME) ? NAME : view.columns[0] })
       setNaming(path)
@@ -383,6 +379,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   // A linha nova pode ter ficado longe do que está na tela.
   useEffect(() => {
     if (naming) setShow(rowAt(naming))
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- só quando o nome começa a ser escrito: as linhas mudam por outros motivos
   }, [naming])
 
   // Janelas e menus
@@ -402,9 +399,9 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   const importPages = (chosen: Chosen) => {
     setOpen(null)
     const filter = withSource(data.filter, { chosen })
-    const pages = [...(memory.pages?.values() ?? [])].filter((page) => passes(filter, scopeOf(page), new Map()))
-    const comparison = compare(pages)
-    if (comparison.differences.length) setConflicts({ pages, comparison, chosen })
+    const found = [...(pages?.values() ?? [])].filter((page) => passes(filter, scopeOf(page), new Map()))
+    const comparison = compare(found)
+    if (comparison.differences.length) setConflicts({ pages: found, comparison, chosen })
     else doc.begin(filter, [NAME, ...comparison.keys.map((key) => `note.${key}`)])
   }
   const settle = (changes: Change[]) => {
@@ -804,7 +801,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
         <div key={at} ref={box} className="base-table" role="grid" aria-label={titleOf(file.path)} aria-rowcount={rows.length + 1} aria-colcount={view.columns.length} style={{ '--columns': template, '--pinned': `${view.columns[0] === NAME ? widthOf(NAME) : 0}px` } as React.CSSProperties}>
           <VirtualList
             items={rows}
-            rowHeight={ROW}
+            rowHeight={size('control-height')}
             show={show}
             header={
               <div className="base-row base-head" role="row">
@@ -844,10 +841,10 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
                           if (!sizing) return
                           const { left } = event.currentTarget.parentElement!.getBoundingClientRect()
                           // Dentro de uma página, a base acompanha o zoom dela.
-                          setSizing({ id, width: Math.max(MIN_WIDTH, Math.round((event.clientX - left) / event.currentTarget.currentCSSZoom)) })
+                          setSizing({ id, width: Math.max(size('column-min'), Math.round((event.clientX - left) / event.currentTarget.currentCSSZoom)) })
                         }}
                         onLostPointerCapture={() => {
-                          if (sizing && sizing.width !== (view.widths.get(id) ?? (id === NAME ? NAME_WIDTH : WIDTH))) doc.setWidth(at, id, sizing.width)
+                          if (sizing && sizing.width !== (view.widths.get(id) ?? (id === NAME ? size('column-wide') : size('column')))) doc.setWidth(at, id, sizing.width)
                           setSizing(null)
                         }}
                       />

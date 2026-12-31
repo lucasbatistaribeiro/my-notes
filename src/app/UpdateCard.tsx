@@ -17,7 +17,7 @@ function Card({ update, onInstall, onClose }: { update: Shown; onInstall(): void
   return (
     <div ref={box} className="update-card surface" data-ready={ready || undefined} data-leaving={useLeaving(box) || undefined}>
       <span className="update-mark" aria-hidden="true">
-        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+        <svg className="glyph" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
           {ready ? <path className="update-check" pathLength="1" d="M4.5 10.5l3.5 3.5 7.5-8" /> : <path className="update-arrow" d="M10 3.5v9M6.3 9l3.7 3.7L13.7 9" />}
           {!ready && <path d="M4 16.5h12" />}
         </svg>

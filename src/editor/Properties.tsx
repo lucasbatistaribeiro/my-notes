@@ -3,6 +3,7 @@ import { IconButton } from '../ui/IconButton'
 import { CloseIcon, CoverIcon, ImageIcon, PlusIcon } from '../ui/icons'
 import { Problem } from '../ui/messages'
 import { NewProperty, onEnter, PropertyIcon, PropertyInput } from '../ui/PropertyInput'
+import { currentList } from '../ui/property-lists'
 import { useSetting } from '../ui/settings'
 import type { Cover, NoteImage } from '../vault/cover'
 import { titleOf } from '../vault/names'
@@ -60,7 +61,7 @@ export function Properties({ page, items: given, adding, cover, image, chooseCov
     setProblem(done ? '' : 'Não deu para mudar essa propriedade. Edite como texto.')
     return done
   }
-  const typeOf = (item: Property) => (item.value === null && item.type !== 'other' ? (chosen[item.key] ?? item.type) : item.type)
+  const typeOf = (item: Property) => (item.value === null && item.type !== 'other' ? (chosen[item.key] ?? (currentList(item.key) ? 'list' : item.type)) : item.type)
   const closeForm = () => {
     setForm(false)
     if (adding) stopAdding()

@@ -25,6 +25,9 @@ async function main() {
   const call = (method, ...args) =>
     run(`window.mynotes[${JSON.stringify(method)}](...${JSON.stringify(args)}).then((r) => r ?? 'ok', (e) => 'ERRO ' + e.message)`)
   await t.ready()
+  // Os avisos da lista de arquivos que chegam à tela, do começo ao fim da bateria.
+  await run(`window.lists = []; window.mynotes.onVaultEvent((e) => { if (e.type === 'files' || e.type === 'files-changed') window.lists.push([e.type, e.files.length, (e.gone ?? []).length, e.folders.length, (e.goneFolders ?? []).length].join(' ')) }); 0`)
+  const lists = () => run(`window.lists`)
 
   // Árvore
   check('a árvore mostra pastas vazias e esconde as com ponto', (await rows()) === '▸Pasta,▸Vazia,Alvo,Foto.png,Gêmea,Links,Quadro', await rows())
@@ -216,7 +219,7 @@ async function main() {
     return all
   }
   const order = () => JSON.parse(read('.mynotes/ordem.json') ?? '{}')
-  const holds = async (name, folder, wanted) => check(name, await soon(async () => (await inside(folder)) === wanted), await inside(folder))
+  const holds = async (name, folder, wanted) => check(name, await soon(async () => (await inside(folder)) === wanted), `${await inside(folder)}  no disco: ${read('.mynotes/ordem.json')?.replace(/\s+/g, ' ')}`)
   await setOpen('Zona', false)
   await fire('Marca', 'dragstart')
   await fire('Zona', 'dragover')
@@ -310,7 +313,8 @@ async function main() {
   await drop('Abelha', 'Zebra', 0.8)
   await holds('depois de organizar, a ordem continua livre', 'Zona', 'Caixa,Dentro,Marca,Nova,Zebra,Abelha')
 
-  // Outro computador
+  // Outro computador. O arrastar precisa estar no disco: uma mudança daqui ainda por gravar vale mais que a de fora, na mesma pasta.
+  check('o arrastar chega ao disco', await soon(() => order().Zona?.at(-1) === 'Abelha.md'), JSON.stringify(order().Zona))
   const there = order()
   writeFileSync(at('.mynotes/ordem.json'), '{"Zo')
   await sleep(400)
@@ -460,17 +464,83 @@ async function main() {
   check('arrastar até a linha mostra onde vai ficar', (await state()).includes('before Ver todos'), await state())
   await fire(await more(), 'drop')
   check('e o item solto ali continua à vista', await soon(async () => { const now = await whole(); return now.includes(dragged) && now.at(-1) === dragged }), (await whole()).join())
+  // A árvore vai até o arquivo aberto quando ele muda, e depois não pula mais para ele
+  const inView = () =>
+    run(`(() => { const row = document.querySelector('.tree .row.current'); if (!row) return false; const a = row.getBoundingClientRect(); const b = ${scroller}.getBoundingClientRect(); return a.top >= b.top && a.bottom <= b.bottom })()`)
+  const stays = async () => {
+    await t.still(`${scroller}.scrollTop`)
+    return (await top()) === 0
+  }
+  await run(`${scroller}.scrollTop = 0`)
+  key('o', ['control'])
+  await fill('P060')
+  await soon(async () => (await title()) === 'P060')
+  check('abrir um arquivo traz a linha dele para a tela', (await soon(inView)) && (await top()) > 0, `${await top()}`)
+  mkdirSync(at('Acima'))
+  for (const name of ['um', 'dois', 'três']) writeFileSync(at(`Acima/${name}.md`), 'x')
+  // Volta ao alto antes de cada passo, para um pulo não esconder as linhas do passo seguinte.
+  const toTop = () => run(`${scroller}.scrollTop = 0`)
+  await soon(async () => (await toTop(), /Acima/.test(await rows())))
+  const above = (await names()).split(',')
+  await setOpen('Acima', true)
+  await soon(async () => /três/.test(await rows()))
+  check('abrir uma pasta acima do arquivo aberto não rola a árvore', (await stays()) && above.indexOf('Acima') < above.indexOf('Muitos') && !(await inView()), `${await top()} ${above.slice(0, 6).join()}`)
+  await toTop()
+  await setOpen('Muitos', false)
+  await setOpen('Muitos', true)
+  check('nem fechar e abrir a pasta dele', await stays(), `${await top()}`)
+  await toTop()
+  await menuOf('um')
+  await click('Renomear')
+  await fill('primeiro')
+  const renamed = await soon(async () => existsSync(at('Acima/primeiro.md')) && (await names()).split(',').includes('primeiro'))
+  check('nem renomear outro arquivo', renamed && (await stays()), `${await top()} ${renamed}`)
+  rmSync(at('Acima'), { recursive: true })
+  await soon(async () => !/Acima/.test(await rows()))
+
   await run(`${scroller}.scrollTop = 0`)
   await soon(async () => /Muitos/.test(await rows()))
   rmSync(at('Muitos'), { recursive: true })
   await soon(async () => !/Muitos/.test(await rows()))
+
+  // Renomear enquanto o índice lê muita coisa
+  // Notas com texto, para o índice ficar ocupado tempo bastante.
+  const filling = 'palavra '.repeat(300)
+  mkdirSync(at('Cheia'))
+  for (let i = 0; i < 4000; i++) writeFileSync(at(`Cheia/n${i}.md`), `nota ${i}\n${filling}\n`)
+  await waitFor(`/Indexando/.test(document.querySelector('.index-status')?.textContent)`, 'índice ocupado', 30_000)
+  const times = await run(`(async () => {
+    const start = performance.now()
+    const moved = window.mynotes.move('Cheia/n1.md', 'Cheia/renomeada.md').then(() => performance.now() - start)
+    const { hash } = await window.mynotes.readFile('Cheia/n2.md')
+    const wrote = await window.mynotes.writeFile('Cheia/n2.md', 'gravada\\n', hash).then(() => performance.now() - start)
+    const busy = /Indexando/.test(document.querySelector('.index-status')?.textContent)
+    return { busy, wrote: Math.round(wrote), moved: Math.round(await moved) }
+  })()`)
+  check('renomear com o índice ocupado não segura as gravações', times.busy && times.wrote < times.moved && read('Cheia/n2.md') === 'gravada\n', JSON.stringify(times))
+  check('e o nome muda quando o índice termina', existsSync(at('Cheia/renomeada.md')) && !existsSync(at('Cheia/n1.md')))
+  rmSync(at('Cheia'), { recursive: true })
+  await soon(async () => !/Cheia/.test(await rows()))
+
+  // A lista de arquivos chega inteira só ao abrir o cofre
+  const sent = (await lists()).length
+  writeFileSync(at('Uma a mais.md'), 'x')
+  await soon(async () => /Uma a mais/.test(await rows()))
+  check('um arquivo criado chega à tela sozinho, sem a lista inteira', (await lists()).slice(sent).join() === 'files-changed 1 0 0 0', (await lists()).slice(sent).join())
+  rmSync(at('Uma a mais.md'))
+  await soon(async () => !/Uma a mais/.test(await rows()))
+  check('e um apagado também', (await lists()).slice(sent + 1).join() === 'files-changed 0 1 0 0', (await lists()).slice(sent + 1).join())
+  check('em toda a bateria, a lista inteira não foi mandada de novo', sent > 20 && (await lists()).every((list) => list.startsWith('files-changed')), `${sent} ${(await lists()).filter((list) => !list.startsWith('files-changed')).join()}`)
 
   check('sem erros no console', t.errors.length === 0, t.errors.join(' | '))
   const temporary = () => readdirSync(vault, { recursive: true }).some((f) => f.endsWith('.tmp'))
   check('sem temporários', await soon(() => !temporary()))
 
   // Fechar logo depois de mudar a ordem
+  const unsorted = await names()
   await call('organize', '', 'nameDown')
+  // A resposta chega antes de a árvore ser desenhada de novo.
+  await soon(async () => (await names()) !== unsorted)
   const wanted = await names()
   t.app.on('will-quit', () => {
     const [first] = order()['']

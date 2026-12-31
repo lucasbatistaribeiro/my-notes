@@ -77,7 +77,10 @@ export interface SearchResult {
 }
 
 export type VaultEvent =
+  /** A lista inteira de arquivos: a primeira de um cofre aberto. */
   | { type: 'files'; files: FileEntry[]; folders: string[]; order?: [string, string[]][] }
+  /** Só o que mudou na lista desde o aviso anterior: os arquivos novos ou com outro tamanho ou data, e o que saiu. */
+  | { type: 'files-changed'; files: FileEntry[]; gone: string[]; folders: string[]; goneFolders: string[]; order?: [string, string[]][] }
   /** A ordem da árvore mudou, aqui ou em outro computador. */
   | { type: 'order'; order: [string, string[]][] }
   /** Enviado antes de qualquer aviso de mudança, para a nota aberta acompanhar o arquivo. */
@@ -85,6 +88,8 @@ export type VaultEvent =
   | { type: 'progress'; done: number; total: number }
   | { type: 'ready'; indexed: number; removed: number; total: number; ms: number }
   | { type: 'changed'; paths: string[] }
+  /** O índice já leu estes arquivos de novo: tags, links e propriedades deles estão em dia. */
+  | { type: 'indexed'; paths: string[] }
   /** As configurações do cofre mudaram, aqui ou em outro computador. */
   | { type: 'settings'; settings: VaultSettings }
   /** O quadrado do cofre aberto mudou, aqui ou em outro computador. */
@@ -209,6 +214,8 @@ export interface Platform {
   /** Muda o quadrado de um cofre da lista. Fica guardado no próprio cofre. */
   setVaultLook(path: string, look: VaultLook): Promise<RecentVault[]>
   readFile(path: string): Promise<FileContent>
+  /** Só o hash, para saber se o arquivo mudou sem trazer o texto de novo. */
+  fileHash(path: string): Promise<string>
   /** Lê um PDF por partes, para um arquivo grande não ir inteiro para a memória. O fim não entra e pode passar do tamanho. */
   readPart(path: string, begin: number, end: number): Promise<FilePart>
   /** Só grava se o arquivo ainda tiver o hash esperado. */

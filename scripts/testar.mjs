@@ -150,6 +150,7 @@ const canvasFiles = {
     edges: []
   }),
   'Errado.canvas': '{"nodes":[{"id":"a"}]}',
+  'Html.canvas': JSON.stringify({ nodes: [{ id: 'h', type: 'text', text: '<dialog open>janela</dialog><input value="campo"><b class="menu" style="color:red">forte</b>\n\n- [x] feita', x: 0, y: 0, width: 300, height: 200 }], edges: [] }),
   'Ficha.canvas': JSON.stringify({ nodes: [{ id: 'f', type: 'file', file: 'Ficha.md', x: 0, y: 0, width: 400, height: 500 }], edges: [] }),
   'Ficha.md': '\uFEFF---\r\nnascimento: 1907-06-17\r\nviva: true\r\nlivro: "[[Outra nota|Livro]]"\r\nvazia:\r\nestilos:\r\n  - Um\r\n  - Dois\r\ntags: [design]\r\ncover: "[[Ponto.png]]"\r\n---\r\n# ficha\r\ncorpo\r\n',
   'Pasta/Nota.md': 'conteúdo da nota\n',
@@ -254,6 +255,18 @@ views:
 for (const [name, content] of Object.entries(baseFiles)) writeFileSync(join(baseVault, name), content)
 copyFileSync(join(canvasVault, 'Ponto.png'), join(baseVault, 'Ponto.png'))
 
+// Cofre das opções das propriedades do tipo lista.
+const optionVault = join(base, 'cofre-opcoes')
+mkdirSync(join(optionVault, 'Livros'), { recursive: true })
+const optionFiles = {
+  'Livros.base': 'filters:\n  and:\n    - file.inFolder("Livros")\nproperties:\n  note.Nota:\n    displayName: Nota\nviews:\n  - type: table\n    name: Tabela\n    order:\n      - file.name\n      - Nota\n      - autor\n',
+  'Livros/Duna.md': '---\nNota:\n  - ★★★\n---\ntexto\n',
+  'Livros/Emma.md': '---\nNota: []\nautor: Jane Austen\n---\ntexto\n',
+  'Livros/Solaris.md': '---\nNota: [★★] # minha\nautor: Lem\n---\ntexto\n',
+  'Livros/Vazia.md': '---\nNota:\n---\ntexto\n'
+}
+for (const [name, text] of Object.entries(optionFiles)) writeFileSync(join(optionVault, name), text)
+
 // Cofre dos testes de imagens.
 const imageVault = join(base, 'cofre-imagem')
 mkdirSync(imageVault)
@@ -303,13 +316,27 @@ const zoomFiles = {
 }
 for (const [name, content] of Object.entries(zoomFiles)) writeFileSync(join(zoomVault, name), content)
 
+/** Quanto uma bateria pode demorar. Num computador ocupado, MYNOTES_LIMITE dá mais tempo, em segundos. */
+const LIMIT = (Number(process.env.MYNOTES_LIMITE) || 90) * 1000
+/** Quantas baterias rodam ao mesmo tempo. Todas juntas disputam a máquina e falham por tempo. */
+const TOGETHER = Number(process.env.MYNOTES_JUNTAS) || 3
+const ERRORS_KEPT = 2000
+
 /** Roda um teste no app e devolve o que ele escreveu. */
 const play = (script, env, program = electron) =>
   new Promise((done) => {
-    const child = spawn(program, [join(here, script)], { stdio: ['ignore', 'pipe', 'ignore'], timeout: 90_000, env: { ...process.env, ...env } })
+    const child = spawn(program, [join(here, script)], { stdio: ['ignore', 'pipe', 'pipe'], timeout: LIMIT, env: { ...process.env, ...env } })
     let text = ''
+    let problems = ''
     child.stdout.setEncoding('utf8').on('data', (part) => (text += part))
-    child.on('close', (code) => done({ text, ok: code === 0 }))
+    // O que o app escreve de erro só aparece se a bateria falhar, e só o fim, onde costuma estar a causa.
+    child.stderr.setEncoding('utf8').on('data', (part) => (problems = (problems + part).slice(-ERRORS_KEPT)))
+    child.on('close', (code) => {
+      // Sem código de saída, a bateria foi encerrada pelo limite de tempo.
+      const ending = code === null ? `\nFALHA a bateria passou de ${LIMIT / 1000} s e foi encerrada` : ''
+      const errors = code !== 0 && problems.trim() ? `\nErros do app:\n${problems.trim()}` : ''
+      done({ text: text + ending + errors, ok: code === 0 })
+    })
   })
 const data = (name) => join(base, `dados-${name}`)
 
@@ -367,7 +394,9 @@ const suites = {
   canvas: () => play('testar-canvas.cjs', { MYNOTES_COFRE: canvasVault, MYNOTES_DADOS: data('canvas') }),
   grupo: () => play('testar-grupo.cjs', { MYNOTES_COFRE: groupVault, MYNOTES_DADOS: data('grupo') }),
   regras: () => play('testar-base-regras.mjs', {}, process.execPath),
+  unidade: () => play('testar-unidade.mjs', {}, process.execPath),
   base: () => play('testar-base.cjs', { MYNOTES_COFRE: baseVault, MYNOTES_DADOS: data('base') }),
+  opcoes: () => play('testar-opcoes.cjs', { MYNOTES_COFRE: optionVault, MYNOTES_DADOS: data('opcoes') }),
   imagem: () => play('testar-imagem.cjs', { MYNOTES_COFRE: imageVault, MYNOTES_DADOS: data('imagem') }),
   pdf: () => play('testar-pdf.cjs', { MYNOTES_COFRE: pdfVault, MYNOTES_DADOS: data('pdf') }),
   timeline: () => play('testar-timeline.cjs', { MYNOTES_COFRE: timeVault, MYNOTES_DADOS: data('timeline') }),
@@ -392,13 +421,18 @@ const suites = {
     return { text: first.text + second.text, ok: second.ok }
   }
 }
-// Cada bateria tem cofre e dados próprios, então rodam ao mesmo tempo.
+// Cada bateria tem cofre e dados próprios, então podem rodar ao mesmo tempo, poucas por vez.
 const chosen = Object.entries(suites).filter(([name]) => !process.argv[2] || name === process.argv[2])
-const results = await Promise.all(
-  chosen.map(async ([name, suite]) => {
-    const result = await suite()
-    console.log(`\n${name}\n${result.text.trim()}`)
-    return result.ok
+const results = []
+const waiting = [...chosen]
+await Promise.all(
+  Array.from({ length: Math.min(TOGETHER, waiting.length) }, async () => {
+    for (let next = waiting.shift(); next; next = waiting.shift()) {
+      const [name, suite] = next
+      const result = await suite()
+      console.log(`\n${name}\n${result.text.trim()}`)
+      results.push(result.ok)
+    }
   })
 )
 const failed = results.includes(false)

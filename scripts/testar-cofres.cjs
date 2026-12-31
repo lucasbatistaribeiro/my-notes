@@ -36,6 +36,21 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   check('sem escolha, cada um tem o seu degradê', born.every((css) => css.startsWith('radial-gradient')) && new Set(born).size === 3, born)
   await photo('barra')
 
+  // Dois pedidos de troca ao mesmo tempo
+  // O primeiro demora mais para abrir: tem uma ordem enorme para ler.
+  const slow = join(trabalho, '.mynotes')
+  const hadFolder = existsSync(slow)
+  mkdirSync(slow, { recursive: true })
+  writeFileSync(join(slow, 'ordem.json'), JSON.stringify(Object.fromEntries(Array.from({ length: 40_000 }, (_, i) => [`Pasta ${i}`, Array.from({ length: 10 }, (_, j) => `Nota ${i} ${j}.md`)]))))
+  const reads = (name) => run(`window.mynotes.readFile(${q(name)}).then(() => true, () => false)`)
+  const both = await run(`Promise.all([window.mynotes.openVault(${q(trabalho)}), window.mynotes.openVault(${q(estudos)})]).then((opened) => opened.join())`)
+  check('de dois pedidos de abrir juntos, vale o último', both === [trabalho, estudos].join() && (await reads('Aula.md')) && !(await reads('Pauta.md')), both)
+  await run(`Promise.all([window.mynotes.openVault(${q(trabalho)}), window.mynotes.closeVault()]).then(() => 0)`)
+  check('e fechar, pedido depois de abrir, deixa o app sem cofre', !(await reads('Pauta.md')) && !(await reads('Aula.md')))
+  rmSync(hadFolder ? join(slow, 'ordem.json') : slow, { recursive: true })
+  await run(`window.mynotes.openVault(${q(casa)}).then(() => 0)`)
+  check('e a tela volta a mostrar o cofre aberto', await soon(() => run(`[...document.querySelectorAll('.row')].some((r) => r.title === 'Mercado.md')`)))
+
   // Trocar
   await tap(await middle(vault('Estudos')))
   check('um clique troca de cofre, e a ordem não muda', await soon(async () => (await names()) === 'Casa,*Estudos,Trabalho,sumiu' && (await run(`[...document.querySelectorAll('.row')].some((r) => r.title === 'Aula.md')`))), await names())

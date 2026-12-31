@@ -11,6 +11,14 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   const order = (wanted) => soon(async () => (await marks()) === wanted)
   const now = () => run(`document.querySelector('.time-now')?.innerText.replace(/\\s+/g, ' ')`)
   const isAt = (wanted) => soon(async () => (await now()) === wanted)
+  /** Espera a pista parar de andar. */
+  const calm = () => t.still(`[document.querySelector('.time-now')?.innerText, ...[...document.querySelectorAll('.time-card, .time-flag, .time-window')].map((e) => e.getAttribute('style'))]`)
+  /** Volta à primeira página e espera a pista chegar lá. */
+  const home = async () => {
+    key('Home')
+    await soon(async () => / 1 de /.test(await now()))
+    await calm()
+  }
   const card = (name) => `[...document.querySelectorAll('.time-card')].find((c) => c.querySelector('.card-title')?.textContent === ${q(name)})?.querySelector('.card')`
   const middle = async (name) => {
     await waitFor(card(name), `cartão ${name}`)
@@ -39,8 +47,12 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   check('o cartão é o da página, com a data em cima', await run(`(() => { const c = ${card('Romano')}; return c.querySelector('.time-date').textContent === '44 a.C.' && c.textContent.includes('Propriedades') })()`))
   check('com a Imagem do Card, no nome antigo e com as capas ocultas', await soon(() => run(`${card('Romano')}.querySelector('.card-picture')?.naturalWidth === 1`)))
   check('a capa da página não aparece no cartão', await run(`(() => { const c = ${card('Ano')}; return !c.querySelector('.card-picture') && !/capa/.test(c.textContent) })()`))
-  await sleep(1000)
+  await t.saved()
   check('abrir não altera o arquivo', read('Linha.timeline') === original)
+  const tools = t.given(`(props) => props.value?.suggest && props.value.attach && props.value.preview`)
+  await run(`window.before = ${tools}?.value; true`)
+  await t.redraw()
+  check('o app se desenhar de novo não troca as ferramentas dos cartões', await run(`!!window.before && window.before === ${tools}.value`))
 
   // Andar no tempo
   const place = await boxOf(`document.querySelector('.time-road')`)
@@ -69,10 +81,10 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   check('arrastar na faixa também', await isAt('44 a.C. 1 de 4'), await now())
 
   // Cartões
-  await sleep(600)
+  await calm()
   await tap(await middle('Ano'))
   check('clicar num cartão o traz para a frente', await isAt('1900 2 de 4'), await now())
-  await sleep(600)
+  await calm()
   const arrow = await run(`(() => {
     const face = document.querySelector('.time-card.selected .time-face')
     const [back, front] = ['::before', '::after'].map((p) => getComputedStyle(face, p))
@@ -103,7 +115,7 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   check('ao voltar, continua no mesmo ponto', await isAt('1900 2 de 4'), await now())
 
   // Mudanças
-  await sleep(600)
+  await calm()
   await menu(await middle('Ano'), 'Mudar a data')
   await waitFor(`document.querySelector('.time-form')`, 'data')
   check('a data da página aparece como sugestão', (await run(`document.querySelector('.time-form input').placeholder`)) === 'Da página: 1900')
@@ -137,7 +149,7 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   undo()
   check('a pasta inteira é um passo só', await line((d) => d.nodes.length === 6), read('Linha.timeline'))
   await tap(await middle('Dia'))
-  await sleep(500)
+  await calm()
   key('Delete')
   check('Delete tira da timeline, sem apagar a página', (await line((d) => !names(d).includes('Dia.md'))) && existsSync(join(vault, 'Dia.md')), read('Linha.timeline'))
   undo()
@@ -169,7 +181,7 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   await row('Ano.md')
   await waitFor(`document.querySelector('.cm-content')`, 'nota')
   bars.push(await bar())
-  check('a barra do caminho é igual na timeline, no canvas e na nota', bars[0].startsWith('14px ') && new Set(bars).size === 1, bars.join(' | '))
+  check('a barra do caminho é igual na timeline, no canvas e na nota', bars[0].startsWith('16px ') && new Set(bars).size === 1, bars.join(' | '))
 
   // Eras: anos aproximados, e uma que só tem fim
   const eras = { 'Pré-história': 'fim: c. 4000 a.C.', Antiguidade: 'início: c. 4000 a.C.\nfim: 476', 'Idade Média': 'início: 476\nfim: 1453', Renascimento: 'início: c. 1300\nfim: 1600' }
@@ -178,7 +190,7 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   await row('Eras.timeline')
   check('eras aproximadas ficam em ordem, e a que só tem fim vem antes', await order('Pré-história, até c. 4000 a.C. | Antiguidade, c. 4000 a.C. – 476 | Idade Média, 476 – 1453 | Renascimento, c. 1300 – 1600'), await marks())
   check('o ponto mostra até quando', await isAt('até c. 4000 a.C. 1 de 4'), await now())
-  await sleep(700)
+  await calm()
   const spare = await run(`(() => { const right = document.querySelector('.time-road').getBoundingClientRect().right; return Math.min(...[...document.querySelectorAll('.time-year')].map((y) => right - y.getBoundingClientRect().right)) })()`)
   check('um ano comprido cabe ao lado da pista', spare >= 0, spare)
   if (process.env.MYNOTES_FOTOS) {
@@ -251,67 +263,104 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   key('Escape')
   await noDialog()
 
-  // Uma base grande, com a leitura dos arquivos mais lenta, como a de uma pasta na nuvem
+  // Uma base grande, com arquivos lentos de ler, como os de uma pasta na nuvem: as datas vêm do índice, e o texto só é lido para os cartões perto da frente
   const MANY = 400
   mkdirSync(join(vault, 'Grande'))
-  for (let i = 0; i < MANY; i++) writeFileSync(join(vault, `Grande/G${String(i).padStart(3, '0')}.md`), `---\nano: ${1500 + i}\n---\ntexto\n`)
+  for (let i = 0; i < MANY; i++) writeFileSync(join(vault, `Grande/G${String(i).padStart(3, '0')}.md`), `---\nano: ${1500 + i}\n---\ntexto ${i}\n`)
   writeFileSync(join(vault, 'Grande.base'), 'filters:\n  and:\n    - file.inFolder("Grande")\nviews:\n  - type: table\n    name: Tabela\n    order:\n      - file.name\n')
   await soon(() => run(`window.mynotes.pages().then((l) => l.filter((p) => p.path.startsWith('Grande/') && p.props?.length).length === ${MANY})`))
   const { ipcMain } = require('electron')
   const reading = ipcMain._invokeHandlers.get('file:read')
-  let [reads, wait] = [0, 50]
+  /** Cada leitura do texto de uma página da base, na ordem. */
+  const log = []
+  const pagesRead = () => [...new Set(log)].sort()
   ipcMain.removeHandler('file:read')
   ipcMain.handle('file:read', async (...args) => {
     if (String(args[1]).startsWith('Grande/')) {
-      reads++
-      await sleep(wait)
+      log.push(String(args[1]))
+      await sleep(50)
     }
     return reading(...args)
   })
-  const loading = `document.querySelector('dialog[open] .time-loading')`
-  const percents = async (until) => {
-    const seen = []
-    for (const end = Date.now() + 15000; Date.now() < end; ) {
-      const now = await run(`${loading} && [${loading}.querySelector('strong').textContent, ${loading}.querySelector('[role=progressbar]').getAttribute('aria-valuenow'), ${loading}.querySelector('.hint').textContent]`)
-      if (now) seen.push(now)
-      if (now ? parseInt(now[0]) >= until : seen.length) break
-      await sleep(30)
-    }
-    return seen
-  }
-  const quiet = read('Museu.timeline')
   const before2 = await marks()
   await dropFromTree('Grande.base')
-  const part = await percents(30)
-  check('uma base grande mostra a porcentagem', part.length > 1 && part.every(([text, now], i) => /^\d+%$/.test(text) && (now ?? '0') === String(parseInt(text)) && (!i || parseInt(text) >= parseInt(part[i - 1][0]))) && / de 400 páginas$/.test(part.at(-1)[2]), q(part))
-  if (process.env.MYNOTES_FOTOS) writeFileSync(join(process.env.MYNOTES_FOTOS, 'progresso.png'), (await t.page.capturePage()).toPNG())
-  check('nada entra antes do fim', read('Museu.timeline') === quiet && (await marks()) === before2)
-  await t.click('Cancelar')
-  await noDialog()
-  const stopped = reads
-  await sleep(700)
-  check('cancelar deixa a timeline como estava', read('Museu.timeline') === quiet && (await marks()) === before2, await marks())
-  check('e para de ler', reads - stopped <= 16 && reads < MANY, `${stopped} ${reads}`)
-  await dropFromTree('Grande.base')
-  await percents(10)
-  key('Escape')
-  await noDialog()
-  await sleep(300)
-  check('Esc também cancela', read('Museu.timeline') === quiet)
-  await dropFromTree('Grande.base')
-  const whole = await percents(101)
-  check('até o fim, todas entram juntas', whole.length > 3 && (await museum((d) => d.nodes.length === MANY + 4)) && (await noDialog()), q(whole.at(-1)))
-  await sleep(300)
-  const after = reads
-  undo()
+  check('uma base grande entra de uma vez, sem esperar a leitura dos arquivos', (await museum((d) => d.nodes.length === MANY + 4)) && log.length <= 20 && !(await run(`!!document.querySelector('dialog')`)), log.length)
+  check('com as páginas em ordem, pela data que está no índice', await soon(async () => (await marks()).includes('G349, 1849 | G350, 1850 | Ponte, 04/03/1850 | G351, 1851')), (await marks()).slice(0, 200))
+  check('a página que estava na frente continua na frente', await isAt('1850 352 de 404'), await now())
+  await calm()
+  const bodyOf = (name) => run(`${card(name)}?.textContent ?? ''`)
+  check('o cartão mostra o texto da página quando ele chega', await soon(async () => (await bodyOf('G351')).includes('texto 351')), await bodyOf('G351'))
+  check('e só é lido o texto das páginas perto da frente', log.length > 0 && log.length <= 20 && log.every((path) => Math.abs(Number(/\d+/.exec(path)[0]) - 351) <= 12), pagesRead().join())
+  key('Home')
+  check('ir para o começo lê o texto de lá', (await isAt('1500 1 de 404')) && (await soon(async () => (await bodyOf('G000')).includes('texto 0'))), await bodyOf('G000'))
+  await calm()
+  check('sem ler o das páginas do caminho', log.length <= 40 && !log.some((path) => /G(1|2)\d\d/.test(path)), pagesRead().join())
+  writeFileSync(join(vault, 'Grande/G000.md'), '---\nano: 1500\n---\noutro texto\n')
+  check('uma mudança de fora no texto aparece no cartão', await soon(async () => (await bodyOf('G000')).includes('outro texto')), await bodyOf('G000'))
+  writeFileSync(join(vault, 'Grande/G001.md'), '---\nano: 1950\n---\ntexto 1\n')
+  check('e uma na data muda a página de lugar', await soon(async () => (await marks()).startsWith('G000, 1500 | G002, 1502 | G003')), (await marks()).slice(0, 80))
+  await calm()
+  const after = log.length
+  const open = await tabs()
+  await doubleTap(await middle('G000'))
+  await soon(async () => (await tabs()) === open + 1 && (await run(`document.querySelector('header .title')?.textContent`)) === 'G000')
+  key('Tab', ['control', 'shift'])
+  await waitFor(`document.querySelector('.timeline')`, 'voltar à timeline')
+  // Só a página aberta na outra aba foi lida, pelo editor.
+  check('voltar à timeline mostra os cartões sem ler nada de novo', (await isAt('1500 1 de 404')) && (await soon(async () => (await bodyOf('G000')).includes('outro texto'))) && log.slice(after).every((path) => path === 'Grande/G000.md'), `${await now()} ${log.slice(after).join()}`)
+  const back = log.length
+  await run(`document.querySelector('[aria-label="Desfazer"]').click()`)
   check('desfazer tira todas num passo', (await museum((d) => d.nodes.length === 4)) && (await order(before2)), await marks())
-  wait = 0
   await run(`document.querySelector('[aria-label="Refazer"]').click()`)
-  check('refazer não lê tudo de novo', (await museum((d) => d.nodes.length === MANY + 4)) && reads === after, `${after} ${reads}`)
-  undo()
+  check('refazer não lê tudo de novo', (await museum((d) => d.nodes.length === MANY + 4)) && (await soon(async () => (await now()).endsWith(' de 404'))) && log.length - back <= 14, log.slice(back).join())
+  await run(`document.querySelector('[aria-label="Desfazer"]').click()`)
   await museum((d) => d.nodes.length === 4)
   ipcMain.removeHandler('file:read')
   ipcMain.handle('file:read', reading)
+
+  // No Windows, maiúsculas e minúsculas não distinguem um arquivo: uma timeline escrita com outra caixa continua achando a página
+  writeFileSync(join(vault, 'Caixa.timeline'), JSON.stringify({ nodes: [{ id: 'r', type: 'file', file: 'ROMANO.md' }, { id: 'a', type: 'file', file: 'ano.MD' }] }))
+  await row('Caixa.timeline')
+  check('um caminho com outras maiúsculas acha a página, com a data dela', await soon(async () => /(^| \| )ROMANO, \d/.test(await marks()) && /(^| \| )ano, 1900/.test(await marks())), await marks())
+  check('e o cartão mostra o texto, e não que o arquivo sumiu', await soon(() => run(`(() => { const c = ${card('ROMANO')}; return !!c && c.textContent.includes('Propriedades') && !c.querySelector('.card-missing') })()`)), await run(`${card('ROMANO')}?.textContent ?? ''`))
+
+  // Renomear a página da frente, com a timeline na tela, não a tira da frente
+  mkdirSync(join(vault, 'Troca'))
+  mkdirSync(join(vault, 'Mudou'))
+  for (const [name, year] of [['Um', 1900], ['Meio', 1950], ['Tres', 2000]]) writeFileSync(join(vault, `Troca/${name}.md`), `---\nano: ${year}\n---\n`)
+  writeFileSync(join(vault, 'Troca.timeline'), JSON.stringify({ nodes: ['Um', 'Meio', 'Tres'].map((name, i) => ({ id: String(i), type: 'file', file: `Troca/${name}.md` })) }))
+  await row('Troca.timeline')
+  await order('Um, 1900 | Meio, 1950 | Tres, 2000')
+  key('End')
+  await isAt('2000 3 de 3')
+  key('Down')
+  await isAt('1950 2 de 3')
+  await calm()
+  await run(`window.mynotes.move('Troca/Meio.md', 'Troca/Outro.md')`)
+  check('renomear a página da frente a mantém na frente', (await order('Um, 1900 | Outro, 1950 | Tres, 2000')) && (await isAt('1950 2 de 3')), [await now(), await marks()])
+  await run(`window.mynotes.move('Troca/Outro.md', 'Mudou/Outro.md')`)
+  check('e mudá-la de pasta também', (await file('Troca.timeline', (d) => d.nodes[1].file === 'Mudou/Outro.md')) && (await order('Um, 1900 | Outro, 1950 | Tres, 2000')) && (await isAt('1950 2 de 3')), [await now(), await marks()])
+  writeFileSync(join(vault, 'Barras.timeline'), JSON.stringify({ nodes: [{ id: 'b', type: 'file', file: './Troca\\Um.md' }] }))
+  await row('Barras.timeline')
+  check('um caminho escrito à mão com a outra barra acha a página', await soon(async () => (await marks()).endsWith('Um, 1900')), await marks())
+
+  // Com o índice ocupado, adicionar duas vezes não repete as páginas
+  writeFileSync(join(vault, 'Dupla.timeline'), JSON.stringify({ nodes: [] }))
+  const indexPages = ipcMain._invokeHandlers.get('index:pages')
+  ipcMain.removeHandler('index:pages')
+  ipcMain.handle('index:pages', async (...args) => {
+    await sleep(1500)
+    return indexPages(...args)
+  })
+  await row('Dupla.timeline')
+  await waitFor(`document.querySelector('header .title')?.textContent === 'Dupla'`, 'timeline vazia')
+  for (let i = 0; i < 2; i++) await dropFromTree('Troca')
+  await order('Um, 1900 | Tres, 2000')
+  await sleep(2000)
+  await t.saved()
+  check('soltar a mesma pasta duas vezes com o índice ocupado não repete as páginas', JSON.parse(read('Dupla.timeline')).nodes.length === 2, read('Dupla.timeline'))
+  ipcMain.removeHandler('index:pages')
+  ipcMain.handle('index:pages', indexPages)
 
   // Marcações: um período com nome e cor
   const products = { SK4: 1956, T3: 1958, T1000: 1963, TP1: 1959, 'Vitsœ 606': 1960, 'Aromaster': 1972, ET22: 1976, AB1: 1987 }
@@ -354,6 +403,8 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   const now2 = await seen()
   check('as bandeiras ficam do lado esquerdo', now2.flags.length >= 3 && now2.flags.every((f) => f.x >= now2.road.x && f.right < now2.road.x + (now2.road.right - now2.road.x) / 2), q(now2.flags))
   const letters = await run(`[...new Set([...document.querySelectorAll('.time-flag')].map((f) => getComputedStyle(f).fontSize))].join()`)
+  const tints = await run(`[getComputedStyle(document.querySelector('.time-flag:not([data-end=true])')).color, getComputedStyle(document.querySelector('.time-floor')).fill].join(' | ')`)
+  check('as bandeiras e a pista têm as cores do tema', ['rgb(30, 30, 30) | rgb(243, 243, 243)', 'rgb(30, 30, 30) | rgb(33, 33, 33)'].includes(tints), tints)
   check('o texto das bandeiras tem 14px, perto e longe', letters === '14px', letters)
   const middles = await run(`(() => {
     const top = document.querySelector('.time-road').getBoundingClientRect().y
@@ -365,13 +416,13 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   check('a linha de baixo tem só as datas, com a altura de sempre', plainStrip === 60 && now2.strip.bottom - now2.strip.y === 60 && now2.strip.text === '1956195819591960196319721976' + '1987', q(now2.strip))
   key('Home')
   for (let i = 0; i < 4; i++) key('Up')
-  await sleep(900)
+  await soon(async () => / 5 de /.test(await now()))
+  await calm()
   const inside = await seen()
   check('dentro do período, o nome continua à vista', inside.flags.some((f) => f.text === 'Era espacial' && f.y > inside.road.y && f.bottom < inside.road.bottom) && !inside.flags.some((f) => f.text === 'Rádios'), q(inside.flags))
   if (process.env.MYNOTES_FOTOS) {
     writeFileSync(join(process.env.MYNOTES_FOTOS, 'marcas-dentro.png'), (await t.page.capturePage()).toPNG())
-    key('Home')
-    await sleep(900)
+    await home()
     writeFileSync(join(process.env.MYNOTES_FOTOS, 'marcas.png'), (await t.page.capturePage()).toPNG())
   }
   await run(`[...document.querySelectorAll('.time-flag')].find((f) => f.textContent === 'Era espacial').click()`)
@@ -420,8 +471,7 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
     const at = (x) => floor.isPointInFill(new DOMPoint(x, p.y))
     return { touches: at(p.x - 3) && !at(p.x + 3) && p.x > floor.getBBox().width / 2, floors: document.querySelectorAll('.time-area-floor').length, edges: document.querySelectorAll('.time-area-edge').length, lines: document.querySelectorAll('.time-area-lines').length }
   })()`)
-  key('Home')
-  await sleep(900)
+  await home()
   const full = await reach()
   check('as linhas vão até a borda direita da pista', full.touches, q(full))
   check('e há um fundo para cada marcação', full.floors === 2 && full.edges === 2, q(full))
@@ -451,8 +501,7 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   const without = await layout()
   check('o botão esconde a linha de baixo, e a pista ocupa o lugar', withStrip.strip && withStrip.left === 60 && withStrip.on === 'true' && !without.strip && without.left === 0 && without.on === 'false', q([withStrip, without]))
   if (process.env.MYNOTES_FOTOS) writeFileSync(join(process.env.MYNOTES_FOTOS, 'sem-linha.png'), (await t.page.capturePage()).toPNG())
-  key('Home')
-  await sleep(700)
+  await home()
   key('Up')
   check('sem ela, a rolagem continua', await isAt('1958 2 de 8'), await now())
   await row('Museu.timeline')
@@ -465,8 +514,7 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   check('o mesmo botão mostra de novo, sem mudar o arquivo', (await layout()).strip && read('Rams.timeline') === saved)
 
   // Sem fim: só a linha e a bandeira
-  key('Home')
-  await sleep(900)
+  await home()
   const beforePoint = await reach()
   await mark('Fundação', '1957', '', 'Lilás')
   check('sem fim, não há fundo para escolher', await run(`!document.querySelector('dialog[open] [type=checkbox]')`))

@@ -1,3 +1,4 @@
+import { size } from '../ui/tokens'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { FileEntry } from '../platform'
 import { baseOf, folderOf, isImage, isNote, joinPath, kindOf, titleOf } from '../vault/names'
@@ -30,7 +31,6 @@ type Row = TreeItem & {
 
 /** Uma pasta com mais itens do que MANY mostra só os primeiros. */
 const [MANY, FIRST] = [100, 50]
-const ROW = 28
 
 /** As pastas, por caminho. A raiz é ''. */
 function buildTree(files: FileEntry[], folders: string[], order: TreeOrder) {
@@ -156,7 +156,27 @@ export function FileTree(props: Props) {
     add(tree.get('')!, 0)
     return out
   }, [tree, open, whole, current, renaming, dropped])
-  const show = useMemo(() => rows.findIndex((row) => row.path === (renaming ?? current)), [rows, renaming, current])
+  /**
+   * A árvore traz para a tela o arquivo aberto e a linha que está sendo renomeada, uma vez cada.
+   * Depois disso a linha pode mudar de lugar, como ao abrir uma pasta acima dela, sem a lista pular de volta.
+   */
+  const [shownFile, setShownFile] = useState<string | null>(null)
+  const [shownInput, setShownInput] = useState<string | null>(null)
+  const file = current ?? null
+  const target = renaming ?? file
+  const at = useMemo(() => rows.findIndex((row) => row.path === target), [rows, target])
+  // Dentro de uma pasta fechada, não fica devendo: abrir a pasta depois também não rola. O que ainda não chegou à lista de arquivos fica para quando chegar.
+  const arrived = useMemo(
+    () => at >= 0 || target === null || tree.has(target) || !!tree.get(folderOf(target))?.children.some((child) => child.path === target),
+    [at, target, tree]
+  )
+  useLayoutEffect(() => {
+    if (!renaming) setShownInput(null)
+    if (!arrived) return
+    if (renaming) setShownInput(renaming)
+    else setShownFile(file)
+  }, [arrived, renaming, file])
+  const show = (renaming ? renaming !== shownInput : file !== shownFile) ? at : -1
 
   // Mostrar tudo não rola a árvore. Mostrar menos mantém a linha clicada embaixo do mouse.
   const box = useRef<HTMLDivElement>(null)
@@ -170,10 +190,10 @@ export function FileTree(props: Props) {
     if (!before) return
     toggled.current = null
     const moved = rows.findIndex(({ path }) => path === before.path) - before.index
-    box.current!.querySelector('.list')!.scrollTop = before.top + Math.min(0, moved) * ROW
+    box.current!.querySelector('.list')!.scrollTop = before.top + Math.min(0, moved) * size('row-height')
     // Pelo teclado, o foco segue no primeiro que apareceu.
     if (before.focus) [...box.current!.querySelectorAll<HTMLElement>('.row')].find(({ title }) => title === before.focus)?.focus({ preventScroll: true })
-  }, [whole])
+  }, [whole, rows])
 
   const line = place?.line
   const lineOf = (row: Row) => {
@@ -186,7 +206,7 @@ export function FileTree(props: Props) {
     if (!dropOn || open.has(dropOn)) return
     const timer = setTimeout(() => onToggle(dropOn), OPEN_AFTER)
     return () => clearTimeout(timer)
-    // onToggle muda a cada desenho, e isso não pode recomeçar a contagem.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- onToggle muda a cada desenho, e isso não pode recomeçar a contagem
   }, [dropOn, open])
 
   const placeOf = (event: React.DragEvent, path: string, index: number) => {
@@ -239,7 +259,7 @@ export function FileTree(props: Props) {
     >
       <VirtualList
         items={rows}
-        rowHeight={ROW}
+        rowHeight={size('row-height')}
         show={show}
         render={(row, index) => {
           const style = { '--depth': row.depth, '--line-depth': line?.depth } as React.CSSProperties

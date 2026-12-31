@@ -1,7 +1,9 @@
 /** Processo separado: lê o cofre e mantém o índice SQLite sem travar a interface. */
+import { rmSync } from 'node:fs'
 import { readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import Database from 'better-sqlite3'
+import { type FileList, fileList, listChange } from '../src/vault/file-list'
 import { LinkResolver } from '../src/vault/links'
 import { splitNote } from '../src/vault/cover'
 import { baseOf, isBase, isBoard, isNote, movedPath, plain } from '../src/vault/names'
@@ -38,17 +40,39 @@ interface Found {
 
 const SCHEMA_VERSION = 6
 const BATCH = 200
+/** De quanto em quanto tempo um arquivo ocupado é tentado de novo. Depois da última, fica para a próxima vez que o cofre for lido por inteiro. */
+const RETRY_AFTER = [1_000, 2_000, 5_000, 15_000, 30_000]
 
 let root = ''
 let db: Database.Database
 let queue: Promise<unknown> = Promise.resolve()
+/** Arquivos que outro programa segurava na hora da leitura, e quantas vezes cada um já foi tentado de novo. */
+const busy = new Map<string, number>()
+let retry: NodeJS.Timeout | undefined
 
 const send = (message: IndexerMessage) => process.parentPort.postMessage(message)
 const emit = (event: VaultEvent) => send({ event })
 const linkName = (path: string) => baseOf(path).replace(/\.md$/i, '').toLowerCase()
 
+/** O índice é um cache: se o arquivo estiver corrompido, é apagado e refeito a partir do cofre. */
 function openDatabase(file: string) {
+  try {
+    prepareDatabase(file)
+  } catch {
+    try {
+      db?.close()
+    } catch {
+      // Um banco que não abriu pode não fechar.
+    }
+    for (const suffix of ['', '-wal', '-shm']) rmSync(file + suffix, { force: true })
+    prepareDatabase(file)
+  }
+}
+
+function prepareDatabase(file: string) {
   db = new Database(file)
+  // Lê o arquivo inteiro uma vez: um banco estragado costuma abrir e só falhar na primeira consulta.
+  if (db.pragma('quick_check', { simple: true }) !== 'ok') throw new Error('Índice corrompido')
   db.pragma('journal_mode = WAL')
   db.pragma('synchronous = NORMAL')
   db.function('plain', { deterministic: true }, (text) => plain(String(text)))
@@ -76,13 +100,22 @@ function openDatabase(file: string) {
 
 let resolver: LinkResolver | null = null
 
+/** A lista de arquivos que a tela já tem. */
+let listed: FileList<FileEntry> | null = null
+
+/** Manda a lista de arquivos: inteira da primeira vez, e depois só o que mudou nela. */
+function emitList(files: FileEntry[], folders: string[]) {
+  const next = fileList(files, folders)
+  const old = listed
+  listed = next
+  if (!old) return emit({ type: 'files', files, folders })
+  const change = listChange(old, next)
+  if (change) emit({ type: 'files-changed', ...change })
+}
+
 const emitFiles = () => {
   resolver = null
-  emit({
-    type: 'files',
-    files: db.prepare('SELECT path, size, mtime FROM files').all() as FileEntry[],
-    folders: db.prepare('SELECT path FROM folders').pluck().all() as string[]
-  })
+  emitList(db.prepare('SELECT path, size, mtime FROM files').all() as FileEntry[], db.prepare('SELECT path FROM folders').pluck().all() as string[])
 }
 
 async function walk(folder: string, found: Found[], folders: string[]) {
@@ -113,7 +146,9 @@ function removeIds(ids: number[]) {
   db.transaction(() => ids.forEach((id) => statements.forEach((s) => s.run(id))))()
 }
 
-async function indexFiles(files: Found[], onProgress?: (done: number) => void) {
+/** Devolve os que foram lidos. */
+async function indexFiles(files: Found[], onProgress?: (done: number) => void): Promise<string[]> {
+  const read: string[] = []
   const findId = db.prepare('SELECT id FROM files WHERE path = ?').pluck()
   const addFile = db.prepare('INSERT INTO files (path, size, mtime, ctime, data) VALUES (?, ?, ?, ?, ?)')
   const addNote = db.prepare('INSERT INTO notes (rowid, name, body) VALUES (?, ?, ?)')
@@ -129,7 +164,13 @@ async function indexFiles(files: Found[], onProgress?: (done: number) => void) {
     db.transaction(() => {
       batch.forEach((file, i) => {
         const text = texts[i]
-        if (text === null) return // apagado ou em uso: a próxima conferência tenta de novo
+        if (text === null) {
+          // Apagado ou em uso por outro programa: fica como estava e é tentado de novo daqui a pouco.
+          busy.set(file.path, (busy.get(file.path) ?? -1) + 1)
+          return
+        }
+        busy.delete(file.path)
+        read.push(file.path)
         const old = findId.get(file.path) as number | undefined
         if (old !== undefined) removeIds([old])
         const id = addFile.run(file.path, file.size, file.mtime, file.ctime, isNote(file.path) ? JSON.stringify(splitNote(text).items) : '[]').lastInsertRowid
@@ -146,6 +187,23 @@ async function indexFiles(files: Found[], onProgress?: (done: number) => void) {
     // Deixa as buscas passarem entre um lote e outro.
     await new Promise((next) => setImmediate(next))
   }
+  retryBusy()
+  return read
+}
+
+/** Sem isto, um arquivo que o antivírus ou o backup segurava ficava fora do índice até mudar de novo. */
+function retryBusy() {
+  for (const [path, tries] of busy) if (tries >= RETRY_AFTER.length) busy.delete(path)
+  if (retry || !busy.size) return
+  retry = setTimeout(() => {
+    retry = undefined
+    const waiting = new Map(busy)
+    enqueue(async () => {
+      await updatePaths([...waiting.keys()])
+      // O que não falhou de novo sai da lista: foi lido, sumiu ou já estava em dia.
+      for (const [path, tries] of waiting) if (busy.get(path) === tries) busy.delete(path)
+    })
+  }, RETRY_AFTER[Math.min(...busy.values())])
 }
 
 function saveFolders(folders: string[]) {
@@ -176,7 +234,7 @@ async function rescan() {
   const removed = [...known.values()].filter((f) => !present.has(f.path)).map((f) => f.id)
 
   // A árvore já pode ser usada enquanto o texto é indexado.
-  if (changed.length || removed.length || foldersChanged) emit({ type: 'files', files: found.map(({ path, size, mtime }) => ({ path, size, mtime })), folders })
+  if (changed.length || removed.length || foldersChanged) emitList(found.map(({ path, size, mtime }) => ({ path, size, mtime })), folders)
   removeIds(removed)
   await indexFiles(changed, (done) => emit({ type: 'progress', done, total: changed.length }))
   emit({
@@ -219,8 +277,10 @@ async function updatePaths(paths: string[]) {
     }
   }
   removeIds(gone)
-  await indexFiles(files)
+  const read = await indexFiles(files)
   if (listChanged) emitFiles()
+  // Uma edição não muda a lista de arquivos, mas muda as tags e os links que a tela mostra.
+  if (read.length || gone.length) emit({ type: 'indexed', paths: read })
 }
 
 /** O app moveu um arquivo ou uma pasta. O conteúdo é o mesmo, então nada precisa ser lido de novo. */

@@ -1,0 +1,24 @@
+# Confere os tipos, as regras de código e as duas baterias que não abrem o app, em todo PR e na main. As outras precisam do Windows com janela.
+name: Conferir
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  conferir:
+    name: Tipos, código, regras e unidade
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: node scripts/testar-base-regras.mjs
+      - run: node scripts/testar-unidade.mjs

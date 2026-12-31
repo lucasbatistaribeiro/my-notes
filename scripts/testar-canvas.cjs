@@ -388,7 +388,7 @@ testCanvas(async ({ t, run, key, type, waitFor, click, page, frame, mouse, down,
   await editing(false)
   const textId = nodesOf()[1].id
   // O tamanho final é acertado e gravado logo depois de sair do texto.
-  await sleep(1500)
+  await t.saved()
   const { height: low, width: narrow } = nodesOf()[1]
   // Em pontos do quadro, a caixa tem a largura das letras mais a margem.
   const slack = () => run(`(() => { const n = ${node(textId)}; const r = document.createRange(); r.selectNodeContents(n.querySelector('.card-body')); return n.offsetWidth - r.getBoundingClientRect().width / new DOMMatrix(getComputedStyle(document.querySelector('.react-flow__viewport')).transform).a })()`)
@@ -531,6 +531,27 @@ testCanvas(async ({ t, run, key, type, waitFor, click, page, frame, mouse, down,
   check('a lista de imagens não tem páginas', await run(`(() => { const n = [...document.querySelectorAll('.picker-list button span')].map((s) => s.textContent); return n.some((x) => x.includes('Ponto')) && !n.some((x) => x.includes('Nota')) })()`), await t.text('.picker-list'))
   await t.fill('Ponto')
   check('escolher uma imagem do cofre', await file('Novo.canvas', (d) => d.nodes.length === 5 && d.nodes[4].file === 'Ponto.png'), read('Novo.canvas'))
+
+  // Colar o que outro programa pôs na área de transferência
+  const pasted = (text) =>
+    run(`(() => { const data = new DataTransfer(); data.setData('application/x-mynotes-canvas', ${q(text)}); document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true })); return document.querySelectorAll('.react-flow__node').length })()`)
+  const cards = await run(`document.querySelectorAll('.react-flow__node').length`)
+  const afterBad = [await pasted('isto não é um canvas'), await pasted('{"nodes":[{"id":"z"}]}'), await pasted('{"nodes":"x"}')]
+  await sleep(300)
+  check('colar dados inválidos não cria cartões nem quebra o quadro', afterBad.every((n) => n === cards) && (await run(`document.querySelectorAll('.react-flow__node').length`)) === cards && (await file('Novo.canvas', (d) => d.nodes.length === cards)), afterBad.join())
+
+  // HTML escrito num cartão
+  await canvas('Html')
+  await waitFor(`document.querySelector('.card-body b')`, 'cartão com HTML')
+  const html = await run(`(() => { const body = document.querySelector('.card-body'); const box = body.querySelector('input'); return { dialog: !!body.querySelector('dialog'), inputs: body.querySelectorAll('input').length, box: box?.type + ':' + box?.disabled + ':' + box?.checked, attrs: body.querySelector('b').getAttributeNames().join() } })()`)
+  check('o HTML de um cartão não traz janela, campo, classe nem estilo', !html.dialog && html.inputs === 1 && html.attrs === '', JSON.stringify(html))
+  check('e a caixa de uma tarefa continua, desligada', html.box === 'checkbox:true:true', html.box)
+
+  // As ferramentas que os cartões usam: se o app entregasse outras a cada desenho, todos os cartões seriam desenhados de novo a cada aviso
+  const tools = t.given(`(props) => props.value?.suggest && props.value.attach && props.value.preview`)
+  await run(`window.before = ${tools}?.value; true`)
+  await t.redraw()
+  check('o app se desenhar de novo não troca as ferramentas dos cartões', await run(`!!window.before && window.before === ${tools}.value`))
 
   await run(`[...document.querySelectorAll('.row')].find((r) => r.title === 'Errado.canvas').click()`)
   check('canvas com erro avisa e não é alterado', (await soon(async () => (await t.text('.empty')).includes('erro no arquivo'))) && read('Errado.canvas') === '{"nodes":[{"id":"a"}]}')

@@ -22,13 +22,14 @@ export function VirtualList<T>({ items, rowHeight, render, show = -1, header }: 
     observer.observe(box.current!)
     return () => observer.disconnect()
   }, [])
+  const headerHeight = header ? rowHeight : 0
   useLayoutEffect(() => {
     if (show < 0) return
     const list = box.current!
     const y = show * rowHeight
-    const room = list.clientHeight - (header ? rowHeight : 0)
+    const room = list.clientHeight - headerHeight
     if (y < list.scrollTop || y + rowHeight > list.scrollTop + room) list.scrollTop = y - room / 2
-  }, [show, rowHeight])
+  }, [show, rowHeight, headerHeight])
   const first = Math.max(0, Math.floor(top / rowHeight) - MARGIN)
   const last = Math.min(items.length, Math.ceil((top + height) / rowHeight) + MARGIN)
   return (

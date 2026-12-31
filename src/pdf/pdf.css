@@ -2,51 +2,51 @@
 /* O pdf.js exige uma área com posição absoluta. */
 .pdf-box { position: absolute; inset: 0; overflow: auto; outline: none; }
 .pdf-zoom, .pdf-pages, .pdf-find { position: absolute; z-index: 1; }
-.pdf-zoom { top: 15px; right: 22px; }
-.pdf-pages { bottom: 15px; left: 50%; transform: translateX(-50%); }
-.pdf-find { top: 15px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 140px); }
-.pdf-pages input, .pdf-find input { font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-s); padding: 3px 8px; }
-.pdf-page { display: flex; align-items: center; gap: 6px; padding: 0 4px; font-size: 13px; white-space: nowrap; color: var(--muted); }
-.pdf-page input { box-sizing: content-box; padding: 3px 4px; text-align: center; color: var(--text); }
-.pdf-find input { flex: 1; width: 220px; min-width: 60px; }
-.pdf-count { min-width: 104px; padding: 0 6px; font-size: 12px; text-align: center; white-space: nowrap; color: var(--muted); }
-.pdf-wait { position: absolute; inset: 20vh 0 auto; margin: 0; text-align: center; color: var(--muted); animation: pdf-wait 0.2s 0.4s backwards; }
+.pdf-zoom { top: var(--offset-l); right: var(--offset-2xl); }
+.pdf-pages { bottom: var(--offset-l); left: 50%; transform: translateX(-50%); }
+.pdf-find { top: var(--offset-l); left: 50%; transform: translateX(-50%); max-width: calc(100% - var(--name-width)); }
+.pdf-pages input, .pdf-find input { font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-control); padding: var(--inset-xs) var(--inset-s); }
+.pdf-page { display: flex; align-items: center; gap: var(--gap-s); padding: 0 var(--inset-xs); font-size: var(--type-body-s); line-height: var(--type-body-s-line); white-space: nowrap; color: var(--muted); }
+.pdf-page input { box-sizing: content-box; padding: var(--inset-xs) var(--inset-xs); text-align: center; color: var(--text); }
+.pdf-find input { flex: 1; width: var(--field-large); min-width: var(--column-min); }
+.pdf-count { min-width: var(--label-width); padding: 0 var(--inset-s); font-size: var(--type-body-s); line-height: var(--type-body-s-line); text-align: center; white-space: nowrap; color: var(--muted); }
+.pdf-wait { position: absolute; inset: 20vh 0 auto; margin: 0; text-align: center; color: var(--muted); animation: pdf-wait var(--time-move) var(--time-slow) backwards; }
 @keyframes pdf-wait { from { opacity: 0; } }
 
 /* Daqui para baixo, o que o pdf.js precisa para pôr o texto, os links e os comentários sobre o desenho da página.
    É a parte usada do pdf_viewer.css dele. O papel não muda com o tema: as cores são do documento. */
-.pdfViewer { --scale-factor: 1; padding: 16px 0 56px; }
-.pdfViewer .page { --user-unit: 1; --total-scale-factor: calc(var(--scale-factor) * var(--user-unit)); --scale-round-x: 1px; --scale-round-y: 1px; position: relative; direction: ltr; margin: 0 auto 12px; color-scheme: only light; background: #fff; box-shadow: 0 1px 4px var(--shadow); }
+.pdfViewer { --scale-factor: 1; padding: var(--inset-l) 0 var(--inset-4xl); }
+.pdfViewer .page { --user-unit: 1; --total-scale-factor: calc(var(--scale-factor) * var(--user-unit)); --scale-round-x: var(--border); --scale-round-y: var(--border); position: relative; direction: ltr; margin: 0 auto var(--gap-m); color-scheme: only light; background: var(--bg); box-shadow: var(--shadow-card); }
 .pdfViewer .canvasWrapper { width: 100%; height: 100%; overflow: hidden; }
 .pdfViewer .canvasWrapper canvas { position: absolute; top: 0; left: 0; display: block; width: 100%; height: 100%; contain: content; }
 .pdfViewer.copyAll { cursor: wait; }
 
-.textLayer { --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); position: absolute; z-index: 0; inset: 0; overflow: clip; line-height: 1; letter-spacing: normal; word-spacing: normal; text-align: initial; text-size-adjust: none; transform-origin: 0 0; outline: none; }
+.textLayer { --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); position: absolute; z-index: 0; inset: 0; overflow: clip; line-height: var(--leading-flat); letter-spacing: normal; word-spacing: normal; text-align: initial; text-size-adjust: none; transform-origin: 0 0; outline: none; }
 .textLayer :is(span, br) { position: absolute; color: transparent; white-space: pre; cursor: text; user-select: text; transform-origin: 0 0; }
 .textLayer > :not(.markedContent), .textLayer .markedContent span:not(.markedContent) { --font-height: 0; --scale-x: 1; --rotate: 0deg; z-index: 1; font-size: calc(var(--text-scale-factor) * var(--font-height)); transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
 .textLayer .markedContent { display: contents; }
 .textLayer span[role='img'] { user-select: none; cursor: default; }
-.textLayer ::selection { color: transparent; background: rgb(0 90 255 / 0.28); }
+.textLayer ::selection { color: transparent; background: var(--paper-select); }
 .textLayer br::selection { background: transparent; }
 /* Segura a seleção quando o mouse passa entre as linhas. */
 .textLayer .endOfContent { position: absolute; z-index: 0; inset: 100% 0 0; display: block; cursor: default; user-select: none; }
 .textLayer.selecting .endOfContent { top: 0; }
-.textLayer .highlight { margin: -1px; padding: 1px; border-radius: 3px; background: rgb(255 208 0 / 0.4); }
+.textLayer .highlight { margin: calc(-1 * var(--border)); padding: var(--border); border-radius: var(--radius-small); background: var(--paper-find); }
 .textLayer .highlight.appended { position: initial; }
-.textLayer .highlight.selected { background: rgb(255 110 0 / 0.55); scroll-margin-top: 90px; }
+.textLayer .highlight.selected { background: var(--paper-found); scroll-margin-top: calc(2 * var(--control-large)); }
 
 .annotationLayer { position: absolute; top: 0; left: 0; transform-origin: 0 0; pointer-events: none; }
 .annotationLayer section { position: absolute; box-sizing: border-box; text-align: initial; pointer-events: auto; user-select: none; transform-origin: 0 0; }
 .textLayer.selecting ~ .annotationLayer section { pointer-events: none; }
 .annotationLayer .linkAnnotation > a { position: absolute; inset: 0; }
-.annotationLayer .linkAnnotation > a:hover { background: rgb(0 90 255 / 0.12); }
+.annotationLayer .linkAnnotation > a:hover { background: var(--paper-link); }
 .annotationLayer .overlaidText { position: absolute; width: 0; height: 0; overflow: hidden; }
 .annotationLayer .textAnnotation img { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
 /* O comentário já traz o próprio desenho. */
 .annotationLayer .textAnnotation img[src$='noicon.svg'] { opacity: 0; }
 .annotationLayer .annotationTextContent { position: absolute; width: 100%; height: 100%; opacity: 0; user-select: none; }
 .annotationLayer .popupAnnotation { width: auto; height: auto; pointer-events: none; }
-.annotationLayer .popup { position: absolute; width: max-content; max-width: 280px; padding: 8px 12px; border: 1px solid #dadada; border-radius: var(--radius-s); background: #fff; color: #1a1a1a; font-size: 13px; white-space: normal; overflow-wrap: break-word; pointer-events: auto; user-select: text; box-shadow: var(--shadow-bar); }
-.annotationLayer .popup .title { font-weight: 600; }
-.annotationLayer .popup .popupDate { margin-left: 6px; color: #626262; font-size: 12px; }
-.annotationLayer .popup .popupContent { margin-top: 4px; white-space: pre-wrap; }
+.annotationLayer .popup { position: absolute; width: max-content; max-width: var(--popup-narrow); padding: var(--inset-s) var(--inset-m); border: var(--border) solid var(--pop-line); border-radius: var(--radius-control); background: var(--pop); color: var(--text); font-size: var(--type-body-m); line-height: var(--type-body-m-line); white-space: normal; overflow-wrap: break-word; pointer-events: auto; user-select: text; box-shadow: var(--shadow-bar); }
+.annotationLayer .popup .title { font-weight: var(--weight-strong); }
+.annotationLayer .popup .popupDate { margin-left: var(--gap-s); color: var(--muted); font-size: var(--type-body-s); line-height: var(--type-body-s-line); }
+.annotationLayer .popup .popupContent { margin-top: var(--gap-xs); white-space: pre-wrap; }

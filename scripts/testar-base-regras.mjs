@@ -1,5 +1,5 @@
-// As regras das bases e dos links, sem abrir o app: expressões, filtros e o que é gravado no arquivo.
-import { mkdtempSync, rmSync } from 'node:fs'
+// As regras das bases, dos links e da interface, sem abrir o app: expressões, filtros, o que é gravado no arquivo e os valores de design.
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -17,13 +17,13 @@ const bundle = await rolldown({
       resolveId: (id) => (id === entry ? id : null),
       load: (id) =>
         id === entry
-          ? `export * from ${src('base/expression.ts')}; export * from ${src('base/filters.ts')}; export * from ${src('base/base-doc.ts')}; export * from ${src('base/columns.ts')}; export * from ${src('timeline/dates.ts')}; export * from ${src('base/differences.ts')}; export * from ${src('base/number-format.ts')}; export * from ${src('vault/vault-look.ts')}; export * from ${src('vault/links.ts')}; export * from ${src('vault/cover.ts')}; export * from ${src('vault/properties.ts')}; export * from ${src('vault/search.ts')}`
+          ? `export * from ${src('base/expression.ts')}; export * from ${src('base/filters.ts')}; export * from ${src('base/base-doc.ts')}; export * from ${src('base/columns.ts')}; export * from ${src('base/rows.ts')}; export * from ${src('timeline/dates.ts')}; export * from ${src('base/differences.ts')}; export * from ${src('base/number-format.ts')}; export * from ${src('vault/vault-look.ts')}; export * from ${src('vault/links.ts')}; export * from ${src('vault/cover.ts')}; export * from ${src('vault/properties.ts')}; export * from ${src('vault/search.ts')}; export * as palettes from ${src('vault/colors.ts')}`
           : null
     }
   ]
 })
 await bundle.write({ file: join(out, 'regras.mjs'), format: 'esm' })
-const { parseExpression, evaluate, toText, passes, readFilter, readCondition, writeCondition, sourceOf, withSource, demands, BaseDoc, parseBase, LinkResolver, LinkUpdater, changeNote, putProperty, readSearch, folderIn, withFolder, tryColumn, imageIn, compare, applyChanges, revertChanges, formatNumber, toPercent, fromPercent, sorted, shownAt, typesOf, yearsOf, storedYear, parseMoment, textOf, validLook, makeGradient, lookOf, lookCss } = await import(
+const { palettes, parseExpression, evaluate, toText, passes, readFilter, readCondition, writeCondition, sourceOf, withSource, demands, BaseDoc, parseBase, LinkResolver, LinkUpdater, changeNote, putProperty, readSearch, folderIn, withFolder, tryColumn, imageIn, compare, applyChanges, revertChanges, formatNumber, toPercent, fromPercent, sorted, rowKeeper, shownAt, typesOf, yearsOf, storedYear, parseMoment, textOf, validLook, makeGradient, lookOf, lookCss } = await import(
   pathToFileURL(join(out, 'regras.mjs')).href
 )
 rmSync(out, { recursive: true, force: true })
@@ -378,19 +378,263 @@ check('um pedaço do caminho não é uma pasta escolhida', ['Projeto', 'Projeto/
 const momentIs = (text, wanted) => JSON.stringify(parseMoment(text)) === JSON.stringify(wanted)
 check('lê anos aproximados', momentIs('c. 4000 a.C.', { year: -4000, about: true }) && momentIs('c.1300', { year: 1300, about: true }) && momentIs('C. 476 d.C.', { year: 476, about: true }) && momentIs('cerca de 30 a.C.', { year: -30, about: true }) && momentIs('c. 07/1796', { year: 1796, month: 7, about: true }))
 check('e os muito antigos', momentIs('c. 2500000 a.C.', { year: -2500000, about: true }) && momentIs(-4000, { year: -4000 }))
+check('o sinal de menos e o a.C. não se anulam', momentIs('-44 a.C.', { year: -44 }) && momentIs('44 a.C.', { year: -44 }) && momentIs('-44', { year: -44 }))
+check('antes de Cristo, os bissextos são 1, 5 e 9 a.C.', !!parseMoment('29/02/1 a.C.') && !!parseMoment('29/02/5 a.C.') && !parseMoment('29/02/4 a.C.') && !parseMoment('29/02/2 a.C.') && !!parseMoment('29/02/2024') && !parseMoment('29/02/1900') && !parseMoment('0'))
 check('uma palavra com c não é uma data', [parseMoment('casa'), parseMoment('c.'), parseMoment('c. casa'), parseMoment('capítulo 3'), parseMoment(20240101)].every((at) => at === null))
 check('o que é escrito é lido igual', ['c. 4000 a.C.', '4000 a.C.', 'c. 1300', '476', 'c. 07/1796', '02/07/1796'].every((text) => textOf(parseMoment(text)) === text))
 check('só um ano exato depois de Cristo é gravado como número', storedYear(parseMoment('476')) === 476 && storedYear(parseMoment('476 d.C.')) === 476 && storedYear(parseMoment('-4000')) === '4000 a.C.' && storedYear(parseMoment('c.1300')) === 'c. 1300')
 const YEAR = { style: 'year', decimals: null }
 check('o formato de ano', formatNumber(-4000, YEAR) === '4000 a.C.' && formatNumber(1500, YEAR) === '1500')
+const chain = new Map([['f0', parseExpression('1')], ...Array.from({ length: 40 }, (_, i) => [`f${i + 1}`, parseExpression(`formula.f${i} + formula.f${i}`)])])
+const chainBegan = Date.now()
+check('fórmulas encadeadas são calculadas uma vez cada', evaluate(parseExpression('formula.f40'), { ...scope, formulas: chain }) === 2 ** 40 && Date.now() - chainBegan < 500, Date.now() - chainBegan)
+const heavy = (() => {
+  try {
+    evaluate(parseExpression('[1,2,3,4,5,6,7,8,9,10].map([1,2,3,4,5,6,7,8,9,10].map([1,2,3,4,5,6,7,8,9,10].map([1,2,3,4,5,6,7,8,9,10].map([1,2,3,4,5,6,7,8,9,10].map([1,2,3,4,5,6,7,8,9,10].map(value))))))'), scope)
+    return 'sem erro'
+  } catch (error) {
+    return error.message
+  }
+})()
+check('uma fórmula pesada demais para com um erro', heavy === 'A fórmula é pesada demais para calcular', heavy)
 const eras = parseBase('properties:\n  início:\n    type: number\n    format: year\nformulas:\n  duração: fim - note["início"]\n')
 const era = (name, type, start, end) => ({ ...scope, formulas: eras.formulas, years: yearsOf(eras), page: page(`${name}.md`, [prop('início', type, start), prop('fim', 'number', end)]) })
 const eraPages = [era('Barroco', 'text', 'c. 1600', 1750), era('Egito', 'text', 'c. 3100 a.C.', -30), era('Média', 'number', 476, 1453), era('Roma', 'number', -509, 476), era('Vazia', 'text', null, null)]
 check('anos aproximados e exatos ficam em ordem', sorted(eraPages, [{ id: 'note.início', down: false }]).map((item) => item.page.path).join() === 'Egito.md,Roma.md,Média.md,Barroco.md,Vazia.md')
 check('e aparecem com o c.', eraPages.map((item) => toText(shownAt('note.início', item, YEAR))).join() === 'c. 1600,c. 3100 a.C.,476,509 a.C.,', eraPages.map((item) => toText(shownAt('note.início', item, YEAR))))
+
+// O que uma conta usou fora da página dela
+const usedBy = (text) => {
+  const used = {}
+  try {
+    evaluate(parseExpression(text), { ...scope, used })
+  } catch {
+    // Uma conta que dá erro também anota o que usou até ali.
+  }
+  return Object.keys(used).filter((key) => used[key]).join()
+}
+const usedAre = (name, wanted, texts) => {
+  const wrong = texts.filter((text) => usedBy(text) !== wanted)
+  check(name, !wrong.length, wrong.map((text) => `${text} anotou "${usedBy(text)}"`).join('; '))
+}
+usedAre('uma conta só com a própria página não anota nada', '', ['nota * 2', 'file.name', 'formula.quatro', 'file.hasTag("bom")', 'gêneros.contains("épico")', 'file.inFolder("Livros")', 'quando.format("YYYY")', 'date("2026-01-01") > quando', 'note["título longo"].lower()', 'file.properties.nota', 'autor.contains("Frank")', 'link("x", "y")'])
+usedAre('a que olha a base, outra página ou o destino de um link anota isso', 'others', ['this.file.name', 'autor.asFile().país', 'autor.país', 'file("Pessoas/Frank Herbert.md")', 'file.hasLink("Frank Herbert")', 'autor == link("Frank Herbert")', 'autor.linksTo("Duna")', 'if(nota > 100, 1, this)'])
+usedAre('e a que usa a hora ou um sorteio também', 'volatile', ['now()', 'today() > quando', 'quando.relative()', 'random() > 2', 'nota + (now() - today()).days'])
+
+// As linhas de uma base, com o que já foi calculado guardado por página
+{
+  /** Os caminhos das páginas em que alguma conta foi feita. */
+  const read = new Set()
+  const watched = (path, props, more) => {
+    const item = page(path, props, more)
+    return Object.defineProperty(item, 'props', { enumerable: true, get: () => (read.add(path), props) })
+  }
+  let looked = 0
+  const worldOf = (all, self = null) => ({
+    self,
+    resolve: (target) => {
+      looked++
+      return [...all.keys()].find((path) => path.toLowerCase().endsWith(`${target.toLowerCase().replace(/\.md$/, '')}.md`)) ?? null
+    },
+    pageAt: (path) => all.get(path)
+  })
+  const baseText = ({ formulas = 'dobro: nota * 2', base = 'file.inFolder("Livros")', filter = 'nota > 2', sort = [['nota', 'DESC']], limit = 0 } = {}) =>
+    `filters:\n  and:\n    - ${base}\nformulas:\n  ${formulas}\n  país: autor.asFile().país\nviews:\n  - type: table\n    name: Tabela\n${limit ? `    limit: ${limit}\n` : ''}    filters:\n      and:\n        - ${filter}\n${sort.length ? `    sort:\n${sort.map(([id, way]) => `      - property: ${id}\n        direction: ${way}\n`).join('')}` : ''}`
+  const ask = (keeper, all, data, world, more = {}) => {
+    const years = yearsOf(data)
+    return keeper({ pages: all.values(), scopeOf: (page) => ({ page, years, self: world.self, formulas: data.formulas, resolve: world.resolve, pageAt: world.pageAt }), world, data, view: data.views[0], ...more })
+  }
+  const brief = ({ rows, inBase, problems }) => ({ rows: rows.map((item) => item.page.path), inBase: inBase.map((item) => item.page.path), problems: [...problems] })
+  const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+  const book = (i, nota = i % 7, more = {}) => watched(`${i % 4 ? 'Livros' : 'Filmes'}/Página ${String(i).padStart(3, '0')}.md`, [prop('nota', 'number', nota), prop('status', 'text', ['lido', 'lendo', null][i % 3]), prop('autor', 'text', `[[Autor ${i % 3}]]`), prop('quando', 'date', `20${10 + (i % 80)}-01-01`)], { links: [`Autor ${i % 3}`], ...more })
+  const author = (i, country) => watched(`Pessoas/Autor ${i}.md`, [prop('país', 'text', country)])
+  const shelf = () => new Map([...Array.from({ length: 40 }, (_, i) => book(i)), author(0, 'Brasil'), author(1, 'Chile'), author(2, 'Angola')].map((item) => [item.path, item]))
+
+  let all = shelf()
+  let world = worldOf(all)
+  const data = parseBase(baseText())
+  const rowsOf = rowKeeper()
+  const first = brief(ask(rowsOf, all, data, world))
+  const byHand = sorted(
+    [...all.values()].map((page) => ({ page, years: yearsOf(data), self: null, formulas: data.formulas, resolve: world.resolve, pageAt: world.pageAt })).filter((item) => passes(data.filter, item, new Map()) && passes(data.views[0].filter, item, new Map())),
+    data.views[0].sort
+  ).map((item) => item.page.path)
+  check('as linhas são as páginas que passam nos dois filtros, na ordem pedida', equal(first.rows, byHand) && first.rows.length === 17 && first.inBase.length === 30 && first.rows[0] === 'Livros/Página 006.md', first)
+  read.clear()
+  check('pedir de novo sem nada mudar não calcula nada', equal(brief(ask(rowsOf, all, data, world)), first) && read.size === 0, [...read])
+
+  const changed = book(5, 99)
+  all = new Map(all).set(changed.path, changed)
+  world = worldOf(all)
+  read.clear()
+  const after = brief(ask(rowsOf, all, data, world))
+  check('gravar uma página calcula só ela', equal([...read], [changed.path]), [...read])
+  check('e ela vai para o lugar certo, como se tudo fosse ordenado de novo', after.rows[0] === changed.path && equal(after, brief(ask(rowKeeper(), all, data, world))), after.rows.slice(0, 3))
+  const out = book(5, 0)
+  all = new Map(all).set(out.path, out)
+  world = worldOf(all)
+  check('a que deixa de passar no filtro sai das linhas', !brief(ask(rowsOf, all, data, world)).rows.includes(out.path))
+  check('a não ser que tenha sido criada agora pela base', brief(ask(rowsOf, all, data, world, { kept: [out.path, 'Filmes/Página 000.md'] })).rows.slice(-2).join() === 'Filmes/Página 000.md,Livros/Página 005.md', brief(ask(rowsOf, all, data, world, { kept: [out.path, 'Filmes/Página 000.md'] })).rows.slice(-3))
+  check('uma base ainda sem nada não tem páginas', equal(brief(ask(rowsOf, all, data, world, { blank: true })), { rows: [], inBase: [], problems: [] }))
+
+  // O que depende de outras páginas
+  const fromLinks = 'file.hasLink("Autor 1") || file.hasLink("Autor 2") || file.inFolder("Pessoas")'
+  const linked = parseBase(baseText({ base: fromLinks, filter: 'nota > 2 || file.inFolder("Pessoas")', sort: [['formula.país', 'ASC'], ['nota', 'ASC']] }))
+  const linkedRows = rowKeeper()
+  const before = brief(ask(linkedRows, all, linked, world))
+  check('um filtro pode seguir os links, e a ordem também', before.inBase.length === 29 && before.rows.length === 16 && before.rows[0] === 'Livros/Página 017.md' && before.rows.at(-1) === 'Pessoas/Autor 2.md', before)
+  looked = 0
+  read.clear()
+  const narrower = parseBase(baseText({ base: fromLinks, filter: 'nota > 4 || file.inFolder("Pessoas")', sort: [['formula.país', 'ASC'], ['nota', 'ASC']] }))
+  const narrowed = brief(ask(linkedRows, all, narrower, world))
+  check('trocar o filtro da visualização não calcula de novo o filtro da base nem a ordem', looked === 0 && narrowed.rows.length === 8 && narrowed.rows[0] === 'Livros/Página 026.md' && equal(narrowed, brief(ask(rowKeeper(), all, narrower, world))), [looked, narrowed.rows])
+  const moved = author(2, 'Zâmbia')
+  all = new Map(all).set(moved.path, moved)
+  world = worldOf(all)
+  looked = 0
+  const followed = brief(ask(linkedRows, all, narrower, world))
+  check('quando outra página muda, o que dependia dela é calculado de novo', looked > 0 && followed.rows[0] === 'Livros/Página 019.md' && followed.rows[3] === 'Livros/Página 026.md' && equal(followed, brief(ask(rowKeeper(), all, narrower, world))), [looked, followed.rows])
+
+  // Erros, hora e limite
+  const broken = parseBase(baseText({ filter: 'nota +' }))
+  const brokenRows = rowKeeper()
+  const withError = brief(ask(brokenRows, all, broken, world))
+  check('uma condição com erro não esconde nada, e o motivo é avisado', withError.rows.length === withError.inBase.length && withError.problems.length === 1 && withError.problems[0][0] === 'nota +', withError.problems)
+  check('e continua avisado quando o resultado já estava guardado', equal(brief(ask(brokenRows, all, broken, world)), withError))
+  const timed = parseBase(baseText({ filter: 'quando < now()' }))
+  const timedRows = rowKeeper()
+  const old = brief(ask(timedRows, all, timed, world))
+  read.clear()
+  check('o que depende da hora é calculado a cada vez', equal(brief(ask(timedRows, all, timed, world)), old) && read.size === old.inBase.length && old.rows.length > 0 && old.rows.length < old.inBase.length, [read.size, old.rows.length, old.inBase.length])
+  const few = brief(ask(rowKeeper(), all, parseBase(baseText({ limit: 3 })), world))
+  check('o limite corta depois de ordenar', few.rows.length === 3 && equal(few.rows, brief(ask(rowsOf, all, data, world)).rows.slice(0, 3)), few.rows)
+
+  // Muitas mudanças seguidas: guardar nunca pode dar um resultado diferente de calcular tudo.
+  let seed = 7
+  const random = (below) => {
+    seed = (seed * 1103515245 + 12345) % 2147483648
+    return Math.floor((seed / 2147483648) * below)
+  }
+  const choices = {
+    formulas: ['dobro: nota * 2', 'dobro: 10 - nota', 'dobro: nota * 2\n  ruim: nota.nada()'],
+    base: ['file.inFolder("Livros")', 'file.ext == "md"', 'file.hasLink("Autor 1") || nota > 5', 'file.hasLink(this) || nota < 4', 'formula.dobro > 4'],
+    filter: ['nota > 2', 'nota +', 'status != "lido"', 'formula.dobro > 6', 'formula.país != "Chile"', 'quando < now()', 'formula.ruim > 1 || nota > 1'],
+    sort: [[], [['nota', 'DESC']], [['nota', 'ASC']], [['status', 'ASC'], ['nota', 'DESC']], [['formula.dobro', 'DESC']], [['formula.país', 'ASC'], ['file.name', 'DESC']], [['quando', 'DESC']]],
+    limit: [0, 0, 5]
+  }
+  const state = { formulas: 0, base: 0, filter: 0, sort: 1, limit: 0 }
+  let kept = []
+  let next = 100
+  const wrong = []
+  const steady = rowKeeper()
+  for (let step = 0; step < 400 && wrong.length < 3; step++) {
+    const what = random(12)
+    const paths = [...all.keys()]
+    const path = paths[random(paths.length)]
+    let did = ''
+    if (what < 4) {
+      // Uma página gravada.
+      const at = Number(/\d+/.exec(path)[0])
+      const item = path.startsWith('Pessoas/') ? author(at, ['Brasil', 'Chile', 'Angola', 'Zâmbia'][random(4)]) : book(at, random(9), random(3) ? {} : { links: ['Autor 1'] })
+      all = new Map(all).set(item.path, item)
+      did = `gravar ${path}`
+    } else if (what === 4) {
+      const item = book(next++, random(9))
+      all = new Map(all).set(item.path, item)
+      did = `criar ${item.path}`
+    } else if (what === 5 && paths.length > 10) {
+      all = new Map(all)
+      all.delete(path)
+      did = `apagar ${path}`
+    } else if (what === 6) {
+      kept = random(2) ? [] : [path, paths[random(paths.length)]]
+      did = `manter ${kept.join()}`
+    } else if (what === 7) did = 'nada'
+    else {
+      const key = ['filter', 'filter', 'sort', 'base', 'formulas', 'limit'][random(6)]
+      state[key] = random(choices[key].length)
+      did = `${key} ${state[key]}`
+    }
+    // Só troca de mundo quando as páginas mudam, como na tela.
+    if (world.pageAt('') !== undefined || all !== world.all) world = Object.assign(worldOf(all, all.get('Pessoas/Autor 2.md') ?? null), { all })
+    const now = parseBase(baseText({ formulas: choices.formulas[state.formulas], base: choices.base[state.base], filter: choices.filter[state.filter], sort: choices.sort[state.sort], limit: choices.limit[state.limit] }))
+    const [got, wanted] = [brief(ask(steady, all, now, world, { kept })), brief(ask(rowKeeper(), all, now, world, { kept }))]
+    if (!equal(got, wanted)) wrong.push({ step, did, state: { ...state }, got: got.rows.slice(0, 6), wanted: wanted.rows.slice(0, 6), problems: [got.problems, wanted.problems] })
+  }
+  check('depois de centenas de mudanças seguidas, as linhas são sempre as de calcular tudo de novo', !wrong.length, wrong)
+}
 check('dá para fazer contas com eles', evaluate(eras.formulas.get('duração'), eraPages[0]) === 150 && evaluate(eras.formulas.get('duração'), eraPages[1]) === 3070)
 check('e filtrar', eraPages.filter((item) => passes(readFilter('note["início"] < -500'), item, new Map())).map((item) => item.page.path).join() === 'Egito.md,Roma.md')
 check('a coluna de anos é de números, mesmo com mais textos', typesOf(eraPages.map((item) => item.page), eras).get('início') === 'number')
+
+// A interface: os valores de design vêm das variáveis de src/theme.css. Veja docs/interface.md.
+const styles = readdirSync(join(here, '../src'), { recursive: true })
+  .filter((name) => name.endsWith('.css'))
+  .map((name) => ({ name: name.replaceAll('\\', '/'), text: readFileSync(join(here, '../src', name), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '') }))
+/** As declarações que casam com o padrão, fora das variáveis do tema. */
+const loose = (pattern) =>
+  styles.flatMap(({ name, text }) =>
+    text
+      .split(/[;{}]/)
+      .map((part) => part.trim())
+      .filter((part) => !part.startsWith('--') && pattern.test(part))
+      .map((part) => `${name}: ${part}`)
+  )
+/** O valor de uma declaração sem as variáveis, para sobrar só o que foi escrito à mão. */
+const bare = (part) => part.replace(/^[\w-]+\s*:/, '').replace(/var\(--[\w-]+/g, 'var(').replace(/\s*!important/, '').trim()
+const handWritten = (test) => loose({ test: (part) => test(part.split(':')[0].trim(), bare(part)) })
+const lengths = handWritten((prop, value) => /\d(px|pt|rem)\b/.test(value.replaceAll('0px', '')))
+check('nenhuma medida escrita à mão', !lengths.length, lengths)
+const times = handWritten((prop, value) => /\d(s|ms)\b/.test(value))
+check('nenhum tempo escrito à mão', !times.length, times)
+const NUMBERS = ['opacity', 'font-weight', 'z-index', 'line-height', 'font-size', 'stroke-width', 'border-radius']
+/** Dentro de um componente, a ordem das camadas vai de -1 a 5 e fica escrita no lugar. */
+const numbers = handWritten((prop, value) => NUMBERS.includes(prop) && (prop === 'z-index' ? !/^(-1|[0-5]|var\(-layer-[a-z]+\)|var\(\))$/.test(value) && !/^var\(/.test(value) : /\d/.test(value.replace(/(?<![\w.-])[01](?![\w.%])/g, ''))))
+check('nenhuma opacidade, peso, camada, altura de linha ou canto escrito à mão', !numbers.length, numbers)
+const mixes = handWritten((prop, value) => /color-mix\([^;]*\d|scale[XY]?\(\s*[\d.]|cubic-bezier/.test(value))
+check('nenhuma mistura de cor, escala ou curva escrita à mão', !mixes.length, mixes)
+const curves = loose(/(?<![\w-])(ease|ease-in|ease-out|ease-in-out|linear)(?![\w-])/).filter((part) => /transition|animation/.test(part))
+check('nenhuma curva de animação pelo nome', !curves.length, curves)
+const roles = loose(/var\(--radius-\d+\)|box-shadow:[^;]*var\(--shadow\)/)
+check('cantos e sombras das telas usam os papéis do tema', !roles.length, roles)
+const colors = handWritten((prop, value) => /#[0-9a-f]{3,8}\b|\b(rgba?|hsla?|oklch|oklab)\((?!from var\()/i.test(value))
+check('nenhuma cor escrita nas telas', !colors.length, colors)
+check('os grifos têm as cores dos post-its, as de sempre', palettes.MARKS.map(({ value, css }) => `${value} ${css}`).join() === 'amarelo #fbd767,verde #85e0a3,azul #80caff,rosa #ffbdf2,roxo #d9b8ff', palettes.MARKS)
+check('as paletas não perderam cores', [palettes.PAPERS, palettes.STICKIES, palettes.CANVAS_COLORS, palettes.TAGS, palettes.GRADIENTS].map((list) => list.length).join() === '12,10,6,9,12')
+const theme = styles.find(({ name }) => name === 'theme.css').text
+const measures = [...theme.matchAll(/--(size|space|radius)-(\d+):\s*([^;]+)/g)]
+const offGrid = measures.filter(([, kind, name, value]) => value.trim() !== `${name}px` || (Number(name) % 4 && name !== '2')).map(([text]) => text)
+check('os espaços, os tamanhos e os cantos seguem a tabuada do 4, e o nome é a medida', measures.length > 40 && !offGrid.length, offGrid)
+const used = new Set(styles.flatMap(({ text }) => [...text.matchAll(/var\((--[a-z][\w-]*)/g)].map((found) => found[1])))
+/** As variáveis que cada tela cria para si, ou que o código preenche. */
+const local = new Set(styles.flatMap(({ text }) => [...text.matchAll(/(--[a-z][\w-]*)\s*:/g)].map((found) => found[1])))
+const code = readdirSync(join(here, '../src'), { recursive: true })
+  .filter((name) => /\.tsx?$/.test(name))
+  .map((name) => readFileSync(join(here, '../src', name), 'utf8'))
+  .join('\n')
+const missing = [...used].filter((name) => !local.has(name) && !code.includes(name))
+const plain = code.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '')
+const asked = [...plain.matchAll(/\b(?:size|sizeOf)\('([a-z-]+)'\)/g)].map(([, name]) => `--${name}`).concat([...plain.matchAll(/\bspace\('([a-z0-9-]+)'\)/g)].map(([, name]) => `--${name}`), [...plain.matchAll(/\btime\('(\w+)'\)/g)].map(([, name]) => `--time-${name}`))
+check('toda medida lida pelo código existe no tema', asked.length > 20 && asked.every((name) => theme.includes(`${name}:`)), asked.filter((name) => !theme.includes(`${name}:`)))
+const byNumber = [...plain.matchAll(/\b(?:size|sizeOf|space)\(\d+\)/g)].map(([text]) => text)
+check('o código pede os tamanhos e os espaços pelo papel, não pelo número', !byNumber.length, byNumber)
+const primitives = loose(/var\(--(size|space|font|line|duration|elevation|weight|gray|black|white|red|blue|yellow|orange)-\d+\)/)
+check('as telas usam os papéis, nunca um primitivo', !primitives.length, primitives)
+const colorLines = theme.split('\n').filter((line) => /#[0-9a-f]{3,8}\b|\brgb\(/i.test(line) && !/^\s*--(gray|black|white|red|blue|yellow|orange)-\d+:/.test(line)).map((line) => line.trim().slice(0, 80))
+check('no tema, só a paleta primitiva tem cor escrita', !colorLines.length, colorLines)
+const roleLines = theme.split('\n').flatMap((line) => line.match(/--(?:type|time|weight|inset|gap|offset|shadow)-[a-z0-9-]+:\s*[^;]+/g) ?? []).filter((text) => !/^--weight-\d/.test(text))
+const direct = roleLines.filter((text) => !/:\s*var\(--[a-z]+-\d+\)$/.test(text) && !/^--type-(h\d|code|bullet|tag)/.test(text))
+check('os papéis de espaço, letra, tempo, peso e sombra apontam para um primitivo', roleLines.length > 60 && !direct.length, direct)
+const sources = readdirSync(join(here, '../src'), { recursive: true }).filter((name) => /\.tsx?$/.test(name) && !/vault[\\/]colors\.ts$/.test(name))
+const inCode = sources.flatMap((name) =>
+  readFileSync(join(here, '../src', name), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '')
+    .split('\n')
+    .filter((line) => /['"`(]#[0-9a-f]{3,8}\b|\d(px|ms)\b|cubic-bezier|duration:\s*\d|strokeWidth="?\d/i.test(line))
+    .map((line) => `${name}: ${line.trim().slice(0, 90)}`)
+)
+check('nenhuma cor, medida ou tempo escrito no código das telas', !inCode.length, inCode)
+check('toda variável usada existe no tema ou na tela', !missing.length, missing)
 
 console.log(failed ? `${failed} falha(s)` : 'Tudo certo')
 process.exit(failed ? 1 : 0)

@@ -1,6 +1,6 @@
 /** O que aparece dentro de uma célula, e o campo para mudar o valor. */
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { PropertyInput } from '../ui/PropertyInput'
+import { hasOptions, PropertyInput } from '../ui/PropertyInput'
 import { Tag } from '../ui/Tag'
 import type { Property, PropertyValue } from '../vault/properties'
 import { formatNumber, type NumberFormat } from './number-format'
@@ -47,7 +47,7 @@ export function CellValue({ value, id, format, onOpen }: ValueProps) {
     if (id === 'file.size' && typeof value === 'number') return `${(value / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} KB`
     return format && typeof value === 'number' ? formatNumber(value, format) : toText(value)
   }
-  if (Array.isArray(value)) return value.map((item, i) => (item instanceof Link ? <span key={i}>{one(item)}</span> : <Tag key={i} text={toText(item)} />))
+  if (Array.isArray(value)) return value.map((item, i) => (item instanceof Link ? <span key={i}>{one(item)}</span> : <Tag key={i} text={toText(item)} property={id.startsWith('note.') ? id.slice(5) : undefined} />))
   const shown = one(value)
   return typeof shown === 'string' ? <span className="ellipsis">{shown}</span> : shown
 }
@@ -61,7 +61,7 @@ interface EditorProps {
   onDone(value: PropertyValue | undefined, step: Step): void
 }
 
-/** Enter, Tab e sair do campo gravam. Esc desiste. */
+/** Enter, Tab e sair do campo gravam. Esc desiste, menos numa lista de opções, em que só fecha as opções. */
 export function CellEditor({ item, suggest, onDone }: EditorProps) {
   const box = useRef<HTMLDivElement>(null)
   const [draft, setDraft] = useState(item.value)
@@ -88,16 +88,19 @@ export function CellEditor({ item, suggest, onDone }: EditorProps) {
       onClick={(event) => event.stopPropagation()}
       // O foco fica no campo ao tirar um item da lista.
       onMouseDown={(event) => !(event.target instanceof HTMLInputElement) && event.preventDefault()}
-      onBlur={() => finish(true)}
+      // A lista de opções fica fora da célula, mas faz parte dela.
+      onBlur={(event) => !(event.relatedTarget as HTMLElement | null)?.closest('.options') && !box.current!.contains(event.relatedTarget) && finish(true)}
       onKeyDownCapture={(event) => {
-        if (event.nativeEvent.isComposing) return
+        if (event.nativeEvent.isComposing || !box.current!.contains(event.target as Node)) return
         const input = event.target as HTMLInputElement
-        const adding = item.type === 'list' && input.value.trim() !== ''
-        if (event.key === 'Escape') finish(false)
+        const adding = item.type === 'list' && (input.value.trim() !== '' || input.hasAttribute('aria-activedescendant'))
+        if (event.key === 'Escape') finish(hasOptions(item))
         else if (event.key === 'Tab') state.current.step = event.shiftKey ? 'left' : 'right'
         else if (event.key === 'Enter' && !adding) state.current.step = 'down'
         else return
         event.preventDefault()
+        // O que está escrito ainda vai virar uma opção.
+        if (event.key === 'Tab' && adding && hasOptions(item)) return
         event.stopPropagation()
         // O campo entrega o que falta ao perder o foco.
         input.blur()

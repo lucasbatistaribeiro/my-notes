@@ -21,7 +21,7 @@ O que o My Notes faz hoje e como usar cada parte.
 - **Excluir:** com `Delete` ou pelo menu. O aviso traz "Desfazer", e a lixeira fica no pé do painel esquerdo.
 - **Imagens:** PNG, JPG, GIF, WebP e SVG abrem numa aba, só para ver. A imagem aparece inteira. Dois cliques ou `1` mostram o tamanho real, e `0` volta. `Ctrl` + rolar muda o zoom, e arrastar move.
 - **PDF:** abre numa aba, só para ler. Dá para rolar, escrever o número da página, selecionar e copiar o texto e buscar com `Ctrl+F`, que não liga para acentos. `Ctrl` + rolar muda o zoom, `1` mostra o tamanho real e `0` ajusta à janela. Enquanto a aba existir, o app volta à página em que você parou. Sites abrem no navegador, e os scripts do PDF não são executados. Um PDF com senha ou com defeito mostra um aviso. As páginas têm sempre as cores do documento, também no tema escuro. Não dá para anotar, nem procurar o texto de um PDF pela busca do cofre.
-- **Árvore:** cada tipo de arquivo tem um ícone, e uma linha liga a pasta aberta ao que está dentro dela. Pastas vazias também aparecem.
+- **Árvore:** cada tipo de arquivo tem um ícone, e uma linha liga a pasta aberta ao que está dentro dela. Pastas vazias também aparecem. Ao abrir um arquivo, a lista vai até ele. Abrir, fechar ou renomear outra coisa depois não tira a lista do lugar.
 - **Pastas grandes:** uma pasta com mais de 100 itens mostra os 50 primeiros e, embaixo, "Ver todos os 490 restantes". Um clique mostra o resto, e "Mostrar menos", no fim, volta. O arquivo aberto aparece mesmo se estiver entre os escondidos.
 
 ### Como os links são atualizados
@@ -40,9 +40,9 @@ O que o My Notes faz hoje e como usar cada parte.
 - **Abas:** um clique abre na aba atual. `Ctrl`+clique ou o botão do meio abrem em outra. Se o arquivo já estiver em uma aba, o app vai para ela, sem repetir. Dá para arrastar para mudar a ordem e reabrir a última fechada com `Ctrl+Shift+T`.
 - **Histórico:** cada aba tem o seu, com `Alt+←`, `Alt+→` ou os botões laterais do mouse.
 - **Ao voltar para uma aba,** o cursor, a rolagem e o desfazer continuam como estavam. No canvas, a posição do quadro também.
-- **Texto não salvo:** a aba não fecha se a nota ainda tiver um conflito ou um erro ao gravar.
+- **Texto não salvo:** a aba não fecha se a nota ainda tiver um conflito ou um erro ao gravar. Depois de um erro ao gravar, como um arquivo que outro programa está usando, o app tenta de novo sozinho: 1, 3 e 10 segundos depois, e daí a cada 30.
 - **Tema:** o botão ao lado do painel direito alterna entre claro e escuro. Para seguir o Windows, use as configurações.
-- **Painel direito:** links inversos, sumário, anotações e tags. Clicar numa tag busca as notas dela.
+- **Painel direito:** links inversos, sumário, anotações e tags. As listas acompanham o que é escrito, no app ou por fora. Clicar numa tag busca as notas dela.
 - **Busca rápida** (`Ctrl+O`): procura pelo nome, sem acentos nem maiúsculas. Sem texto, mostra as últimas notas abertas. Se nada tiver o nome digitado, oferece criar a nota.
 - **Paleta de comandos** (`Ctrl+P`): todas as ações do app, com os atalhos.
 - **Busca no cofre** (`Ctrl+Shift+F`, ou `/` fora de um texto): a barra fica sempre no alto do painel esquerdo. Ao escrever, os resultados tomam o lugar dos arquivos, e o X ou `Esc` volta para eles. Aceita palavras e `#tag`. `#projeto` também acha `#projeto/casa`. Mostra os 50 melhores resultados.
@@ -65,6 +65,7 @@ O que o My Notes faz hoje e como usar cada parte.
 - **Título:** o nome da página aparece grande no topo. Escrever nele renomeia o arquivo e atualiza os links.
 - **Propriedades:** aparecem abaixo do título. Passe o mouse ali para adicionar, esconder ou editar como texto. Também dá para adicionar com `Ctrl+;`, pelo menu `/` ou pelo menu da nota. O ícone de cada uma muda o tipo, e cada valor de lista tem uma cor.
 - **Tipos:** texto, lista, número, caixa de seleção e data. As tags são uma lista chamada `tags`, com sugestões das que já existem.
+- **Opções de uma lista:** um clique no valor abre as opções da propriedade, na página e na tabela. Escreva para procurar, e use as setas e `Enter` ou um clique para escolher. Um nome novo vira uma opção. Os três pontos ao lado de cada uma mudam o nome, a cor e a ordem, ou a excluem. Mudar o nome muda também as páginas que a usam. Excluir só a tira da lista, e as páginas continuam com ela. "Só uma opção por página" faz a escolha nova trocar a de antes. As opções são do cofre: valem em todas as páginas e bases que têm uma propriedade com esse nome. Enquanto nenhuma é criada, aparecem os valores que as páginas já usam. `tags` e `aliases` continuam livres.
 - **Menu `/`:** cada bloco tem um ícone e o atalho à direita. Tem texto, títulos, listas, tarefas, citação, tabela, código, linha divisória, link, imagem ou arquivo, propriedade e data de hoje.
 - **Links:** `[[` sugere notas e canvas, e `![[` também sugere imagens. `[[Nota#` sugere os títulos dela. Clicar nesse link leva ao título.
 - **Tags:** `#` e uma letra sugerem as tags do cofre.
@@ -140,12 +141,12 @@ Um cartão de link mostra só o endereço.
 
 Um arquivo `.timeline` põe páginas do cofre em ordem de data, numa pista em perspectiva. Crie pelo alto do painel esquerdo, pelos menus ou pela paleta de comandos.
 
-- **Andar no tempo:** a roda do mouse para cima avança e para baixo volta. As setas, `Home` e `End` também. A faixa de baixo mostra todas as páginas, e clicar ou arrastar nela leva até o ponto.
+- **Andar no tempo:** a roda do mouse para cima avança e para baixo volta. As setas, `Home` e `End` também. A faixa de baixo mostra todas as páginas, e clicar ou arrastar nela leva até o ponto. Numa timeline grande, o app só lê o texto das páginas perto da frente, então ela abre rápido. Num salto longo, um cartão pode mostrar só o nome por um instante.
 - **Espaço:** as páginas ficam à mesma distância umas das outras, e o ano aparece ao lado. Séculos vazios não ocupam a tela.
 - **Data:** vem das propriedades da página. O app procura nomes como `data`, `início`, `nascimento` e `ano`, e, para o fim, `fim` e `morte`. As configurações da timeline escolhem outras. Valem `1796`, `07/1796`, `02/07/1796`, `1796-07-02`, `44 a.C.` e, para uma data aproximada, `c. 1300`. Uma página que só tem o fim fica no lugar dele, como "até c. 4000 a.C.".
 - **Data à mão:** pelo botão direito. Fica só na timeline e vale mais que a da página.
 - **Adicionar:** uma página, uma página nova, ou todas as páginas com data de uma pasta. Também dá para arrastar da árvore. As que ficam sem data aparecem num botão, no alto.
-- **Bases:** arraste uma base da árvore, ou use "Páginas de uma base" no botão Adicionar, para trazer todas as páginas dela que têm data. Os filtros de cada visualização não contam. Se as páginas têm mais de uma data, o app pergunta qual delas vale na timeline e qual é o fim. Páginas criadas depois na base não entram sozinhas: arraste a base de novo, e só entra o que falta. Isso também serve para trocar a data escolhida. Se a leitura demorar, uma janela mostra a porcentagem. Cancelar deixa a timeline como estava, porque as páginas só entram no fim, todas juntas. Vale também para as pastas.
+- **Bases:** arraste uma base da árvore, ou use "Páginas de uma base" no botão Adicionar, para trazer todas as páginas dela que têm data. Os filtros de cada visualização não contam. Se as páginas têm mais de uma data, o app pergunta qual delas vale na timeline e qual é o fim. Páginas criadas depois na base não entram sozinhas: arraste a base de novo, e só entra o que falta. Isso também serve para trocar a data escolhida. As páginas entram todas juntas, na hora, mesmo numa base grande, e desfazer tira todas num passo só. Vale também para as pastas.
 - **Linha de baixo:** mostra a timeline inteira. O botão ao lado de Adicionar esconde ou mostra, e a escolha vale para todas as timelines deste computador.
 - **Marcações:** "Marcação", no botão Adicionar, marca um período com nome, início, fim e uma das cores dos post-its. Ele aparece na pista, com uma linha e uma bandeira em cada ponta. Sem fim, ela é só uma linha com o nome. O fundo colorido entre as duas pontas pode ser desligado, e aí ficam só as linhas e as bandeiras. Um clique na bandeira abre a marcação, e o que você muda nela vale na hora. Já o botão direito troca a cor, leva até uma das pontas ou exclui. A pista anda por página, então o tamanho de uma marcação depende de quantas páginas há nela, e não dos anos.
 - **Cartões:** um clique traz para a frente, e dois abrem a página em outra aba. `Delete` tira da timeline, sem apagar a página. `Ctrl+Z` desfaz.

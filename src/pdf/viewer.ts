@@ -1,4 +1,5 @@
 /** Liga o pdf.js ao app: lê o arquivo por partes, desenha as páginas próximas da tela e procura no texto. */
+import { PDF_NOTE } from '../vault/colors'
 import { AnnotationEditorType, AnnotationMode, getDocument, PasswordException, PDFDataRangeTransport, PDFWorker } from 'pdfjs-dist'
 import { EventBus, LinkTarget, PDFFindController, PDFLinkService, PDFViewer } from 'pdfjs-dist/web/pdf_viewer.mjs'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
@@ -32,7 +33,7 @@ export const MAX_ZOOM = 10
 /** Uma página em pé ocupa a largura da tela, até 125%. */
 const FIT = 'auto'
 /** O desenho dos comentários que não trazem um. O pdf.js põe o nome dele no fim do endereço. */
-const NOTE_ICON = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M2 2h12v9l-3 3H2z" fill="#ffe27a" stroke="#6b5a00"/></svg>')}#`
+const NOTE_ICON = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M2 2h12v9l-3 3H2z" fill="${PDF_NOTE.fill}" stroke="${PDF_NOTE.line}"/></svg>`)}#`
 
 /** Onde a leitura parou. Fica guardado enquanto a aba existir. */
 interface Place {
@@ -121,7 +122,7 @@ export function openPdf(box: HTMLDivElement, file: OpenFile, events: PdfEvents) 
   thread.addEventListener('error', fail, { signal })
 
   class Parts extends PDFDataRangeTransport {
-    requestDataRange(begin: number, end: number) {
+    override requestDataRange(begin: number, end: number) {
       readPart(file, begin, end, this.length).then(({ data }) => signal.aborted || this.onDataRange(begin, data), fail)
     }
   }

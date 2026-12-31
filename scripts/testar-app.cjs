@@ -1,6 +1,6 @@
 const { mkdirSync, readFileSync, readdirSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
-const { start, sleep, until } = require('./driver.cjs')
+const { start, sleep, until, hold } = require('./driver.cjs')
 
 const vault = process.env.MYNOTES_COFRE
 const read = (name) => readFileSync(join(vault, name), 'utf8')
@@ -14,16 +14,16 @@ async function main() {
   const t = await start()
   const { run, open, type, key, waitFor, click } = t
   const saved = () => waitFor(`document.querySelector('.save-status')?.textContent === 'Salvo'`, 'salvar')
-  const attempt = (path) => run(`window.mynotes.readFile(${JSON.stringify(path)}).then(() => 'leu', () => 'recusou')`)
+  const attempt = (path, method = 'readFile') => run(`window.mynotes[${JSON.stringify(method)}](${JSON.stringify(path)}).then(() => 'leu', () => 'recusou')`)
   const search = (query) => run(`window.mynotes.search(${JSON.stringify(query)}).then((r) => r.hits.map((h) => h.path).join())`)
   await t.ready()
 
   // Abrir não altera
   const before = { crlf: read('CRLF.md'), lf: read('LF.md'), canvas: read('Quadro.canvas') }
   await open('LF')
-  await sleep(1000)
+  await t.saved()
   await open('CRLF')
-  await sleep(1000)
+  await t.saved()
   check('abrir uma nota não altera o arquivo', read('LF.md') === before.lf && read('CRLF.md') === before.crlf)
 
   // Editar só muda o trecho editado
@@ -56,11 +56,31 @@ async function main() {
   const reloaded = await waitFor(`document.querySelector('.cm-content').textContent.includes('nova de fora')`, 'recarregar').catch(() => false)
   check('sem edição pendente, a tela atualiza', reloaded)
 
+  // Gravar num arquivo que outro programa está segurando
+  await open('LF')
+  await saved()
+  const free = read('LF.md')
+  const taken = hold(join(vault, 'LF.md'), 4000)
+  await taken.held
+  key('End', ['control'])
+  await type(' depois')
+  const denied = await waitFor(`!['Salvo', 'Salvando…'].includes(document.querySelector('.save-status').textContent)`, 'gravação recusada', 10_000).then(() => true, () => false)
+  await taken.released
+  check('gravar num arquivo ocupado mostra o erro e não perde o que estava nele', denied && read('LF.md') === free, `${denied} ${JSON.stringify(read('LF.md'))}`)
+  const retried = await until(() => read('LF.md') === `${free} depois`, 'gravar sozinho', 20_000).then(() => true, () => false)
+  check('e o app grava sozinho quando o arquivo fica livre', retried, JSON.stringify(read('LF.md')))
+  await saved()
+
   // Índice
   check('busca ignora acentos e maiúsculas', (await search('MEMORIA organiz')) === 'Organização.md', await search('MEMORIA organiz'))
   writeFileSync(join(vault, 'Pasta/Criada fora.md'), 'zebra listrada')
   const found = await until(async () => (await search('zebra')) === 'Pasta/Criada fora.md', 'arquivo novo').catch(() => false)
   check('arquivo criado fora do app entra na busca', found)
+  // Outro programa grava e segura o arquivo bem na hora em que o índice vai ler.
+  const lock = hold(join(vault, 'Pasta/Criada fora.md'), 2500, 'girafa pintada')
+  await lock.held
+  await lock.released
+  check('um arquivo ocupado entra na busca quando fica livre', await until(async () => (await search('girafa')) === 'Pasta/Criada fora.md', 'arquivo ocupado', 15_000).catch(() => false))
   check('links inversos', (await run(`window.mynotes.backlinks('CRLF.md').then((p) => p.join())`)) === 'Organização.md')
   check('sintaxe de busca digitada não quebra', (await search('"a* OR (')) !== null)
 
@@ -100,8 +120,10 @@ async function main() {
 
   // Segurança
   const refused = []
-  for (const path of ['../segredo.md', join(vault, '../segredo.md'), '.obsidian/app.json', 'Pasta/../../segredo.md', '']) refused.push(await attempt(path))
+  for (const path of ['../segredo.md', join(vault, '../segredo.md'), '.obsidian/app.json', 'Pasta/../../segredo.md', '']) refused.push(await attempt(path), await attempt(path, 'fileHash'))
   check('caminhos fora do cofre são recusados', refused.every((r) => r === 'recusou'), refused.join())
+  const stamps = await run(`Promise.all(['LF.md', 'CRLF.md', 'Quadro.canvas'].map(async (path) => (await window.mynotes.readFile(path)).hash === (await window.mynotes.fileHash(path)))).then((same) => same.join())`)
+  check('o hash pedido sozinho é o mesmo que vem com o texto', stamps === 'true,true,true' && /^[0-9a-f]{40}$/.test(await run(`window.mynotes.fileHash('LF.md')`)), stamps)
   check('a interface não tem acesso ao Node', await run(`typeof require === 'undefined' && typeof process === 'undefined'`))
   await click('Latin1')
   const encoding = await waitFor(`document.querySelector('[role=alert]')?.textContent.includes('UTF-8')`, 'aviso UTF-8').catch(() => false)

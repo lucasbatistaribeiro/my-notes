@@ -1,3 +1,4 @@
+import { ease, space, time } from '../ui/tokens'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { CanvasOrError } from '../canvas/Canvas'
@@ -8,11 +9,15 @@ import { ImageView } from '../image/ImageView'
 import { TimelineOrError } from '../timeline/Timeline'
 import type { Suggestions } from '../editor/complete'
 import { Editor, type EditorHandle } from '../editor/Editor'
-import type { PageMode } from '../editor/lock'
+import { type PageMode, readModes } from '../editor/lock'
 import { type FileEntry, platform, type RecentVault, type UpdateState } from '../platform'
 import { type Note, notesOf } from '../vault/annotations'
+import { changedFiles, changedFolders } from '../vault/file-list'
 import { LinkResolver } from '../vault/links'
+import { changeNote } from '../vault/cover'
 import { baseOf, canOpen, conflictOf, folderOf, isBase, isImage, isPdf, joinPath, kindOf, movedPath, opensInApp, plain, plural, titleOf, vaultName, viewOnly } from '../vault/names'
+import { readProperties, setProperty } from '../vault/properties'
+import { renameValue } from '../vault/property-lists'
 import { toEditor } from '../vault/text'
 import type { OpenFile } from '../vault/open-file'
 import { ORGANIZE, type Organize, type TreeOrder } from '../vault/order'
@@ -27,10 +32,13 @@ import { Dialog } from '../ui/Dialog'
 import { IconButton } from '../ui/IconButton'
 import { Reveal } from '../ui/Reveal'
 import { Menu, type MenuState } from '../ui/Menu'
+import { ErrorBoundary } from '../ui/ErrorBoundary'
 import { Empty, Notice, Problem, Toast } from '../ui/messages'
+import { forgetPages, freshPages, reloadPages } from '../ui/pages-store'
+import { connectLists, showLists } from '../ui/property-lists'
 import { type Command, CommandPalette, QuickOpen } from '../ui/Picker'
 import { Presence } from '../ui/Presence'
-import { RIGHT_MIN, RIGHT_VIEWS, RightPanel, type RightView } from './RightPanel'
+import { rightMin, RIGHT_VIEWS, RightPanel, type RightView } from './RightPanel'
 import { SearchBox, SearchResults } from './SearchPanel'
 import { readSetting, saveSetting, useSetting } from '../ui/settings'
 import { FileToolbar, Sidebar } from './Sidebar'
@@ -65,6 +73,8 @@ function shortcutOf(event: KeyboardEvent) {
 
 /** O zoom das páginas, em porcentagem. */
 const ZOOM = { min: 50, max: 200, step: 10 }
+/** As tags do cofre, das mais usadas para as menos. */
+const loadTags = async () => (await platform.tags()).sort((a, b) => b.count - a.count).map(({ tag }) => tag)
 
 const SYNC_TEXT = { syncing: 'Sincronizando…', synced: 'Sincronizado', offline: 'Sem internet', error: 'Erro ao sincronizar', paused: 'Sincronização pausada' }
 
@@ -95,8 +105,8 @@ export function App() {
   const [leftOpen, setLeftOpen] = useSetting<boolean>('painel-esquerdo', true)
   const [leftWidth, setLeftWidth] = useSetting<number>('largura-esquerda', 280)
   const [rightOpen, setRightOpen] = useSetting<boolean>('painel-direito', false)
-  const [savedRight, setRightWidth] = useSetting<number>('largura-direita', RIGHT_MIN)
-  const rightWidth = Math.max(RIGHT_MIN, savedRight)
+  const [savedRight, setRightWidth] = useSetting<number>('largura-direita', rightMin())
+  const rightWidth = Math.max(rightMin(), savedRight)
   const [savedView, setRightView] = useSetting<string>('vista-direita', 'links')
   const rightView: RightView = savedView in RIGHT_VIEWS ? (savedView as RightView) : 'links'
   const [picker, setPicker] = useState<'quick' | 'commands' | 'vaults' | 'settings' | null>(null)
@@ -116,6 +126,8 @@ export function App() {
   const [size, setSize] = useState<{ words: number; characters: number } | null>(null)
   const [index, setIndex] = useState<{ busy: boolean; text: string }>({ busy: true, text: '' })
   const [backlinks, setBacklinks] = useState<string[]>([])
+  /** Muda a cada vez que o índice lê algo de novo, para as tags e os links inversos acompanharem as edições. */
+  const [indexed, setIndexed] = useState(0)
   const [sync, setSync] = useState<SyncInfo | null>(null)
   const [error, setError] = useState('')
   const { ws, file, status, shown, go, reload, moved, borrow, giveBack, readNote, editNote, flushAll, settle, restart } = useWorkspace(setError)
@@ -154,7 +166,7 @@ export function App() {
     if (before.file === file || before.path === path || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     // Um quadro mede a própria posição ao abrir, então só a transparência muda.
     const board = !!content.current?.querySelector('.board')
-    content.current?.animate([{ opacity: 0, transform: board ? 'none' : 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(0.3, 0, 0.1, 1)' })
+    content.current?.animate([{ opacity: 0, transform: board ? 'none' : `translateY(${space('offset-s')}px)` }, { opacity: 1, transform: 'none' }], { duration: time('move'), easing: ease() })
   }, [file, path])
 
   const openPath = useCallback(
@@ -190,9 +202,10 @@ export function App() {
   const enter = useCallback(
     (root: string) => {
       const saved = (readSetting(`cofre:${root}`) ?? {}) as { workspace?: unknown; recent?: unknown }
+      forgetPages()
       setVault(root)
       setRecent(Array.isArray(saved.recent) ? saved.recent.filter((path) => typeof path === 'string') : [])
-      setModes((readSetting(`modos:${root}`) ?? {}) as Record<string, PageMode>)
+      setModes(readModes(readSetting(`modos:${root}`)))
       setIndex({ busy: true, text: '' })
       setError('')
       setOpenFolders(new Set())
@@ -212,17 +225,38 @@ export function App() {
   useEffect(() => {
     if (vault) saveSetting(`cofre:${vault}`, { workspace: tabs.saveWorkspace(ws), recent })
   }, [vault, ws, recent])
+  // Pelo caminho, e não pelo arquivo: ele muda a cada gravação, e a seleção da árvore voltava sozinha para a página aberta.
+  const shownPath = file?.path
   useEffect(() => {
-    if (!file) return
-    setRecent((list) => [file.path, ...list.filter((path) => path !== file.path)].slice(0, RECENT))
-    setSelected({ path: file.path, folder: false })
-  }, [file])
+    if (!shownPath) return
+    setRecent((list) => [shownPath, ...list.filter((path) => path !== shownPath)].slice(0, RECENT))
+    setSelected({ path: shownPath, folder: false })
+  }, [shownPath])
 
   useEffect(() => {
+    /** Confere se o arquivo aberto mudou fora do app. */
+    const checkShown = () => {
+      const file = shown.current
+      if (!file) return
+      file.changedOutside().then(
+        (changed) => {
+          if (!changed || shown.current !== file) return
+          // Com edição pendente, a gravação percebe a mudança e pergunta.
+          if (file.dirty) void file.flush()
+          else void reload(file)
+        },
+        () => shown.current === file && setError(`${titleOf(file.path)} foi apagado ou movido fora do app.`)
+      )
+    }
     const stop = platform.onVaultEvent((event) => {
+      if (event.type === 'files' || event.type === 'files-changed' || event.type === 'indexed' || event.type === 'ready') setIndexed((count) => count + 1)
       if (event.type === 'files') {
         setFiles(event.files)
         setFolders(event.folders)
+        if (event.order) setOrder(new Map(event.order))
+      } else if (event.type === 'files-changed') {
+        setFiles((files) => changedFiles(files, event))
+        setFolders((folders) => changedFolders(folders, event))
         if (event.order) setOrder(new Map(event.order))
       } else if (event.type === 'order') setOrder(new Map(event.order))
       else if (event.type === 'moved') {
@@ -237,8 +271,11 @@ export function App() {
       }
       else if (event.type === 'settings') setSettings(event.settings)
       else if (event.type === 'progress') setIndex({ busy: true, text: `Indexando ${event.done} de ${event.total}` })
-      else if (event.type === 'ready')
+      else if (event.type === 'ready') {
         setIndex({ busy: false, text: `${event.total} arquivos, ${event.indexed} lidos em ${event.ms} ms` })
+        // O cofre foi lido de novo por inteiro: pode ter mudado algo de que nenhum aviso falou.
+        checkShown()
+      }
       else if (event.type === 'sync') {
         if (event.state === 'off') setSync(null)
         else if (event.progress) setSync(syncProgress(event.progress))
@@ -250,19 +287,7 @@ export function App() {
       } else if (event.type === 'downloaded') setToast({ text: `O cofre ${vaultName(event.path)} foi baixado e está na barra.` })
       else if (event.type === 'bringing') setOutside((now) => now && { ...now, busy: now.busy && { ...now.busy, percent: event.total ? (event.done / event.total) * 100 : 100 } })
       else if (event.type === 'error') setError(event.message)
-      else if (event.type === 'changed') {
-        const file = shown.current
-        if (!file || !event.paths.includes(file.path)) return
-        file.changedOutside().then(
-          (changed) => {
-            if (!changed || shown.current !== file) return
-            // Com edição pendente, a gravação percebe a mudança e pergunta.
-            if (file.dirty) void file.flush()
-            else void reload(file)
-          },
-          () => shown.current === file && setError(`${titleOf(file.path)} foi apagado ou movido fora do app.`)
-        )
-      }
+      else if (event.type === 'changed' && shown.current && event.paths.includes(shown.current.path)) checkShown()
     })
     platform
       .openInitialVault()
@@ -295,15 +320,16 @@ export function App() {
     }
   }, [flushAll])
 
+  // Só ao trocar de página: a cada edição a lista é lida de novo, e não pode piscar.
+  useEffect(() => setBacklinks([]), [path])
   useEffect(() => {
-    setBacklinks([])
     if (!path || index.busy) return
     let active = true
     platform.backlinks(path).then((paths) => active && setBacklinks(paths), () => {})
     return () => {
       active = false
     }
-  }, [path, index.busy, files])
+  }, [path, index.busy, indexed])
 
   const showsOutline = rightOpen && rightView === 'outline'
   const showsNotes = rightOpen && rightView === 'notes'
@@ -667,30 +693,34 @@ export function App() {
         }
       }
     }),
-    [links, openPath, create, shown, goToHeading, settings.newNotesFolder]
+    [links, openPath, create, shown, goToHeading, settings.newNotesFolder, setLeftOpen]
   )
 
   const notes = useMemo(() => toEntries(files.filter(({ path }) => opensInApp(path))), [files])
   const embeds = useMemo(() => toEntries(files.filter(({ path }) => !opensInApp(path))), [files])
-  const suggest: Suggestions = {
-    paths: (text, embed) => findPaths(embed ? [...embeds, ...notes] : notes, recent, text, 50),
-    linkTo: (path) => {
-      const full = path.replace(/\.md$/i, '')
-      const name = baseOf(full)
-      return links.resolve(name) === path ? name : full
-    },
-    headings: async (target) => {
-      const path = target.trim() ? links.resolve(target) : null
-      if (target.trim() && !path) return []
-      const text = path && path !== shown.current?.path ? toEditor((await platform.readFile(path)).text) : (editor.current?.text() ?? '')
-      // Numa base, no lugar dos títulos vêm as visualizações.
-      if (path && isBase(path)) return parseBase(text).views.map(({ name }) => name)
-      return outline(text).map((heading) => heading.text)
-    },
-    tags: async () => (await platform.tags()).sort((a, b) => b.count - a.count).map(({ tag }) => tag)
-  }
+  // O que os cartões e as bases recebem só muda quando o cofre muda. Se mudasse a cada desenho do app, um aviso ou a barra de baixo desenhariam de novo todos os cartões.
+  const suggest = useMemo<Suggestions>(
+    () => ({
+      paths: (text, embed) => findPaths(embed ? [...embeds, ...notes] : notes, recent, text, 50),
+      linkTo: (path) => {
+        const full = path.replace(/\.md$/i, '')
+        const name = baseOf(full)
+        return links.resolve(name) === path ? name : full
+      },
+      headings: async (target) => {
+        const path = target.trim() ? links.resolve(target) : null
+        if (target.trim() && !path) return []
+        const text = path && path !== shown.current?.path ? toEditor((await platform.readFile(path)).text) : (editor.current?.text() ?? '')
+        // Numa base, no lugar dos títulos vêm as visualizações.
+        if (path && isBase(path)) return parseBase(text).views.map(({ name }) => name)
+        return outline(text).map((heading) => heading.text)
+      },
+      tags: loadTags
+    }),
+    [embeds, notes, recent, links, shown]
+  )
   /** Guarda um arquivo na pasta de anexos. Devolve o caminho. */
-  const store = async (item: File) => {
+  const store = useCallback(async (item: File) => {
     try {
       // O que vem de uma captura de tela se chama sempre image.png.
       const pasted = item.name === 'image.png'
@@ -701,33 +731,62 @@ export function App() {
       setError(`${item.name}: ${messageOf(e)}`)
       return null
     }
-  }
-  const attach = async (item: File) => {
-    const path = await store(item)
-    if (!path) return null
-    // O nome basta se nenhum outro arquivo do cofre tiver o mesmo.
-    const name = baseOf(path)
-    const known = links.resolve(name)
-    const link = !known || known === path ? name : path
-    return /\.(png|jpe?g|gif|webp|svg)$/i.test(name) ? `![[${link}]]` : `[[${link}]]`
-  }
+  }, [])
+  const attach = useCallback(
+    async (item: File) => {
+      const path = await store(item)
+      if (!path) return null
+      // O nome basta se nenhum outro arquivo do cofre tiver o mesmo.
+      const name = baseOf(path)
+      const known = links.resolve(name)
+      const link = !known || known === path ? name : path
+      return /\.(png|jpe?g|gif|webp|svg)$/i.test(name) ? `![[${link}]]` : `[[${link}]]`
+    },
+    [store, links]
+  )
 
-  /** O que uma base usa do app, numa aba ou dentro de uma página. */
-  const baseTools: Omit<BaseProps, 'file'> = {
-    folders,
-    newNotes: settings.newNotesFolder,
-    resolve: resolveLink,
-    imageUrl: preview.imageUrl,
-    openLink: preview.openLink,
-    loadTags: suggest.tags,
-    // A página pode ser a que está na tela, com a base dentro dela.
-    editNote: (path, change) => (editor.current?.file.path === path ? editor.current.edit(change) : editNote(path, change)),
-    openFile: openPath,
-    onRename: (path, name) => rename({ path, folder: false }, name),
-    onTrash: (path) => trash({ path, folder: false }),
-    showMenu: setMenu,
-    onError: showError
+  /** Troca o nome de uma opção em todas as páginas que a usam. */
+  const renameOption = async (key: string, from: string, to: string) => {
+    const uses = (item: { key: string; type: string; value: unknown }) => item.key === key && item.type === 'list' && (item.value as string[]).includes(from)
+    const paths = [...(await freshPages()).values()].filter(({ props }) => props?.some(uses)).map(({ path }) => path)
+    const failed: string[] = []
+    for (const path of paths) {
+      const change = (text: string) =>
+        changeNote(text, (yaml) => {
+          const item = readProperties(yaml)?.find(uses)
+          return item ? setProperty(yaml, key, renameValue(item.value as string[], from, to), 'list') : yaml
+        })
+      const text = await (editor.current?.file.path === path ? editor.current.edit(change) : editNote(path, change)).catch(() => null)
+      if (text === null) failed.push(path)
+    }
+    await reloadPages(paths)
+    if (failed.length) setError(`A opção não mudou de nome em: ${failed.map(titleOf).join(', ')}.`)
   }
+  useLayoutEffect(() => showLists(settings.propertyLists), [settings.propertyLists])
+  useLayoutEffect(() => connectLists({ save: (propertyLists) => changeSettings({ propertyLists }), rename: (...change) => void run(() => renameOption(...change)) }))
+
+  /** Renomear e excluir como estão agora, para as bases não receberem funções novas a cada desenho. */
+  const acts = useRef({ rename, trash })
+  acts.current = { rename, trash }
+  /** O que uma base usa do app, numa aba ou dentro de uma página. */
+  const baseTools = useMemo<Omit<BaseProps, 'file'>>(
+    () => ({
+      folders,
+      newNotes: settings.newNotesFolder,
+      resolve: resolveLink,
+      imageUrl: preview.imageUrl,
+      openLink: preview.openLink,
+      loadTags,
+      // A página pode ser a que está na tela, com a base dentro dela.
+      editNote: (path, change) => (editor.current?.file.path === path ? editor.current.edit(change) : editNote(path, change)),
+      openFile: openPath,
+      onRename: (path, name) => acts.current.rename({ path, folder: false }, name),
+      onTrash: (path) => acts.current.trash({ path, folder: false }),
+      showMenu: setMenu,
+      onError: showError
+    }),
+    [folders, settings.newNotesFolder, resolveLink, preview, editNote, openPath, showError]
+  )
 
   /** Abre outro cofre. Com o que está aberto gravado antes. */
   const change = async (open: () => Promise<string | null>) => {
@@ -795,6 +854,7 @@ export function App() {
     if (problem) return problem
     setDeletingVault(null)
     localStorage.removeItem(`cofre:${path}`)
+    localStorage.removeItem(`modos:${path}`)
     if (path !== vault) {
       known.reload()
       return null
@@ -1082,6 +1142,7 @@ export function App() {
           </Notice>
         )}
         <section className="content" ref={content}>
+          <ErrorBoundary scope={file ? String(fileKey(file)) : ''}>
           {!file ? (
             <Empty>
               <p>Abra uma nota, um canvas, uma timeline ou uma base.</p>
@@ -1158,6 +1219,7 @@ export function App() {
               onEdit={onEdit}
             />
           )}
+          </ErrorBoundary>
         </section>
         <StatusBar
           index={index.text}
@@ -1175,7 +1237,7 @@ export function App() {
       <Reveal side="right" open={rightOpen} width={rightWidth}>
         <aside className="right">
           <div className="window-bar" />
-          <Splitter side="right" min={RIGHT_MIN} width={rightWidth} onChange={setRightWidth} />
+          <Splitter side="right" min={rightMin()} width={rightWidth} onChange={setRightWidth} />
           <RightPanel
             view={rightView}
             onView={setRightView}
@@ -1184,7 +1246,7 @@ export function App() {
             headings={headings}
             notes={marked}
             onNote={(note) => editor.current?.goTo(note.pos)}
-            version={files}
+            version={indexed}
             onOpen={openPath}
             onHeading={(heading) => editor.current?.goTo(heading.pos)}
             onTag={preview.openTag}
@@ -1240,7 +1302,7 @@ export function App() {
                   files={new Set(files.map(({ path }) => path))}
                   onOpen={(path) => {
                     setPicker(null)
-                    openPath(path)
+                    void openPath(path)
                   }}
                   onUse={applyCopy}
                   onDiscard={discardCopy}

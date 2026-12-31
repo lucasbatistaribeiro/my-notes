@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
-import { existsSync, type FSWatcher, mkdirSync, watch } from 'node:fs'
+import { mkdirSync, statSync } from 'node:fs'
 import { readFile, rm, stat } from 'node:fs/promises'
 import { dirname, extname, join, sep } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, shell, utilityProcess, type UtilityProcess } from 'electron'
-import type { MoveResult, OrganizeResult, VaultEvent } from '../src/platform/types'
+import type { FileEntry, MoveResult, OrganizeResult, VaultEvent } from '../src/platform/types'
 import { LinkUpdater } from '../src/vault/links'
 import { fileNameProblem, isBase, isBoard, isPdf, movedPath, opensInApp, vaultIn, vaultName, viewOnly } from '../src/vault/names'
 import { readPart, readStamp, readText, resolveInVault, writeText } from './files'
@@ -19,6 +19,8 @@ import { setSpelling, textMenu } from './spelling'
 import { checkUpdates, installUpdate, startUpdates, updateState } from './updates'
 import { loadSettings, readSettings, saveSettings } from './vault-settings'
 import { ORDER, VaultOrder } from './vault-order'
+import { applyChange, type FileList, fileList } from '../src/vault/file-list'
+import { type Observer, observeFolder } from './observe'
 import type { VaultSettings } from '../src/vault/vault-settings'
 import { attach, createFile, createFolder, duplicate, listTrash, looseAttachments, moveItem, moveToTrash, organizedPath, purge, restore } from './vault-files'
 
@@ -39,15 +41,23 @@ else if (process.env.MYNOTES_DADOS) app.setPath('userData', process.env.MYNOTES_
 const testVault = app.isPackaged ? undefined : process.env.MYNOTES_COFRE
 // Nos testes a janela não aparece, para não atrapalhar quem está usando o computador.
 // No app instalado, quem diz é um arquivo na pasta de dados do teste, que continua valendo quando a atualização reabre o app.
-const hidden = app.isPackaged ? existsSync(join(app.getPath('userData'), 'janela-oculta')) : process.env.MYNOTES_OCULTA === '1'
+// Ele só vale por meia hora: se sobrar de um teste, o app volta a aparecer.
+const HIDDEN_FOR = 30 * 60_000
+const hiddenByFile = () => {
+  const made = statSync(join(app.getPath('userData'), 'janela-oculta'), { throwIfNoEntry: false })?.mtimeMs
+  return made !== undefined && Date.now() - made < HIDDEN_FOR
+}
+const hidden = app.isPackaged ? hiddenByFile() : process.env.MYNOTES_OCULTA === '1'
 // Sincronização experimental, só nos testes: {"url", "user", "password"}.
 const testSync = app.isPackaged ? undefined : process.env.MYNOTES_SYNC
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'cofre', privileges: { standard: true, secure: true } }])
 
 let win: BrowserWindow | null = null
-let vault: { root: string; indexer: UtilityProcess; sync: UtilityProcess | null; watcher: FSWatcher; order: VaultOrder } | null = null
+let vault: { root: string; indexer: UtilityProcess; sync: UtilityProcess | null; watcher: Observer; order: VaultOrder } | null = null
 let nextId = 0
+/** As configurações que o app gravou por último, para reconhecer o próprio eco. */
+let ownSettings = ''
 const waiting = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>()
 const writes = new Set<Promise<unknown>>()
 
@@ -68,6 +78,19 @@ function closeVault() {
   waiting.clear()
 }
 
+/** A última troca de cofre pedida. */
+let switching: Promise<unknown> = Promise.resolve()
+
+/**
+ * Uma troca de cofre por vez, na ordem em que foram pedidas.
+ * Duas aberturas juntas se intercalavam: valia a que demorava mais e não a pedida por último, e a tela podia ficar num cofre com o app lendo outro.
+ */
+function switchVault<T>(task: () => Promise<T>): Promise<T> {
+  const result = switching.then(task)
+  switching = result.catch(() => {})
+  return result
+}
+
 /** O índice de um cofre, fora da pasta dele. */
 function indexOf(root: string) {
   const id = createHash('sha1').update(root.toLowerCase()).digest('hex')
@@ -77,13 +100,17 @@ function indexOf(root: string) {
 /** Muda a pasta inteira de um cofre. Se ele estiver aberto, fecha antes, para nada segurar a pasta, e volta se der errado. */
 async function withFolder<T>(root: string, task: () => Promise<T>): Promise<T> {
   await guardVault(root)
-  const open = vault?.root === root
-  if (open) {
+  // Na fila das trocas, para não fechar no meio de uma abertura.
+  const open = await switchVault(async () => {
+    if (vault?.root !== root) return false
     while (writes.size) await Promise.all(writes)
-    const stopped = [vault!.indexer, vault!.sync].map((process) => process && stopProcess(process))
+    const old = vault
+    if (old?.root !== root) return false
+    const stopped = [old.indexer, old.sync].map((process) => process && stopProcess(process))
     closeVault()
     await Promise.race([Promise.all(stopped), new Promise((done) => setTimeout(done, 3000))])
-  }
+    return true
+  })
   const result = task()
   const settled = result.then(() => {}, () => {}).finally(() => writes.delete(settled))
   writes.add(settled)
@@ -99,7 +126,10 @@ async function withFolder<T>(root: string, task: () => Promise<T>): Promise<T> {
   }
 }
 
-async function openVault(root: string) {
+const openVault = (root: string) => switchVault(() => openNow(root))
+
+/** Só de dentro da fila das trocas. De fora, é openVault. */
+async function openNow(root: string) {
   if (!(await stat(root)).isDirectory()) throw new Error('O cofre precisa ser uma pasta')
   // Numa pasta em que não dá para gravar, o cofre abre com as configurações padrão.
   await adoptOldFolder(root).catch(() => {})
@@ -117,13 +147,17 @@ async function openVault(root: string) {
   mkdirSync(join(db, '..'), { recursive: true })
 
   const indexer = utilityProcess.fork(join(__dirname, 'indexer.js'))
+  /** A lista de arquivos como a tela a tem. O índice manda a lista inteira uma vez, e depois só as diferenças. */
+  let list: FileList<FileEntry> | null = null
   indexer.on('message', (message: IndexerMessage) => {
     if (vault?.indexer !== indexer) return // aviso atrasado do cofre anterior
     if ('event' in message) {
       const { event } = message
       if (event.type === 'ready') order.ready = true
-      if (event.type !== 'files') return emit(event)
-      order.listing(event.files, event.folders)
+      if (event.type === 'files') list = fileList(event.files, event.folders)
+      else if (event.type === 'files-changed' && list) applyChange(list, event)
+      else return emit(event)
+      order.listing(list.files.values(), list.folders)
       // Vão juntos, para nada mudar de lugar em duas etapas.
       return emit({ ...event, order: order.entries() })
     }
@@ -146,17 +180,21 @@ async function openVault(root: string) {
   let timer: NodeJS.Timeout | undefined
   let settingsTimer: NodeJS.Timeout | undefined
   let orderTimer: NodeJS.Timeout | undefined
+  /** Verdadeiro enquanto este for o cofre aberto. */
+  const open = () => vault?.indexer === indexer
   const pokeSync = () => {
-    if (vault?.watcher === watcher) vault.sync?.postMessage({ type: 'changed' } satisfies SyncRequest)
+    if (open()) vault!.sync?.postMessage({ type: 'changed' } satisfies SyncRequest)
   }
-  const watcher = watch(root, { recursive: true }, (_, name) => {
+  const changedOnDisk = (name: string | null) => {
     const path = name?.replaceAll('\\', '/')
     if (path === '.mynotes/settings.json') {
       clearTimeout(settingsTimer)
       pokeSync()
       settingsTimer = setTimeout(async () => {
-        const settings = await readSettings(root).catch(() => null)
-        if (!settings || vault?.watcher !== watcher) return
+        // Lê depois das gravações pendentes, e ignora o eco do que o próprio app gravou:
+        // sem isso, o aviso de um clique chegava depois do clique seguinte e desfazia a escolha.
+        const settings = await change(readSettings).catch(() => null)
+        if (!settings || !open() || JSON.stringify(settings) === ownSettings) return
         applySettings(settings)
         emit({ type: 'settings', settings })
       }, 150)
@@ -167,7 +205,7 @@ async function openVault(root: string) {
       pokeSync()
       orderTimer = setTimeout(async () => {
         await order.load()
-        if (vault?.watcher === watcher) emit({ type: 'order', order: order.entries() })
+        if (open()) emit({ type: 'order', order: order.entries() })
       }, 150)
       return
     }
@@ -188,8 +226,16 @@ async function openVault(root: string) {
       changed = new Set()
       missed = false
     }, 150)
+  }
+  const watcher = observeFolder(root, {
+    change: changedOnDisk,
+    lost: () => open() && emit({ type: 'error', message: 'A pasta do cofre não está acessível. O app volta a acompanhar as mudanças assim que ela voltar.' }),
+    back() {
+      if (!open()) return
+      post({ type: 'rescan' })
+      pokeSync()
+    }
   })
-  watcher.on('error', (error) => emit({ type: 'error', message: `A pasta deixou de ser observada: ${error.message}` }))
 
   vault = { root, indexer, sync: null, watcher, order }
   // A lista é só um atalho: se não der para gravar, o cofre abre do mesmo jeito.
@@ -329,19 +375,43 @@ function change<T>(task: (root: string) => Promise<T>): Promise<T> {
   return result
 }
 
-/** links: corrige os links mesmo se a opção de atualizá-los estiver desligada. */
-async function move(root: string, from: string, to: string, before?: string | null, links = false): Promise<MoveResult> {
+/** Um renomear por vez, do pedido ao fim. */
+let moves: Promise<unknown> = Promise.resolve()
+
+/**
+ * Renomeia ou muda de pasta. A pergunta ao índice é feita antes de entrar na fila de gravações:
+ * durante a indexação inicial a resposta demora, e os salvamentos não podem ficar esperando por ela.
+ * Uma mudança por vez, porque a resposta só chega depois da lista de arquivos da mudança anterior, e é dessa lista que a ordem da árvore parte.
+ */
+function moveInVault(from: string, to: string, before?: string | null, links = false): Promise<MoveResult> {
+  const { root } = currentVault()
+  const result = moves.then(async () => {
+    if (vault?.root !== root) throw new Error('Cofre fechado')
+    await resolveInVault(root, from)
+    await resolveInVault(root, to)
+    const linking = from === to ? null : ((await ask({ type: 'linking', from, to })) as Linking)
+    return change((root) => move(root, from, to, before, links, linking))
+  })
+  // O app espera por ela antes de fechar, como espera pelas gravações.
+  const done = result.catch(() => {}).finally(() => writes.delete(done))
+  moves = done
+  writes.add(done)
+  return result
+}
+
+/** links: corrige os links mesmo se a opção de atualizá-los estiver desligada. linking: o que o índice sabia dos links antes da mudança. */
+async function move(root: string, from: string, to: string, before: string | null | undefined, links: boolean, linking: Linking | null): Promise<MoveResult> {
   await resolveInVault(root, from)
   await resolveInVault(root, to)
   const { indexer, order } = currentVault()
-  if (from === to) {
+  if (from === to || !linking) {
     if (before !== undefined) {
       order.moved(from, to, before)
       emit({ type: 'order', order: order.entries() })
     }
     return { path: to, updated: 0, failed: [] }
   }
-  const { paths, sources } = (await ask({ type: 'linking', from, to })) as Linking
+  const { paths, sources } = linking
   await moveItem(root, from, to)
   order.moved(from, to, before)
   const settings = await loadSettings(root)
@@ -386,7 +456,7 @@ async function organizeAttachments(): Promise<OrganizeResult> {
     if (vault?.root !== root) break
     emit({ type: 'organizing', done, total: paths.length })
     try {
-      const { failed } = await change(async (root) => move(root, path, await organizedPath(root, attachmentsFolder, path), undefined, true))
+      const { failed } = await moveInVault(path, await organizedPath(root, attachmentsFolder, path), undefined, true)
       result.moved++
       result.failed = [...new Set([...result.failed, ...failed])]
     } catch {
@@ -410,19 +480,24 @@ async function updateLinks(root: string, path: string, source: string, updater: 
 }
 
 function registerHandlers() {
-  ipcMain.handle('vault:initial', async () => {
-    await markHome()
-    const last = testVault || (await lastVault())
-    return last && ((await isFree())(last) || (await isInHome(last))) && (await isFolder(last)) ? openVault(last) : null
-  })
+  ipcMain.handle('vault:initial', () =>
+    switchVault(async () => {
+      await markHome()
+      const last = testVault || (await lastVault())
+      return last && ((await isFree())(last) || (await isInHome(last))) && (await isFolder(last)) ? openNow(last) : null
+    })
+  )
   ipcMain.handle('vault:list', () => shownVaults())
-  ipcMain.handle('vault:open', async (_, path: unknown) => {
-    const known = (await knownVaults()).find((other) => other === path)
-    if (!known) throw new Error('Esse cofre não está na lista')
-    if (isDownloading(known)) throw new Error('Este cofre ainda está sendo baixado.')
-    if (!(await isInHome(known)) && !(await isFree())(known)) throw new Error('Esse cofre está fora da pasta dos cofres.')
-    return openVault(known)
-  })
+  // As conferências também entram na fila: assim a ordem das trocas é a dos pedidos, e não a de quem conferiu mais rápido.
+  ipcMain.handle('vault:open', (_, path: unknown) =>
+    switchVault(async () => {
+      const known = (await knownVaults()).find((other) => other === path)
+      if (!known) throw new Error('Esse cofre não está na lista')
+      if (isDownloading(known)) throw new Error('Este cofre ainda está sendo baixado.')
+      if (!(await isInHome(known)) && !(await isFree())(known)) throw new Error('Esse cofre está fora da pasta dos cofres.')
+      return openNow(known)
+    })
+  )
   ipcMain.handle('vault:forget', async (_, path: unknown) => {
     await forgetVault(String(path))
     return shownVaults()
@@ -473,10 +548,12 @@ function registerHandlers() {
   ipcMain.handle('vault:home', () => vaultsHome())
   ipcMain.handle('vault:bring', (_, path: unknown, move: unknown) => bringVault(path, move === true))
   ipcMain.handle('vault:cancel-bring', () => bringing?.abort())
-  ipcMain.handle('vault:close', async () => {
-    while (writes.size) await Promise.all(writes)
-    closeVault()
-  })
+  ipcMain.handle('vault:close', () =>
+    switchVault(async () => {
+      while (writes.size) await Promise.all(writes)
+      closeVault()
+    })
+  )
   let found: string[] = []
   ipcMain.handle('vault:find-homes', async () => {
     const homes = await foundHomes()
@@ -500,11 +577,13 @@ function registerHandlers() {
     })
     return result.canceled ? null : setVaultsHome(result.filePaths[0], create === true)
   })
-  ipcMain.handle('vault:create', async (_, name: unknown) => openVault(await createVault(name)))
+  ipcMain.handle('vault:create', (_, name: unknown) => switchVault(async () => openNow(await createVault(name))))
   ipcMain.handle('file:read', async (_, path: unknown) => {
     const file = await resolveInVault(currentVault().root, path)
     return viewOnly(file) ? readStamp(file) : readText(file)
   })
+  // Lido aos poucos e sem virar texto: é o que a tela pede a cada mudança no arquivo aberto, inclusive depois das gravações do próprio app.
+  ipcMain.handle('file:hash', async (_, path: unknown) => (await readStamp(await resolveInVault(currentVault().root, path))).hash)
   ipcMain.handle('file:read-part', async (_, path: unknown, begin: unknown, end: unknown) => {
     const file = await resolveInVault(currentVault().root, path)
     if (!isPdf(file)) throw new Error('Este tipo de arquivo não é lido por partes')
@@ -537,9 +616,7 @@ function registerHandlers() {
   ipcMain.handle('attachments:organize', () => (organizing ??= organizeAttachments().finally(() => (organizing = null))))
   ipcMain.handle('folder:create', (_, parent: unknown) => change((root) => createFolder(root, String(parent))))
   ipcMain.handle('file:duplicate', (_, path: unknown) => change((root) => duplicate(root, String(path))))
-  ipcMain.handle('item:move', (_, from: unknown, to: unknown, before: unknown) =>
-    change((root) => move(root, String(from), String(to), typeof before === 'string' || before === null ? before : undefined))
-  )
+  ipcMain.handle('item:move', (_, from: unknown, to: unknown, before: unknown) => moveInVault(String(from), String(to), typeof before === 'string' || before === null ? before : undefined))
   ipcMain.handle('folder:organize', (_, folder: unknown, by: unknown) =>
     change(async () => {
       const { order } = currentVault()
@@ -573,6 +650,7 @@ function registerHandlers() {
   ipcMain.handle('settings:save', (_, changes: unknown) =>
     change(async (root) => {
       const settings = await saveSettings(root, changes)
+      ownSettings = JSON.stringify(settings)
       applySettings(settings)
       return settings
     })
@@ -584,7 +662,7 @@ function registerHandlers() {
   ipcMain.handle('theme:read', () => currentTheme())
   ipcMain.handle('theme:save', async (_, choice: unknown) => {
     const theme = setTheme(choice)
-    if (vault) await change((root) => saveSettings(root, { theme }))
+    if (vault) await change(async (root) => (ownSettings = JSON.stringify(await saveSettings(root, { theme }))))
     return theme
   })
   ipcMain.handle('app:zoom', ({ sender }, direction: unknown) => {

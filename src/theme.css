@@ -1,52 +1,267 @@
 :root {
   /* O tema vem do app, por prefers-color-scheme. Em light-dark, a primeira cor é a do tema claro. */
   color-scheme: light dark;
+  /* Cores primitivas. Só este bloco tem cor escrita: o resto do tema dá um papel a cada uma, e as telas usam os papéis.
+     Os cinzas vão do preto (0) ao branco (100), pelo tom. */
+  --gray-4: #0e0e0e; --gray-5: #111111; --gray-7: #161616; --gray-8: #181818; --gray-9: #1a1a1a; --gray-11: #1e1e1e; --gray-13: #212121; --gray-14: #242424;
+  --gray-18: #2b2b2b; --gray-21: #333333; --gray-22: #353535; --gray-24: #383838; --gray-26: #3d3d3d; --gray-33: #4d4d4d; --gray-39: #5c5c5c; --gray-42: #626262;
+  --gray-47: #707070; --gray-51: #7a7a7a; --gray-57: #8a8a8a; --gray-64: #9c9c9c; --gray-69: #a8a8a8; --gray-73: #b4b4b4; --gray-75: #b8b8b8; --gray-79: #c4c4c4;
+  --gray-86: #d6d6d6; --gray-87: #d9d9d9; --gray-91: #e4e4e4; --gray-93: #ebebeb; --gray-95: #f0f0f0; --gray-96: #f4f4f4; --gray-97: #f7f7f7; --gray-100: #ffffff;
+  /* Véus de preto e de branco, pela opacidade. */
+  --black-4: #0000000a; --black-8: #00000014; --black-10: #0000001a; --black-12: #0000001f; --black-14: #00000024; --black-16: #00000029; --black-18: #0000002e; --black-33: #00000055; --black-53: #00000088; --black-60: #00000099;
+  --white-4: #ffffff0a; --white-8: #ffffff14; --white-12: #ffffff1f; --white-16: #ffffff29;
+  /* As poucas cores: o vermelho do erro, nos dois temas, e as marcas sobre a folha de um PDF. */
+  --red-42: #c02626; --red-71: #ff8b8b; --blue-12: rgb(0 90 255 / 0.12);
+  --blue-28: rgb(0 90 255 / 0.28); --yellow-40: rgb(255 208 0 / 0.4); --orange-55: rgb(255 110 0 / 0.55);
   /* Só pretos, cinzas neutros e brancos. O destaque é branco no escuro e preto no claro. */
-  --frame: light-dark(#ebebeb, #161616);
-  --bg: light-dark(#ffffff, #212121);
-  --board: light-dark(#ffffff, #161616);
-  --side: light-dark(#f7f7f7, #0e0e0e);
-  --field: light-dark(#ececec, #242424);
-  --line: light-dark(#e4e4e4, #333333);
-  --text: light-dark(#1a1a1a, #f0f0f0);
-  --muted: light-dark(#626262, #9c9c9c);
-  --quote: light-dark(#4d4d4d, #c4c4c4);
-  --accent: light-dark(#111111, #ffffff);
-  --on-accent: light-dark(#ffffff, #111111);
-  --faint: light-dark(#00000007, #ffffff0a);
-  --hover: light-dark(#0000000d, #ffffff14);
-  --strong: light-dark(#00000017, #ffffff24);
-  --select: light-dark(#00000024, #ffffff33);
-  --pop: light-dark(#ffffff, #2b2b2b);
-  --pop-line: light-dark(#dadada, #3d3d3d);
-  --card: light-dark(#ffffff, #2b2b2b);
-  --group: light-dark(#b8b8b8, #5c5c5c);
-  --code: light-dark(#f4f4f4, #181818);
-  --warn: light-dark(#ececec, #363636);
-  --danger: light-dark(#c02626, #ff8b8b);
-  --shadow: light-dark(#0000002e, #0009);
+  --frame: light-dark(var(--gray-93), var(--gray-7));
+  --bg: light-dark(var(--gray-100), var(--gray-13));
+  --board: light-dark(var(--gray-100), var(--gray-7));
+  --side: light-dark(var(--gray-97), var(--gray-4));
+  --field: light-dark(var(--gray-93), var(--gray-14));
+  --line: light-dark(var(--gray-91), var(--gray-21));
+  --text: light-dark(var(--gray-9), var(--gray-95));
+  --muted: light-dark(var(--gray-42), var(--gray-64));
+  --text-soft: color-mix(in srgb, var(--text) 78%, var(--muted));
+  --quote: light-dark(var(--gray-33), var(--gray-79));
+  --accent: light-dark(var(--gray-5), var(--gray-100));
+  --on-accent: light-dark(var(--gray-100), var(--gray-5));
+  /* Estados, como véus sobre o fundo, nos níveis do Material: uma área de leve (4%), o mouse em cima (8%),
+     o que está escolhido (12%) e o que está selecionado ou sendo arrastado (16%). */
+  --faint: light-dark(var(--black-4), var(--white-4));
+  --hover: light-dark(var(--black-8), var(--white-8));
+  --strong: light-dark(var(--black-12), var(--white-12));
+  --select: light-dark(var(--black-16), var(--white-16));
+  --pop: light-dark(var(--gray-100), var(--gray-18));
+  --pop-line: light-dark(var(--gray-87), var(--gray-26));
+  --card: light-dark(var(--gray-100), var(--gray-18));
+  --group: light-dark(var(--gray-75), var(--gray-39));
+  --code: light-dark(var(--gray-96), var(--gray-8));
+  --warn: light-dark(var(--gray-93), var(--gray-22));
+  --danger: light-dark(var(--red-42), var(--red-71));
+  --shadow: light-dark(var(--black-18), var(--black-60));
+  /* Detalhes: o véu atrás de um diálogo, o contorno de uma amostra de cor nos dois temas e só no claro,
+     a chave de ligar e desligar com o botão dela, e o texto sobre uma cor de post-it, igual nos dois temas. */
+  --backdrop: light-dark(var(--black-33), var(--black-53));
+  --ring: light-dark(var(--black-10), var(--white-12));
+  --ring-light: light-dark(var(--black-12), transparent);
+  --switch: light-dark(var(--gray-57), var(--gray-47));
+  --switch-knob: light-dark(var(--gray-100), var(--gray-7));
+  --on-color: var(--gray-11);
+  /* O cinza que apaga, no tema escuro, uma cor vinda de outro programa. */
+  --paper-fade: var(--gray-73);
+  /* A dobra de um post-it: quanto ela escurece e quanto ganha de cor. */
+  --fold-shade: 0.14;
+  --fold-chroma: 1.15;
+  /* Desenhos: as setas e os pontos do fundo do canvas, e o chão, as linhas, as marcas, as bordas e os anos da pista da timeline. */
+  --edge: light-dark(var(--gray-57), var(--gray-51));
+  --dots: light-dark(var(--gray-87), var(--gray-22));
+  --road: light-dark(var(--gray-96), var(--gray-13));
+  --road-line: light-dark(var(--gray-86), var(--gray-24));
+  --road-tick: light-dark(var(--gray-69), var(--gray-51));
+  --road-edge: light-dark(var(--gray-51), var(--gray-79));
+  --road-year: light-dark(var(--gray-57), var(--gray-57));
+  /* Sobre a folha de um PDF, clara nos dois temas: a seleção, o link, o que a busca achou e o achado da vez. */
+  --paper-select: var(--blue-28);
+  --paper-link: var(--blue-12);
+  --paper-find: var(--yellow-40);
+  --paper-found: var(--orange-55);
   --ui: 'Segoe UI', system-ui, sans-serif;
   --mono: 'Cascadia Code', Consolas, monospace;
-  /* Cantos: etiquetas e campos pequenos, campos, botões, o que flutua e cartões, painéis e janelas. */
-  --radius-xs: 4px;
-  --radius-s: 6px;
-  --radius-m: 8px;
-  --radius-l: 12px;
-  --radius-xl: 14px;
-  --shadow-bar: 0 4px 12px var(--shadow);
-  --shadow-pop: 0 8px 24px var(--shadow);
-  font: 14px/1.5 var(--ui);
+  /* Cantos, na tabuada do 4. As telas usam os papéis: detalhes pequenos, campos e botões, o que flutua e cartões,
+     e painéis e janelas. Depois, o círculo e a pílula. */
+  --radius-4: 4px;
+  --radius-8: 8px;
+  --radius-12: 12px;
+  --radius-16: 16px;
+  --radius-small: var(--radius-4);
+  --radius-control: var(--radius-8);
+  --radius-card: var(--radius-12);
+  --radius-panel: var(--radius-16);
+  --radius-round: 50%;
+  --radius-pill: 999px;
+  /* Linhas: a espessura de uma borda e a de uma borda forte, como o foco. */
+  --border: 1px;
+  --border-thick: 2px;
+  /* O traço dos ícones. */
+  --icon-line: 1.4px;
+  /* Espaços primitivos, na tabuada do 4, mais o 2 para ajustes finos. O nome é a medida em pixels. As telas usam os papéis abaixo. */
+  --space-2: 2px; --space-4: 4px; --space-8: 8px; --space-12: 12px;
+  --space-16: 16px; --space-20: 20px; --space-24: 24px; --space-32: 32px; --space-48: 48px;
+  /* Papéis de espaço, cada um do menor (xxs) ao maior (4xl). Por dentro de uma coisa: */
+  --inset-xxs: var(--space-2); --inset-xs: var(--space-4); --inset-s: var(--space-8); --inset-m: var(--space-12); --inset-l: var(--space-16); --inset-xl: var(--space-20); --inset-2xl: var(--space-24); --inset-3xl: var(--space-32); --inset-4xl: var(--space-48);
+  /* Entre duas coisas: */
+  --gap-xxs: var(--space-2); --gap-xs: var(--space-4); --gap-s: var(--space-8); --gap-m: var(--space-12); --gap-l: var(--space-16); --gap-xl: var(--space-20); --gap-2xl: var(--space-24); --gap-3xl: var(--space-32); --gap-4xl: var(--space-48);
+  /* E para tirar uma coisa do lugar: posição, deslize e contas de medida. */
+  --offset-xxs: var(--space-2); --offset-xs: var(--space-4); --offset-s: var(--space-8); --offset-m: var(--space-12); --offset-l: var(--space-16); --offset-xl: var(--space-20); --offset-2xl: var(--space-24); --offset-3xl: var(--space-32); --offset-4xl: var(--space-48);
+  /* Tamanhos primitivos, sempre na tabuada do 4. O nome é a medida em pixels. As telas não usam estes: usam os papéis logo abaixo. */
+  --size-4: 4px; --size-8: 8px; --size-12: 12px; --size-16: 16px; --size-20: 20px; --size-24: 24px; --size-28: 28px; --size-32: 32px;
+  --size-36: 36px; --size-40: 40px; --size-48: 48px; --size-56: 56px; --size-60: 60px; --size-72: 72px; --size-80: 80px; --size-96: 96px;
+  --size-140: 140px; --size-160: 160px; --size-180: 180px; --size-200: 200px; --size-220: 220px; --size-240: 240px; --size-280: 280px; --size-288: 288px;
+  --size-320: 320px; --size-400: 400px; --size-480: 480px; --size-520: 520px; --size-560: 560px; --size-600: 600px; --size-680: 680px;
+  /* Papéis de tamanho. Traços e pegas: uma barra de destaque, o que se arrasta ou enche, e uma alça de canto. */
+  --mark-thick: var(--size-4);
+  --grip: var(--size-8);
+  --knob: var(--size-12);
+  /* Ícones, e o recuo de cada nível da árvore. */
+  --icon: var(--size-16);
+  --icon-large: var(--size-20);
+  --indent: var(--size-20);
+  /* Alturas, da menor à maior: um botão pequeno, a linha de uma lista, um botão, um campo, uma barra,
+     e as linhas altas, como a de uma configuração. */
+  --control-tiny: var(--size-24);
+  --row-height: var(--size-28);
+  --control-small: var(--size-32);
+  --control-height: var(--size-36);
+  --bar-height: var(--size-40);
+  --control-large: var(--size-48);
+  --control-xlarge: var(--size-56);
+  /* O quadrado de um cofre, em três tamanhos, a faixa onde eles ficam e a chave de ligar e desligar. */
+  --square-small: var(--size-32);
+  --square: var(--size-56);
+  --square-large: var(--size-72);
+  --rail-width: var(--size-56);
+  --switch-width: var(--size-40);
+  /* Larguras de campos e rótulos, da menor à maior. */
+  --field-small: var(--size-80);
+  --label-width: var(--size-96);
+  --name-width: var(--size-140);
+  --field-medium: var(--size-160);
+  --field-wide: var(--size-200);
+  --field-large: var(--size-240);
+  /* Colunas e painéis: a menor coluna, a comum e a do nome, a lateral das configurações, e o painel no menor e no maior tamanho. */
+  --column-min: var(--size-60);
+  --column: var(--size-180);
+  --column-wide: var(--size-280);
+  --side-width: var(--size-240);
+  --panel-min: var(--size-288);
+  --panel-max: var(--size-560);
+  /* O que flutua: a largura estreita e a comum, e a altura comum e a alta. */
+  --popup-narrow: var(--size-280);
+  --popup-width: var(--size-320);
+  --popup-height: var(--size-320);
+  --popup-height-tall: var(--size-400);
+  /* Janelas: estreita, comum, larga e a de uma página de configurações. */
+  --dialog-narrow: var(--size-480);
+  --dialog: var(--size-520);
+  --dialog-wide: var(--size-600);
+  --dialog-page: var(--size-680);
+  /* Conteúdo: a capa de uma nota, uma imagem, e um cartão da timeline, sem e com imagem. */
+  --cover-height: var(--size-220);
+  --media-height: var(--size-480);
+  --card-height: var(--size-400);
+  --card-height-tall: var(--size-560);
+  /* Na timeline: o cartão em perspectiva e a seta que aponta para a pista. */
+  --face-width: var(--size-400);
+  --pointer-width: var(--size-28);
+  --pointer-height: var(--size-16);
+  /* A largura do texto de uma nota: estreita, normal e larga. Com 48px de cada lado, onde ficam o + e a alça. */
+  --note-narrow: 688px; --note-normal: 808px; --note-wide: 1008px;
+  /* Tempos, nos degraus do Material: a resposta ao toque, menus e avisos que aparecem, o que entra, abre ou desliza,
+     uma cor que muda, o progresso, e o que se repete. */
+  --duration-100: 0.1s; --duration-150: 0.15s; --duration-200: 0.2s; --duration-300: 0.3s; --duration-400: 0.4s; --duration-1400: 1.4s;
+  /* Os papéis de tempo, que as telas usam. */
+  --time-press: var(--duration-100);
+  --time-pop: var(--duration-150);
+  --time-move: var(--duration-200);
+  --time-fade: var(--duration-300);
+  --time-slow: var(--duration-400);
+  --time-loop: var(--duration-1400);
+  /* Curvas do Material: a de quase tudo, a de quem entra, a de quem sai e a do que vai e volta.
+     A última passa um pouco do ponto, para o que salta na tela. */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
+  --ease-loop: ease-in-out;
+  --ease-pop: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Camadas do que fica por cima da tela, de baixo para cima. Dentro de um componente, a ordem vai de -1 a 5, escrita no lugar. */
+  --layer-splitter: 6;
+  --layer-notice: 14;
+  --layer-toast: 15;
+  --layer-menu: 20;
+  --layer-drag: 30;
+  --layer-label: 100;
+  --layer-top: 1000;
+  /* Opacidades: uma área mal marcada, o que está desligado, o que é secundário e o que quase não perde força. */
+  --opacity-wash: 0.12;
+  --opacity-off: 0.38;
+  --opacity-soft: 0.6;
+  --opacity-near: 0.8;
+  /* Misturas de cor: quanto de um grifo aparece no tema claro e no escuro, de uma bandeira com o mouse em cima,
+     de uma marcação aberta, do brilho do progresso e do reflexo de um cartão. */
+  --mix-mark: 65%;
+  --mix-mark-dark: 34%;
+  --mix-hover: 85%;
+  --mix-wash: 22%;
+  --mix-shine: 75%;
+  --mix-reflect: 30%;
+  /* No canvas: uma cor vinda de outro programa, suavizada no tema claro e no escuro, e a borda e o fundo de um grupo. */
+  --mix-paper: 45%;
+  --mix-paper-dark: 30%;
+  --mix-group-line: 82%;
+  --mix-group: 20%;
+  /* Escalas de movimento: um diálogo que abre, o mouse em cima, um salto e o começo de algo que cresce. */
+  --scale-press: 0.98;
+  --scale-hover: 1.06;
+  --scale-pop: 1.12;
+  --scale-seed: 0.3;
+  /* Pesos: o forte e o do título da página. */
+  --weight-600: 600; --weight-700: 700;
+  --weight-strong: var(--weight-600);
+  --weight-heavy: var(--weight-700);
+  /* Alturas de linha sem medida fixa: uma linha só, títulos e textos curtos, uma página e uma nota. */
+  --leading-flat: 1;
+  --leading-tight: 1.4;
+  --leading-page: 1.5;
+  --leading-note: 1.6;
+  /* Dentro de uma nota, os tamanhos acompanham o texto: os títulos, o código, o marcador de lista e a tag. */
+  --type-h1: 2em; --type-h2: 1.5em; --type-h3: 1.375em; --type-h4: 1em;
+  --type-code: 0.9em; --type-bullet: 1.15em; --type-tag: 0.92em;
+  /* Tipografia: a escala do Material Design 3, com a fonte do Windows. Cada papel tem o tamanho e a altura da linha.
+     O peso forte é 600, porque a Segoe UI não tem o 500 do Material. */
+  /* Primitivos: os tamanhos de letra e as alturas de linha. As telas usam os papéis abaixo. */
+  --font-11: 11px; --font-12: 12px; --font-14: 14px; --font-16: 16px; --font-22: 22px; --font-24: 24px; --font-28: 28px; --font-32: 32px; --font-36: 36px; --font-45: 45px; --font-57: 57px;
+  --line-16: 16px; --line-20: 20px; --line-24: 24px; --line-28: 28px; --line-32: 32px; --line-36: 36px; --line-40: 40px; --line-44: 44px; --line-52: 52px; --line-64: 64px;
+  --type-display-l: var(--font-57); --type-display-l-line: var(--line-64);
+  --type-display-m: var(--font-45); --type-display-m-line: var(--line-52);
+  --type-display-s: var(--font-36); --type-display-s-line: var(--line-44);
+  --type-headline-l: var(--font-32); --type-headline-l-line: var(--line-40);
+  --type-headline-m: var(--font-28); --type-headline-m-line: var(--line-36);
+  --type-headline-s: var(--font-24); --type-headline-s-line: var(--line-32);
+  --type-title-l: var(--font-22); --type-title-l-line: var(--line-28);
+  --type-title-m: var(--font-16); --type-title-m-line: var(--line-24);
+  --type-title-s: var(--font-14); --type-title-s-line: var(--line-20);
+  --type-body-l: var(--font-16); --type-body-l-line: var(--line-24);
+  --type-body-m: var(--font-14); --type-body-m-line: var(--line-20);
+  --type-body-s: var(--font-12); --type-body-s-line: var(--line-16);
+  --type-label-l: var(--font-14); --type-label-l-line: var(--line-20);
+  --type-label-m: var(--font-12); --type-label-m-line: var(--line-16);
+  --type-label-s: var(--font-11); --type-label-s-line: var(--line-16);
+  /* Elevação: um cartão (só no tema claro), uma barra sobre o conteúdo, e menus e janelas. */
+  --elevation-1: 0 1px 6px light-dark(var(--black-14), transparent);
+  --elevation-2: 0 4px 12px var(--shadow);
+  --elevation-3: 0 8px 24px var(--shadow);
+  /* Os papéis de sombra, que as telas usam: um cartão, uma barra sobre o conteúdo, e menus e janelas. */
+  --shadow-card: var(--elevation-1);
+  --shadow-bar: var(--elevation-2);
+  --shadow-pop: var(--elevation-3);
+  font: var(--type-body-m)/var(--type-body-m-line) var(--ui);
   color: var(--text);
   background: var(--frame);
 }
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--group) transparent; }
 body { margin: 0; overflow: hidden; }
-button { font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radius-m); padding: 4px 10px; cursor: pointer; }
+/* Títulos e textos pequenos sem regra própria também seguem a escala. */
+h1 { font-size: var(--type-headline-m); line-height: var(--type-headline-m-line); }
+h2 { font-size: var(--type-title-l); line-height: var(--type-title-l-line); }
+h3 { font-size: var(--type-title-m); line-height: var(--type-title-m-line); }
+small { font-size: var(--type-body-s); line-height: var(--type-body-s-line); }
+button { font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radius-control); padding: var(--inset-xs) var(--inset-m); cursor: pointer; }
 button:hover, button[aria-pressed='true'] { background: var(--hover); }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+:focus-visible { outline: var(--border-thick) solid var(--accent); outline-offset: calc(-1 * var(--offset-xxs)); }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.primary, .primary:hover { background: var(--accent); color: var(--on-accent); padding: 8px 18px; border-radius: var(--radius-m); font-weight: 600; }
-mark { background: var(--select); color: inherit; border-radius: var(--radius-xs); }
+.primary, .primary:hover { background: var(--accent); color: var(--on-accent); padding: var(--inset-s) var(--inset-xl); border-radius: var(--radius-control); font-weight: var(--weight-strong); }
+mark { background: var(--select); color: inherit; border-radius: var(--radius-small); }
 .muted { color: var(--muted); }
 .danger { color: var(--danger); }
-kbd { font: 12px var(--mono); color: var(--muted); margin-left: 8px; }
+kbd { font: var(--type-body-s)/var(--type-body-s-line) var(--mono); color: var(--muted); margin-left: var(--gap-s); }

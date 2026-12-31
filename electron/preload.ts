@@ -1,10 +1,11 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Theme, UpdateState, VaultEvent } from '../src/platform/types'
+import type { Platform, Theme, UpdateState, VaultEvent } from '../src/platform/types'
 import type { Organize } from '../src/vault/order'
 import type { VaultLook } from '../src/vault/vault-look'
 import type { VaultSettings } from '../src/vault/vault-settings'
 
-contextBridge.exposeInMainWorld('mynotes', {
+/** O contrato confere a ponte: um método renomeado ou esquecido deixa de compilar. */
+const bridge = {
   pickVault: () => ipcRenderer.invoke('vault:pick'),
   vaultsHome: () => ipcRenderer.invoke('vault:home'),
   pickVaultsHome: (create: boolean) => ipcRenderer.invoke('vault:pick-home', create),
@@ -23,6 +24,7 @@ contextBridge.exposeInMainWorld('mynotes', {
   deleteVault: (path: string) => ipcRenderer.invoke('vault:delete', path),
   setVaultLook: (path: string, look: VaultLook) => ipcRenderer.invoke('vault:look', path, look),
   readFile: (path: string) => ipcRenderer.invoke('file:read', path),
+  fileHash: (path: string) => ipcRenderer.invoke('file:hash', path),
   readPart: (path: string, begin: number, end: number) => ipcRenderer.invoke('file:read-part', path, begin, end),
   writeFile: (path: string, text: string, expectedHash: string) =>
     ipcRenderer.invoke('file:write', path, text, expectedHash),
@@ -79,4 +81,6 @@ contextBridge.exposeInMainWorld('mynotes', {
     ipcRenderer.on('vault:event', handler)
     return () => ipcRenderer.off('vault:event', handler)
   }
-})
+} satisfies Omit<Platform, 'assetUrl'>
+
+contextBridge.exposeInMainWorld('mynotes', bridge)

@@ -1,16 +1,17 @@
 {
   "name": "my-notes",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "private": true,
   "description": "App de notas em Markdown para Windows, com canvas, linha do tempo e bases",
   "license": "Unlicense",
   "main": "out/main/main.js",
   "scripts": {
     "dev": "install-electron && electron-vite dev",
-    "build": "electron-vite build && node scripts/licencas.mjs",
+    "build": "electron-vite build && node scripts/conferir-pacote.mjs && node scripts/licencas.mjs",
     "start": "install-electron && electron-vite preview",
     "instalador": "npm run build && electron-builder --win --publish never",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p electron",
+    "lint": "oxlint -c oxlint.config.mts src electron",
     "gerar-cofre": "node scripts/gerar-cofre.mjs",
     "test": "npm run build && node scripts/testar.mjs",
     "test:sync": "npm run build && node scripts/testar-sync.mjs",
@@ -44,14 +45,19 @@
     }
   },
   "devDependencies": {
+    "@electron/asar": "^3.4.1",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "builder-util-runtime": "^9.7.0",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
+    "oxlint": "^1.100.0",
+    "oxlint-tsgolint": "^7.1.2000",
+    "rolldown": "^1.2.19",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   }

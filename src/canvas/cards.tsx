@@ -1,4 +1,5 @@
 /** O que aparece no quadro: cartões, grupos e setas. */
+import { border, size } from '../ui/tokens'
 import {
   BaseEdge,
   type Edge,
@@ -327,7 +328,7 @@ export const Arrow = memo(function Arrow(props: EdgeProps<CardEdge>) {
         markerStart={markerStart}
         markerEnd={markerEnd}
         interactionWidth={24}
-        style={{ stroke: colorOf(color), strokeWidth: selected ? 4 : 2 }}
+        style={{ stroke: colorOf(color), strokeWidth: selected ? size('mark-thick') : border('thick') }}
       />
       {(editing || label) && (
         <EdgeLabelRenderer>

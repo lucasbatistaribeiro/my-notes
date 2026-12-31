@@ -23,6 +23,7 @@ export function NameInput({ name, label, onSubmit, onClose, check = nameProblem,
     input.current!.focus()
     // Numa imagem ou num PDF, a extensão faz parte do nome. Ela fica fora da seleção, para não sumir sem querer.
     input.current!.setSelectionRange(0, viewOnly(name) ? name.lastIndexOf('.') : name.length)
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- só ao aparecer: depois disso, a seleção é de quem escreve
   }, [])
 
   const submit = async (leaving: boolean) => {

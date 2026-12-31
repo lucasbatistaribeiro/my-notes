@@ -107,6 +107,8 @@ testCanvas(async ({ t, run, key, waitFor, tap, drag, boxOf, frame, page }) => {
   const note = await boxOf(`${pageOf(2)}.querySelector('.textAnnotation')`)
   await tap({ x: note.x + note.width / 2, y: note.y + note.height / 2 })
   check('um comentário aparece ao clicar', await soon(() => run(`(() => { const p = ${pageOf(2)}.querySelector('.popup'); return !!p?.checkVisibility() && p.textContent.includes('Um comentário') })()`)), await run(`${pageOf(2)}.querySelector('.annotationLayer').outerHTML`))
+  const paper = () => run(`(() => { const page = getComputedStyle(${pageOf(2)}); const note = getComputedStyle(${pageOf(2)}.querySelector('.popup')); return [page.backgroundColor, note.backgroundColor, note.color, note.borderTopColor].join(' | ') })()`)
+  check('a folha e o comentário são claros nos dois temas', (await paper()) === 'rgb(255, 255, 255) | rgb(255, 255, 255) | rgb(26, 26, 26) | rgb(217, 217, 217)', await paper())
 
   // Busca
   key('f', ['control'])
@@ -114,6 +116,8 @@ testCanvas(async ({ t, run, key, waitFor, tap, drag, boxOf, frame, page }) => {
   await t.fill('jabuticaba', false)
   check('Ctrl+F acha em todas as páginas, sem ligar para acentos', await soon(async () => /^\d de 3$/.test(await count())), await count())
   check('e mostra o primeiro resultado', (await soon(() => run(`!!document.querySelector('.textLayer .highlight.selected')`))) && (await field()) === '3', await field())
+  const found = () => run(`getComputedStyle(document.querySelector('.textLayer .highlight.selected')).backgroundColor`)
+  check('o achado da vez tem a cor da busca', (await found()) === 'rgba(255, 110, 0, 0.55)', await found())
   key('Return')
   check('Enter vai para o próximo', (await soon(async () => (await count()) === '2 de 3')) && (await soon(async () => (await field()) === '20')), `${await count()} ${await field()}`)
   await t.press('Resultado anterior')

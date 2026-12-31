@@ -1,56 +1,56 @@
 /* O topo da página: capa, nome e propriedades, alinhados ao texto. */
-.card-editor .prop select { width: 56px; }
-.card-editor .prop .prop-name { flex: 0 1 90px; }
-.cover { position: relative; width: 100cqw; height: 220px; margin: -24px 0 0 calc(50% - 50cqw); display: grid; place-items: center; overflow: hidden; background: var(--faint); color: var(--muted); font: 14px var(--ui); }
+.card-editor .prop select { width: var(--control-xlarge); }
+.card-editor .prop .prop-name { flex: 0 1 var(--label-width); }
+.cover { position: relative; width: 100cqw; height: var(--cover-height); margin: calc(-1 * var(--gap-2xl)) 0 0 calc(50% - 50cqw); display: grid; place-items: center; overflow: hidden; background: var(--faint); color: var(--muted); font: var(--type-body-m)/var(--type-body-m-line) var(--ui); }
 .cover img { width: 100%; height: 100%; object-fit: cover; }
-.cover-actions { position: absolute; right: 24px; bottom: 12px; display: flex; gap: 2px; padding: 2px; background: var(--pop); color: var(--text); border: 1px solid var(--pop-line); border-radius: var(--radius-s); opacity: 0; }
+.cover-actions { position: absolute; right: var(--offset-2xl); bottom: var(--offset-m); display: flex; gap: var(--gap-xxs); padding: var(--inset-xxs); background: var(--pop); color: var(--text); border: var(--border) solid var(--pop-line); border-radius: var(--radius-control); opacity: 0; }
 .cover:hover .cover-actions, .cover-actions:focus-within { opacity: 1; }
-.cover-actions button { font-size: 12px; }
-.card-editor .cover { height: auto; aspect-ratio: 3 / 2; margin-top: -6px; margin-bottom: 12px; }
+.cover-actions button { font-size: var(--type-body-s); line-height: var(--type-body-s-line); }
+.card-editor .cover { height: auto; aspect-ratio: 3 / 2; margin-top: calc(-1 * var(--gap-s)); margin-bottom: var(--gap-m); }
 /* flow-root: a margem de baixo fica dentro da caixa, senão o editor não a mede e os cliques erram a linha. */
-.page-head { display: flow-root; font: 14px/1.5 var(--ui); }
-.page-actions { display: flex; flex-wrap: wrap; gap: 2px; min-height: 28px; margin-left: -4px; color: var(--muted); opacity: 0; }
+.page-head { display: flow-root; font: var(--type-body-m)/var(--type-body-m-line) var(--ui); }
+.page-actions { display: flex; flex-wrap: wrap; gap: var(--gap-xxs); min-height: var(--row-height); margin-left: calc(-1 * var(--gap-xs)); color: var(--muted); opacity: 0; }
 .page-head:hover .page-actions, .page-actions:focus-within { opacity: 1; }
-.page-actions button { display: inline-flex; align-items: center; gap: 6px; color: inherit; }
-.page .page-actions { padding-top: 24px; min-height: 52px; }
-.page-title { padding: 4px 0 0 6px; font-family: var(--note-font); }
+.page-actions button { display: inline-flex; align-items: center; gap: var(--gap-s); color: inherit; }
+.page .page-actions { padding-top: var(--inset-2xl); min-height: calc(var(--bar-height) + var(--offset-m)); }
+.page-title { padding: var(--inset-xs) 0 0 var(--inset-s); font-family: var(--note-font); }
 .page-title.name-input { display: block; max-width: none; }
-.page-title textarea { display: block; field-sizing: content; width: 100%; padding: 0 0 8px; resize: none; overflow: hidden; font: 700 40px/1.2 var(--note-font); color: var(--text); background: none; border: 0; border-radius: 0; outline: none; }
-.page-title textarea::placeholder { color: var(--muted); opacity: 0.5; }
-.page-title .problem { position: static; margin-top: 4px; font: 13px var(--ui); background: none; border: 0; padding: 0; }
-.props { margin: 4px 0 12px; padding-left: 6px; }
-.page .props { margin-bottom: 20px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.page-title textarea { display: block; field-sizing: content; width: 100%; padding: 0 0 var(--inset-s); resize: none; overflow: hidden; font: var(--weight-heavy) var(--type-display-s)/var(--type-display-s-line) var(--note-font); color: var(--text); background: none; border: 0; border-radius: 0; outline: none; }
+.page-title textarea::placeholder { color: var(--muted); opacity: var(--opacity-off); }
+.page-title .problem { position: static; margin-top: var(--gap-xs); font: var(--type-body-m)/var(--type-body-m-line) var(--ui); background: none; border: 0; padding: 0; }
+.props { margin: var(--gap-xs) 0 var(--gap-m); padding-left: var(--inset-s); }
+.page .props { margin-bottom: var(--gap-xl); padding-bottom: var(--inset-xs); border-bottom: var(--border) solid var(--line); }
 .props > fieldset { display: contents; }
 /* Fora da edição os botões somem, mas o lugar deles fica: a página não pula ao trocar de modo. */
 .props > fieldset:disabled :is(.icon, .props-add), .page-actions[data-locked='true'] { visibility: hidden; }
 .cover-actions[hidden] { display: none; }
 .props-raw { color: var(--muted); }
-.prop { display: flex; align-items: flex-start; gap: 0; min-height: 34px; margin-bottom: 4px; }
+.prop { display: flex; align-items: flex-start; gap: 0; min-height: var(--control-height); margin-bottom: var(--gap-xs); }
 /* O ícone é a lista de tipos. */
-.prop-type { position: relative; flex: none; display: grid; place-content: center; width: 24px; height: 34px; margin-left: -4px; border-radius: var(--radius-s); color: var(--muted); }
+.prop-type { position: relative; flex: none; display: grid; place-content: center; width: var(--control-tiny); height: var(--control-height); margin-left: calc(-1 * var(--gap-xs)); border-radius: var(--radius-control); color: var(--muted); }
 .prop-type:hover, .prop-type:focus-within { background: var(--hover); }
 .prop-type select { position: absolute; inset: 0; min-height: 0; padding: 0; opacity: 0; }
 .prop-type select:disabled { cursor: default; }
-.prop-kind { align-self: center; margin-right: 4px; }
-.prop input:not([type='checkbox']) { font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radius-s); min-height: 34px; padding: 4px 8px; min-width: 0; outline: none; }
+.prop-kind { align-self: center; margin-right: var(--gap-xs); }
+.prop input:not([type='checkbox']) { font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radius-control); min-height: var(--control-height); padding: var(--inset-xs) var(--inset-s); min-width: 0; outline: none; }
 .prop input:not([type='checkbox']):hover { background: var(--faint); }
 .prop input:not([type='checkbox']):focus { background: var(--hover); }
-.prop input::placeholder { color: var(--muted); opacity: 0.8; }
-.prop input[type='checkbox'] { width: 16px; height: 16px; margin: 9px 8px; vertical-align: top; accent-color: var(--accent); }
-.prop input.prop-name { flex: 0 0 140px; padding-left: 6px; color: var(--muted); text-overflow: ellipsis; }
+.prop input::placeholder { color: var(--muted); opacity: var(--opacity-near); }
+.prop input[type='checkbox'] { width: var(--icon); height: var(--icon); margin: calc((var(--control-height) - var(--icon)) / 2) var(--gap-s); vertical-align: top; accent-color: var(--accent); }
+.prop input.prop-name { flex: 0 0 var(--name-width); padding-left: var(--inset-s); color: var(--muted); text-overflow: ellipsis; }
 .prop .prop-value { flex: 1; min-width: 0; text-align: left; }
 /* A Imagem do Card: só o nome do arquivo. */
-.prop span.prop-name { flex: 0 0 140px; align-self: center; padding: 0 8px 0 6px; color: var(--muted); }
-.prop-image { min-height: 34px; padding: 4px 8px; }
-.prop input[type='number'], .prop input[type='date'] { max-width: 180px; }
+.prop span.prop-name { flex: 0 0 var(--name-width); align-self: center; padding: 0 var(--inset-s) 0 var(--inset-s); color: var(--muted); }
+.prop-image { min-height: var(--control-height); padding: var(--inset-xs) var(--inset-s); }
+.prop input[type='number'], .prop input[type='date'] { max-width: var(--column); }
 .prop input::-webkit-calendar-picker-indicator { opacity: 0; }
-.prop:hover input::-webkit-calendar-picker-indicator { opacity: 0.6; }
-.prop > .icon { flex: none; margin-top: 3px; opacity: 0; }
+.prop:hover input::-webkit-calendar-picker-indicator { opacity: var(--opacity-soft); }
+.prop > .icon { flex: none; margin-top: var(--gap-xs); opacity: 0; }
 .prop:hover > .icon, .prop > .icon:focus-visible { opacity: 1; }
-.prop-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 34px; padding: 0 8px; }
-.prop-list input { flex: 1; min-width: 60px !important; }
-.prop-list input:not([type='checkbox']) { min-height: 28px; padding: 0; background: none !important; }
-.props-add { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; margin-left: -8px; color: var(--muted); }
+.prop-list { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-s); min-height: var(--control-height); padding: 0 var(--inset-s); }
+.prop-list input { flex: 1; min-width: var(--column-min) !important; }
+.prop-list input:not([type='checkbox']) { min-height: var(--row-height); padding: 0; background: none !important; }
+.props-add { display: inline-flex; align-items: center; gap: var(--gap-s); min-height: var(--control-small); margin-left: calc(-1 * var(--gap-s)); color: var(--muted); }
 .page .prop ~ .props-add { opacity: 0; }
 .page-head:hover .props-add, .props-add:focus-visible { opacity: 1 !important; }
-.props-warning { margin: 0 auto 6px; padding: 6px 12px; background: var(--warn); border-radius: var(--radius-s); font: 13px/1.5 var(--ui); }
+.props-warning { margin: 0 auto var(--gap-s); padding: var(--inset-s) var(--inset-m); background: var(--warn); border-radius: var(--radius-control); font: var(--type-body-m)/var(--type-body-m-line) var(--ui); }

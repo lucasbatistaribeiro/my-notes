@@ -1,5 +1,5 @@
 /** Formato JSON Canvas 1.0 (https://jsoncanvas.org). Campos desconhecidos são mantidos. */
-import { PAPERS, STICKIES } from '../vault/colors'
+import { BLANK, CANVAS_COLORS, PAPERS, STICKIES } from '../vault/colors'
 import { FONTS } from '../vault/vault-settings'
 
 export type Side = 'top' | 'right' | 'bottom' | 'left'
@@ -137,28 +137,18 @@ export function withSettings(data: CanvasData, settings: CanvasSettings): Canvas
 
 export const serializeCanvas = (data: CanvasData) => JSON.stringify(data, null, '\t')
 
-/** As seis cores do formato. O arquivo guarda só o número. */
-export const COLORS = [
-  { value: '1', label: 'Vermelho', css: '#e5484d' },
-  { value: '2', label: 'Laranja', css: '#f0883e' },
-  { value: '3', label: 'Amarelo', css: '#e2b714' },
-  { value: '4', label: 'Verde', css: '#46a758' },
-  { value: '5', label: 'Ciano', css: '#3aa6b9' },
-  { value: '6', label: 'Roxo', css: '#8e6cd9' }
-]
-
 /** As cores que saíram da lista continuam valendo no que já existe. Uma escolhida em outro programa é suavizada. */
 export function paperOf(color?: string) {
-  const known = [...STICKIES, ...PAPERS].find(({ value }) => value === (color ?? '#ffffff').toLowerCase())
-  const other = colorOf(color) ?? '#ffffff'
-  return known?.css ?? `light-dark(color-mix(in srgb, ${other} 45%, white), color-mix(in srgb, ${other} 30%, #b4b4b4))`
+  const known = [...STICKIES, ...PAPERS].find(({ value }) => value === (color ?? BLANK).toLowerCase())
+  const other = colorOf(color) ?? BLANK
+  return known?.css ?? `light-dark(color-mix(in srgb, ${other} var(--mix-paper), white), color-mix(in srgb, ${other} var(--mix-paper-dark), var(--paper-fade)))`
 }
 
 /** Um grupo usa as mesmas cores, com o fundo quase transparente. No tema claro, a borda é mais forte, para aparecer no branco. */
 export function groupColors(color?: string) {
   if (!colorOf(color)) return undefined
   const paper = paperOf(color)
-  return { borderColor: `color-mix(in srgb, ${paper} 82%, light-dark(#000, transparent))`, backgroundColor: `color-mix(in srgb, ${paper} 20%, transparent)` }
+  return { borderColor: `color-mix(in srgb, ${paper} var(--mix-group-line), light-dark(black, transparent))`, backgroundColor: `color-mix(in srgb, ${paper} var(--mix-group), transparent)` }
 }
 
 /** Os modos do formato. Sem o campo, a imagem preenche o grupo. */
@@ -172,4 +162,4 @@ export const backgroundStyleOf = ({ backgroundStyle }: CanvasNode): BackgroundSt
   typeof backgroundStyle === 'string' && Object.hasOwn(BACKGROUND_STYLES, backgroundStyle) ? (backgroundStyle as BackgroundStyle) : 'cover'
 
 export const colorOf = (color?: string) =>
-  color && (COLORS.find(({ value }) => value === color)?.css ?? (/^#[0-9a-f]{3,8}$/i.test(color) ? color : undefined))
+  color && (CANVAS_COLORS.find(({ value }) => value === color)?.css ?? (/^#[0-9a-f]{3,8}$/i.test(color) ? color : undefined))

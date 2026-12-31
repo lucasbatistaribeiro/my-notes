@@ -2,7 +2,7 @@
 
 ## Começar
 
-É preciso ter Windows e o Node.js 22 ou mais novo.
+É preciso ter Windows e o Node.js 22.12 ou mais novo.
 
 ```bash
 npm install
@@ -18,7 +18,8 @@ O app pede a pasta de um cofre. Use uma pasta de teste, não as suas notas.
 | Comando | O que faz |
 |---|---|
 | `npm run dev` | Abre o app e recarrega a tela a cada mudança |
-| `npm run typecheck` | Confere os tipos |
+| `npm run typecheck` | Confere os tipos, da tela e do processo principal |
+| `npm run lint` | Confere quem pode importar de quem, as promessas soltas e as dependências dos hooks |
 | `npm test` | Compila e roda todas as baterias num cofre temporário |
 | `node scripts/testar.mjs editor` | Roda só uma bateria, depois de `npm run build` |
 | `npm run test:sync` | Testa a sincronização experimental ([preparar o CouchDB](#preparar-o-couchdb-de-teste)) |
@@ -29,10 +30,13 @@ O app pede a pasta de um cofre. Use uma pasta de teste, não as suas notas.
 
 ## Testes
 
-As baterias são `regras`, `app`, `arquivos`, `editor`, `escrita`, `anotacoes`, `zoom`, `tabela`, `canvas`, `grupo`, `base`, `imagem`, `pdf`, `timeline`, `config` e `interface`. Elas controlam o app de verdade, por teclado e mouse simulados.
+As baterias são `regras`, `unidade`, `app`, `arquivos`, `editor`, `escrita`, `anotacoes`, `zoom`, `tabela`, `canvas`, `grupo`, `base`, `opcoes`, `imagem`, `pdf`, `timeline`, `config`, `interface`, `animacoes`, `primeiro`, `cofres` e `listas`. Elas controlam o app de verdade, por teclado e mouse simulados. Só `regras` e `unidade` rodam sem abrir o app: a primeira confere as regras das bases, dos links e da interface, e a segunda as funções puras, como nomes, abas, ordem da árvore e junção da sincronização.
 
 - A janela fica oculta e não tira o foco do que você está fazendo. Para ver o teste, use `MYNOTES_OCULTA=0`.
 - `MYNOTES_ZOOM=150` roda uma bateria com as páginas nesse zoom.
+- `npm test` roda três baterias por vez. `MYNOTES_JUNTAS=1` roda uma por vez, para um computador ocupado, e `MYNOTES_LIMITE=240` dá mais tempo a cada uma, em segundos.
+- Quando uma bateria falha, o fim do que o app escreveu de erro aparece junto do resultado.
+- Em todo PR, o GitHub confere os tipos, o `npm run lint` e as baterias `regras` e `unidade`. As outras abrem o app e só rodam no Windows.
 - Cada bateria usa um cofre e uma pasta de dados temporários, em `.tmp/`.
 
 Entre outras coisas, elas conferem:
@@ -47,10 +51,12 @@ Entre outras coisas, elas conferem:
 
 ## Antes de enviar uma mudança
 
-- Rode `npm run typecheck` e as baterias da área que você mudou.
+As regras do projeto, as convenções de código e as receitas estão em [AGENTS.md](../AGENTS.md), para pessoas e para assistentes de IA.
+
+- Rode `npm run typecheck`, `npm run lint` e as baterias da área que você mudou.
 - Acrescente um teste para o que mudou.
 - Atualize [Recursos](recursos.md) se algo mudou para quem usa.
-- O que aparece em mais de uma área fica em `src/ui`, e as cores vêm de `src/theme.css`. Veja a [estrutura de pastas](arquitetura.md#estrutura-de-pastas).
+- O que aparece em mais de uma área fica em `src/ui`, e os valores de design vêm de `src/theme.css`. Veja [Interface](interface.md) e a [estrutura de pastas](arquitetura.md#estrutura-de-pastas).
 - O app nunca pode mudar um arquivo que a pessoa só abriu, nem gravar por cima de uma mudança feita fora dele.
 
 ## Instalador
@@ -60,6 +66,8 @@ Entre outras coisas, elas conferem:
 - Instala só para o seu usuário do Windows, sem pedir senha de administrador, e cria os atalhos.
 - **Aviso do Windows:** o instalador não tem assinatura digital, que é paga. Por isso o SmartScreen pode avisar na primeira vez. Clique em "Mais informações" e em "Executar assim mesmo".
 - **Desinstalar:** não apaga os cofres nem as preferências.
+
+O `npm run build` para com um aviso quando o processo principal usa uma biblioteca que o instalador não leva (`scripts/conferir-pacote.mjs`). Ela precisa entrar em `files`, no `electron-builder.yml`, ou ser embutida pelo `electron.vite.config.ts`.
 
 `node scripts/testar-pacote.mjs` confere o programa empacotado.
 

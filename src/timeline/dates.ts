@@ -12,10 +12,14 @@ export interface Moment {
 }
 
 const moment = (year: string, month?: string, day?: string, before = false): Moment | null => {
-  const [y, m, d] = [Number(year) * (before ? -1 : 1), month === undefined ? undefined : Number(month), day === undefined ? undefined : Number(day)]
+  // "-44 a.C." e "44 a.C." são o mesmo ano: o sinal e o a.C. não se anulam.
+  const y = before ? -Math.abs(Number(year)) : Number(year)
+  const [m, d] = [month === undefined ? undefined : Number(month), day === undefined ? undefined : Number(day)]
   if (!y || (m !== undefined && (m < 1 || m > 12))) return null
-  // O último dia do mês. O ano 4 é bissexto e serve para os anos que o Date não conhece bem.
-  if (d !== undefined && (d < 1 || d > new Date(Date.UTC(y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 2004 : 2001, m!, 0)).getUTCDate())) return null
+  // Não existe ano zero: 1 a.C. vem logo antes de 1 d.C., e é ele o bissexto, depois 5 a.C., 9 a.C.
+  const counted = y < 0 ? y + 1 : y
+  // O último dia do mês. 2004 é bissexto e serve para os anos que o Date não conhece bem.
+  if (d !== undefined && (d < 1 || d > new Date(Date.UTC(counted % 4 === 0 && (counted % 100 !== 0 || counted % 400 === 0) ? 2004 : 2001, m!, 0)).getUTCDate())) return null
   return { year: y, ...(m !== undefined && { month: m }), ...(d !== undefined && { day: d }) }
 }
 

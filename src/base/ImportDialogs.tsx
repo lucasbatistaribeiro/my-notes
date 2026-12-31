@@ -1,4 +1,5 @@
 /** As janelas de juntar páginas numa base: escolher quais, e resolver as propriedades que só algumas têm. */
+import { size } from '../ui/tokens'
 import { useMemo, useState } from 'react'
 import type { PageInfo } from '../platform'
 import { Dialog } from '../ui/Dialog'
@@ -12,7 +13,6 @@ import { Choice } from './dialogs'
 import type { Change, Comparison, Decision, Difference } from './differences'
 import type { Chosen } from './filters'
 
-const ROW = 32
 const isIn = (path: string, folder: string) => path.startsWith(`${folder}/`)
 const toggle = (list: string[], item: string) => (list.includes(item) ? list.filter((other) => other !== item) : [...list, item])
 
@@ -55,7 +55,7 @@ export function PagesDialog({ paths, folders, chosen, action, onDone, onClose }:
       <div className="base-pick">
         <VirtualList
           items={[...items.folders.map((path) => ({ path, folder: true })), ...items.pages.map((path) => ({ path, folder: false }))]}
-          rowHeight={ROW}
+          rowHeight={size('control-small')}
           render={({ path, folder }) => {
             const inside = covered(path)
             const list = folder ? 'folders' : 'pages'

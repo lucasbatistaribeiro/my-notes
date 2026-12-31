@@ -1,3 +1,4 @@
+import { size } from '../ui/tokens'
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { currentCompletions } from '@codemirror/autocomplete'
@@ -162,7 +163,7 @@ export function Editor({ file, page, mode = 'edit', zoom = 100, onZoom, preview,
     const embeds: Embeds = {
       add(box, target, view) {
         let ready = false
-        box.style.minHeight = `${embedHeights.get(target) ?? 200}px`
+        box.style.minHeight = `${embedHeights.get(target) ?? size('field-wide')}px`
         const watcher = new ResizeObserver(() => {
           if (ready && box.offsetHeight) embedHeights.set(target, box.offsetHeight)
           view.requestMeasure()
@@ -283,6 +284,7 @@ export function Editor({ file, page, mode = 'edit', zoom = 100, onZoom, preview,
       for (const box of [...watchers.keys()]) embeds.remove(box)
       current.current = null
     }
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- o editor é montado uma vez por arquivo: aqui só conta se cada um existe, e o valor de agora vem de latest
   }, [file])
   useEffect(() => current.current?.dispatch({ effects: refresh.of(null) }), [preview])
   useEffect(() => current.current?.dispatch({ effects: refreshPage.of(null) }), [page?.name, page?.editing, page?.coversHidden, page?.locked])

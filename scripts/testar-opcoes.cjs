@@ -1,0 +1,170 @@
+const { existsSync, readFileSync, writeFileSync } = require('node:fs')
+const { join } = require('node:path')
+const { testCanvas, vault, read, q, check, soon, sleep } = require('./canvas-driver.cjs')
+
+testCanvas(async ({ t, run, key, waitFor, tap, boxOf, undo, frame }) => {
+  const photo = async (name) => process.env.MYNOTES_FOTOS && (await sleep(300), writeFileSync(join(process.env.MYNOTES_FOTOS, `opcoes-${name}.png`), (await t.page.capturePage()).toPNG()))
+  const row = (title) => waitFor(`(() => { const r = [...document.querySelectorAll('.row')].find((r) => r.title === ${q(title)}); r?.click(); return !!r })()`, title)
+  const has = (file, text) => soon(() => read(file).includes(text))
+  const options = () => run(`[...document.querySelectorAll('.options [role=option]')].map((o) => (o.getAttribute('aria-selected') === 'true' ? '+' : '') + o.textContent).join(' | ')`)
+  const optionsAre = (wanted) => soon(async () => (await options()) === wanted)
+  const closed = () => soon(() => run(`!document.querySelector('.options')`))
+  const chips = () => run(`[...document.querySelectorAll('.prop-list .chip')].map((c) => c.textContent).join(' | ')`)
+  const field = async () => {
+    await waitFor(`(() => { const e = document.querySelector('.prop [aria-label="Valor de Nota"]'); e?.blur(); e?.focus(); return !!e && document.activeElement === e })()`, 'campo da lista')
+    await waitFor(`document.querySelector('.options')`, 'opções')
+  }
+  const type = (text) => t.page.insertText(text)
+  const press = async (code) => {
+    await waitFor(code, code)
+    const { x, y, width, height } = await boxOf(code)
+    await tap({ x: x + width / 2, y: y + height / 2 })
+  }
+  const option = (name) => `[...document.querySelectorAll('.options [role=option]')].find((o) => o.querySelector('.chip').textContent === ${q(name)})`
+  const label = (name) => `document.querySelector('.options [aria-label=${q(name)}]')`
+  const settings = () => {
+    const file = join(vault, '.mynotes/settings.json')
+    return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}
+  }
+  const saved = () => settings().propertyLists?.Nota
+  const savedNames = () => saved()?.options?.map((item) => item.name).join(' | ')
+
+  // Na página
+  await waitFor(`document.querySelector('.row')`, 'árvore')
+  await run(`[...document.querySelectorAll('.row')].find((r) => r.getAttribute('aria-expanded') !== null && r.textContent.includes('Livros')).click()`)
+  await row('Livros/Emma.md')
+  const emma = read('Livros/Emma.md')
+  await field()
+  check('sem uma lista criada, as opções são os valores que as páginas já usam', await optionsAre('★★ | ★★★'), await options())
+  await photo('usadas')
+  key('Escape')
+  check('Esc fecha as opções', await closed())
+  await t.saved()
+  check('só abrir as opções não grava nada', read('Livros/Emma.md') === emma && !saved(), saved())
+
+  await field()
+  await optionsAre('★★ | ★★★')
+  await type('★★★★★')
+  check('um nome novo pode ser criado', await optionsAre('Criar★★★★★'), await options())
+  key('Return')
+  check('criar já escolhe na página', await has('Livros/Emma.md', 'Nota: [★★★★★]'), read('Livros/Emma.md'))
+  check('e guarda a lista no cofre, com as que já eram usadas', await soon(() => savedNames() === '★★ | ★★★ | ★★★★★'), saved())
+  check('as opções continuam na tela, com a escolhida marcada', await optionsAre('★★ | ★★★ | +★★★★★'), await options())
+  await press(option('★★★'))
+  check('um clique escolhe mais uma', await has('Livros/Emma.md', 'Nota: [★★★★★, ★★★]'), read('Livros/Emma.md'))
+  await press(option('★★★'))
+  check('e outro tira', await has('Livros/Emma.md', 'Nota: [★★★★★]\n'), read('Livros/Emma.md'))
+  await type('★★')
+  await optionsAre('★★ | ★★★ | +★★★★★')
+  check('o que é escrito procura, e o nome igual fica marcado', await run(`document.querySelector('.option-row[data-active]')?.textContent === '★★'`))
+  key('Escape')
+  await closed()
+  await t.saved()
+  check('desistir do que foi escrito não cria nem escolhe', read('Livros/Emma.md').includes('Nota: [★★★★★]\n') && savedNames() === '★★ | ★★★ | ★★★★★', read('Livros/Emma.md'))
+
+  // Só uma por página
+  await field()
+  await press(`document.querySelector('.option-single')`)
+  check('a lista pode aceitar só uma opção', await soon(() => saved().single === true), saved())
+  key('Down')
+  key('Return')
+  check('e escolher outra troca, pelo teclado', (await has('Livros/Emma.md', 'Nota: [★★]\n')) && (await closed()), read('Livros/Emma.md'))
+
+  // Mudar uma opção
+  await field()
+  await press(label('Mudar ★★'))
+  await waitFor(`document.activeElement?.getAttribute('aria-label') === 'Nome da opção'`, 'nome da opção')
+  await photo('mudar')
+  await press(label('Verde'))
+  check('a cor escolhida fica guardada', await soon(() => saved().options[0].color === 'verde'), saved())
+  check('e vale na etiqueta', await soon(() => run(`document.querySelector('.prop-list .chip').style.background.includes('219, 237, 219') || document.querySelector('.prop-list .chip').style.background.includes('#dbeddb')`)), await run(`document.querySelector('.prop-list .chip').style.background`))
+  await press(label('Mover para baixo'))
+  check('a ordem é a da pessoa', await soon(() => savedNames() === '★★★ | ★★ | ★★★★★'), saved())
+  await run(`document.activeElement.select()`)
+  await type('★★★')
+  check('um nome repetido é recusado', await soon(() => run(`!!document.querySelector('.option-form .problem')`)))
+  await run(`document.activeElement.select()`)
+  await type('Regular')
+  key('Return')
+  check('mudar o nome muda nesta página', await has('Livros/Emma.md', 'Nota: [Regular]\n'), read('Livros/Emma.md'))
+  check('e nas outras que usam a opção, sem mexer no resto', await soon(() => read('Livros/Solaris.md') === '---\nNota: [Regular] # minha\nautor: Lem\n---\ntexto\n'), read('Livros/Solaris.md'))
+  check('as páginas com outra opção ficam iguais', read('Livros/Duna.md') === '---\nNota:\n  - ★★★\n---\ntexto\n', read('Livros/Duna.md'))
+  check('e a lista volta para a tela', await optionsAre('★★★ | +Regular | ★★★★★'), await options())
+  await press(label('Mudar ★★★'))
+  await t.click('Excluir opção')
+  check('excluir tira da lista', (await soon(() => savedNames() === 'Regular | ★★★★★')) && (await optionsAre('+Regular | ★★★★★')), saved())
+  await t.saved()
+  check('mas a página que usa continua com ela', read('Livros/Duna.md').includes('★★★'))
+  key('Escape')
+  await closed()
+
+  await row('Livros/Vazia.md')
+  await waitFor(`document.querySelector('[aria-label="Tipo de Nota"]')`, 'propriedade vazia')
+  check('uma propriedade vazia que tem uma lista criada já é uma lista', (await run(`document.querySelector('[aria-label="Tipo de Nota"]').value`)) === 'list')
+
+  // Na tabela
+  await row('Livros.base')
+  const cell = (name) => `[...document.querySelectorAll('.base-row:not(.base-head)')].find((r) => r.querySelector('.base-name')?.textContent === ${q(name)})?.children[1]`
+  await waitFor(cell('Emma'), 'tabela')
+  await press(cell('Emma'))
+  check('na tabela, a célula abre as mesmas opções', await optionsAre('+Regular | ★★★★★'), await options())
+  check('embaixo da célula, inteiras na tela', await run(`(() => { const a = document.querySelector('.base-edit').getBoundingClientRect(), b = document.querySelector('.options').getBoundingClientRect(); return b.top >= a.bottom - 4 && b.top - a.bottom < 20 && b.bottom <= innerHeight && b.right <= innerWidth })()`))
+  await photo('tabela')
+  if (process.env.MYNOTES_FOTOS) {
+    await run(`window.mynotes.setTheme('light')`)
+    await photo('tabela-claro')
+    await run(`window.mynotes.setTheme('dark')`)
+  }
+  await press(option('★★★★★'))
+  check('um clique grava na página e fecha', (await has('Livros/Emma.md', 'Nota: [★★★★★]\n')) && (await closed()) && (await soon(() => run(`!document.querySelector('.base-edit')`))), read('Livros/Emma.md'))
+  check('a célula mostra a etiqueta', await soon(() => run(`${cell('Emma')}.querySelector('.chip')?.textContent === '★★★★★'`)))
+  await undo()
+  check('Ctrl+Z desfaz', await has('Livros/Emma.md', 'Nota: [Regular]\n'), read('Livros/Emma.md'))
+
+  await press(cell('Emma'))
+  await optionsAre('+Regular | ★★★★★')
+  await press(`document.querySelector('.option-single')`)
+  await soon(() => saved().single === false)
+  check('mudar a lista não fecha a célula', await run(`!!document.querySelector('.base-edit') && !!document.querySelector('.options')`))
+  await press(option('★★★★★'))
+  await soon(() => run(`document.querySelectorAll('.base-edit .chip').length === 2`))
+  key('Escape')
+  check('Esc fecha e fica com o que foi escolhido', (await closed()) && (await has('Livros/Emma.md', 'Nota: [Regular, ★★★★★]\n')), read('Livros/Emma.md'))
+
+  await press(cell('Vazia'))
+  await waitFor(`document.querySelector('.options')`, 'opções')
+  await type('Ótimo')
+  key('Tab')
+  check('Tab cria a opção escrita e vai para a célula ao lado', (await has('Livros/Vazia.md', 'Ótimo')) && (await soon(() => savedNames() === 'Regular | ★★★★★ | Ótimo')) && (await soon(() => run(`document.activeElement === ${cell('Vazia')}.nextElementSibling`))), read('Livros/Vazia.md'))
+
+  await press(cell('Emma'))
+  await waitFor(`document.querySelector('.options')`, 'opções')
+  await press(label('Mudar Regular'))
+  await waitFor(`document.activeElement?.getAttribute('aria-label') === 'Nome da opção'`, 'nome da opção')
+  check('dá para mudar uma opção pela célula, sem ela fechar', await run(`!!document.querySelector('.base-edit')`))
+  await run(`document.activeElement.select()`)
+  await type('Bom')
+  key('Return')
+  await optionsAre('+Bom | +★★★★★ | Ótimo')
+  key('Escape')
+  check('o nome novo vai para todas as páginas', (await has('Livros/Emma.md', 'Nota: [Bom, ★★★★★]\n')) && (await has('Livros/Solaris.md', 'Nota: [Bom] # minha')), [read('Livros/Emma.md'), read('Livros/Solaris.md')])
+  await t.saved()
+
+  // De outro computador
+  const other = settings()
+  other.propertyLists.Nota.options = [{ name: 'De fora', extra: 1 }]
+  writeFileSync(join(vault, '.mynotes/settings.json'), JSON.stringify(other))
+  await soon(async () => {
+    await press(cell('Emma'))
+    const seen = await optionsAre('De fora')
+    if (!seen) key('Escape')
+    return seen
+  })
+  check('uma lista mudada por fora aparece', (await options()) === 'De fora', await options())
+  await type('Mais uma')
+  key('Return')
+  check('e os campos que o app não conhece são mantidos', await soon(() => savedNames() === 'De fora | Mais uma' && saved().options[0].extra === 1), saved())
+  key('Escape')
+  await closed()
+  await frame()
+})

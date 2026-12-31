@@ -181,6 +181,8 @@ export function useWorkspace(onError: (message: string) => void) {
       },
       /** Começa de novo, em outro cofre. */
       restart(next: Workspace) {
+        // Quem chama já gravou tudo. Se algo sobrou, não pode ser gravado depois, com outro cofre aberto.
+        for (const item of files.current.values()) item.discard()
         files.current.clear()
         borrowed.current.clear()
         show(null)

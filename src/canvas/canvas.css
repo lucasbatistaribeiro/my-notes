@@ -1,87 +1,87 @@
 /* O quadro do canvas, as barras e os cartões dele. */
 /* Rolar move o quadro; Ctrl + rolar muda o zoom. */
-.canvas { color-scheme: light dark; --edge: light-dark(#8a8a8a, #7a7a7a); --xy-edge-stroke: var(--edge); --xy-edge-stroke-selected: var(--accent); --xy-connectionline-stroke: var(--accent); --xy-background-color: var(--board); --xy-background-pattern-color: light-dark(#d9d9d9, #353535); background: var(--board) !important; }
+.canvas { color-scheme: light dark; --xy-edge-stroke: var(--edge); --xy-edge-stroke-selected: var(--accent); --xy-connectionline-stroke: var(--accent); --xy-background-color: var(--board); --xy-background-pattern-color: var(--dots); background: var(--board) !important; }
 .react-flow__attribution { background: none; }
 .react-flow__attribution a { color: var(--muted); }
-.selected .card, .selected .group { outline: 2px solid var(--accent); }
+.selected .card, .selected .group { outline: var(--border-thick) solid var(--accent); }
 /* O nome fica acima do cartão, e de novo como título dentro dele. */
-.card-name { position: absolute; bottom: 100%; left: 0; max-width: 100%; padding: 0 0 4px 2px; font-size: 14px; color: var(--muted); }
-.card-file { flex: none; padding: 8px 16px; font-weight: 600; }
+.card-name { position: absolute; bottom: 100%; left: 0; max-width: 100%; padding: 0 0 var(--inset-xs) var(--inset-xxs); font-size: var(--type-body-m); line-height: var(--type-body-m-line); color: var(--muted); }
+.card-file { flex: none; padding: var(--inset-s) var(--inset-l); font-weight: var(--weight-strong); }
 /* Um cartão escolhido rola com a roda do mouse, sem barra. */
 .nowheel .card-body { overflow-y: auto; scrollbar-width: none; }
 .card-editor { flex: 1; min-height: 0; cursor: text; }
-.card-editor .cm-scroller { font-size: 14px !important; line-height: 1.5 !important; padding: 6px 0; }
-.card-editor .cm-content { max-width: none; padding: 0 16px !important; }
+.card-editor .cm-scroller { font-size: var(--type-body-m) !important; line-height: var(--type-body-m-line) !important; padding: var(--inset-s) 0; }
+.card-editor .cm-content { max-width: none; padding: 0 var(--inset-l) !important; }
 .card-editor .cm-scroller { overflow-x: hidden; }
 /* Texto solto e post-it: a letra vem do cartão, e a altura, do que está escrito. */
 .card:is(.free, .sticky) { overflow: visible; }
-.card:is(.free, .sticky) :is(.card-body, .cm-scroller) { font: inherit !important; line-height: 1.35 !important; }
+.card:is(.free, .sticky) :is(.card-body, .cm-scroller) { font: inherit !important; line-height: var(--leading-tight) !important; }
 .card:is(.free, .sticky) .card-body { overflow: visible; overflow-wrap: anywhere; }
-.card:is(.free, .sticky) .card-body h1 { font-size: 1.8em; }
-.card:is(.free, .sticky) .card-body h2 { font-size: 1.5em; }
-.card:is(.free, .sticky) .card-body h3 { font-size: 1.25em; }
+.card:is(.free, .sticky) .card-body h1 { font-size: var(--type-h1); line-height: inherit; }
+.card:is(.free, .sticky) .card-body h2 { font-size: var(--type-h2); line-height: inherit; }
+.card:is(.free, .sticky) .card-body h3 { font-size: var(--type-h3); line-height: inherit; }
 .card:is(.free, .sticky) .card-body > :first-child { margin-top: 0; }
 .card:is(.free, .sticky) .card-body > :last-child { margin-bottom: 0; }
 .card:is(.free, .sticky) :is(.editor, .cm-editor) { height: auto; }
 /* Sem isto, uma barra de rolagem pisca ao mudar o tamanho da letra. */
 .card:is(.free, .sticky) .cm-scroller { overflow: hidden !important; }
-.card.free { height: auto; background: none; box-shadow: none; border: 2px solid transparent; border-radius: var(--radius-s); }
-.card.free.auto { width: max-content; min-width: 20px; }
+.card.free { height: auto; background: none; box-shadow: none; border: var(--border-thick) solid transparent; border-radius: var(--radius-control); }
+.card.free.auto { width: max-content; min-width: var(--icon-large); }
 .card.free > * { flex: none; }
 /* A largura do editor vem do texto, e não o contrário. */
 .card.free .cm-scroller { container-type: normal; }
-.card.free .card-body { padding: 6px; }
-.card.free .cm-content { padding: 0 6px !important; }
+.card.free .card-body { padding: var(--inset-s); }
+.card.free .cm-content { padding: 0 var(--inset-s) !important; }
 /* O papel é reto, com a ponta de baixo dobrada. Ele fica atrás do texto, que é sempre escuro. */
-.card.sticky { --fold: 22px; position: relative; isolation: isolate; height: auto; min-height: 100%; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.card.sticky { --fold: var(--offset-2xl); position: relative; isolation: isolate; height: auto; min-height: 100%; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .card.sticky::before {
-  content: ''; position: absolute; z-index: -1; inset: 0; filter: drop-shadow(0 3px 5px var(--shadow));
+  content: ''; position: absolute; z-index: -1; inset: 0; filter: drop-shadow(0 var(--offset-xs) var(--offset-xs) var(--shadow));
   background:
-    linear-gradient(to top left, transparent 50%, oklch(from var(--paper) calc(l - 0.14) calc(c * 1.15) h) 50%) right bottom / var(--fold) var(--fold) no-repeat,
+    linear-gradient(to top left, transparent 50%, oklch(from var(--paper) calc(l - var(--fold-shade)) calc(c * var(--fold-chroma)) h) 50%) right bottom / var(--fold) var(--fold) no-repeat,
     linear-gradient(to top left, transparent calc(var(--fold) * 0.7071), var(--paper) 0);
 }
 .card.sticky > * { flex: 1 0 auto; color-scheme: light; color: var(--text); }
 .card.sticky > .card-far { flex: none; }
-.card.sticky .card-body { padding: 14px 14px 22px; }
-.card.sticky .cm-scroller { padding: 14px 0 22px; }
-.card.sticky .cm-content { padding: 0 14px !important; }
+.card.sticky .card-body { padding: var(--inset-l) var(--inset-l) var(--inset-2xl); }
+.card.sticky .cm-scroller { padding: var(--inset-l) 0 var(--inset-2xl); }
+.card.sticky .cm-content { padding: 0 var(--inset-l) !important; }
 .text-editor { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.text-style select { min-height: 0; padding: 5px 6px; font-size: 13px; background: none; }
+.text-style select { min-height: 0; padding: var(--inset-xs) var(--inset-s); font-size: var(--type-body-m); line-height: var(--type-body-m-line); background: none; }
 .text-style select:enabled:hover { background: var(--hover); }
-.item-bar .color { display: flex; align-items: center; gap: 2px; padding: 5px 4px 5px 8px; color: var(--muted); }
-.item-bar .color span { width: 18px; height: 18px; border: 1px solid var(--group); border-radius: 50%; }
-.item-bar .color svg { width: 14px; height: 14px; }
-.card-missing { margin: auto; padding: 12px; text-align: center; }
+.item-bar .color { display: flex; align-items: center; gap: var(--gap-xxs); padding: var(--inset-xs) var(--inset-xs) var(--inset-xs) var(--inset-s); color: var(--muted); }
+.item-bar .color span { width: var(--icon-large); height: var(--icon-large); border: var(--border) solid var(--group); border-radius: var(--radius-round); }
+.item-bar .color svg { width: var(--icon); height: var(--icon); }
+.card-missing { margin: auto; padding: var(--inset-m); text-align: center; }
 .card-missing p { margin: 0; }
 .card-missing small { display: block; color: var(--muted); overflow-wrap: anywhere; }
 .card-missing button { color: var(--accent); }
-.label-input { font: inherit; font-weight: 600; color: var(--text); background: var(--bg); border: 1px solid var(--accent); border-radius: var(--radius-xs); padding: 2px 8px; outline: none; }
-.edge-label { position: absolute; padding: 2px 8px; background: var(--board); border-radius: var(--radius-xs); pointer-events: all; cursor: default; }
+.label-input { font: inherit; font-weight: var(--weight-strong); color: var(--text); background: var(--bg); border: var(--border) solid var(--accent); border-radius: var(--radius-small); padding: var(--inset-xxs) var(--inset-s); outline: none; }
+.edge-label { position: absolute; padding: var(--inset-xxs) var(--inset-s); background: var(--board); border-radius: var(--radius-small); pointer-events: all; cursor: default; }
 /* A barra de ferramentas, no jeito do Figma. */
-.bar.tools { gap: 4px; padding: 7px; }
+.bar.tools { gap: var(--gap-xs); padding: var(--inset-s); }
 .tools > div { display: flex; align-items: center; }
-.tools hr { width: 1px; height: 24px; margin: 0 4px; border: 0; background: var(--pop-line); }
-.tools .icon { width: 34px; height: 34px; color: var(--text); }
-.tools .icon svg { width: 18px; height: 18px; }
+.tools hr { width: var(--border); height: var(--control-tiny); margin: 0 var(--gap-xs); border: 0; background: var(--pop-line); }
+.tools .icon { width: var(--control-height); height: var(--control-height); color: var(--text); }
+.tools .icon svg { width: var(--icon-large); height: var(--icon-large); }
 .tools .icon[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
-.tools .more { display: grid; place-content: center; width: 18px; height: 34px; padding: 0; color: var(--muted); }
+.tools .more { display: grid; place-content: center; width: var(--icon-large); height: var(--control-height); padding: 0; color: var(--muted); }
 .tools .more:hover { color: var(--text); }
-.tools .more svg { width: 14px; height: 14px; }
+.tools .more svg { width: var(--icon); height: var(--icon); }
 .board[data-tool] .react-flow__renderer * { cursor: crosshair !important; }
 .sketch { position: absolute; z-index: 4; inset: 0; width: 100%; height: 100%; pointer-events: none; visibility: hidden; overflow: hidden; }
 .sketch[data-shape='arrow'] line, .sketch[data-shape]:not([data-shape='arrow']) rect { visibility: visible; }
-.sketch line { stroke: var(--accent); stroke-width: 2; }
-.sketch rect { fill: var(--faint); stroke: var(--accent); stroke-width: 1.5; }
+.sketch line { stroke: var(--accent); stroke-width: var(--border-thick); }
+.sketch rect { fill: var(--faint); stroke: var(--accent); stroke-width: var(--border-thick); }
 .canvas-hint { color: var(--muted); }
 .help { margin: 0; overflow-y: auto; }
-.help > div { display: flex; justify-content: space-between; gap: 24px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.help > div { display: flex; justify-content: space-between; gap: var(--gap-2xl); padding: var(--inset-xs) 0; border-bottom: var(--border) solid var(--line); }
 .help dd { margin: 0; color: var(--muted); text-align: right; }
 .card-image { width: 100%; height: 100%; object-fit: contain; }
-.card-far { margin: auto; padding: 16px; font-size: 40px; font-weight: 600; line-height: 1.2; text-align: center; }
-.group { width: 100%; height: 100%; border: 2px solid var(--group); border-radius: var(--radius-xl); background: var(--faint); }
-.group-image { position: absolute; inset: 2px; border-radius: calc(var(--radius-xl) - 2px); }
-.group > span, .group > .label-input { position: absolute; top: -32px; left: 0; }
-.group > span { padding: 3px 0; font-weight: 600; white-space: nowrap; }
-.react-flow__handle { width: 14px; height: 14px; background: var(--accent); border: 2px solid var(--board); opacity: 0; }
+.card-far { margin: auto; padding: var(--inset-l); font-size: var(--type-display-s); line-height: var(--type-display-s-line); font-weight: var(--weight-strong); text-align: center; }
+.group { width: 100%; height: 100%; border: var(--border-thick) solid var(--group); border-radius: var(--radius-panel); background: var(--faint); }
+.group-image { position: absolute; inset: var(--offset-xxs); border-radius: calc(var(--radius-panel) - var(--border-thick)); }
+.group > span, .group > .label-input { position: absolute; top: calc(-1 * var(--offset-3xl)); left: 0; }
+.group > span { padding: var(--inset-xs) 0; font-weight: var(--weight-strong); white-space: nowrap; }
+.react-flow__handle { width: var(--icon); height: var(--icon); background: var(--accent); border: var(--border-thick) solid var(--board); opacity: 0; }
 .react-flow__node:hover > .react-flow__handle, .react-flow__handle.connectingto { opacity: 1; }
-.react-flow__resize-control.handle { width: 10px; height: 10px; border-radius: 3px; }
+.react-flow__resize-control.handle { width: var(--knob); height: var(--knob); border-radius: var(--radius-small); }

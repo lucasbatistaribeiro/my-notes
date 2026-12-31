@@ -1,3 +1,4 @@
+import { time } from '../ui/tokens'
 import {
   Background,
   type Connection,
@@ -46,8 +47,8 @@ import {
   textSize,
 } from './cards'
 import { GroupBar } from './GroupBar'
-import { type BackgroundStyle, BACKGROUND_STYLES, backgroundStyleOf, type CanvasData, type CanvasEdge, type CanvasNode, COLORS, colorOf, isAutoWidth, lookOf, parseCanvas, type Side, type TextStyle, withLook, withTextStyle } from './json-canvas'
-import { STICKIES } from '../vault/colors'
+import { type BackgroundStyle, BACKGROUND_STYLES, backgroundStyleOf, type CanvasData, type CanvasEdge, type CanvasNode, colorOf, isAutoWidth, lookOf, parseCanvas, type Side, type TextStyle, withLook, withTextStyle } from './json-canvas'
+import { CANVAS_COLORS, STICKIES } from '../vault/colors'
 import {
   addItems,
   align,
@@ -267,7 +268,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     }
   }, [doc, file])
 
-  const cardOf = useCallback((id: string) => doc.data.nodes.find((node) => node.id === id), [doc])
+  const cardOf = useCallback((id: string) => doc.nodeOf(id), [doc])
   const chosenNodes = () => selectedIds(latest.current.nodes)
   const chosen = () => new Set([...chosenNodes(), ...selectedIds(latest.current.edges)])
   const select = (ids: Ids) => {
@@ -280,7 +281,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
       setEditing(id)
       // De longe não daria para ler o que se escreve.
       if (id && flow.getZoom() < DETAIL_ZOOM && doc.data.nodes.some((node) => node.id === id))
-        void flow.fitView({ nodes: [{ id }], maxZoom: 1, duration: 200 })
+        void flow.fitView({ nodes: [{ id }], maxZoom: 1, duration: time('move') })
     },
     [flow, doc]
   )
@@ -317,7 +318,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
       items: [
         { label: edge.label ? 'Editar texto' : 'Escrever texto', run: () => edit(id) },
         'line',
-        { label: 'Cor da seta', colors: COLORS, current: edge.color, choose: (color) => set({ color }) },
+        { label: 'Cor da seta', colors: CANVAS_COLORS, current: edge.color, choose: (color) => set({ color }) },
         'line',
         { label: 'Sem ponta', checked: !start && !end, run: () => set({ fromEnd: undefined, toEnd: 'none' }) },
         { label: 'Ponta no fim', checked: !start && end, run: () => set({ fromEnd: undefined, toEnd: undefined }) },
@@ -377,8 +378,12 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
 
   // Só muda quando um cartão perde ou reencontra o arquivo, e não a cada gravação no cofre.
   const paths = useMemo(() => new Set(files.map(({ path }) => path.toLowerCase())), [files])
-  const lost = paths.size ? doc.data.nodes.flatMap((node) => (node.type === 'file' && !paths.has((node.file ?? '').toLowerCase()) ? [node.file ?? ''] : [])) : []
-  const lostKey = lost.join('\n')
+  const { nodes: cards } = doc.data
+  // Só quando os cartões ou os arquivos mudam, e não a cada quadro de um arrasto.
+  const lostKey = useMemo(
+    () => (paths.size ? cards.flatMap((node) => (node.type === 'file' && !paths.has((node.file ?? '').toLowerCase()) ? [node.file ?? ''] : [])).join('\n') : ''),
+    [cards, paths]
+  )
   const live = useMemo(() => ({ editing, missing: new Set(lostKey ? lostKey.split('\n') : []) }), [editing, lostKey])
   const tools = useMemo(() => ({ preview, suggest, attach }), [preview, suggest, attach])
 
@@ -466,7 +471,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     doc.apply((data) => groupItems(data, ids, id), { select: new Set([id]) })
     if (cardOf(id)) edit(id)
   }
-  const fit = (ids?: Ids) => void flow.fitView({ nodes: ids && [...ids].map((id) => ({ id })), padding: 0.1, maxZoom: 1, duration: 200 })
+  const fit = (ids?: Ids) => void flow.fitView({ nodes: ids && [...ids].map((id) => ({ id })), padding: 0.1, maxZoom: 1, duration: time('move') })
 
   const toNote = async (id: string) => {
     const text = cardOf(id)?.text ?? ''
@@ -474,7 +479,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     const clean = first.replace(/[\\/:*?"<>|#^[\]\0-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).replace(/^[.\s]+|[.\s]+$/g, '')
     try {
       const path = await platform.createFile(joinPath(folderOf(file.path), `${nameProblem(clean) ? 'Sem título' : clean}.md`))
-      const { hash } = await platform.readFile(path)
+      const hash = await platform.fileHash(path)
       if (!(await platform.writeFile(path, text, hash)).ok) throw new Error('A nota nova mudou antes de receber o texto. O cartão continua como estava.')
       doc.apply((data) => patchNodes(data, (node) => (node.id === id ? { type: 'file', file: path, text: undefined, mynotes: undefined, ...(lookOf(node) && FILE_SIZE) } : undefined)))
     } catch (error) {
@@ -495,7 +500,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
       paint(ids, color)
       if (editing) focusBack()
     }
-    const list: MenuItem = { label: 'Cor', colors: papers ? STICKIES : COLORS, required: papers, current, choose }
+    const list: MenuItem = { label: 'Cor', colors: papers ? STICKIES : CANVAS_COLORS, required: papers, current, choose }
     return groups ? [list, { label: 'Sem cor', checked: current === undefined, run: () => choose(undefined) }] : [list]
   }
   /** Um grupo alinha o que tem dentro. Vários itens são alinhados entre si. */
@@ -816,7 +821,14 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     const items = data.getData(CLIPBOARD)
     const text = data.getData('text/plain')
     if (items) {
-      const copied = JSON.parse(items) as Items
+      // O que vem da área de transferência pode ter sido posto por outro programa: passa pelo mesmo validador de um arquivo.
+      let copied: Items
+      try {
+        copied = parseCanvas(items)
+      } catch {
+        return
+      }
+      if (!copied.nodes.length) return
       const { x, y, width, height } = boundsOf(copied.nodes)
       insert(copied, { x: at.x - x - width / 2, y: at.y - y - height / 2 })
     } else if (data.files.length && !text) void addFiles([...data.files], at)
@@ -1007,9 +1019,9 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
               <Panel position="top-right">
                 <Bar label="Zoom e histórico" vertical>
                   <ZoomButtons
-                    onIn={() => void flow.zoomIn({ duration: 150 })}
-                    onOut={() => void flow.zoomOut({ duration: 150 })}
-                    onReset={() => void flow.zoomTo(1, { duration: 150 })}
+                    onIn={() => void flow.zoomIn({ duration: time('pop') })}
+                    onOut={() => void flow.zoomOut({ duration: time('pop') })}
+                    onReset={() => void flow.zoomTo(1, { duration: time('pop') })}
                     onFit={() => fit()}
                     fitLabel="Ver tudo"
                     fitShortcut="Shift+1"
