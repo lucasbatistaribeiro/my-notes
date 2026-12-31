@@ -255,6 +255,18 @@ views:
 for (const [name, content] of Object.entries(baseFiles)) writeFileSync(join(baseVault, name), content)
 copyFileSync(join(canvasVault, 'Ponto.png'), join(baseVault, 'Ponto.png'))
 
+// Cofre das opções das propriedades do tipo lista.
+const optionVault = join(base, 'cofre-opcoes')
+mkdirSync(join(optionVault, 'Livros'), { recursive: true })
+const optionFiles = {
+  'Livros.base': 'filters:\n  and:\n    - file.inFolder("Livros")\nproperties:\n  note.Nota:\n    displayName: Nota\nviews:\n  - type: table\n    name: Tabela\n    order:\n      - file.name\n      - Nota\n      - autor\n',
+  'Livros/Duna.md': '---\nNota:\n  - ★★★\n---\ntexto\n',
+  'Livros/Emma.md': '---\nNota: []\nautor: Jane Austen\n---\ntexto\n',
+  'Livros/Solaris.md': '---\nNota: [★★] # minha\nautor: Lem\n---\ntexto\n',
+  'Livros/Vazia.md': '---\nNota:\n---\ntexto\n'
+}
+for (const [name, text] of Object.entries(optionFiles)) writeFileSync(join(optionVault, name), text)
+
 // Cofre dos testes de imagens.
 const imageVault = join(base, 'cofre-imagem')
 mkdirSync(imageVault)
@@ -384,6 +396,7 @@ const suites = {
   regras: () => play('testar-base-regras.mjs', {}, process.execPath),
   unidade: () => play('testar-unidade.mjs', {}, process.execPath),
   base: () => play('testar-base.cjs', { MYNOTES_COFRE: baseVault, MYNOTES_DADOS: data('base') }),
+  opcoes: () => play('testar-opcoes.cjs', { MYNOTES_COFRE: optionVault, MYNOTES_DADOS: data('opcoes') }),
   imagem: () => play('testar-imagem.cjs', { MYNOTES_COFRE: imageVault, MYNOTES_DADOS: data('imagem') }),
   pdf: () => play('testar-pdf.cjs', { MYNOTES_COFRE: pdfVault, MYNOTES_DADOS: data('pdf') }),
   timeline: () => play('testar-timeline.cjs', { MYNOTES_COFRE: timeVault, MYNOTES_DADOS: data('timeline') }),

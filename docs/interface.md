@@ -291,7 +291,7 @@ Todas em [`src/vault/colors.ts`](../src/vault/colors.ts):
 | `STICKIES` | Post-its e grupos do canvas, e marcações da timeline. Iguais nos dois temas |
 | `MARKS` | Grifos e comentários: cinco das cores dos post-its |
 | `CANVAS_COLORS` | As seis cores do formato JSON Canvas, nas setas e nas bordas |
-| `TAGS` | Etiquetas. A cor é escolhida pelo texto, e o mesmo texto tem sempre a mesma cor |
+| `TAGS` | Etiquetas. A cor é escolhida pelo texto, e o mesmo texto tem sempre a mesma cor. `TAG_COLORS` dá um nome a cada uma, para a cor escolhida de uma opção |
 | `GRADIENTS` | Os degradês sorteados para o quadrado de um cofre |
 
 Em cada cor, `value` é o que o arquivo guarda e `css` é o que aparece na tela. Para mudar uma cor, mude o `css`: o `value` precisa continuar o mesmo, para os arquivos que já existem.
@@ -329,6 +329,7 @@ Todos em [`src/ui`](../src/ui). O estilo deles fica em `ui.css` e, o dos cartõe
 | Componente | Quando usar |
 |---|---|
 | `NameInput` | Renomear no lugar. `Enter` e sair do campo gravam, e `Esc` desiste |
+| `OptionInput` | O campo de uma propriedade do tipo lista, com as opções embaixo. Quem o usa é o `PropertyInput` |
 | `PropertyInput`, `NewProperty` | O campo de uma propriedade, conforme o tipo dela, e a criação de uma nova |
 | `Setting`, `CheckSetting`, `ChoiceSetting` | Uma linha da página de configurações |
 | `ColorSample` | A cor em uso, dentro do botão que abre a lista de cores |

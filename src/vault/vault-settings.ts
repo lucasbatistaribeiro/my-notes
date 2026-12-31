@@ -1,5 +1,6 @@
 /** Configurações que valem para um cofre, em qualquer aparelho. Ficam em .mynotes/settings.json. */
 import { nameProblem } from './names'
+import type { SavedLists } from './property-lists'
 
 export const FONTS = {
   padrao: { label: 'Padrão', css: "'Segoe UI', system-ui, sans-serif" },
@@ -39,6 +40,8 @@ export interface VaultSettings {
   font: keyof typeof FONTS
   lineWidth: keyof typeof WIDTHS
   spelling: keyof typeof SPELLING
+  /** As opções que a pessoa criou para as propriedades do tipo lista. */
+  propertyLists: SavedLists
 }
 
 export const DEFAULTS: VaultSettings = {
@@ -50,7 +53,8 @@ export const DEFAULTS: VaultSettings = {
   updateLinks: true,
   font: 'padrao',
   lineWidth: 'normal',
-  spelling: 'off'
+  spelling: 'off',
+  propertyLists: {}
 }
 
 /** O motivo de um caminho não servir como pasta, ou null. */
@@ -72,7 +76,8 @@ const VALID: { [K in keyof VaultSettings]: (value: unknown) => boolean } = {
   updateLinks: (value) => typeof value === 'boolean',
   font: (value) => typeof value === 'string' && Object.hasOwn(FONTS, value),
   lineWidth: (value) => typeof value === 'string' && Object.hasOwn(WIDTHS, value),
-  spelling: (value) => typeof value === 'string' && Object.hasOwn(SPELLING, value)
+  spelling: (value) => typeof value === 'string' && Object.hasOwn(SPELLING, value),
+  propertyLists: (value) => typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /** Só os campos conhecidos e com valores válidos. */

@@ -73,7 +73,7 @@ Design/
 │   └── cadeira-14.jpg
 ├── Início.md
 └── .mynotes/
-    ├── settings.json       # tema, fonte, pasta de anexos e outras preferências
+    ├── settings.json       # tema, fonte, pasta de anexos, opções das listas e outras preferências
     ├── aparencia.json      # o quadrado do cofre na barra: degradê, cor ou uma cópia pequena da imagem
     └── trash/              # lixeira do cofre
 ```
@@ -143,6 +143,7 @@ Cada cofre tem um banco SQLite no aparelho, fora da pasta do cofre. Ele pode ser
 
 - **Primeira abertura:** o app lê o cofre inteiro em segundo plano e mostra o progresso. A árvore e o editor já podem ser usados, e a busca avisa que está incompleta.
 - **Aberturas seguintes:** compara tamanho e data dos arquivos e lê só o que mudou.
+- **Opções das listas:** ficam no campo `propertyLists` das configurações do cofre, uma lista por nome de propriedade, com `options` (`name` e `color`) e `single`. As páginas guardam só os nomes. A janela tem uma cópia em `src/ui/property-lists.ts`, e as regras estão em `src/vault/property-lists.ts`. A lista só é criada quando a pessoa muda algo nela.
 - **Páginas das bases e da timeline:** as propriedades das páginas ficam numa cópia só para a janela (`src/ui/pages-store.ts`). As bases e as bases dentro de uma página usam o cofre inteiro: ele é lido uma vez, e depois só as páginas que mudam. A timeline pede ao índice só as páginas dela, e usa as do cofre inteiro se uma base já o leu.
 - **Cartões da timeline:** as datas vêm do índice, e o texto só é lido para os cartões perto da frente (`src/timeline/lazy-texts.ts`). Abrir uma timeline com milhares de páginas não lê milhares de arquivos. Enquanto o índice confere o cofre, ao abrir o app, a timeline espera por ele, como as bases.
 - **Linhas de uma base:** o resultado dos filtros e os valores da ordem ficam guardados por página (`src/base/rows.ts`). Gravar uma página calcula só ela e a põe no lugar. O que depende de outras páginas é refeito quando alguma muda, e o que depende da hora, a cada vez.

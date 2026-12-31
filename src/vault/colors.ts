@@ -74,6 +74,12 @@ export const TAGS = [
   ['#f5e0e9', '#633a4e'],
   ['#ffe2dd', '#693c37']
 ]
+/** Os nomes delas, na mesma ordem: é o que fica guardado na cor de uma opção. */
+export const TAG_COLORS = ['Cinza', 'Marrom', 'Laranja', 'Amarelo', 'Verde', 'Azul', 'Roxo', 'Rosa', 'Vermelho'].map((label, i) => ({
+  value: label.toLowerCase(),
+  label,
+  css: `light-dark(${TAGS[i][0]}, ${TAGS[i][1]})`
+}))
 
 /** Os degradês dos cofres: cores que ficam bem juntas. A ordem e o lugar delas são sorteados. */
 export const GRADIENTS = [

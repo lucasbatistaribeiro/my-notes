@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { load } from './carregar.mjs'
 
-const { names, order, tabs, canvas, marks, merge, files, vaultOrder, observe, fileList } = await load(
+const { names, order, tabs, canvas, marks, merge, files, vaultOrder, observe, fileList, lists } = await load(
   {
     names: 'src/vault/names.ts',
     order: 'src/vault/order.ts',
@@ -17,7 +17,8 @@ const { names, order, tabs, canvas, marks, merge, files, vaultOrder, observe, fi
     files: 'electron/files.ts',
     vaultOrder: 'electron/vault-order.ts',
     observe: 'electron/observe.ts',
-    fileList: 'src/vault/file-list.ts'
+    fileList: 'src/vault/file-list.ts',
+    lists: 'src/vault/property-lists.ts'
   },
   'node'
 )
@@ -849,6 +850,23 @@ try {
   few.want([page('d')])
   await release()
   check('sai primeiro o que foi lido há mais tempo', same(['a', 'b', 'c', 'd'].filter((name) => few.get(name) !== undefined), ['a', 'c', 'd']), ['a', 'b', 'c', 'd'].filter((name) => few.get(name) !== undefined))
+}
+
+// As opções das propriedades do tipo lista
+{
+  const { listOf, withList, addOption, changeOption, moveOption, pickOption, renameValue, usedOptions } = lists
+  check('uma lista que não existe, ou com outro formato, é null', [{}, { a: 1 }, { a: { options: 'x' } }, { a: [] }].every((saved) => listOf(saved, 'a') === null) && listOf({}, 'constructor') === null)
+  check('uma opção sem nome é ignorada', same(listOf({ a: { options: [{ name: 'x', color: 'azul' }, { name: '' }, 3, null] } }, 'a'), { options: [{ name: 'x', color: 'azul' }], single: false }))
+  check('gravar uma lista mantém as outras e os campos desconhecidos', same(withList({ a: { options: [], extra: 1 }, b: 2 }, 'a', { options: [{ name: 'x' }], single: true }), { a: { options: [{ name: 'x' }], extra: 1, single: true }, b: 2 }))
+  const three = ['a', 'b', 'c'].map((name) => ({ name }))
+  const order = (options) => options.map(({ name }) => name).join('')
+  check('uma opção não se repete por causa das maiúsculas', addOption(three, 'B') === three && order(addOption(three, 'd')) === 'abcd')
+  check('mover uma opção não passa das pontas', order(moveOption(three, 'a', 1)) === 'bac' && order(moveOption(three, 'a', -1)) === 'abc' && order(moveOption(three, 'c', 1)) === 'abc')
+  check('mudar uma opção não mexe nas outras', same(changeOption(three, 'b', { color: 'rosa' }), [{ name: 'a' }, { name: 'b', color: 'rosa' }, { name: 'c' }]))
+  check('escolher soma, tira ou troca', same([pickOption(['a'], 'b', false), pickOption(['a', 'b'], 'a', false), pickOption(['a', 'x'], 'b', true), pickOption(['a'], 'a', true)], [['a', 'b'], ['b'], ['b'], []]))
+  check('trocar um nome não repete o que a página já tinha', same(renameValue(['a', 'b', 'c'], 'a', 'c'), ['c', 'b']))
+  const page = (key, type, value) => ({ props: [{ key, type, value }] })
+  check('as opções usadas vêm só das listas com esse nome', same(usedOptions([page('n', 'list', ['10', '9', 'b']), page('n', 'text', 'fora'), page('m', 'list', ['fora']), { props: null }, page('n', 'list', ['b', ''])], 'n').map(({ name }) => name), ['9', '10', 'b']))
 }
 
 console.log(failed ? `${failed} falha(s)` : 'Tudo certo')

@@ -3,6 +3,8 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { type Property, type PropertyType, type PropertyValue, TYPES } from '../vault/properties'
 import { CheckIcon, CloseIcon, DateIcon, ListIcon, NumberIcon, TagIcon, TextIcon } from './icons'
 import { Problem } from './messages'
+import { OptionInput } from './OptionInput'
+import { currentList } from './property-lists'
 import { Tag } from './Tag'
 
 const ICONS = { text: TextIcon, list: ListIcon, number: NumberIcon, check: CheckIcon, date: DateIcon, other: TextIcon }
@@ -16,6 +18,9 @@ export const onEnter = (action: () => void) => (event: React.KeyboardEvent) => {
   event.preventDefault()
   action()
 }
+
+/** As tags e os apelidos são livres. As outras listas têm opções. */
+export const hasOptions = ({ key, type }: Pick<Property, 'key' | 'type'>) => type === 'list' && key !== 'tags' && key !== 'aliases'
 
 interface Props {
   item: Property
@@ -34,6 +39,7 @@ export function PropertyInput({ item, onChange, suggest }: Props) {
       </span>
     )
   }
+  if (hasOptions(item)) return <OptionInput label={label} name={item.key} items={(item.value as string[] | null) ?? []} onChange={onChange} />
   if (item.type === 'list') return <List label={label} name={item.key} items={(item.value as string[] | null) ?? []} onChange={onChange} suggest={suggest} />
   return <Field key={item.type} label={label} type={item.type as 'text' | 'number' | 'date'} value={String(item.value ?? '')} onChange={onChange} suggest={suggest} />
 }
@@ -189,7 +195,7 @@ export function NewProperty({ taken, fixed, names = [], onAdd, onClose }: NewPro
         onChange={(event) => {
           setName(event.target.value)
           if (fixed) return
-          if (event.target.value.trim() === 'tags' || event.target.value.trim() === 'aliases') setType('list')
+          if (event.target.value.trim() === 'tags' || event.target.value.trim() === 'aliases' || currentList(event.target.value.trim())) setType('list')
         }}
       />
       {names.length > 0 && (

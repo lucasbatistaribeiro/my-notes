@@ -14,7 +14,10 @@ import { type FileEntry, platform, type RecentVault, type UpdateState } from '..
 import { type Note, notesOf } from '../vault/annotations'
 import { changedFiles, changedFolders } from '../vault/file-list'
 import { LinkResolver } from '../vault/links'
+import { changeNote } from '../vault/cover'
 import { baseOf, canOpen, conflictOf, folderOf, isBase, isImage, isPdf, joinPath, kindOf, movedPath, opensInApp, plain, plural, titleOf, vaultName, viewOnly } from '../vault/names'
+import { readProperties, setProperty } from '../vault/properties'
+import { renameValue } from '../vault/property-lists'
 import { toEditor } from '../vault/text'
 import type { OpenFile } from '../vault/open-file'
 import { ORGANIZE, type Organize, type TreeOrder } from '../vault/order'
@@ -31,6 +34,8 @@ import { Reveal } from '../ui/Reveal'
 import { Menu, type MenuState } from '../ui/Menu'
 import { ErrorBoundary } from '../ui/ErrorBoundary'
 import { Empty, Notice, Problem, Toast } from '../ui/messages'
+import { freshPages, reloadPages } from '../ui/pages-store'
+import { connectLists, showLists } from '../ui/property-lists'
 import { type Command, CommandPalette, QuickOpen } from '../ui/Picker'
 import { Presence } from '../ui/Presence'
 import { rightMin, RIGHT_VIEWS, RightPanel, type RightView } from './RightPanel'
@@ -738,6 +743,26 @@ export function App() {
     },
     [store, links]
   )
+
+  /** Troca o nome de uma opção em todas as páginas que a usam. */
+  const renameOption = async (key: string, from: string, to: string) => {
+    const uses = (item: { key: string; type: string; value: unknown }) => item.key === key && item.type === 'list' && (item.value as string[]).includes(from)
+    const paths = [...(await freshPages()).values()].filter(({ props }) => props?.some(uses)).map(({ path }) => path)
+    const failed: string[] = []
+    for (const path of paths) {
+      const change = (text: string) =>
+        changeNote(text, (yaml) => {
+          const item = readProperties(yaml)?.find(uses)
+          return item ? setProperty(yaml, key, renameValue(item.value as string[], from, to), 'list') : yaml
+        })
+      const text = await (editor.current?.file.path === path ? editor.current.edit(change) : editNote(path, change)).catch(() => null)
+      if (text === null) failed.push(path)
+    }
+    await reloadPages(paths)
+    if (failed.length) setError(`A opção não mudou de nome em: ${failed.map(titleOf).join(', ')}.`)
+  }
+  useLayoutEffect(() => showLists(settings.propertyLists), [settings.propertyLists])
+  useLayoutEffect(() => connectLists({ save: (propertyLists) => changeSettings({ propertyLists }), rename: (...change) => void run(() => renameOption(...change)) }))
 
   /** Renomear e excluir como estão agora, para as bases não receberem funções novas a cada desenho. */
   const acts = useRef({ rename, trash })
