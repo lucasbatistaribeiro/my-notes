@@ -281,7 +281,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
       setEditing(id)
       // De longe não daria para ler o que se escreve.
       if (id && flow.getZoom() < DETAIL_ZOOM && doc.data.nodes.some((node) => node.id === id))
-        void flow.fitView({ nodes: [{ id }], maxZoom: 1, duration: time('open') })
+        void flow.fitView({ nodes: [{ id }], maxZoom: 1, duration: time('move') })
     },
     [flow, doc]
   )
@@ -467,7 +467,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     doc.apply((data) => groupItems(data, ids, id), { select: new Set([id]) })
     if (cardOf(id)) edit(id)
   }
-  const fit = (ids?: Ids) => void flow.fitView({ nodes: ids && [...ids].map((id) => ({ id })), padding: 0.1, maxZoom: 1, duration: time('open') })
+  const fit = (ids?: Ids) => void flow.fitView({ nodes: ids && [...ids].map((id) => ({ id })), padding: 0.1, maxZoom: 1, duration: time('move') })
 
   const toNote = async (id: string) => {
     const text = cardOf(id)?.text ?? ''

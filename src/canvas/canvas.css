@@ -25,7 +25,7 @@
 .card:is(.free, .sticky) :is(.editor, .cm-editor) { height: auto; }
 /* Sem isto, uma barra de rolagem pisca ao mudar o tamanho da letra. */
 .card:is(.free, .sticky) .cm-scroller { overflow: hidden !important; }
-.card.free { height: auto; background: none; box-shadow: none; border: var(--border-thick) solid transparent; border-radius: var(--radius-8); }
+.card.free { height: auto; background: none; box-shadow: none; border: var(--border-thick) solid transparent; border-radius: var(--radius-control); }
 .card.free.auto { width: max-content; min-width: var(--size-20); }
 .card.free > * { flex: none; }
 /* A largura do editor vem do texto, e não o contrário. */
@@ -35,7 +35,7 @@
 /* O papel é reto, com a ponta de baixo dobrada. Ele fica atrás do texto, que é sempre escuro. */
 .card.sticky { --fold: var(--size-24); position: relative; isolation: isolate; height: auto; min-height: 100%; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .card.sticky::before {
-  content: ''; position: absolute; z-index: var(--layer-below); inset: 0; filter: drop-shadow(0 var(--size-4) var(--size-4) var(--shadow));
+  content: ''; position: absolute; z-index: -1; inset: 0; filter: drop-shadow(0 var(--size-4) var(--size-4) var(--shadow));
   background:
     linear-gradient(to top left, transparent 50%, oklch(from var(--paper) calc(l - var(--fold-shade)) calc(c * var(--fold-chroma)) h) 50%) right bottom / var(--fold) var(--fold) no-repeat,
     linear-gradient(to top left, transparent calc(var(--fold) * 0.7071), var(--paper) 0);
@@ -50,25 +50,25 @@
 .text-style select:enabled:hover { background: var(--hover); }
 .item-bar .color { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-4) var(--space-4) var(--space-8); color: var(--muted); }
 .item-bar .color span { width: var(--size-20); height: var(--size-20); border: var(--border) solid var(--group); border-radius: var(--radius-round); }
-.item-bar .color svg { width: var(--size-16); height: var(--size-16); }
+.item-bar .color svg { width: var(--icon); height: var(--icon); }
 .card-missing { margin: auto; padding: var(--space-12); text-align: center; }
 .card-missing p { margin: 0; }
 .card-missing small { display: block; color: var(--muted); overflow-wrap: anywhere; }
 .card-missing button { color: var(--accent); }
-.label-input { font: inherit; font-weight: var(--weight-strong); color: var(--text); background: var(--bg); border: var(--border) solid var(--accent); border-radius: var(--radius-4); padding: var(--space-2) var(--space-8); outline: none; }
-.edge-label { position: absolute; padding: var(--space-2) var(--space-8); background: var(--board); border-radius: var(--radius-4); pointer-events: all; cursor: default; }
+.label-input { font: inherit; font-weight: var(--weight-strong); color: var(--text); background: var(--bg); border: var(--border) solid var(--accent); border-radius: var(--radius-small); padding: var(--space-2) var(--space-8); outline: none; }
+.edge-label { position: absolute; padding: var(--space-2) var(--space-8); background: var(--board); border-radius: var(--radius-small); pointer-events: all; cursor: default; }
 /* A barra de ferramentas, no jeito do Figma. */
 .bar.tools { gap: var(--space-4); padding: var(--space-8); }
 .tools > div { display: flex; align-items: center; }
 .tools hr { width: var(--border); height: var(--size-24); margin: 0 var(--space-4); border: 0; background: var(--pop-line); }
-.tools .icon { width: var(--size-36); height: var(--size-36); color: var(--text); }
-.tools .icon svg { width: var(--size-20); height: var(--size-20); }
+.tools .icon { width: var(--control-height); height: var(--control-height); color: var(--text); }
+.tools .icon svg { width: var(--icon-large); height: var(--icon-large); }
 .tools .icon[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
-.tools .more { display: grid; place-content: center; width: var(--size-20); height: var(--size-36); padding: 0; color: var(--muted); }
+.tools .more { display: grid; place-content: center; width: var(--size-20); height: var(--control-height); padding: 0; color: var(--muted); }
 .tools .more:hover { color: var(--text); }
-.tools .more svg { width: var(--size-16); height: var(--size-16); }
+.tools .more svg { width: var(--icon); height: var(--icon); }
 .board[data-tool] .react-flow__renderer * { cursor: crosshair !important; }
-.sketch { position: absolute; z-index: var(--layer-4); inset: 0; width: 100%; height: 100%; pointer-events: none; visibility: hidden; overflow: hidden; }
+.sketch { position: absolute; z-index: 4; inset: 0; width: 100%; height: 100%; pointer-events: none; visibility: hidden; overflow: hidden; }
 .sketch[data-shape='arrow'] line, .sketch[data-shape]:not([data-shape='arrow']) rect { visibility: visible; }
 .sketch line { stroke: var(--accent); stroke-width: var(--border-thick); }
 .sketch rect { fill: var(--faint); stroke: var(--accent); stroke-width: var(--border-thick); }
@@ -78,10 +78,10 @@
 .help dd { margin: 0; color: var(--muted); text-align: right; }
 .card-image { width: 100%; height: 100%; object-fit: contain; }
 .card-far { margin: auto; padding: var(--space-16); font-size: var(--type-display-s); line-height: var(--type-display-s-line); font-weight: var(--weight-strong); text-align: center; }
-.group { width: 100%; height: 100%; border: var(--border-thick) solid var(--group); border-radius: var(--radius-16); background: var(--faint); }
-.group-image { position: absolute; inset: var(--space-2); border-radius: calc(var(--radius-16) - var(--border-thick)); }
+.group { width: 100%; height: 100%; border: var(--border-thick) solid var(--group); border-radius: var(--radius-panel); background: var(--faint); }
+.group-image { position: absolute; inset: var(--space-2); border-radius: calc(var(--radius-panel) - var(--border-thick)); }
 .group > span, .group > .label-input { position: absolute; top: calc(-1 * var(--space-32)); left: 0; }
 .group > span { padding: var(--space-4) 0; font-weight: var(--weight-strong); white-space: nowrap; }
 .react-flow__handle { width: var(--size-16); height: var(--size-16); background: var(--accent); border: var(--border-thick) solid var(--board); opacity: 0; }
 .react-flow__node:hover > .react-flow__handle, .react-flow__handle.connectingto { opacity: 1; }
-.react-flow__resize-control.handle { width: var(--size-12); height: var(--size-12); border-radius: var(--radius-4); }
+.react-flow__resize-control.handle { width: var(--size-12); height: var(--size-12); border-radius: var(--radius-small); }

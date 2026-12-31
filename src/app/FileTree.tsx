@@ -1,4 +1,4 @@
-import { size } from '../ui/tokens'
+import { rowHeight } from '../ui/tokens'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { FileEntry } from '../platform'
 import { baseOf, folderOf, isImage, isNote, joinPath, kindOf, titleOf } from '../vault/names'
@@ -170,7 +170,7 @@ export function FileTree(props: Props) {
     if (!before) return
     toggled.current = null
     const moved = rows.findIndex(({ path }) => path === before.path) - before.index
-    box.current!.querySelector('.list')!.scrollTop = before.top + Math.min(0, moved) * size(28)
+    box.current!.querySelector('.list')!.scrollTop = before.top + Math.min(0, moved) * rowHeight()
     // Pelo teclado, o foco segue no primeiro que apareceu.
     if (before.focus) [...box.current!.querySelectorAll<HTMLElement>('.row')].find(({ title }) => title === before.focus)?.focus({ preventScroll: true })
   }, [whole])
@@ -239,7 +239,7 @@ export function FileTree(props: Props) {
     >
       <VirtualList
         items={rows}
-        rowHeight={size(28)}
+        rowHeight={rowHeight()}
         show={show}
         render={(row, index) => {
           const style = { '--depth': row.depth, '--line-depth': line?.depth } as React.CSSProperties

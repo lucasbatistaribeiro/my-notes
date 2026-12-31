@@ -1,5 +1,5 @@
 /** As páginas do cofre numa tabela ou em cards. Na tabela, cada linha é uma página, e cada coluna é uma propriedade dela. */
-import { size } from '../ui/tokens'
+import { controlHeight, size } from '../ui/tokens'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type FileEntry, type PageInfo, platform } from '../platform'
 import { Dialog } from '../ui/Dialog'
@@ -801,7 +801,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
         <div key={at} ref={box} className="base-table" role="grid" aria-label={titleOf(file.path)} aria-rowcount={rows.length + 1} aria-colcount={view.columns.length} style={{ '--columns': template, '--pinned': `${view.columns[0] === NAME ? widthOf(NAME) : 0}px` } as React.CSSProperties}>
           <VirtualList
             items={rows}
-            rowHeight={size(36)}
+            rowHeight={controlHeight()}
             show={show}
             header={
               <div className="base-row base-head" role="row">

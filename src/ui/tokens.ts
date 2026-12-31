@@ -19,11 +19,15 @@ export const size = (pixels: number) => parseFloat(read(`--size-${pixels}`))
 /** Um espaço do tema, em pixels: space(8) lê --space-8. */
 export const space = (pixels: number) => parseFloat(read(`--space-${pixels}`))
 
+/** A altura de uma linha de lista e a de um campo, pelos papéis do tema. */
+export const rowHeight = () => parseFloat(read('--row-height'))
+export const controlHeight = () => parseFloat(read('--control-height'))
+
 /** A espessura de uma borda, e a de uma borda forte. */
 export const border = (kind: 'thin' | 'thick' = 'thin') => parseFloat(read(kind === 'thin' ? '--border' : '--border-thick'))
 
 /** Um tempo do tema, em milissegundos: time('move') lê --time-move. */
-export const time = (name: 'wait' | 'press' | 'pop' | 'move' | 'open' | 'fade' | 'slow' | 'loop') => parseFloat(read(`--time-${name}`)) * 1000
+export const time = (name: 'press' | 'pop' | 'move' | 'fade' | 'slow' | 'loop') => parseFloat(read(`--time-${name}`)) * 1000
 
 /** A curva das animações. */
 export const ease = () => read('--ease')

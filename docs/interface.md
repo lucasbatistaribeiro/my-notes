@@ -8,6 +8,7 @@ Como a aparência do My Notes é montada: os valores de design, os componentes c
 - [Espaços](#espaços)
 - [Tamanhos](#tamanhos)
 - [Cantos, linhas e sombras](#cantos-linhas-e-sombras)
+- [Estados](#estados)
 - [Opacidades, pesos e alturas de linha](#opacidades-pesos-e-alturas-de-linha)
 - [Animações](#animações)
 - [Camadas](#camadas)
@@ -110,7 +111,7 @@ A altura da linha é em pixels. Por isso, quem muda o tamanho do texto muda a al
 
 O nome é a medida: `--space-8` são 8px. Valem para `gap`, `padding`, `margin` e para afastar uma coisa da borda (`top`, `left`, `inset`).
 
-`--space-2` `--space-4` `--space-8` `--space-12` `--space-16` `--space-20` `--space-24` `--space-32` `--space-36` `--space-48` `--space-56`
+`--space-2` `--space-4` `--space-8` `--space-12` `--space-16` `--space-20` `--space-24` `--space-32` `--space-48`
 
 Seguem a tabuada do 4, mais o 2 para ajustes finos. Os mais comuns são 8 (entre elementos), 4 (dentro de botões e linhas) e 12 e 16 (dentro de painéis e cartões).
 
@@ -120,42 +121,61 @@ Para um valor negativo, use `calc(-1 * var(--space-4))`.
 
 Largura, altura e posição usam `--size-N`, sempre na **tabuada do 4**: 4, 8, 12, 16, 20, 24, 28, 32, 36, 40 e assim por diante. O nome é a medida em pixels.
 
-| Medida | Onde aparece |
-|---|---|
-| `--size-16` | Ícones e caixas de marcar |
-| `--size-20`, `--size-24` | Ícones maiores e botões pequenos |
-| `--size-28` | Linhas da árvore, abas, botões só com desenho |
-| `--size-36` | Campos, seletores, linhas das bases e das propriedades |
-| `--size-40`, `--size-48`, `--size-56` | Barras, linhas de configuração |
-
-Precisa de um tamanho que não existe? Crie a variável no `theme.css`, com um múltiplo de 4. A largura do texto de uma nota tem nomes próprios: `--note-narrow`, `--note-normal` e `--note-wide`.
-
-Quando uma medida depende de outras, escreva a conta: `calc((var(--size-36) - var(--size-16)) / 2)` centraliza uma caixa de 16 numa linha de 36.
-
-## Cantos, linhas e sombras
+O que se repete pela interface tem um **papel**, e as telas usam o papel, não o número:
 
 | Variável | Valor | Para quê |
 |---|---|---|
-| `--radius-4` | 4px | Etiquetas, grifos e detalhes pequenos |
-| `--radius-8` | 8px | Campos e botões |
-| `--radius-12` | 12px | O que flutua e os cartões |
-| `--radius-16` | 16px | Painéis e janelas |
-| `--radius-20` | 20px | O quadrado grande de um cofre |
+| `--icon` | 16px | Ícones |
+| `--icon-large` | 20px | Ícones maiores, como os das barras do canvas |
+| `--row-height` | 28px | Linhas da árvore, abas e botões só com desenho |
+| `--control-height` | 36px | Campos, seletores e linhas das bases e das propriedades |
+| `--dialog-narrow`, `--dialog`, `--dialog-wide` | 480, 520 e 600px | A largura de uma janela |
+| `--dialog-page` | 680px | A largura de uma página de configurações |
+
+Mudar a altura de todos os campos é mudar `--control-height`.
+
+Precisa de um tamanho que não existe? Crie a variável no `theme.css`, com um múltiplo de 4. A largura do texto de uma nota tem nomes próprios: `--note-narrow`, `--note-normal` e `--note-wide`.
+
+Quando uma medida depende de outras, escreva a conta: `calc((var(--control-height) - var(--icon)) / 2)` centraliza um ícone num campo.
+
+## Cantos, linhas e sombras
+
+As telas usam os papéis. Os números (`--radius-4` a `--radius-16`) ficam por baixo, só no tema.
+
+| Variável | Valor | Para quê |
+|---|---|---|
+| `--radius-small` | 4px | Etiquetas, grifos e detalhes pequenos |
+| `--radius-control` | 8px | Campos e botões |
+| `--radius-card` | 12px | O que flutua e os cartões |
+| `--radius-panel` | 16px | Painéis e janelas |
 | `--radius-round` | 50% | Círculos |
 | `--radius-pill` | | Pílulas, como a chave de ligar e desligar |
 | `--border` | 1px | Bordas e linhas |
 | `--border-thick` | 2px | Bordas fortes: foco, seleção, o que está sendo editado |
 | `--icon-line` | 1,4px | O traço dos ícones |
-| `--shadow-bar` | | Barras de botões sobre o conteúdo |
-| `--shadow-pop` | | Menus e diálogos |
-| `--shadow-card` | | Cartões. Só no tema claro |
+| `--elevation-1` | | Cartões. Só no tema claro |
+| `--elevation-2` | | Barras de botões sobre o conteúdo |
+| `--elevation-3` | | Menus e janelas |
+
+## Estados
+
+Os estados são véus sobre o fundo, nos níveis do Material Design 3:
+
+| Variável | Véu | Para quê |
+|---|---|---|
+| `--faint` | 4% | Uma área marcada de leve |
+| `--hover` | 8% | O mouse em cima |
+| `--strong` | 12% | O que está escolhido: a aba, a linha, a opção |
+| `--select` | 16% | Texto selecionado e o que está sendo arrastado |
+
+O escolhido usa 12%, e não os 10% do Material, para não se confundir com o mouse em cima.
 
 ## Opacidades, pesos e alturas de linha
 
 | Variável | Valor | Para quê |
 |---|---|---|
 | `--opacity-wash` | 0,12 | Uma área mal marcada |
-| `--opacity-off` | 0,4 | O que está desligado |
+| `--opacity-off` | 0,38 | O que está desligado, como no Material |
 | `--opacity-soft` | 0,6 | O que é secundário |
 | `--opacity-near` | 0,8 | O que quase não perde força |
 | `--weight-strong` | 600 | Títulos e destaques |
@@ -168,24 +188,29 @@ As misturas de cor (`--mix-*`) e as escalas de movimento (`--scale-*`) também s
 
 ## Animações
 
+Os tempos e as curvas são os do Material Design 3.
+
 | Variável | Valor | Para quê |
 |---|---|---|
-| `--time-wait` | 0,1 s | A espera antes de um desenho começar |
-| `--time-press` | 0,12 s | Resposta ao toque: mouse em cima, pressionar, ligar e desligar |
+| `--time-press` | 0,1 s | Resposta ao toque: mouse em cima, pressionar, ligar e desligar |
 | `--time-pop` | 0,15 s | Menus e avisos que aparecem |
-| `--time-move` | 0,18 s | O que entra na tela ou desliza para o lugar |
-| `--time-open` | 0,2 s | Um diálogo ou um painel que abre |
+| `--time-move` | 0,2 s | O que entra na tela, abre ou desliza para o lugar |
 | `--time-fade` | 0,3 s | Uma cor que muda, uma aba que troca de lugar |
 | `--time-slow` | 0,4 s | Barras de progresso |
 | `--time-loop` | 1,4 s | O que se repete enquanto algo carrega |
 | `--ease` | | A curva de quase tudo |
+| `--ease-enter` | | Para o que entra: começa rápido e pousa devagar |
+| `--ease-exit` | | Para o que sai: começa devagar e some rápido |
+| `--ease-loop` | | Para o que vai e volta |
 | `--ease-pop` | | Passa um pouco do ponto. Para o que salta na tela |
+
+Não use as curvas pelo nome do CSS (`ease-in`, `ease-out`): use as variáveis.
 
 [`Presence`](../src/ui/Presence.tsx) segura na tela o que está saindo até a animação acabar.
 
 ## Camadas
 
-Dentro de um componente, de trás para a frente: `--layer-below`, `--layer-0` e `--layer-1` a `--layer-5`.
+Dentro de um componente, a ordem vai de -1 a 5 e é escrita direto no `z-index`: ela só vale ali.
 
 Do que fica por cima da tela, de baixo para cima:
 
@@ -206,13 +231,14 @@ Os diálogos usam `<dialog>`, que o navegador já põe por cima de tudo.
 O TypeScript não repete medidas, tempos nem cores. [`src/ui/tokens.ts`](../src/ui/tokens.ts) lê os valores do tema:
 
 ```ts
-import { ease, size, space, time } from '../ui/tokens'
+import { ease, rowHeight, time } from '../ui/tokens'
 
-rowHeight={size(28)}                                   // --size-28
+rowHeight={rowHeight()}                                // --row-height
 element.animate(frames, { duration: time('move'), easing: ease() })
 ```
 
 - `size(28)`, `space(8)`, `border()`, `time('move')`, `ease()` e `layer('top')` devolvem o valor da variável de mesmo nome.
+- `rowHeight()` e `controlHeight()` devolvem os papéis `--row-height` e `--control-height`.
 - Chame dentro de um componente ou de uma função, nunca no topo do arquivo: o tema precisa estar carregado.
 - Cores no código ficam só em [`src/vault/colors.ts`](../src/vault/colors.ts).
 - Ficam de fora os números que não são de design: o tamanho que um cartão do canvas guarda no arquivo, as contas da perspectiva da timeline e o desenho de cada ícone.

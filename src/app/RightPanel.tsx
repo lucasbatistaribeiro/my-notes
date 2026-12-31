@@ -1,4 +1,4 @@
-import { size, space } from '../ui/tokens'
+import { rowHeight, size, space } from '../ui/tokens'
 import { useEffect, useState } from 'react'
 import { platform, type TagCount } from '../platform'
 import { folderOf, isNote, titleOf } from '../vault/names'
@@ -109,7 +109,7 @@ export function RightPanel({ view, onView, path, backlinks, headings, notes, ver
         (isPage && headings.length ? (
           <VirtualList
             items={headings}
-            rowHeight={size(28)}
+            rowHeight={rowHeight()}
             render={(heading) => (
               <button
                 key={heading.pos}
@@ -139,7 +139,7 @@ export function RightPanel({ view, onView, path, backlinks, headings, notes, ver
         (tags.length ? (
           <VirtualList
             items={tags}
-            rowHeight={size(28)}
+            rowHeight={rowHeight()}
             render={({ tag, count }) => (
               <button key={tag} className="item" title={`Buscar #${tag}`} onClick={() => onTag(tag)}>
                 <span className="ellipsis">#{tag}</span>

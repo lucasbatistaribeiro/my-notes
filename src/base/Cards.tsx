@@ -1,5 +1,5 @@
 /** As páginas em cards: a Imagem do Card, o nome e as propriedades visíveis. Um clique abre a página. */
-import { border, size, space } from '../ui/tokens'
+import { border, rowHeight, size, space } from '../ui/tokens'
 import { type ReactNode, type RefObject, useLayoutEffect, useMemo, useState } from 'react'
 import { PropertyIcon } from '../ui/PropertyInput'
 import { VirtualList } from '../ui/VirtualList'
@@ -66,7 +66,7 @@ export function Cards({ ref, label, rows, options, columns, formats, show, image
   // Todos têm a mesma altura. Se nenhuma página tem imagem, o espaço dela não aparece.
   const covers = useMemo(() => rows.some((scope) => coverFor(scope, options.image)), [rows, options.image])
   const image = covers ? Math.round(((room + space(16)) / across - space(16)) * options.ratio) : 0
-  const height = image + size(40) + columns.length * size(28) + space(8) + 2 * border()
+  const height = image + size(40) + columns.length * rowHeight() + space(8) + 2 * border()
 
   const card = (scope: Scope) => {
     const { path } = scope.page

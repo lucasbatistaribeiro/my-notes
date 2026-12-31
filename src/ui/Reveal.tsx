@@ -29,7 +29,7 @@ export function Reveal({ side = 'left', open, width, children }: Props) {
     const from = moving.current ? element.getBoundingClientRect().width : open ? 0 : full
     moving.current?.cancel()
     element.dataset.moving = ''
-    const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : time('open')
+    const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : time('move')
     const animation = element.animate([{ '--slide': `${from}px` }, { '--slide': `${open ? full : 0}px` }], { duration, easing: ease() })
     moving.current = animation
     animation.onfinish = () => {

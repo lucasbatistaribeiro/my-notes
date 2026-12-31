@@ -109,7 +109,7 @@ async function main() {
   await waitFor(`document.querySelector('.add-menu')?.getBoundingClientRect().y > 0`, 'menu /')
   await sleep(150)
   const [menu, slash] = [await box('.add-menu'), await box('.cm-cursor-primary')]
-  check('o menu / não cresce e abre junto do cursor', near(menu.width, 324, 3) && near(menu.left, slash.left, 30) && (near(menu.top, slash.bottom, 20) || near(menu.bottom, slash.top, 20)), q([menu, slash]))
+  check('o menu / não cresce e abre junto do cursor', near(menu.width, 320, 3) && near(menu.left, slash.left, 30) && (near(menu.top, slash.bottom, 20) || near(menu.bottom, slash.top, 20)), q([menu, slash]))
   key('Escape')
   await sleep(100)
   key('Backspace')

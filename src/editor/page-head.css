@@ -1,15 +1,15 @@
 /* O topo da página: capa, nome e propriedades, alinhados ao texto. */
 .card-editor .prop select { width: var(--size-56); }
-.card-editor .prop .prop-name { flex: 0 1 var(--size-92); }
+.card-editor .prop .prop-name { flex: 0 1 var(--size-96); }
 .cover { position: relative; width: 100cqw; height: var(--size-220); margin: calc(-1 * var(--space-24)) 0 0 calc(50% - 50cqw); display: grid; place-items: center; overflow: hidden; background: var(--faint); color: var(--muted); font: var(--type-body-m)/var(--type-body-m-line) var(--ui); }
 .cover img { width: 100%; height: 100%; object-fit: cover; }
-.cover-actions { position: absolute; right: var(--space-24); bottom: var(--space-12); display: flex; gap: var(--space-2); padding: var(--space-2); background: var(--pop); color: var(--text); border: var(--border) solid var(--pop-line); border-radius: var(--radius-8); opacity: 0; }
+.cover-actions { position: absolute; right: var(--space-24); bottom: var(--space-12); display: flex; gap: var(--space-2); padding: var(--space-2); background: var(--pop); color: var(--text); border: var(--border) solid var(--pop-line); border-radius: var(--radius-control); opacity: 0; }
 .cover:hover .cover-actions, .cover-actions:focus-within { opacity: 1; }
 .cover-actions button { font-size: var(--type-body-s); line-height: var(--type-body-s-line); }
 .card-editor .cover { height: auto; aspect-ratio: 3 / 2; margin-top: calc(-1 * var(--space-8)); margin-bottom: var(--space-12); }
 /* flow-root: a margem de baixo fica dentro da caixa, senão o editor não a mede e os cliques erram a linha. */
 .page-head { display: flow-root; font: var(--type-body-m)/var(--type-body-m-line) var(--ui); }
-.page-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); min-height: var(--size-28); margin-left: calc(-1 * var(--space-4)); color: var(--muted); opacity: 0; }
+.page-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); min-height: var(--row-height); margin-left: calc(-1 * var(--space-4)); color: var(--muted); opacity: 0; }
 .page-head:hover .page-actions, .page-actions:focus-within { opacity: 1; }
 .page-actions button { display: inline-flex; align-items: center; gap: var(--space-8); color: inherit; }
 .page .page-actions { padding-top: var(--space-24); min-height: var(--size-52); }
@@ -25,32 +25,32 @@
 .props > fieldset:disabled :is(.icon, .props-add), .page-actions[data-locked='true'] { visibility: hidden; }
 .cover-actions[hidden] { display: none; }
 .props-raw { color: var(--muted); }
-.prop { display: flex; align-items: flex-start; gap: 0; min-height: var(--size-36); margin-bottom: var(--space-4); }
+.prop { display: flex; align-items: flex-start; gap: 0; min-height: var(--control-height); margin-bottom: var(--space-4); }
 /* O ícone é a lista de tipos. */
-.prop-type { position: relative; flex: none; display: grid; place-content: center; width: var(--size-24); height: var(--size-36); margin-left: calc(-1 * var(--space-4)); border-radius: var(--radius-8); color: var(--muted); }
+.prop-type { position: relative; flex: none; display: grid; place-content: center; width: var(--size-24); height: var(--control-height); margin-left: calc(-1 * var(--space-4)); border-radius: var(--radius-control); color: var(--muted); }
 .prop-type:hover, .prop-type:focus-within { background: var(--hover); }
 .prop-type select { position: absolute; inset: 0; min-height: 0; padding: 0; opacity: 0; }
 .prop-type select:disabled { cursor: default; }
 .prop-kind { align-self: center; margin-right: var(--space-4); }
-.prop input:not([type='checkbox']) { font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radius-8); min-height: var(--size-36); padding: var(--space-4) var(--space-8); min-width: 0; outline: none; }
+.prop input:not([type='checkbox']) { font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radius-control); min-height: var(--control-height); padding: var(--space-4) var(--space-8); min-width: 0; outline: none; }
 .prop input:not([type='checkbox']):hover { background: var(--faint); }
 .prop input:not([type='checkbox']):focus { background: var(--hover); }
 .prop input::placeholder { color: var(--muted); opacity: var(--opacity-near); }
-.prop input[type='checkbox'] { width: var(--size-16); height: var(--size-16); margin: calc((var(--size-36) - var(--size-16)) / 2) var(--space-8); vertical-align: top; accent-color: var(--accent); }
+.prop input[type='checkbox'] { width: var(--size-16); height: var(--size-16); margin: calc((var(--control-height) - var(--icon)) / 2) var(--space-8); vertical-align: top; accent-color: var(--accent); }
 .prop input.prop-name { flex: 0 0 var(--size-140); padding-left: var(--space-8); color: var(--muted); text-overflow: ellipsis; }
 .prop .prop-value { flex: 1; min-width: 0; text-align: left; }
 /* A Imagem do Card: só o nome do arquivo. */
 .prop span.prop-name { flex: 0 0 var(--size-140); align-self: center; padding: 0 var(--space-8) 0 var(--space-8); color: var(--muted); }
-.prop-image { min-height: var(--size-36); padding: var(--space-4) var(--space-8); }
+.prop-image { min-height: var(--control-height); padding: var(--space-4) var(--space-8); }
 .prop input[type='number'], .prop input[type='date'] { max-width: var(--size-180); }
 .prop input::-webkit-calendar-picker-indicator { opacity: 0; }
 .prop:hover input::-webkit-calendar-picker-indicator { opacity: var(--opacity-soft); }
 .prop > .icon { flex: none; margin-top: var(--space-4); opacity: 0; }
 .prop:hover > .icon, .prop > .icon:focus-visible { opacity: 1; }
-.prop-list { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); min-height: var(--size-36); padding: 0 var(--space-8); }
+.prop-list { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); min-height: var(--control-height); padding: 0 var(--space-8); }
 .prop-list input { flex: 1; min-width: var(--size-60) !important; }
-.prop-list input:not([type='checkbox']) { min-height: var(--size-28); padding: 0; background: none !important; }
+.prop-list input:not([type='checkbox']) { min-height: var(--row-height); padding: 0; background: none !important; }
 .props-add { display: inline-flex; align-items: center; gap: var(--space-8); min-height: var(--size-32); margin-left: calc(-1 * var(--space-8)); color: var(--muted); }
 .page .prop ~ .props-add { opacity: 0; }
 .page-head:hover .props-add, .props-add:focus-visible { opacity: 1 !important; }
-.props-warning { margin: 0 auto var(--space-8); padding: var(--space-8) var(--space-12); background: var(--warn); border-radius: var(--radius-8); font: var(--type-body-m)/var(--type-body-m-line) var(--ui); }
+.props-warning { margin: 0 auto var(--space-8); padding: var(--space-8) var(--space-12); background: var(--warn); border-radius: var(--radius-control); font: var(--type-body-m)/var(--type-body-m-line) var(--ui); }

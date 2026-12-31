@@ -14,10 +14,12 @@
   --quote: light-dark(#4d4d4d, #c4c4c4);
   --accent: light-dark(#111111, #ffffff);
   --on-accent: light-dark(#ffffff, #111111);
-  --faint: light-dark(#00000007, #ffffff0a);
-  --hover: light-dark(#0000000d, #ffffff14);
-  --strong: light-dark(#00000017, #ffffff24);
-  --select: light-dark(#00000024, #ffffff33);
+  /* Estados, como véus sobre o fundo, nos níveis do Material: uma área de leve (4%), o mouse em cima (8%),
+     o que está escolhido (12%) e o que está selecionado ou sendo arrastado (16%). */
+  --faint: light-dark(#0000000a, #ffffff0a);
+  --hover: light-dark(#00000014, #ffffff14);
+  --strong: light-dark(#0000001f, #ffffff1f);
+  --select: light-dark(#00000029, #ffffff29);
   --pop: light-dark(#ffffff, #2b2b2b);
   --pop-line: light-dark(#dadada, #3d3d3d);
   --card: light-dark(#ffffff, #2b2b2b);
@@ -54,13 +56,16 @@
   --paper-found: rgb(255 110 0 / 0.55);
   --ui: 'Segoe UI', system-ui, sans-serif;
   --mono: 'Cascadia Code', Consolas, monospace;
-  /* Cantos, na tabuada do 4: etiquetas, campos e botões, o que flutua e cartões, painéis e janelas, e o quadrado grande de um cofre.
-     Depois, o círculo e a pílula. */
+  /* Cantos, na tabuada do 4. As telas usam os papéis: detalhes pequenos, campos e botões, o que flutua e cartões,
+     e painéis e janelas. Depois, o círculo e a pílula. */
   --radius-4: 4px;
   --radius-8: 8px;
   --radius-12: 12px;
   --radius-16: 16px;
-  --radius-20: 20px;
+  --radius-small: var(--radius-4);
+  --radius-control: var(--radius-8);
+  --radius-card: var(--radius-12);
+  --radius-panel: var(--radius-16);
   --radius-round: 50%;
   --radius-pill: 999px;
   /* Linhas: a espessura de uma borda e a de uma borda forte, como o foco. */
@@ -70,32 +75,39 @@
   --icon-line: 1.4px;
   /* Espaços: entre elementos, por dentro e por fora. O nome é a medida em pixels. */
   --space-2: 2px; --space-4: 4px; --space-8: 8px; --space-12: 12px;
-  --space-16: 16px; --space-20: 20px; --space-24: 24px; --space-32: 32px; --space-36: 36px; --space-48: 48px; --space-56: 56px;
+  --space-16: 16px; --space-20: 20px; --space-24: 24px; --space-32: 32px; --space-48: 48px;
   /* Tamanhos: largura, altura e posição, sempre na tabuada do 4. O nome é a medida em pixels. */
   --size-4: 4px; --size-8: 8px; --size-12: 12px; --size-16: 16px; --size-20: 20px; --size-24: 24px; --size-28: 28px; --size-32: 32px;
-  --size-36: 36px; --size-40: 40px; --size-44: 44px; --size-48: 48px; --size-52: 52px; --size-56: 56px; --size-60: 60px; --size-72: 72px;
-  --size-80: 80px; --size-92: 92px; --size-96: 96px; --size-104: 104px; --size-140: 140px; --size-160: 160px; --size-180: 180px; --size-192: 192px;
-  --size-200: 200px; --size-220: 220px; --size-232: 232px; --size-240: 240px; --size-260: 260px; --size-280: 280px; --size-288: 288px; --size-300: 300px;
-  --size-320: 320px; --size-324: 324px; --size-360: 360px; --size-380: 380px; --size-400: 400px; --size-420: 420px; --size-460: 460px; --size-480: 480px;
-  --size-520: 520px; --size-548: 548px; --size-560: 560px; --size-600: 600px; --size-680: 680px;
+  --size-36: 36px; --size-40: 40px; --size-48: 48px; --size-52: 52px; --size-56: 56px; --size-60: 60px; --size-72: 72px;
+  --size-80: 80px; --size-96: 96px; --size-140: 140px; --size-160: 160px; --size-180: 180px;
+  --size-200: 200px; --size-220: 220px; --size-240: 240px; --size-260: 260px; --size-280: 280px; --size-288: 288px; --size-300: 300px;
+  --size-320: 320px; --size-360: 360px; --size-400: 400px; --size-480: 480px;
+  --size-560: 560px;
+  /* Papéis de tamanho: os ícones, a linha de uma lista ou um botão só com desenho, e um campo ou seletor. */
+  --icon: var(--size-16);
+  --icon-large: var(--size-20);
+  --row-height: var(--size-28);
+  --control-height: var(--size-36);
+  /* A largura de uma janela: estreita, comum, larga e a de uma página de configurações. */
+  --dialog-narrow: 480px; --dialog: 520px; --dialog-wide: 600px; --dialog-page: 680px;
   /* A largura do texto de uma nota: estreita, normal e larga. Com 48px de cada lado, onde ficam o + e a alça. */
   --note-narrow: 688px; --note-normal: 808px; --note-wide: 1008px;
-  /* Tempos, do mais curto ao mais longo: a espera antes de um desenho, a resposta ao toque, menus e avisos que aparecem,
-     o que entra ou desliza, um diálogo que abre, uma cor que muda, o progresso, e o que se repete. */
-  --time-wait: 0.1s;
-  --time-press: 0.12s;
+  /* Tempos, nos degraus do Material: a resposta ao toque, menus e avisos que aparecem, o que entra, abre ou desliza,
+     uma cor que muda, o progresso, e o que se repete. */
+  --time-press: 0.1s;
   --time-pop: 0.15s;
-  --time-move: 0.18s;
-  --time-open: 0.2s;
+  --time-move: 0.2s;
   --time-fade: 0.3s;
   --time-slow: 0.4s;
   --time-loop: 1.4s;
-  /* Curvas: a de quase tudo, e a que passa um pouco do ponto, para o que salta na tela. */
-  --ease: cubic-bezier(0.3, 0, 0.1, 1);
+  /* Curvas do Material: a de quase tudo, a de quem entra, a de quem sai e a do que vai e volta.
+     A última passa um pouco do ponto, para o que salta na tela. */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
+  --ease-loop: ease-in-out;
   --ease-pop: cubic-bezier(0.2, 0.8, 0.2, 1);
-  /* Camadas. Dentro de um componente, de trás para a frente: */
-  --layer-below: -1; --layer-0: 0; --layer-1: 1; --layer-2: 2; --layer-3: 3; --layer-4: 4; --layer-5: 5;
-  /* E o que fica por cima da tela, de baixo para cima: */
+  /* Camadas do que fica por cima da tela, de baixo para cima. Dentro de um componente, a ordem vai de -1 a 5, escrita no lugar. */
   --layer-splitter: 6;
   --layer-notice: 14;
   --layer-toast: 15;
@@ -105,7 +117,7 @@
   --layer-top: 1000;
   /* Opacidades: uma área mal marcada, o que está desligado, o que é secundário e o que quase não perde força. */
   --opacity-wash: 0.12;
-  --opacity-off: 0.4;
+  --opacity-off: 0.38;
   --opacity-soft: 0.6;
   --opacity-near: 0.8;
   /* Misturas de cor: quanto de um grifo aparece no tema claro e no escuro, de uma bandeira com o mouse em cima,
@@ -154,10 +166,10 @@
   --type-label-l: 14px; --type-label-l-line: 20px;
   --type-label-m: 12px; --type-label-m-line: 16px;
   --type-label-s: 11px; --type-label-s-line: 16px;
-  --shadow-bar: 0 4px 12px var(--shadow);
-  --shadow-pop: 0 8px 24px var(--shadow);
-  /* A sombra de um cartão, só no tema claro. */
-  --shadow-card: 0 1px 6px light-dark(#00000024, transparent);
+  /* Elevação: um cartão (só no tema claro), uma barra sobre o conteúdo, e menus e janelas. */
+  --elevation-1: 0 1px 6px light-dark(#00000024, transparent);
+  --elevation-2: 0 4px 12px var(--shadow);
+  --elevation-3: 0 8px 24px var(--shadow);
   font: var(--type-body-m)/var(--type-body-m-line) var(--ui);
   color: var(--text);
   background: var(--frame);
@@ -169,12 +181,12 @@ h1 { font-size: var(--type-headline-m); line-height: var(--type-headline-m-line)
 h2 { font-size: var(--type-title-l); line-height: var(--type-title-l-line); }
 h3 { font-size: var(--type-title-m); line-height: var(--type-title-m-line); }
 small { font-size: var(--type-body-s); line-height: var(--type-body-s-line); }
-button { font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radius-8); padding: var(--space-4) var(--space-12); cursor: pointer; }
+button { font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radius-control); padding: var(--space-4) var(--space-12); cursor: pointer; }
 button:hover, button[aria-pressed='true'] { background: var(--hover); }
 :focus-visible { outline: var(--border-thick) solid var(--accent); outline-offset: calc(-1 * var(--space-2)); }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.primary, .primary:hover { background: var(--accent); color: var(--on-accent); padding: var(--space-8) var(--space-20); border-radius: var(--radius-8); font-weight: var(--weight-strong); }
-mark { background: var(--select); color: inherit; border-radius: var(--radius-4); }
+.primary, .primary:hover { background: var(--accent); color: var(--on-accent); padding: var(--space-8) var(--space-20); border-radius: var(--radius-control); font-weight: var(--weight-strong); }
+mark { background: var(--select); color: inherit; border-radius: var(--radius-small); }
 .muted { color: var(--muted); }
 .danger { color: var(--danger); }
 kbd { font: var(--type-body-s)/var(--type-body-s-line) var(--mono); color: var(--muted); margin-left: var(--space-8); }
