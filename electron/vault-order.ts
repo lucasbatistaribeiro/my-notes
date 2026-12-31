@@ -7,6 +7,7 @@ import { byName, type Child, inOrder, ORGANIZE, type Organize, placeName, readOr
 import { readIfExists, replaceFile, resolveInVault, sha } from './files'
 
 export const ORDER = '.mynotes/ordem.json'
+const RETRY = 200
 
 export class VaultOrder {
   private order = new Map<string, string[]>()
@@ -29,14 +30,27 @@ export class VaultOrder {
 
   entries = () => [...this.order]
 
+  /** Uma leitura só: o hash é sempre o do texto que foi lido. Com o arquivo pela metade, invalid vem true e a ordem não. */
   private async read() {
     const data = await readIfExists(join(this.root, ORDER))
-    return { hash: data && sha(data), order: data && readOrder(JSON.parse(data.toString('utf8').replace(/^\uFEFF/, ''))) }
+    const hash = data && sha(data)
+    try {
+      return { hash, order: data && readOrder(JSON.parse(data.toString('utf8').replace(/^\uFEFF/, ''))), invalid: false }
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error
+      return { hash, order: null, invalid: true }
+    }
   }
 
   /** Lê de novo, ao abrir ou quando outro computador grava. Um arquivo pela metade não muda nada. */
   async load() {
-    const { order } = await this.read().catch(() => ({ order: null }))
+    // Um erro de leitura costuma ser o arquivo ocupado por um instante: tenta mais uma vez antes de desistir.
+    const { order } = await this.read()
+      .catch(async () => {
+        await new Promise((done) => setTimeout(done, RETRY))
+        return this.read()
+      })
+      .catch(() => ({ order: null }))
     if (!order) return
     for (const folder of this.dirty) {
       const mine = this.order.get(folder)
@@ -60,11 +74,8 @@ export class VaultOrder {
     try {
       for (let attempt = 0; this.dirty.size; attempt++) {
         if (attempt === 5) throw new Error('O arquivo .mynotes/ordem.json não para de mudar.')
-        const { hash, order } = await this.read().catch(async (error) => {
-          if (!(error instanceof SyntaxError)) throw error
-          const data = await readIfExists(join(this.root, ORDER))
-          return { hash: data && sha(data), order: new Map(this.order) }
-        })
+        const { hash, order: read, invalid } = await this.read()
+        const order = invalid ? new Map(this.order) : read
         const saved = new Set(this.dirty)
         const next = order ?? new Map<string, string[]>()
         for (const folder of saved) {
