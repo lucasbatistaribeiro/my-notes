@@ -268,7 +268,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     }
   }, [doc, file])
 
-  const cardOf = useCallback((id: string) => doc.data.nodes.find((node) => node.id === id), [doc])
+  const cardOf = useCallback((id: string) => doc.nodeOf(id), [doc])
   const chosenNodes = () => selectedIds(latest.current.nodes)
   const chosen = () => new Set([...chosenNodes(), ...selectedIds(latest.current.edges)])
   const select = (ids: Ids) => {
@@ -378,8 +378,12 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
 
   // Só muda quando um cartão perde ou reencontra o arquivo, e não a cada gravação no cofre.
   const paths = useMemo(() => new Set(files.map(({ path }) => path.toLowerCase())), [files])
-  const lost = paths.size ? doc.data.nodes.flatMap((node) => (node.type === 'file' && !paths.has((node.file ?? '').toLowerCase()) ? [node.file ?? ''] : [])) : []
-  const lostKey = lost.join('\n')
+  const { nodes: cards } = doc.data
+  // Só quando os cartões ou os arquivos mudam, e não a cada quadro de um arrasto.
+  const lostKey = useMemo(
+    () => (paths.size ? cards.flatMap((node) => (node.type === 'file' && !paths.has((node.file ?? '').toLowerCase()) ? [node.file ?? ''] : [])).join('\n') : ''),
+    [cards, paths]
+  )
   const live = useMemo(() => ({ editing, missing: new Set(lostKey ? lostKey.split('\n') : []) }), [editing, lostKey])
   const tools = useMemo(() => ({ preview, suggest, attach }), [preview, suggest, attach])
 

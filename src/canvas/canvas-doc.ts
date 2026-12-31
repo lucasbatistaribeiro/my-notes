@@ -16,6 +16,8 @@ export class CanvasDoc {
   private last: { tag?: string; time: number } = { time: 0 }
   /** O canvas com o texto que está sendo escrito num cartão. */
   private draft: (() => CanvasData) | null = null
+  /** Os cartões pelo id. Refeito só quando eles mudam: procurar um a um na lista pesava a cada quadro, com muitos cartões escolhidos. */
+  private index: { nodes: CanvasNode[]; byId: Map<string, CanvasNode> } | null = null
 
   constructor(private file: OpenFile) {
     this.data = parseCanvas(file.text)
@@ -26,6 +28,17 @@ export class CanvasDoc {
     if (!known || (known.file !== file && serializeCanvas(known.data) !== file.text)) return new CanvasDoc(file)
     known.file = file
     return known
+  }
+
+  nodeOf(id: string): CanvasNode | undefined {
+    const { nodes } = this.data
+    if (this.index?.nodes !== nodes) {
+      const byId = new Map<string, CanvasNode>()
+      // Com ids repetidos, num arquivo mexido à mão, vale o primeiro, como ao percorrer a lista.
+      for (const node of nodes) if (!byId.has(node.id)) byId.set(node.id, node)
+      this.index = { nodes, byId }
+    }
+    return this.index.byId.get(id)
   }
 
   get canUndo() {
@@ -113,7 +126,7 @@ export class CanvasDoc {
     const withText = (data: CanvasData, text: string) => patchNodes(data, (node) => (node.id === id ? { text, ...sizeOf?.() } : undefined))
     return {
       path: '',
-      text: this.data.nodes.find((node) => node.id === id)?.text ?? '',
+      text: this.nodeOf(id)?.text ?? '',
       dirty: false,
       memory: {},
       edit: (getText) => {

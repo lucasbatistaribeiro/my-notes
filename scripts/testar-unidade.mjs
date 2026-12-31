@@ -1,4 +1,4 @@
-// O que é puro e antes só era conferido pela janela: nomes, ordem da árvore, abas, operações do canvas, marcações, junção da sincronização, gravação de arquivos, observação da pasta, o arquivo aberto e as páginas do cofre.
+// O que é puro e antes só era conferido pela janela: nomes, ordem da árvore, abas, operações do canvas, marcações, junção da sincronização, gravação de arquivos, observação da pasta, o arquivo aberto, as páginas do cofre, a procura de cartões do canvas e o texto dos cartões da timeline.
 import { EventEmitter } from 'node:events'
 import { mock } from 'node:test'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -727,6 +727,36 @@ try {
   } finally {
     delete globalThis.window
   }
+}
+
+// Procurar um cartão do canvas pelo id
+{
+  const { CanvasDoc } = await load(['src/canvas/canvas-doc.ts'])
+  const card = (id, text) => ({ id, type: 'text', text, x: 0, y: 0, width: 100, height: 50 })
+  const MANY = 300
+  const file = { text: JSON.stringify({ nodes: Array.from({ length: MANY }, (_, i) => card(`c${i}`, `texto ${i}`)), edges: [] }), edit() {} }
+  const doc = new CanvasDoc(file)
+  const byHand = (id) => doc.data.nodes.find((node) => node.id === id)
+  const ids = Array.from({ length: MANY }, (_, i) => `c${i}`)
+  const agrees = () => [...ids, 'nenhum'].every((id) => doc.nodeOf(id) === byHand(id))
+  check('procurar um cartão pelo id dá o mesmo que percorrer a lista', agrees() && doc.nodeOf('c7').text === 'texto 7' && doc.nodeOf('nenhum') === undefined)
+  /** Quantas vezes a lista de cartões começou a ser percorrida: toda passada lê o primeiro. */
+  let passes = 0
+  const watched = (nodes) => new Proxy(nodes, { get: (target, key, receiver) => (key === '0' && passes++, Reflect.get(target, key, receiver)) })
+  doc.data = { ...doc.data, nodes: watched(doc.data.nodes) }
+  for (const id of ids) doc.nodeOf(id)
+  for (const id of ids) doc.nodeOf(id)
+  check('com muitos cartões escolhidos, a lista é percorrida uma vez só, e não uma vez por cartão', passes === 1, passes)
+  doc.apply((data) => ({ ...data, nodes: data.nodes.map((node) => (node.id === 'c7' ? { ...node, text: 'mudou' } : node)).filter((node) => node.id !== 'c9') }))
+  check('depois de uma mudança, vale o cartão novo', doc.nodeOf('c7').text === 'mudou' && doc.nodeOf('c9') === undefined && agrees())
+  doc.undo()
+  check('desfazer traz o de antes', doc.nodeOf('c7').text === 'texto 7' && doc.nodeOf('c9')?.text === 'texto 9' && agrees())
+  doc.redo()
+  check('e refazer, o de depois', doc.nodeOf('c7').text === 'mudou' && doc.nodeOf('c9') === undefined && agrees())
+  doc.setSettings({ ...doc.settings })
+  check('mudar as configurações não perde os cartões', doc.nodeOf('c7').text === 'mudou' && agrees())
+  const twice = new CanvasDoc({ text: JSON.stringify({ nodes: [card('igual', 'primeiro'), card('igual', 'segundo')], edges: [] }), edit() {} })
+  check('com dois cartões de mesmo id, vale o primeiro, como antes', twice.nodeOf('igual').text === 'primeiro')
 }
 
 // O texto dos cartões da timeline, lido aos poucos

@@ -311,7 +311,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
   }, [doc, file])
 
   const pathOf = (item: TimelineItem) => (typeof item.file === 'string' ? item.file : '')
-  const paths = useMemo(() => [...new Set(data.nodes.map(pathOf))].filter(isNote), [data])
+  const paths = useMemo(() => [...new Set(data.nodes.map(pathOf))].filter(isNote), [data.nodes])
   // As datas vêm do índice: o texto de uma página só é lido quando o cartão dela está perto da frente.
   const pages = usePagesAt(paths, onError)
   const ready = useMemo(() => paths.every((path) => pages.has(path)), [paths, pages])
@@ -361,7 +361,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
 
   // Quando a lista muda, a mesma página continua na frente. Uma recém-adicionada vem para a frente.
   const wanted = useRef<string | null>(null)
-  const order = dated.map((entry) => entry.id).join()
+  const order = useMemo(() => dated.map((entry) => entry.id).join(), [dated])
   /** A lista para a qual a posição de agora vale. */
   const placed = useRef<string | null>(null)
   useLayoutEffect(() => {
@@ -617,8 +617,8 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
       texts.onChange = () => {}
     }
   }, [texts, readNote])
-  /** O que foi pedido da última vez, para não pedir de novo a cada quadro. */
-  const sought = useRef('')
+  /** O que foi pedido da última vez, e para qual ponto da pista, para não refazer a conta a cada quadro. */
+  const sought = useRef<{ dated: Entry[]; spot: string; key: string } | null>(null)
   // O texto dos cartões perto da frente, a começar pelos mais próximos. A posição que vale é a de at: quando a lista muda, a pista só se ajusta depois do desenho.
   useLayoutEffect(() => {
     if (!ready) return
@@ -626,6 +626,8 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
     const goal = Math.round(target)
     // Num salto longo, só o texto do destino: as páginas do caminho passam depressa demais para valer a leitura.
     const far = Math.abs(goal - position) > AHEAD
+    const spot = `${far ? '' : Math.round(position)}|${goal}`
+    if (sought.current?.dated === dated && sought.current.spot === spot) return
     const center = far ? goal : position
     const list = [...new Set((far ? [goal] : [Math.round(position), goal]).flatMap((middle) => Array.from({ length: BEHIND + AHEAD + 1 }, (_, i) => middle - BEHIND + i)))]
       .filter((index) => dated[index]?.page)
@@ -633,15 +635,14 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
       // O carimbo muda quando o arquivo muda, e é o sinal para ler o texto de novo.
       .map((index) => ({ path: dated[index].path, stamp: `${dated[index].page!.mtime}:${dated[index].page!.size}` }))
     const key = list.map(({ path, stamp }) => `${stamp}|${path}`).join('\n')
-    if (key === sought.current) return
-    sought.current = key
-    texts.want(list)
+    const same = key === sought.current?.key
+    sought.current = { dated, spot, key }
+    if (!same) texts.want(list)
   })
   const cardScale = Math.max(0.3, Math.min(height / 1150, width * 0.0005))
   const yearSize = Math.min(height * 0.116, width * 0.042)
   const tools = useMemo(() => ({ preview, suggest, attach }), [preview, suggest, attach])
-  const entryOf = (id: string) => [...dated, ...undated].find((entry) => entry.id === id)
-  const datingEntry = dating && ready ? entryOf(dating) : undefined
+  const datingEntry = useMemo(() => (dating && ready ? [...dated, ...undated].find((entry) => entry.id === dating) : undefined), [dating, ready, dated, undated])
   const keys = useMemo(
     () => [...new Set([...pages.values()].flatMap((page) => page?.props?.map((item) => item.key) ?? []))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
     [pages]
