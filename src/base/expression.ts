@@ -58,11 +58,15 @@ export interface Scope {
   /** As propriedades com o formato de ano: "c. 4000 a.C." vale -4000. */
   years?: ReadonlySet<string>
   locals?: Record<string, Value>
+  /** A conta de uma avaliação: os passos dados e as fórmulas já calculadas nela. */
+  work?: { steps: number; done: Map<string, Value> }
   /** As fórmulas em cálculo, para achar uma que dependa dela mesma. */
   running?: readonly string[]
 }
 
 const DAY = 86_400_000
+/** Uma base de outra pessoa pode trazer uma fórmula que não acaba: depois deste tanto de passos, ela para com um erro. */
+const MAX_STEPS = 200_000
 
 // Leitura do texto
 
@@ -418,7 +422,13 @@ function formulaValue(name: string, scope: Scope): Value {
   if (!formula) throw new Error(`A fórmula "${name}" não existe`)
   if (formula instanceof Error) throw formula
   if (scope.running?.includes(name)) throw new Error(`A fórmula "${name}" depende dela mesma`)
-  return evaluate(formula, { ...scope, locals: undefined, running: [...(scope.running ?? []), name] })
+  // Uma fórmula usada duas vezes por outra é calculada uma vez só: sem isso, o custo dobrava a cada nível.
+  const key = `${scope.page.path}\n${name}`
+  const done = scope.work?.done
+  if (done?.has(key)) return done.get(key)!
+  const value = evaluate(formula, { ...scope, locals: undefined, running: [...(scope.running ?? []), name] })
+  done?.set(key, value)
+  return value
 }
 
 function field(value: Value, name: string, scope: Scope): Value {
@@ -587,6 +597,12 @@ const flat = (items: Value[]): Value[] => items.flatMap((item) => (Array.isArray
 const LAZY = new Set(['filter', 'map', 'reduce'])
 
 export function evaluate(node: Node, scope: Scope): Value {
+  const work = scope.work ?? { steps: 0, done: new Map<string, Value>() }
+  if (++work.steps > MAX_STEPS) throw new Error('A fórmula é pesada demais para calcular')
+  return compute(node, scope.work ? scope : { ...scope, work })
+}
+
+function compute(node: Node, scope: Scope): Value {
   switch (node.type) {
     case 'value':
       return node.value
