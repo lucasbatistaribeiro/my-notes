@@ -34,7 +34,7 @@ import { Reveal } from '../ui/Reveal'
 import { Menu, type MenuState } from '../ui/Menu'
 import { ErrorBoundary } from '../ui/ErrorBoundary'
 import { Empty, Notice, Problem, Toast } from '../ui/messages'
-import { freshPages, reloadPages } from '../ui/pages-store'
+import { forgetPages, freshPages, reloadPages } from '../ui/pages-store'
 import { connectLists, showLists } from '../ui/property-lists'
 import { type Command, CommandPalette, QuickOpen } from '../ui/Picker'
 import { Presence } from '../ui/Presence'
@@ -202,6 +202,7 @@ export function App() {
   const enter = useCallback(
     (root: string) => {
       const saved = (readSetting(`cofre:${root}`) ?? {}) as { workspace?: unknown; recent?: unknown }
+      forgetPages()
       setVault(root)
       setRecent(Array.isArray(saved.recent) ? saved.recent.filter((path) => typeof path === 'string') : [])
       setModes(readModes(readSetting(`modos:${root}`)))

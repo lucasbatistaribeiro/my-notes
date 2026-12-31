@@ -725,6 +725,47 @@ try {
       await settle()
       for (const stop of stops) stop()
     })()
+
+    // O que muda entre o pedido e a resposta, e arquivos que o índice só consegue ler depois
+    await (async () => {
+      const late = await load(['src/ui/pages-store.ts'], 'browser')
+      const at = (path) => late.currentKnown().at(path)
+      const stop = late.watchSome(['a.md'], () => {})
+      await settle()
+      await tell({ type: 'changed', paths: ['a.md'] })
+      put('a.md', 20)
+      await tell({ type: 'indexed', paths: ['a.md', 'ninguem.md'] })
+      check('um arquivo que o índice só conseguiu ler depois aparece como ficou', at('a.md').mtime === 20, at('a.md'))
+      put('a.md', 21)
+      const from = asked.length
+      listener({ type: 'changed', paths: ['a.md'] })
+      listener({ type: 'indexed', paths: ['a.md'] })
+      await settle()
+      check('uma gravação comum continua com uma leitura só', same(asked.slice(from), ['a.md']) && at('a.md').mtime === 21, asked.slice(from))
+
+      put('m.md', 1)
+      const now = late.pagesNow(['m.md'])
+      put('m.md', 2)
+      listener({ type: 'changed', paths: ['m.md'] })
+      check('quem pediu uma página recebe a resposta, mesmo que ela mude no caminho', (await now).get('m.md')?.path === 'm.md')
+      const stopLate = late.watchSome(['m.md'], () => {})
+      await settle()
+      check('e ela é lida de novo quando alguém a usa', at('m.md').mtime === 2, at('m.md'))
+      stopLate()
+
+      const stopWhole = late.watchPages(() => {})
+      await settle()
+      stopWhole()
+      stop()
+      index.clear()
+      put('n.md', 1)
+      late.forgetPages()
+      check('ao trocar de cofre, nada do anterior vale, antes mesmo de o índice novo avisar', at('n.md') === undefined && at('a.md') === undefined && late.currentPages() === null)
+      const stopNew = late.watchSome(['n.md'], () => {})
+      await settle()
+      check('e as páginas do cofre novo são achadas', at('n.md')?.path === 'n.md', at('n.md'))
+      stopNew()
+    })().catch((error) => check('as páginas atrasadas', false, error.message))
   } finally {
     delete globalThis.window
   }

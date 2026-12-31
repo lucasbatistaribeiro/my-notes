@@ -29,6 +29,9 @@ let asked = new Set<string>()
 let coming = new Set<string>()
 /** O que mudou e ainda não foi lido de novo. Sem ninguém usando as páginas, as mudanças só ficam anotadas aqui, e são lidas quando alguém voltar. */
 let stale: Set<string> | 'all' = new Set()
+/** Quantos pedidos de cada página estão a caminho, e quantos do cofre inteiro. */
+const flying = new Map<string, number>()
+let flyingWhole = 0
 let listening = false
 /** Muda a cada cofre aberto, para a resposta de um pedido feito ao cofre anterior ser jogada fora. */
 let vault = 0
@@ -58,7 +61,19 @@ function failed(error: unknown) {
 function read(paths?: string[]): Promise<void> {
   const from = vault
   if (paths && !wholeAsked) for (const path of paths) coming.add(path)
-  const result = platform.pages(paths).then(
+  if (paths) for (const path of paths) flying.set(path, (flying.get(path) ?? 0) + 1)
+  else flyingWhole++
+  const landed = () => {
+    if (from !== vault) return
+    if (!paths) flyingWhole--
+    else
+      for (const path of paths) {
+        const left = flying.get(path)! - 1
+        if (left) flying.set(path, left)
+        else flying.delete(path)
+      }
+  }
+  const result = platform.pages(paths).finally(landed).then(
     (found) => {
       if (from !== vault) return
       const got = new Map(found.map((page) => [page.path, page]))
@@ -73,8 +88,8 @@ function read(paths?: string[]): Promise<void> {
         const page = got.get(path)
         if (page) next.set(path, page)
         else next.delete(path)
-        if (!whole) asked.add(path)
-        coming.delete(path)
+        // Fora daqui, a página mudou depois do pedido sem ninguém a usar: esta resposta pode já estar velha.
+        if (!whole && coming.delete(path)) asked.add(path)
       }
       show(next)
     },
@@ -109,7 +124,11 @@ function catchUp(all = watchers.size > 0): Promise<void> {
   const wanted = new Set([...partial.values()].flatMap((paths) => [...paths]))
   const changed = what === 'all' ? new Set(asked) : what
   // Uma que mudou e ninguém usa é esquecida, para ser pedida de novo se voltar.
-  for (const path of changed) if (!wanted.has(path)) asked.delete(path)
+  for (const path of changed)
+    if (!wanted.has(path)) {
+      asked.delete(path)
+      coming.delete(path)
+    }
   const need = [...wanted].filter((path) => changed.has(path) || (!asked.has(path) && !coming.has(path)))
   return need.length ? read(need) : Promise.resolve()
 }
@@ -119,16 +138,27 @@ function note(paths: string[]) {
   if (stale !== 'all') for (const path of paths) if (wholeAsked || asked.has(path) || coming.has(path)) stale.add(path)
 }
 
+function forget() {
+  vault++
+  wholeAsked = whole = false
+  asked = new Set()
+  coming = new Set()
+  stale = new Set()
+  flying.clear()
+  flyingWhole = 0
+  show(new Map())
+}
+
+/** O app trocou de cofre. O índice só avisa depois, e até lá o que havia aqui ainda valeria para as telas do cofre novo. */
+export function forgetPages() {
+  forget()
+  if (watchers.size || partial.size) catchUp().catch(failed)
+}
+
 function onEvent(event: VaultEvent) {
-  if (event.type === 'files') {
-    // A lista inteira só chega quando um cofre abre: o que havia aqui era de outro.
-    vault++
-    wholeAsked = whole = false
-    asked = new Set()
-    coming = new Set()
-    stale = new Set()
-    show(new Map())
-  } else if (event.type === 'moved') {
+  // A lista inteira só chega quando um cofre abre: o que havia aqui era de outro.
+  if (event.type === 'files') forget()
+  else if (event.type === 'moved') {
     const to = (path: string) => movedPath(path, event.from, event.to)
     asked = new Set([...asked].map(to))
     if (stale !== 'all') stale = new Set([...stale].map(to))
@@ -138,6 +168,8 @@ function onEvent(event: VaultEvent) {
     return
   } else if (event.type === 'ready') stale = wholeAsked ? 'all' : new Set(asked)
   else if (event.type === 'changed') note(event.paths)
+  // Um arquivo que estava em uso só é lido pelo índice depois do aviso da mudança. O que já está a caminho vem em dia.
+  else if (event.type === 'indexed') note(flyingWhole ? [] : event.paths.filter((path) => !flying.has(path)))
   else if (event.type === 'files-changed') {
     const gone = event.gone.filter((path) => pages.has(path))
     if (gone.length) {
@@ -224,5 +256,5 @@ export async function pagesNow(paths: string[]): Promise<Map<string, PageInfo | 
   if (wholeAsked) await catchUp()
   else if (paths.length) await read(paths)
   await reading
-  return new Map(paths.map((path) => [path, pageAt(path) ?? null]))
+  return new Map(paths.map((path) => [path, pages.get(path) ?? null]))
 }

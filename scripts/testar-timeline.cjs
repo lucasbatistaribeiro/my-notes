@@ -324,6 +324,44 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   check('um caminho com outras maiúsculas acha a página, com a data dela', await soon(async () => /(^| \| )ROMANO, \d/.test(await marks()) && /(^| \| )ano, 1900/.test(await marks())), await marks())
   check('e o cartão mostra o texto, e não que o arquivo sumiu', await soon(() => run(`(() => { const c = ${card('ROMANO')}; return !!c && c.textContent.includes('Propriedades') && !c.querySelector('.card-missing') })()`)), await run(`${card('ROMANO')}?.textContent ?? ''`))
 
+  // Renomear a página da frente, com a timeline na tela, não a tira da frente
+  mkdirSync(join(vault, 'Troca'))
+  mkdirSync(join(vault, 'Mudou'))
+  for (const [name, year] of [['Um', 1900], ['Meio', 1950], ['Tres', 2000]]) writeFileSync(join(vault, `Troca/${name}.md`), `---\nano: ${year}\n---\n`)
+  writeFileSync(join(vault, 'Troca.timeline'), JSON.stringify({ nodes: ['Um', 'Meio', 'Tres'].map((name, i) => ({ id: String(i), type: 'file', file: `Troca/${name}.md` })) }))
+  await row('Troca.timeline')
+  await order('Um, 1900 | Meio, 1950 | Tres, 2000')
+  key('End')
+  await isAt('2000 3 de 3')
+  key('Down')
+  await isAt('1950 2 de 3')
+  await calm()
+  await run(`window.mynotes.move('Troca/Meio.md', 'Troca/Outro.md')`)
+  check('renomear a página da frente a mantém na frente', (await order('Um, 1900 | Outro, 1950 | Tres, 2000')) && (await isAt('1950 2 de 3')), [await now(), await marks()])
+  await run(`window.mynotes.move('Troca/Outro.md', 'Mudou/Outro.md')`)
+  check('e mudá-la de pasta também', (await file('Troca.timeline', (d) => d.nodes[1].file === 'Mudou/Outro.md')) && (await order('Um, 1900 | Outro, 1950 | Tres, 2000')) && (await isAt('1950 2 de 3')), [await now(), await marks()])
+  writeFileSync(join(vault, 'Barras.timeline'), JSON.stringify({ nodes: [{ id: 'b', type: 'file', file: './Troca\\Um.md' }] }))
+  await row('Barras.timeline')
+  check('um caminho escrito à mão com a outra barra acha a página', await soon(async () => (await marks()).endsWith('Um, 1900')), await marks())
+
+  // Com o índice ocupado, adicionar duas vezes não repete as páginas
+  writeFileSync(join(vault, 'Dupla.timeline'), JSON.stringify({ nodes: [] }))
+  const indexPages = ipcMain._invokeHandlers.get('index:pages')
+  ipcMain.removeHandler('index:pages')
+  ipcMain.handle('index:pages', async (...args) => {
+    await sleep(1500)
+    return indexPages(...args)
+  })
+  await row('Dupla.timeline')
+  await waitFor(`document.querySelector('header .title')?.textContent === 'Dupla'`, 'timeline vazia')
+  for (let i = 0; i < 2; i++) await dropFromTree('Troca')
+  await order('Um, 1900 | Tres, 2000')
+  await sleep(2000)
+  await t.saved()
+  check('soltar a mesma pasta duas vezes com o índice ocupado não repete as páginas', JSON.parse(read('Dupla.timeline')).nodes.length === 2, read('Dupla.timeline'))
+  ipcMain.removeHandler('index:pages')
+  ipcMain.handle('index:pages', indexPages)
+
   // Marcações: um período com nome e cor
   const products = { SK4: 1956, T3: 1958, T1000: 1963, TP1: 1959, 'Vitsœ 606': 1960, 'Aromaster': 1972, ET22: 1976, AB1: 1987 }
   for (const [name, year] of Object.entries(products)) writeFileSync(join(vault, `${name}.md`), `---\nano: ${year}\n---\n`)

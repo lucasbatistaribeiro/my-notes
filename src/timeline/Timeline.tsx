@@ -313,7 +313,14 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
   const pathOf = (item: TimelineItem) => (typeof item.file === 'string' ? item.file : '')
   /** O caminho de cada arquivo como está no cofre. No Windows, maiúsculas e minúsculas não distinguem um arquivo, mas o índice guarda o caminho como ele é. */
   const real = useMemo(() => new Map(files.map(({ path }) => [path.toLowerCase(), path])), [files])
-  const realOf = useCallback((path: string) => real.get(path.toLowerCase()) ?? path, [real])
+  const realOf = useCallback(
+    (path: string) => {
+      // Escrito à mão, ele pode ter a outra barra ou começar com ./
+      const plain = path.replaceAll('\\', '/').replace(/^\.\//, '')
+      return real.get(plain.toLowerCase()) ?? plain
+    },
+    [real]
+  )
   const paths = useMemo(() => [...new Set(data.nodes.map(pathOf).filter(isNote).map(realOf))], [data.nodes, realOf])
   // As datas vêm do índice: o texto de uma página só é lido quando o cartão dela está perto da frente.
   const pages = usePagesAt(paths, onError)
@@ -338,7 +345,10 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
   const [position, setPosition] = useState(0)
   const at = useRef({ position: 0, target: 0, last, frame: 0 })
   at.current.last = last
+  /** A página da frente saiu da lista, mas continua na timeline: mudou de nome ou ficou sem data por um instante. Se ela voltar antes de alguém andar, volta para a frente. */
+  const missing = useRef(false)
   const goTo = useCallback((target: number, jump = false) => {
+    missing.current = false
     const now = at.current
     now.target = Math.max(0, Math.min(now.last, target))
     if (jump || matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -373,6 +383,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
     const find = (id?: string | null) => dated.findIndex((entry) => entry.id === id)
     const kept = find(memory.front?.id)
     goTo(kept < 0 ? at.current.position : kept + memory.front!.offset, true)
+    missing.current = kept < 0 && data.nodes.some((item) => item.id === memory.front?.id)
     const added = find(wanted.current)
     if (added >= 0) {
       wanted.current = null
@@ -381,7 +392,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- só quando a lista muda: order já resume dated, e a página da frente é lida na hora
   }, [order, ready])
   const front = dated[Math.round(position)] as Entry | undefined
-  if (ready && front && placed.current === order) memory.front = { id: front.id, offset: position - Math.round(position) }
+  if (ready && front && placed.current === order && !missing.current) memory.front = { id: front.id, offset: position - Math.round(position) }
 
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -447,7 +458,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
       ]
     })
   }
-  const known = () => new Map(doc.data.nodes.map((item) => [pathOf(item).toLowerCase(), item.id]))
+  const known = () => new Map(doc.data.nodes.map((item) => [realOf(pathOf(item)).toLowerCase(), item.id]))
   const add = (list: string[]) => {
     const nodes = list.map((path) => ({ id: newId(), type: 'file', file: path }))
     if (nodes.length) doc.apply({ ...doc.data, nodes: [...doc.data.nodes, ...nodes] })
@@ -456,14 +467,20 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
   const dateOf = (page?: PageInfo | null) => startOf(page?.props ?? [], doc.data.startKey) ?? endOf(page?.props ?? [], doc.data.endKey)
   /** Uma página sem data pede a data logo, porque sem ela não há onde ficar. */
   const addPage = async (path: string) => {
-    try {
+    const already = () => {
       const old = known().get(path.toLowerCase())
-      if (old) {
-        const index = dated.findIndex((entry) => entry.id === old)
-        setSelected(old)
-        return index < 0 ? setDating(old) : goTo(index)
-      }
+      if (!old) return false
+      const index = dated.findIndex((entry) => entry.id === old)
+      setSelected(old)
+      if (index < 0) setDating(old)
+      else goTo(index)
+      return true
+    }
+    try {
+      if (already()) return
       const start = dateOf((await pagesNow([path])).get(path))
+      // Com o índice ocupado, dá tempo de pedir a mesma página duas vezes.
+      if (already()) return
       const [{ id }] = add([path])
       wanted.current = id
       setSelected(id)
@@ -478,7 +495,10 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
       const list = files.map(({ path }) => path).filter((path) => isNote(path) && path.startsWith(`${folder}/`) && !have.has(path.toLowerCase()))
       // As datas vêm do índice: nenhum texto é lido para saber quais entram.
       const found = await pagesNow(list)
-      const inside = list.filter((path) => dateOf(found.get(path)))
+      // Com o índice ocupado, dá tempo de pedir a mesma pasta duas vezes.
+      const now = known()
+      if (list.length && list.every((path) => now.has(path.toLowerCase()))) return
+      const inside = list.filter((path) => dateOf(found.get(path)) && !now.has(path.toLowerCase()))
       add(inside)
       const out = list.length - inside.length
       if (!list.length) onError(new Error(`Não há páginas novas em ${folder}.`))
