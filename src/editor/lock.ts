@@ -17,8 +17,21 @@ export function readModes(saved: unknown): Record<string, PageMode> {
 /** Mudanças do próprio app, como um link que acompanha um arquivo renomeado. Elas valem em qualquer modo. */
 export const fromApp = Annotation.define<boolean>()
 
-/** Sem as anotações, o texto continua o mesmo? */
-const onlyNotes = (tr: Transaction) => withoutNotes(tr.startState.doc.toString()) === withoutNotes(tr.newDoc.toString())
+/**
+ * Sem as anotações, o texto continua o mesmo? Uma anotação fica sempre numa linha só,
+ * então basta comparar as linhas mexidas, sem copiar a nota inteira a cada tecla.
+ */
+function onlyNotes(tr: Transaction) {
+  const [before, after] = [tr.startState.doc, tr.newDoc]
+  let same = true
+  tr.changes.iterChangedRanges((fromA, toA, fromB, toB) => {
+    if (!same) return
+    const old = before.sliceString(before.lineAt(fromA).from, before.lineAt(toA).to)
+    const now = after.sliceString(after.lineAt(fromB).from, after.lineAt(toB).to)
+    same = withoutNotes(old) === withoutNotes(now)
+  })
+  return same
+}
 
 /** O texto não recebe digitação, e qualquer outra mudança é recusada. Dá para escolher, copiar e abrir links. */
 export const locked = (mode: 'view' | 'annotate'): Extension => [
