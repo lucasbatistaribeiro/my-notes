@@ -214,11 +214,13 @@ export function App() {
   useEffect(() => {
     if (vault) saveSetting(`cofre:${vault}`, { workspace: tabs.saveWorkspace(ws), recent })
   }, [vault, ws, recent])
+  // Pelo caminho, e não pelo arquivo: ele muda a cada gravação, e a seleção da árvore voltava sozinha para a página aberta.
+  const shownPath = file?.path
   useEffect(() => {
-    if (!file) return
-    setRecent((list) => [file.path, ...list.filter((path) => path !== file.path)].slice(0, RECENT))
-    setSelected({ path: file.path, folder: false })
-  }, [file])
+    if (!shownPath) return
+    setRecent((list) => [shownPath, ...list.filter((path) => path !== shownPath)].slice(0, RECENT))
+    setSelected({ path: shownPath, folder: false })
+  }, [shownPath])
 
   useEffect(() => {
     const stop = platform.onVaultEvent((event) => {
@@ -797,6 +799,7 @@ export function App() {
     if (problem) return problem
     setDeletingVault(null)
     localStorage.removeItem(`cofre:${path}`)
+    localStorage.removeItem(`modos:${path}`)
     if (path !== vault) {
       known.reload()
       return null

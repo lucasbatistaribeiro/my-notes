@@ -4,6 +4,7 @@ import { Dialog } from '../ui/Dialog'
 import { Hint, Problem } from '../ui/messages'
 import { baseOf, folderOf, plain, titleOf } from '../vault/names'
 import type { TreeItem } from './FileTree'
+import { messageOf } from './use-workspace'
 
 export function MoveDialog({ item, folders, onMove, onClose }: { item: TreeItem; folders: string[]; onMove(folder: string): void; onClose(): void }) {
   const [filter, setFilter] = useState('')
@@ -44,7 +45,7 @@ export function TrashDialog({ onRestore, onClose }: { onRestore(item: TrashItem)
   const [items, setItems] = useState<TrashItem[] | null>(null)
   const [confirming, setConfirming] = useState<TrashItem[] | null>(null)
   const [error, setError] = useState('')
-  const refresh = () => platform.listTrash().then(setItems, (e) => setError(String(e)))
+  const refresh = () => platform.listTrash().then(setItems, (e) => setError(messageOf(e)))
   useEffect(() => void refresh(), [])
 
   const purge = async (list: TrashItem[]) => {

@@ -453,7 +453,9 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   check('uma condição que o app não conhece aparece como foi escrita', await run(`document.querySelector('.base-code').value === 'html("x")'`))
   await close()
 
-  // Uma base nova
+  // Uma base nova, criada onde está a seleção da árvore: aqui, na raiz
+  await run(`[...document.querySelectorAll('.row')].find((r) => r.title === 'Livros.base').click()`)
+  await soon(() => run(`document.querySelector('.row.current')?.title === 'Livros.base'`))
   await t.press('Nova base')
   await waitFor(`document.activeElement?.closest('header .name-input')`, 'nome da base')
   await t.fill('Tudo')
