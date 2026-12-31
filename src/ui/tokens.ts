@@ -13,15 +13,59 @@ function read(name: string) {
   return value
 }
 
-/** Um tamanho do tema, em pixels: size(28) lê --size-28. */
-export const size = (pixels: number) => parseFloat(read(`--size-${pixels}`))
+/** Os papéis de tamanho do tema. */
+export type SizeRole =
+  | 'mark-thick'
+  | 'grip'
+  | 'knob'
+  | 'icon'
+  | 'icon-large'
+  | 'indent'
+  | 'control-tiny'
+  | 'row-height'
+  | 'control-small'
+  | 'control-height'
+  | 'bar-height'
+  | 'control-large'
+  | 'control-xlarge'
+  | 'square-small'
+  | 'square'
+  | 'square-large'
+  | 'rail-width'
+  | 'switch-width'
+  | 'field-small'
+  | 'label-width'
+  | 'name-width'
+  | 'field-medium'
+  | 'field-wide'
+  | 'field-large'
+  | 'column-min'
+  | 'column'
+  | 'column-wide'
+  | 'side-width'
+  | 'panel-min'
+  | 'panel-max'
+  | 'popup-narrow'
+  | 'popup-width'
+  | 'popup-height'
+  | 'popup-height-tall'
+  | 'dialog-narrow'
+  | 'dialog'
+  | 'dialog-wide'
+  | 'dialog-page'
+  | 'cover-height'
+  | 'media-height'
+  | 'card-height'
+  | 'card-height-tall'
+  | 'face-width'
+  | 'pointer-width'
+  | 'pointer-height'
+
+/** Um tamanho do tema, em pixels, pelo papel: size('row-height') lê --row-height. */
+export const size = (role: SizeRole) => parseFloat(read(`--${role}`))
 
 /** Um espaço do tema, em pixels: space(8) lê --space-8. */
 export const space = (pixels: number) => parseFloat(read(`--space-${pixels}`))
-
-/** A altura de uma linha de lista e a de um campo, pelos papéis do tema. */
-export const rowHeight = () => parseFloat(read('--row-height'))
-export const controlHeight = () => parseFloat(read('--control-height'))
 
 /** A espessura de uma borda, e a de uma borda forte. */
 export const border = (kind: 'thin' | 'thick' = 'thin') => parseFloat(read(kind === 'thin' ? '--border' : '--border-thick'))

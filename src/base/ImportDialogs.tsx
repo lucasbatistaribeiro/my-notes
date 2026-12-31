@@ -55,7 +55,7 @@ export function PagesDialog({ paths, folders, chosen, action, onDone, onClose }:
       <div className="base-pick">
         <VirtualList
           items={[...items.folders.map((path) => ({ path, folder: true })), ...items.pages.map((path) => ({ path, folder: false }))]}
-          rowHeight={size(32)}
+          rowHeight={size('control-small')}
           render={({ path, folder }) => {
             const inside = covered(path)
             const list = folder ? 'folders' : 'pages'

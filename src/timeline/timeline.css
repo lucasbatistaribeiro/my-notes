@@ -10,18 +10,18 @@
 .time-year { fill: var(--road-year); font-variant-numeric: tabular-nums; }
 /* O ponto de apoio é o chão, no meio do cartão. */
 .time-card { position: absolute; top: 0; left: 0; width: 0; height: 0; transform-origin: 0 0; cursor: pointer; }
-.time-face { position: absolute; bottom: var(--space-20); left: calc(-1 * var(--size-200)); width: var(--size-400); }
+.time-face { position: absolute; bottom: var(--space-20); left: calc(-1 * var(--face-width) / 2); width: var(--face-width); }
 /* O reflexo pesa para desenhar, e de longe quase não aparece. */
-.mirrored .time-face { -webkit-box-reflect: below var(--size-24) linear-gradient(transparent 62%, color-mix(in srgb, black var(--mix-reflect), transparent)); }
+.mirrored .time-face { -webkit-box-reflect: below var(--space-24) linear-gradient(transparent 62%, color-mix(in srgb, black var(--mix-reflect), transparent)); }
 /* A seta nasce 3px dentro do cartão. Só encostada, a escala deixaria uma fresta entre os dois. */
-.time-face::after { content: ''; position: absolute; top: calc(100% - var(--space-4)); left: 50%; width: var(--size-28); height: var(--size-16); background: var(--card); clip-path: polygon(0 0, 100% 0, 100% var(--size-4), 50% 100%, 0 var(--size-4)); translate: -50% 0; }
+.time-face::after { content: ''; position: absolute; top: calc(100% - var(--space-4)); left: 50%; width: var(--pointer-width); height: var(--pointer-height); background: var(--card); clip-path: polygon(0 0, 100% 0, 100% var(--mark-thick), 50% 100%, 0 var(--mark-thick)); translate: -50% 0; }
 /* O contorno da seta: uma seta maior, atrás, que sobra um pouco de cada lado. */
-.selected .time-face::before { content: ''; position: absolute; top: 100%; left: 50%; border: solid transparent; border-width: var(--size-16) var(--size-20) 0; border-top-color: var(--accent); translate: -50% 0; }
-.time-card .card { height: auto; max-height: var(--size-400); box-shadow: var(--elevation-2); }
+.selected .time-face::before { content: ''; position: absolute; top: 100%; left: 50%; border: solid transparent; border-width: var(--pointer-height) calc((var(--pointer-width) + var(--space-12)) / 2) 0; border-top-color: var(--accent); translate: -50% 0; }
+.time-card .card { height: auto; max-height: var(--card-height); box-shadow: var(--elevation-2); }
 /* Com imagem, o cartão é mais alto, para caberem as mesmas propriedades. */
-.time-card .card:has(.card-picture) { max-height: var(--size-560); }
+.time-card .card:has(.card-picture) { max-height: var(--card-height-tall); }
 .time-card .card-body { min-height: 0; overflow: hidden; pointer-events: none; }
-.time-card.selected .card { outline: var(--size-4) solid var(--accent); }
+.time-card.selected .card { outline: var(--mark-thick) solid var(--accent); }
 .time-date { flex: none; padding: var(--space-8) var(--space-16); font-size: var(--type-title-m); line-height: var(--type-title-m-line); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; color: var(--on-accent); background: var(--accent); }
 .time-date:empty { display: none; }
 .time-now { position: absolute; top: var(--space-16); left: var(--space-20); display: flex; flex-direction: column; pointer-events: none; }
@@ -34,12 +34,12 @@
 .time-window { position: absolute; top: 0; bottom: 0; background: var(--hover); border: solid var(--group); border-width: 0 var(--border); }
 .time-mark { position: absolute; top: 0; }
 .time-mark small { position: absolute; top: var(--space-2); translate: -50% 0; font-size: var(--type-label-s); line-height: var(--type-label-s-line); white-space: nowrap; color: var(--muted); }
-.time-mark i { position: absolute; width: var(--size-8); height: var(--size-8); margin: var(--space-8) 0 0 calc(-1 * var(--space-4)); border-radius: var(--border-thick); rotate: 45deg; background: var(--group); }
+.time-mark i { position: absolute; width: var(--grip); height: var(--grip); margin: var(--space-8) 0 0 calc(-1 * var(--space-4)); border-radius: var(--border-thick); rotate: 45deg; background: var(--group); }
 .time-mark[data-front='true'] i { background: var(--accent); }
 /* As marcações: a área na pista e as bandeiras à esquerda. */
 .time-area-floor { fill: var(--mark); opacity: var(--opacity-wash); }
 .time-area-edge, .time-area-lines { fill: none; stroke: var(--mark); stroke-width: var(--border-thick); }
-.time-area-edge { stroke-width: var(--size-4); }
+.time-area-edge { stroke-width: var(--mark-thick); }
 .time-flag { position: absolute; display: flex; align-items: center; padding: 0 var(--space-8); font-size: var(--type-label-l); font-weight: var(--weight-strong); line-height: var(--leading-flat); color: var(--on-color); background: var(--mark); border-radius: var(--radius-small); }
 .time-flag:hover { color: var(--on-color); background: color-mix(in srgb, var(--mark) var(--mix-hover), white); }
 .time-flag > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: var(--leading-tight); }

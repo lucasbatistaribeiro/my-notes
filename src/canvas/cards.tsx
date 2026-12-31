@@ -328,7 +328,7 @@ export const Arrow = memo(function Arrow(props: EdgeProps<CardEdge>) {
         markerStart={markerStart}
         markerEnd={markerEnd}
         interactionWidth={24}
-        style={{ stroke: colorOf(color), strokeWidth: selected ? size(4) : border('thick') }}
+        style={{ stroke: colorOf(color), strokeWidth: selected ? size('mark-thick') : border('thick') }}
       />
       {(editing || label) && (
         <EdgeLabelRenderer>

@@ -1,4 +1,4 @@
-import { rowHeight, size, space } from '../ui/tokens'
+import { size, space } from '../ui/tokens'
 import { useEffect, useState } from 'react'
 import { platform, type TagCount } from '../platform'
 import { folderOf, isNote, titleOf } from '../vault/names'
@@ -10,7 +10,7 @@ import { Hint } from '../ui/messages'
 export const RIGHT_VIEWS = { links: 'Links', outline: 'Sumário', notes: 'Anotações', tags: 'Tags' }
 /** As quatro abas cabem inteiras. */
 /** A menor largura do painel direito. */
-export const rightMin = () => size(288)
+export const rightMin = () => size('panel-min')
 export type RightView = keyof typeof RIGHT_VIEWS
 
 const order = new Intl.Collator('pt-BR', { numeric: true })
@@ -88,7 +88,7 @@ export function RightPanel({ view, onView, path, backlinks, headings, notes, ver
         (backlinks.length ? (
           <VirtualList
             items={backlinks}
-            rowHeight={size(48)}
+            rowHeight={size('control-large')}
             render={(source) => (
               <button
                 key={source}
@@ -109,7 +109,7 @@ export function RightPanel({ view, onView, path, backlinks, headings, notes, ver
         (isPage && headings.length ? (
           <VirtualList
             items={headings}
-            rowHeight={rowHeight()}
+            rowHeight={size('row-height')}
             render={(heading) => (
               <button
                 key={heading.pos}
@@ -139,7 +139,7 @@ export function RightPanel({ view, onView, path, backlinks, headings, notes, ver
         (tags.length ? (
           <VirtualList
             items={tags}
-            rowHeight={rowHeight()}
+            rowHeight={size('row-height')}
             render={({ tag, count }) => (
               <button key={tag} className="item" title={`Buscar #${tag}`} onClick={() => onTag(tag)}>
                 <span className="ellipsis">#{tag}</span>

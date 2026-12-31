@@ -30,6 +30,13 @@ Como a aparência do My Notes é montada: os valores de design, os componentes c
 
 A interface usa só pretos, cinzas e brancos. A cor vem do conteúdo: capas, post-its, grifos e etiquetas.
 
+As cores têm duas camadas:
+
+- **Primitivas:** a paleta, no começo do `theme.css`. Os cinzas vão de `--gray-4` a `--gray-100`, pelo tom (0 é preto, 100 é branco). `--black-N` e `--white-N` são véus, pela opacidade. É o único lugar com cor escrita, e só o tema usa.
+- **Papéis:** dizem para que a cor serve e apontam para a paleta, uma para o tema claro e outra para o escuro. É o que as telas usam.
+
+Para mudar um cinza em todo lugar, mude a primitiva. Para mudar a cor de uma coisa só, aponte o papel dela para outra primitiva.
+
 | Variável | Para quê |
 |---|---|
 | `--frame` | O fundo da janela, atrás dos painéis |
@@ -119,22 +126,37 @@ Para um valor negativo, use `calc(-1 * var(--space-4))`.
 
 ## Tamanhos
 
-Largura, altura e posição usam `--size-N`, sempre na **tabuada do 4**: 4, 8, 12, 16, 20, 24, 28, 32, 36, 40 e assim por diante. O nome é a medida em pixels.
+Os tamanhos têm duas camadas, como no Material Design:
 
-O que se repete pela interface tem um **papel**, e as telas usam o papel, não o número:
+- **Primitivos:** `--size-N`, sempre na tabuada do 4. O nome é a medida em pixels. Só o `theme.css` usa.
+- **Papéis:** dizem para que o tamanho serve e apontam para um primitivo. É o que as telas usam.
 
-| Variável | Valor | Para quê |
+| Papel | Valor | Para quê |
 |---|---|---|
-| `--icon` | 16px | Ícones |
-| `--icon-large` | 20px | Ícones maiores, como os das barras do canvas |
-| `--row-height` | 28px | Linhas da árvore, abas e botões só com desenho |
-| `--control-height` | 36px | Campos, seletores e linhas das bases e das propriedades |
-| `--dialog-narrow`, `--dialog`, `--dialog-wide` | 480, 520 e 600px | A largura de uma janela |
-| `--dialog-page` | 680px | A largura de uma página de configurações |
+| `--mark-thick` | 4 | Uma barra de destaque: a citação, a linha de soltar, o contorno do cartão escolhido |
+| `--grip` | 8 | O que se arrasta ou enche: a borda de um painel, a barra de progresso |
+| `--knob` | 12 | Uma alça de canto |
+| `--icon`, `--icon-large` | 16 e 20 | Ícones, caixas de marcar e amostras de cor |
+| `--indent` | 20 | O recuo de cada nível da árvore |
+| `--control-tiny` | 24 | Um botão pequeno |
+| `--row-height` | 28 | Linhas da árvore, abas e botões só com desenho |
+| `--control-small` | 32 | Um botão ou uma opção |
+| `--control-height` | 36 | Campos, seletores e linhas das bases e das propriedades |
+| `--bar-height` | 40 | Barras |
+| `--control-large`, `--control-xlarge` | 48 e 56 | Linhas altas, como a de uma configuração |
+| `--square-small`, `--square`, `--square-large` | 32, 56 e 72 | O quadrado de um cofre |
+| `--field-small` a `--field-large` | 80 a 240 | Larguras de campos e rótulos (`--label-width`, `--name-width`, `--field-medium`, `--field-wide`) |
+| `--column-min`, `--column`, `--column-wide` | 60, 180 e 280 | Colunas de uma base |
+| `--side-width`, `--panel-min`, `--panel-max` | 240, 288 e 560 | Laterais e painéis |
+| `--popup-narrow`, `--popup-width` | 280 e 320 | A largura do que flutua |
+| `--popup-height`, `--popup-height-tall` | 320 e 400 | A altura do que flutua |
+| `--dialog-narrow`, `--dialog`, `--dialog-wide`, `--dialog-page` | 480 a 680 | A largura de uma janela |
+| `--cover-height`, `--media-height` | 220 e 480 | A capa de uma nota e uma imagem |
+| `--card-height`, `--card-height-tall` | 400 e 560 | Um cartão da timeline |
 
 Mudar a altura de todos os campos é mudar `--control-height`.
 
-Precisa de um tamanho que não existe? Crie a variável no `theme.css`, com um múltiplo de 4. A largura do texto de uma nota tem nomes próprios: `--note-narrow`, `--note-normal` e `--note-wide`.
+Precisa de um tamanho que não existe? Procure um papel que sirva. Se não houver, crie o papel no `theme.css`, apontando para um `--size-N`. A largura do texto de uma nota tem nomes próprios: `--note-narrow`, `--note-normal` e `--note-wide`.
 
 Quando uma medida depende de outras, escreva a conta: `calc((var(--control-height) - var(--icon)) / 2)` centraliza um ícone num campo.
 
@@ -231,14 +253,14 @@ Os diálogos usam `<dialog>`, que o navegador já põe por cima de tudo.
 O TypeScript não repete medidas, tempos nem cores. [`src/ui/tokens.ts`](../src/ui/tokens.ts) lê os valores do tema:
 
 ```ts
-import { ease, rowHeight, time } from '../ui/tokens'
+import { ease, size, time } from '../ui/tokens'
 
-rowHeight={rowHeight()}                                // --row-height
+rowHeight={size('row-height')}                         // --row-height
 element.animate(frames, { duration: time('move'), easing: ease() })
 ```
 
-- `size(28)`, `space(8)`, `border()`, `time('move')`, `ease()` e `layer('top')` devolvem o valor da variável de mesmo nome.
-- `rowHeight()` e `controlHeight()` devolvem os papéis `--row-height` e `--control-height`.
+- `size('row-height')` devolve um papel de tamanho. Não existe leitura pelo número.
+- `space(8)`, `border()`, `time('move')`, `ease()` e `layer('top')` devolvem o valor da variável de mesmo nome.
 - Chame dentro de um componente ou de uma função, nunca no topo do arquivo: o tema precisa estar carregado.
 - Cores no código ficam só em [`src/vault/colors.ts`](../src/vault/colors.ts).
 - Ficam de fora os números que não são de design: o tamanho que um cartão do canvas guarda no arquivo, as contas da perspectiva da timeline e o desenho de cada ícone.

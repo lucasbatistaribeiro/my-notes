@@ -1,5 +1,5 @@
 /** As páginas do cofre numa tabela ou em cards. Na tabela, cada linha é uma página, e cada coluna é uma propriedade dela. */
-import { controlHeight, size } from '../ui/tokens'
+import { size } from '../ui/tokens'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type FileEntry, type PageInfo, platform } from '../platform'
 import { Dialog } from '../ui/Dialog'
@@ -185,8 +185,8 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   ].flatMap((id) => columns.filter((column) => column.id === id))
   const columnOf = (id: string): Column => columns.find((column) => column.id === id) ?? { id, label: labelOf(id, data), type: 'text' }
   const [sizing, setSizing] = useState<{ id: string; width: number } | null>(null)
-  const widthOf = (id: string) => (sizing?.id === id ? sizing.width : (view.widths.get(id) ?? (id === NAME ? size(280) : size(180))))
-  const template = `${view.columns.map((id) => `${widthOf(id)}px`).join(' ')} ${size(36)}px`
+  const widthOf = (id: string) => (sizing?.id === id ? sizing.width : (view.widths.get(id) ?? (id === NAME ? size('column-wide') : size('column'))))
+  const template = `${view.columns.map((id) => `${widthOf(id)}px`).join(' ')} ${size('control-height')}px`
 
   // Mudanças nas páginas, uma por vez
   const queue = useRef<Promise<unknown>>(Promise.resolve())
@@ -801,7 +801,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
         <div key={at} ref={box} className="base-table" role="grid" aria-label={titleOf(file.path)} aria-rowcount={rows.length + 1} aria-colcount={view.columns.length} style={{ '--columns': template, '--pinned': `${view.columns[0] === NAME ? widthOf(NAME) : 0}px` } as React.CSSProperties}>
           <VirtualList
             items={rows}
-            rowHeight={controlHeight()}
+            rowHeight={size('control-height')}
             show={show}
             header={
               <div className="base-row base-head" role="row">
@@ -841,10 +841,10 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
                           if (!sizing) return
                           const { left } = event.currentTarget.parentElement!.getBoundingClientRect()
                           // Dentro de uma página, a base acompanha o zoom dela.
-                          setSizing({ id, width: Math.max(size(60), Math.round((event.clientX - left) / event.currentTarget.currentCSSZoom)) })
+                          setSizing({ id, width: Math.max(size('column-min'), Math.round((event.clientX - left) / event.currentTarget.currentCSSZoom)) })
                         }}
                         onLostPointerCapture={() => {
-                          if (sizing && sizing.width !== (view.widths.get(id) ?? (id === NAME ? size(280) : size(180)))) doc.setWidth(at, id, sizing.width)
+                          if (sizing && sizing.width !== (view.widths.get(id) ?? (id === NAME ? size('column-wide') : size('column')))) doc.setWidth(at, id, sizing.width)
                           setSizing(null)
                         }}
                       />

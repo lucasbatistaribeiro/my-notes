@@ -108,7 +108,7 @@ testCanvas(async ({ t, run, key, waitFor, tap, drag, boxOf, frame, page }) => {
   await tap({ x: note.x + note.width / 2, y: note.y + note.height / 2 })
   check('um comentário aparece ao clicar', await soon(() => run(`(() => { const p = ${pageOf(2)}.querySelector('.popup'); return !!p?.checkVisibility() && p.textContent.includes('Um comentário') })()`)), await run(`${pageOf(2)}.querySelector('.annotationLayer').outerHTML`))
   const paper = () => run(`(() => { const page = getComputedStyle(${pageOf(2)}); const note = getComputedStyle(${pageOf(2)}.querySelector('.popup')); return [page.backgroundColor, note.backgroundColor, note.color, note.borderTopColor].join(' | ') })()`)
-  check('a folha e o comentário são claros nos dois temas', (await paper()) === 'rgb(255, 255, 255) | rgb(255, 255, 255) | rgb(26, 26, 26) | rgb(218, 218, 218)', await paper())
+  check('a folha e o comentário são claros nos dois temas', (await paper()) === 'rgb(255, 255, 255) | rgb(255, 255, 255) | rgb(26, 26, 26) | rgb(217, 217, 217)', await paper())
 
   // Busca
   key('f', ['control'])
