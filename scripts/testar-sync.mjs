@@ -132,11 +132,11 @@ const equal = (a, b) => {
   return [...names].filter((name) => x[name] !== y[name])
 }
 /** Sincroniza até ninguém ter mais nada a enviar ou receber. */
-async function settle(devices) {
+async function settle(devices, options) {
   for (let turn = 0; turn < 12; turn++) {
     let work = 0
     for (const device of devices) {
-      const { sent, received } = await device.sync()
+      const { sent, received } = await device.sync(options)
       work += sent + received
     }
     if (!work) return true
@@ -387,6 +387,7 @@ const tests = {
   async 'apagado durante o envio'() {
     const [pc, cel] = await vault()
     pc.write('Nota.md', 'um\n')
+    pc.write('Outra.md', 'outra\n')
     await settle([pc, cel])
     pc.write('Nota.md', 'um\neditado aqui\n')
     cel.remove('Nota.md')
@@ -578,13 +579,16 @@ const tests = {
       },
       async () => {
         const [pc, cel] = await shared('primeira\n')
+        // Com outra nota, não é o cofre inteiro que some, e o app não pergunta.
+        pc.write('Fica.md', 'fica\n')
+        await settle([pc, cel])
         cel.remove('Nota.md')
         pc.write('Nota.md', 'segunda\n')
         await pc.sync()
         const fell = await crash(cel, { file: 'Nota' })
         pc.write('Nota.md', 'terceira\n')
         await pc.sync()
-        await sameEverywhere('apagada aqui e editada lá: a queda ao receber não cria cópia', [cel, pc], () => fell && only(cel, 'Nota.md', 'terceira\n'))
+        await sameEverywhere('apagada aqui e editada lá: a queda ao receber não cria cópia', [cel, pc], () => fell && cel.names().join() === 'Fica.md,Nota.md' && cel.read('Nota.md') === 'terceira\n')
       },
       async () => {
         const [pc, cel] = await vault()
@@ -592,7 +596,7 @@ const tests = {
         await pc.sync()
         const fell = await crash(cel, { file: 'Nota' })
         pc.remove('Nota.md')
-        await pc.sync()
+        await pc.sync({ allowMassDelete: 1 })
         await sameEverywhere('nota apagada no outro depois da queda não volta', [cel, pc], () => fell && !cel.names().length)
       },
       // Daqui para baixo, há texto dos dois lados. Uma cópia a mais é aceita, mas nada pode sumir.
@@ -728,6 +732,94 @@ const tests = {
     await rounds()
     check('um arquivo com erro não é enviado nem trocado', cel.read('.mynotes/settings.json') === '{"theme": "da' && pc.read('.mynotes/settings.json') === good)
     check('sem versão anterior, vale o servidor, e o que só existe aqui fica', JSON.stringify(mergeConfig({ a: 1, b: 2 }, null, { a: 9, c: 3 })) === '{"a":9,"b":2,"c":3}')
+  },
+
+  async 'cofre pequeno que some'() {
+    const [pc, cel] = await vault()
+    for (const name of ['A.md', 'B.md', 'C.md']) pc.write(name, `${name}\n`)
+    await settle([pc, cel])
+    pc.remove('A.md')
+    await pc.sync()
+    await cel.sync()
+    check('apagar uma nota de um cofre pequeno não pergunta nada', cel.names().join() === 'B.md,C.md', cel.names())
+    cel.write('D.md', 'nova\n')
+    await cel.sync()
+    for (const name of pc.names()) pc.remove(name)
+    check('um cofre pequeno que some inteiro não é apagado no servidor', (await fails(pc.sync())) === 'mass-delete')
+    check('e a nota nova do outro aparelho não esconde o sumiço', (await fails(pc.sync())) === 'mass-delete' && !pc.names().length, pc.names())
+    await cel.sync()
+    check('o outro aparelho continua com tudo', cel.names().length === 3, cel.names())
+    await pc.engine.restoreMissing()
+    await pc.sync()
+    check('trazer de volta recupera um cofre pequeno', !equal(pc, cel).length && pc.names().length === 3, pc.names())
+    for (const name of pc.names()) pc.remove(name)
+    await pc.sync({ allowMassDelete: 3 })
+    await cel.sync({ allowMassDelete: true })
+    check('confirmado, um cofre pequeno pode ser esvaziado', !cel.names().length, cel.names())
+  },
+
+  async 'versão do servidor'() {
+    const [pc, cel] = await vault()
+    pc.write('Nota.md', 'um\n')
+    await settle([pc, cel])
+    const doc = await couch.request('GET', `/${pc.vault}/vault`)
+    const { rev } = await couch.request('PUT', `/${pc.vault}/vault`, { ...doc, schemaVersion: 2 })
+    pc.write('Nota.md', 'dois\n')
+    check('um cofre de um app mais novo não sincroniza', (await fails(pc.sync())) === 'version')
+    check('e o app diz para atualizar', await pc.sync().then(() => false, (error) => /Atualize o app/.test(error.message)))
+    const { rows } = await couch.request('GET', `/${pc.vault}/_all_docs?include_docs=true`)
+    check('nada é gravado nele', pc.read('Nota.md') === 'dois\n' && rows.find(({ id }) => id.startsWith('file_')).doc.content === 'um\n')
+    await couch.request('PUT', `/${pc.vault}/vault`, { ...doc, _rev: rev })
+    await sameEverywhere('com a versão certa, continua de onde parou', [pc, cel], () => cel.read('Nota.md') === 'dois\n')
+  },
+
+  async 'data de criação'() {
+    const [pc, cel, novo] = await vault(['pc', 'celular', 'novo'])
+    const born = (device, name) => statSync(device.path(name)).birthtimeMs
+    const near = (a, b) => Math.abs(a - b) < 1000
+    pc.write('Ação.md', 'um\n')
+    pc.write('Foto.png', randomBytes(3000))
+    const first = born(pc, 'Ação.md')
+    await new Promise((done) => setTimeout(done, 3000))
+    await pc.sync()
+    await cel.sync()
+    check('a data de criação chega ao outro aparelho', near(born(cel, 'Ação.md'), first) && near(born(cel, 'Foto.png'), first), [first, born(cel, 'Ação.md'), born(cel, 'Foto.png')])
+    const quiet = [await cel.sync(), await pc.sync(), await cel.sync()]
+    check('acertar a data não conta como edição', quiet.every((r) => r.sent + r.received === 0), quiet)
+    // Como faz um programa que apaga e cria de novo ao salvar.
+    cel.remove('Ação.md')
+    await new Promise((done) => setTimeout(done, 50))
+    cel.write('provisório', 'um\ndo celular\n')
+    cel.rename('provisório', 'Ação.md')
+    await cel.sync()
+    await pc.sync()
+    await novo.sync()
+    check('editar num aparelho não muda a data em nenhum', [pc, cel, novo].every((device) => near(born(device, 'Ação.md'), first) && device.read('Ação.md') === 'um\ndo celular\n'), [pc, cel, novo].map((device) => born(device, 'Ação.md') - first))
+    const { rows } = await couch.request('GET', `/${pc.vault}/_all_docs?include_docs=true`)
+    const { doc } = rows.find((row) => row.doc.path === 'Ação.md')
+    await couch.request('PUT', `/${pc.vault}/${doc._id}`, { ...doc, created: 'ontem' })
+    await sameEverywhere('uma data sem sentido no servidor é ignorada', [pc, cel, novo], () => near(born(pc, 'Ação.md'), first))
+  },
+
+  async 'cópia antiga do servidor'() {
+    const [pc, cel] = await vault()
+    pc.write('Nota.md', 'primeira\n')
+    pc.write('Igual.md', 'igual\n')
+    pc.write('Apagada.md', 'apagada\n')
+    await settle([pc, cel])
+    const { rows } = await couch.request('GET', `/${pc.vault}/_all_docs?include_docs=true`)
+    pc.write('Nota.md', 'segunda, depois da cópia\n')
+    pc.write('Nova.md', 'nova\n')
+    pc.remove('Apagada.md')
+    await settle([pc, cel])
+    // O mesmo que "instalar.sh voltar": os documentos de antes, com as revisões de antes, e outro número no cofre.
+    await couch.request('DELETE', `/${pc.vault}`)
+    await couch.request('PUT', `/${pc.vault}`)
+    await couch.request('PUT', `/${pc.vault}/_security`, { admins: { names: [], roles: [] }, members: { names: [couch.app.user], roles: [] } })
+    await couch.request('POST', `/${pc.vault}/_bulk_docs`, { new_edits: false, docs: rows.map(({ doc }) => (doc._id === 'vault' ? { ...doc, instance: 'outro' } : doc)) })
+    await sameEverywhere('com uma cópia antiga no servidor, os aparelhos ficam iguais', [pc, cel])
+    const texts = pc.names().map((name) => pc.read(name))
+    check('e nenhum texto se perde', ['primeira\n', 'segunda, depois da cópia\n', 'nova\n', 'igual\n'].every((text) => texts.includes(text)) && texts.filter((text) => text === 'igual\n').length === 1, pc.files())
   },
 
   async 'sumiço'() {
@@ -918,7 +1010,7 @@ async function random(seed) {
       Object.assign(device.net, { online: true, dropReplies: 0 })
     }
   }
-  const quiet = await settle(devices)
+  const quiet = await settle(devices, { allowMassDelete: true })
   trace('fim')
   const different = [equal(devices[0], devices[1]), equal(devices[0], devices[2])].flat()
   const kept = new Set(Object.values(devices[0].files()).flatMap(tokens))

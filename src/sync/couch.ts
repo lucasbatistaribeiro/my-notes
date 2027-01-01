@@ -13,12 +13,14 @@ export interface RemoteFile {
   size: number
   /** Quando o arquivo mudou no aparelho de origem. Decide qual versão é a mais recente num conflito. */
   mtime: number
+  /** Quando o arquivo foi criado no primeiro aparelho. Falta no que foi enviado antes de ela existir. */
+  created?: number
   /** Texto de até 1 MB. O resto vai como anexo. */
   content?: string
   _attachments?: Record<string, { content_type: string; data?: string; stub?: boolean }>
 }
 
-export type SyncErrorKind = 'offline' | 'auth' | 'server' | 'mass-delete' | 'vault'
+export type SyncErrorKind = 'offline' | 'auth' | 'server' | 'mass-delete' | 'vault' | 'version'
 
 export class SyncError extends Error {
   constructor(
@@ -31,6 +33,8 @@ export class SyncError extends Error {
   }
 }
 
+/** O formato do que fica no servidor. Sobe quando um app antigo não puder mais gravar nele. */
+export const SCHEMA = 1
 export const ATTACHMENT = 'conteudo'
 const TIMEOUT = 60_000
 
@@ -95,14 +99,18 @@ export class Couch {
     throw new SyncError(response.status >= 500 ? 'offline' : 'server', `O servidor respondeu ${response.status} ${reason}`.trim())
   }
 
-  /** Identifica o banco. Se ele for recriado, o que o aparelho sabia deixa de valer. */
+  /** Identifica o banco. Se ele for recriado, o que o aparelho sabia deixa de valer. Para antes de tudo se o formato for de um app mais novo. */
   async instance(): Promise<string> {
-    const read = () => this.send<{ instance?: string }>('GET', '/vault', { accept: [404] })
+    const read = () => this.send<{ instance?: string; schemaVersion?: unknown }>('GET', '/vault', { accept: [404] })
     let found = await read()
     if (found.status === 404) {
-      const body = { schemaVersion: 1, instance: crypto.randomUUID() }
+      const body = { schemaVersion: SCHEMA, instance: crypto.randomUUID() }
       await this.send('PUT', '/vault', { body, accept: [409] })
       found = await read()
+    }
+    const { schemaVersion = 1 } = found.body
+    if (typeof schemaVersion !== 'number' || schemaVersion > SCHEMA) {
+      throw new SyncError('version', 'Este cofre foi sincronizado por uma versão mais nova do My Notes. Atualize o app neste computador para continuar')
     }
     if (!found.body.instance) throw new SyncError('server', 'Este banco não é de um cofre')
     return found.body.instance

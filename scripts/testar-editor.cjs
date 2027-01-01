@@ -1,5 +1,5 @@
 // Propriedades, menu /, sugestões, formatação e anexos. Iniciado por testar.mjs.
-const { existsSync, readdirSync, readFileSync, writeFileSync } = require('node:fs')
+const { existsSync, readdirSync, readFileSync, statSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { start, sleep, until } = require('./driver.cjs')
 
@@ -62,12 +62,14 @@ async function main() {
   check('com o tipo de cada uma', (await run(`[...document.querySelectorAll('.prop select')].map((e) => e.value).join()`)) === 'text,number,check,date,list,other,text')
   await t.saved()
   check('abrir não altera o arquivo', read('Props.md') === note(front))
+  const { birthtimeMs } = statSync(at('Props.md'))
   await field('Valor de título')
   await write("D'água: 1")
   await yamlIs('mudar um texto mantém aspas, comentário e o resto', step("título:   'Uma nota'  # comentário", "título: 'D''água: 1' # comentário"))
   await field('Valor de nota')
   await write('8.5')
   await yamlIs('mudar um número', step('nota: 7', 'nota: 8.5'))
+  check('salvar mantém a data de criação', statSync(at('Props.md')).birthtimeMs === birthtimeMs, statSync(at('Props.md')).birthtimeMs - birthtimeMs)
   await run(`document.querySelector('[aria-label="Valor de lida"]').click()`)
   await yamlIs('marcar a caixa', step('lida: false', 'lida: true'))
   await field('Valor de tags')

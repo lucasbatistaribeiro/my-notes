@@ -11,7 +11,7 @@ echo "127.0.0.1 $D" >>/etc/hosts
 
 bash "$aqui/instalar.sh" 203.0.113.5 >/dev/null 2>&1; confere 'recusa um número de IP' $? 1
 [ ! -e /opt/my-notes ]; confere 'e não deixa nada para trás' $? 0
-bash "$aqui/instalar.sh" "https://$D/" || { echo 'FALHA instalar'; exit 1; }
+bash "$aqui/instalar.sh" "https://$D/" || { echo 'FALHA instalar. Quem usa as portas:'; ss -Hltnp '( sport = :80 or sport = :443 )'; exit 1; }
 # shellcheck disable=SC1091
 . /opt/my-notes/.env
 pede() { local quem=$1; shift; curl -sk -o /tmp/corpo -w '%{http_code}' ${quem:+-u "$quem"} "$@"; }
@@ -58,5 +58,32 @@ confere 'e os cofres' "$(pede "$app" "$url/$V/file_2")" 200
 systemctl restart docker; sleep 5
 for _ in $(seq 1 30); do [ "$(pede "$app" "$url/$V/file_2")" = 200 ] && break; sleep 2; done
 confere 'depois de reiniciar, volta sozinho' "$(pede "$app" "$url/$V/file_2")" 200
+# Cópia, aparelho perdido e volta.
+confere 'o cofre ganha um número' "$(pede "$app" -X PUT "${json[@]}" -d '{"schemaVersion":1,"instance":"antes","name":"Diário \"A\" & cia"}' "$url/$V/vault")" 201
+cd /tmp || exit 1
+bash "$aqui/instalar.sh" copiar /tmp/copia.tar.gz || falhas=$((falhas + 1))
+confere 'a cópia é só de quem a fez' "$(stat -c %a /tmp/copia.tar.gz)" 600
+bash "$aqui/instalar.sh" copiar /tmp/copia.tar.gz >/dev/null 2>&1; confere 'e outra não passa por cima dela' $? 1
+confere 'depois da cópia, o servidor volta a responder' "$(pede "$app" "$url/$V/file_2")" 200
+rev=$(grep -o '"_rev":"[^"]*' /tmp/corpo | cut -d'"' -f4)
+confere 'uma nota muda depois da cópia' "$(pede "$app" -X PUT "${json[@]}" -d "{\"_rev\":\"$rev\",\"path\":\"b.md\",\"content\":\"mudou\"}" "$url/$V/file_2")" 201
+
+bash "$aqui/instalar.sh" trocar-senha || falhas=$((falhas + 1))
+# shellcheck disable=SC1091
+. /opt/my-notes/.env
+novo="$APP_USUARIO:$APP_SENHA"
+confere 'o aparelho perdido não entra mais' "$(pede "$app" "$url/$V/file_2")" 401
+confere 'com a senha nova, entra' "$(pede "$novo" "$url/$V/file_2")" 200
+
+echo | bash "$aqui/instalar.sh" voltar /tmp/copia.tar.gz >/dev/null 2>&1; confere 'sem confirmar, nada volta' $? 1
+echo sim | bash "$aqui/instalar.sh" voltar /tmp/copia.tar.gz || falhas=$((falhas + 1))
+confere 'a cópia volta, com a senha nova' "$(pede "$novo" "$url/$V/file_2")" 200
+grep -q '"content":"oi"' /tmp/corpo; confere 'e com o texto de antes' $? 0
+confere 'o aparelho perdido continua fora' "$(pede "$app" "$url/$V/file_2")" 401
+pede "$novo" "$url/$V/vault" >/dev/null
+grep -q '"instance":"antes"' /tmp/corpo; confere 'os aparelhos percebem que o servidor voltou no tempo' $? 1
+grep -qF 'Diário \"A\" & cia' /tmp/corpo; confere 'e o nome do cofre fica igual' $? 0
+echo lixo >/tmp/ruim; echo sim | bash "$aqui/instalar.sh" voltar /tmp/ruim >/dev/null 2>&1; confere 'um arquivo que não é cópia é recusado' $? 1
+confere 'e o servidor continua de pé' "$(pede "$novo" "$url/$V/file_2")" 200
 if [ "$falhas" != 0 ]; then echo "$falhas falha(s)"; exit 1; fi
 echo 'Tudo certo'

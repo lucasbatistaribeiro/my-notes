@@ -289,6 +289,9 @@ O comando `servidor/instalar.sh` prepara uma VPS com Ubuntu ou Debian.
 - **Só passam os caminhos que o app usa:** `/_up`, `/_session`, `/my_notes` e `/vault_…`. Um caminho novo no app precisa entrar também no `Caddyfile`.
 - **Dois usuários**, com nome e senha sorteados: o administrador, que cria os cofres, e o do app, que só lê e grava os que foram liberados para ele. O nome é sorteado porque o CouchDB bloqueia um usuário depois de várias senhas erradas.
 - **Rodar de novo** atualiza tudo e mantém `.env`, onde ficam as senhas.
+- **Cópia de segurança:** `instalar.sh copiar` para o banco por alguns segundos e guarda os cofres e as senhas num arquivo. Ele precisa ser baixado para fora da VPS e guardado com cuidado, porque nada nele é cifrado.
+- **Voltar uma cópia:** `instalar.sh voltar <arquivo>` troca os cofres do servidor pelos da cópia, na mesma VPS ou numa nova. Cada cofre ganha outro `instance`, e por isso os aparelhos comparam tudo de novo em vez de trocar as notas novas pelas antigas. O que mudou depois da cópia fica, e um mesmo arquivo com dois textos vira uma cópia de conflito. Um arquivo apagado depois da cópia volta. Se algo falhar no meio, o servidor volta ao que era.
+- **Aparelho perdido:** `instalar.sh trocar-senha` cria outro usuário do app, com acesso aos mesmos cofres, e tira o antigo. O nome também muda, porque as tentativas do aparelho perdido com a senha errada bloqueariam os outros. Depois, cada aparelho precisa ser conectado de novo. As notas que já estavam no aparelho perdido continuam nele.
 - **Teste:** `servidor/testar.sh` instala de verdade numa máquina descartável do GitHub Actions, com e sem o Docker já instalado, sempre que a pasta `servidor` muda. O certificado do teste é interno. O da Let's Encrypt só é pedido numa VPS real.
 
 ### Cofres na nuvem
@@ -321,6 +324,7 @@ erDiagram
         string content "texto de até 1 MB"
         string hash
         number mtime
+        number created
     }
 
     ANEXO {
@@ -333,6 +337,7 @@ erDiagram
 - A ligação entre caminho e identificador, junto com a última versão sincronizada de cada arquivo de texto, fica no aparelho.
 - Notas, canvas, timelines, bases e anexos sincronizam. Lixeira e pastas vazias não.
 - As configurações, a ordem da árvore e a aparência do cofre vão em documentos próprios, com `_id` começado por `config_`. As duas primeiras se juntam campo a campo. Se o mesmo campo mudou nos dois lados, vale o que já está no servidor.
+- A data de criação do primeiro aparelho vai junto, em `created`, e os outros a dão ao arquivo que chega. A das pastas não vai.
 - O limite é de 20 MB por arquivo. Acima disso, o arquivo fica só no aparelho.
 - Um cofre na nuvem ocupa mais espaço no aparelho, porque a última versão sincronizada das notas e dos canvas também é guardada. Imagens e outros binários não são duplicados.
 - Se o banco do servidor for recriado, o `instance` muda. O aparelho compara tudo de novo, sem apagar nada.
@@ -347,7 +352,8 @@ O motor fala com o CouchDB por HTTP, com `fetch`, sem o PouchDB: a pasta e o SQL
 
 ### Proteções
 
-- Se mais da metade dos arquivos (e mais de 20) sumir da pasta, nada é apagado no servidor sem confirmação. O app avisa e oferece trazer tudo de volta ou apagar lá também. A confirmação vale só para a quantidade mostrada.
+- Se o cofre inteiro sumir da pasta, de qualquer tamanho, ou mais da metade dos arquivos (e mais de 20), nada é apagado no servidor sem confirmação. O cofre inteiro é conferido antes de receber, para um arquivo que chega não esconder o sumiço. O app avisa e oferece trazer tudo de volta ou apagar lá também. A confirmação vale só para a quantidade mostrada.
+- O `schemaVersion` é conferido a cada rodada. Se for maior que o `SCHEMA` de `src/sync/couch.ts`, o app para antes de ler ou gravar qualquer arquivo e pede a atualização. Ele sobe quando uma versão antiga do app não puder mais gravar no mesmo servidor.
 - Se a pasta do cofre não for encontrada ou não puder ser lida, a sincronização para.
 - O que foi apagado em outro aparelho vai para a lixeira.
 - Um caminho recebido do servidor nunca é gravado fora do cofre nem em pastas com ponto.
@@ -372,7 +378,7 @@ As cópias aparecem em Configurações, Sincronização, e são reconhecidas pel
 
 ## Regras de negócio
 
-- **Salvar:** 800 ms depois da última tecla, e na hora ao trocar de aba, trocar de cofre ou sair. A gravação usa um arquivo temporário e depois troca, para não corromper a nota.
+- **Salvar:** 800 ms depois da última tecla, e na hora ao trocar de aba, trocar de cofre ou sair. A gravação usa um arquivo temporário e depois troca, para não corromper a nota. A data de criação continua a mesma, com um recurso do Windows explicado em `tempFor`, em `electron/files.ts`. Dentro do OneDrive e de serviços parecidos, ela ainda vira a da última gravação.
 - **Arquivo mudou fora do app:** sem edição pendente, a tela atualiza. Com edição pendente, o app pergunta qual versão manter.
 - **Renomear ou mover:** atualiza os links `[[ ]]` e `[texto](nota.md)` e os cartões de canvas que apontam para o arquivo.
 - **Nomes repetidos:** `[[Nota]]` leva à nota mais perto da raiz do cofre e, se empatar, à primeira em ordem alfabética. Ao atualizar um link, o app usa o caminho completo quando o nome sozinho levaria a outra nota.

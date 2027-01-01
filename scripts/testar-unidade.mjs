@@ -1,7 +1,7 @@
 // O que é puro e antes só era conferido pela janela: nomes, ordem da árvore, abas, operações do canvas, marcações, junção da sincronização, gravação de arquivos, observação da pasta, o arquivo aberto, as páginas do cofre, a procura de cartões do canvas e o texto dos cartões da timeline.
 import { EventEmitter } from 'node:events'
 import { mock } from 'node:test'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { load } from './carregar.mjs'
@@ -276,6 +276,13 @@ try {
   check('recriar um arquivo que voltou a existir é recusado', !refused.ok && refused.reason === 'changed' && readFileSync(file, 'utf8') === 'ação')
   const recreated = await writeText(join(root, 'Pasta', 'Apagada.md'), 'de volta', '')
   check('recriar um arquivo apagado por fora funciona', recreated.ok && readFileSync(join(root, 'Pasta', 'Apagada.md'), 'utf8') === 'de volta')
+  // Só o Windows deixa manter a data de criação de um arquivo trocado por outro.
+  if (process.platform === 'win32') {
+    const { birthtimeMs } = statSync(file)
+    await new Promise((done) => setTimeout(done, 50))
+    for (const text of ['um', 'dois', 'ação']) await writeText(file, text, hashOf(readFileSync(file, 'utf8')))
+    check('salvar não muda a data de criação', readFileSync(file, 'utf8') === 'ação' && statSync(file).birthtimeMs === birthtimeMs, [statSync(file).birthtimeMs, birthtimeMs])
+  }
   writeFileSync(join(root, 'bom.md'), Buffer.from([0xef, 0xbb, 0xbf, 0x6f, 0x69]))
   check('o BOM continua no texto, para voltar ao arquivo', (await readText(join(root, 'bom.md'))).text === '\uFEFFoi')
   writeFileSync(join(root, 'latin1.md'), Buffer.from([0x61, 0xe7, 0xe3, 0x6f]))

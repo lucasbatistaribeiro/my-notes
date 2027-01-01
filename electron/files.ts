@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream } from 'node:fs'
-import { mkdir, open, readFile, realpath, rename, rm } from 'node:fs/promises'
+import { link, mkdir, open, readFile, realpath, rename, rm, unlink } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { cloudFolder } from '../src/vault/names'
 import type { FileContent, FilePart, WriteResult } from '../src/platform/types'
 
 export const sha = (data: Buffer) => createHash('sha1').update(data).digest('hex')
@@ -110,12 +111,25 @@ export async function renameWithRetry(from: string, to: string, stillValid: () =
 export const isTemp = (name: string) => /^\.(mynotes|mynotion)-[\da-f-]{36}\.tmp$/.test(name)
 
 /**
+ * O Windows devolve a data de criação a um arquivo que nasce com um nome que acabou de sair da pasta. Um segundo nome,
+ * criado e tirado em seguida, passa a data do original ao temporário, que fica no lugar dele.
+ * Numa pasta de nuvem não: o OneDrive não aceita arquivos com dois nomes.
+ */
+async function tempFor(file: string, replaces: boolean): Promise<string> {
+  const name = () => join(dirname(file), `.mynotes-${randomUUID()}.tmp`)
+  const temp = name()
+  if (!replaces || cloudFolder(file) || !(await link(file, temp).then(() => true, () => false))) return temp
+  // Se o nome não sai, ele ainda é o arquivo original, e nada pode ser gravado nele.
+  return unlink(temp).then(() => temp, name)
+}
+
+/**
  * Grava num arquivo temporário e troca, para uma queda no meio não corromper o arquivo.
  * Só troca se o arquivo ainda tiver o hash esperado. Com null, ele não pode existir.
  */
 export async function replaceFile(file: string, data: Buffer, expectedHash: string | null): Promise<boolean> {
-  const temp = join(dirname(file), `.mynotes-${randomUUID()}.tmp`)
   await mkdir(dirname(file), { recursive: true })
+  const temp = await tempFor(file, expectedHash !== null)
   try {
     const handle = await open(temp, 'wx')
     try {
