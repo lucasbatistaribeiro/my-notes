@@ -258,7 +258,9 @@ principal() {
 
 precisa_do_servidor() {
   conferir_sistema
-  [ -f "$PASTA/compose.yaml" ] && [ -d "$PASTA/dados" ] || parar 'o servidor ainda não foi instalado aqui. Rode antes: sudo bash instalar.sh'
+  if [ ! -f "$PASTA/compose.yaml" ] || [ ! -d "$PASTA/dados" ]; then
+    parar 'o servidor ainda não foi instalado aqui. Rode antes: sudo bash instalar.sh'
+  fi
   ler_senhas
 }
 
