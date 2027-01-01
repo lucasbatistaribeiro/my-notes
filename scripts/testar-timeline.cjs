@@ -301,7 +301,7 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   check('e uma na data muda a página de lugar', await soon(async () => (await marks()).startsWith('G000, 1500 | G002, 1502 | G003')), (await marks()).slice(0, 80))
   await calm()
   const after = log.length
-  const open = await tabs()
+  const tabsBefore = await tabs()
   await doubleTap(await middle('G000'))
   await soon(async () => (await tabs()) === open + 1 && (await run(`document.querySelector('header .title')?.textContent`)) === 'G000')
   key('Tab', ['control', 'shift'])
@@ -549,4 +549,14 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   key('Escape')
   await row('Errada.timeline')
   check('uma timeline com erro avisa e não é alterada', (await soon(async () => (await t.text('.empty')).includes('erro no arquivo'))) && read('Errada.timeline') === '{"nodes":[{"file":1}]}')
+
+  // Só com o teclado
+  await row('Linha.timeline')
+  await home()
+  const inFront = await run(`[...document.querySelectorAll('.time-card')].sort((a, b) => b.style.zIndex - a.style.zIndex)[0].querySelector('.card-title').textContent`)
+  await run(`document.querySelector('.time-strip').focus()`)
+  check('a faixa de baixo recebe o foco', await run(`document.activeElement.matches('.time-strip')`))
+  const count = await tabs()
+  key('Return')
+  check('Enter, sem nenhum cartão escolhido, abre o da frente', (await soon(async () => (await tabs()) === count + 1)) && (await soon(async () => (await t.text('header .title')) === inFront)), `${inFront} ${await t.text('header .title')}`)
 })

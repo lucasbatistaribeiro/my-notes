@@ -11,10 +11,13 @@
 .base-views > .labeled { flex: none; max-width: var(--field-large); color: var(--muted); }
 .base-views > [aria-pressed='true'] { color: var(--text); font-weight: var(--weight-strong); }
 .base-views .name-input { flex: 0 0 var(--field-wide); }
-.base-bar { flex: none; display: flex; align-items: center; gap: var(--gap-xs); padding: var(--inset-xs) var(--inset-m) var(--inset-s); }
+.base-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-xs); padding: var(--inset-xs) var(--inset-m) var(--inset-s); }
 .base-bar .labeled { flex: none; max-width: var(--field-large); }
-.base-count { flex: 1; min-width: 0; margin-left: var(--gap-s); font-size: var(--type-body-s); line-height: var(--type-body-s-line); white-space: nowrap; }
+.base-count { flex: 1 0 auto; margin-left: var(--gap-s); font-size: var(--type-body-s); line-height: var(--type-body-s-line); white-space: nowrap; }
+/* Sem espaço na linha, estes descem juntos, e ficam à direita. */
+.base-end { display: flex; align-items: center; gap: var(--gap-xs); margin-left: auto; }
 .base-new, .base-new:hover { margin-left: var(--gap-s); padding: var(--inset-s) var(--inset-m) var(--inset-s) var(--inset-s); font-weight: var(--weight-strong); background: var(--accent); color: var(--on-accent); }
+.base-new:focus-visible { outline-color: var(--on-accent); outline-offset: calc(-1 * var(--offset-xs)); }
 .base > .hint { margin: 0 var(--gap-xl) var(--gap-s); }
 :is(.base-table, .base-cards) { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; border-top: var(--border) solid var(--line); }
 .base-table .list { padding: 0; overflow: auto; scroll-padding: var(--control-height) var(--control-height) 0 var(--pinned); }
@@ -46,6 +49,9 @@
 .base-cards-row { display: grid; gap: var(--gap-l); padding-bottom: var(--inset-l); }
 .base-card { min-width: 0; border-width: var(--border); border-color: var(--line); cursor: pointer; }
 .base-card:hover { border-color: var(--group); }
+/* O foco fica no nome, e o anel mostra o card inteiro. */
+.base-card:has(.base-name:focus-visible) { outline: var(--border-thick) solid var(--accent); }
+.base-card .base-name:focus-visible { outline: none; }
 /* O campo do nome, com o aviso dele, pode ser maior que o card. */
 .base-card:has(.name-input) { overflow: visible; }
 .base-card-image { flex: none; background: var(--faint); }
@@ -67,7 +73,6 @@
 .base-edit .prop-list input { width: auto; min-height: var(--control-tiny); padding: 0; }
 /* Dentro de uma página, a base tem a altura do que mostra, até um limite. */
 .base.embedded { height: auto; max-height: var(--card-height-tall); margin: var(--gap-xs) 0; border: var(--border) solid var(--line); border-radius: var(--radius-card); }
-.embedded .base-bar { flex-wrap: wrap; }
 .embedded :is(.base-table, .base-cards, .list) { flex: 0 1 auto; }
 .embedded :is(.base-table, .base-cards) > .hint { position: static; padding: var(--inset-m); }
 .base-open { margin-left: auto; }

@@ -593,7 +593,8 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
     else if (key === 'Home') goTo(0)
     else if (key === 'End') goTo(last)
     else if (key === 'Escape') setSelected(null)
-    else if (key === 'Enter' && selected) open(selected)
+    // Sem um cartão escolhido, vale o da frente, que é para onde as setas levam.
+    else if (key === 'Enter' && (selected || dated[Math.round(target)])) open(selected ?? dated[Math.round(target)].id)
     else if (key === 'Delete' && selected) remove(selected)
     else return false
   })
@@ -816,6 +817,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
             className="time-strip"
             style={{ height: strip }}
             role="slider"
+            tabIndex={0}
             aria-label="Posição na timeline"
             aria-valuemin={1}
             aria-valuemax={Math.max(1, dated.length)}

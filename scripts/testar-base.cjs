@@ -1,4 +1,4 @@
-const { existsSync, writeFileSync } = require('node:fs')
+const { existsSync, mkdirSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { testCanvas, vault, read, q, check, soon, sleep } = require('./canvas-driver.cjs')
 
@@ -725,6 +725,47 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   check('uma página nova vira um card', await soon(() => run(`!!${card('Outra página')}`)), await names())
   await viewMenu('Galeria', 'Tabela')
   check('os cards podem virar tabela', (await soon(async () => (await heads()) === 'Nome | nota | autor')) && (await soon(() => !read('Tudo.base').includes('cards'))), read('Tudo.base'))
+
+  // Só com o teclado, e um filtro que já nasce completo
+  mkdirSync(join(vault, 'Marcas'))
+  writeFileSync(join(vault, 'Marcas/Feita.md'), '---\nlido: true\n---\n')
+  writeFileSync(join(vault, 'Marcas/Por fazer.md'), '---\nlido: false\n---\n')
+  writeFileSync(join(vault, 'Marcas.base'), 'filters:\n  and:\n    - file.inFolder("Marcas")\nviews:\n  - type: table\n    name: Tabela\n    order:\n      - file.name\n      - lido\n  - type: cards\n    name: Cards\n    order:\n      - file.name\n')
+  await row('Marcas.base')
+  await namesAre('Feita | Por fazer')
+  /** Aperta Tab a partir de um botão até o foco chegar onde deve. */
+  const tabTo = async (from, wanted) => {
+    await run(`(${from}).focus()`)
+    for (let i = 0; i < 12; i++) {
+      key('Tab')
+      await frame()
+      if (await run(`!!document.activeElement?.matches(${q(wanted)})`)) return true
+    }
+    return false
+  }
+  const newButton = `document.querySelector('.base-new')`
+  check('o Tab entra na tabela, na primeira célula', (await tabTo(newButton, '[role=gridcell]')) && (await soon(() => run(`document.activeElement === ${cell('Feita', 'Nome')} && document.activeElement.matches('[data-active]')`))), await run(`document.activeElement.outerHTML.slice(0, 200)`))
+  key('Down')
+  key('Right')
+  check('e as setas andam a partir dela', await soon(() => run(`document.activeElement === ${cell('Por fazer', 'lido')}`)))
+  key('Space')
+  check('a barra de espaço marca a caixa da célula', await has('Marcas/Por fazer.md', 'lido: true'))
+  await undo()
+  await has('Marcas/Por fazer.md', 'lido: false')
+  check('o anel de foco aparece num botão da cor do destaque', (await tabTo(`document.querySelector('.base-bar .labeled')`, '.base-new')) && (await run(`(() => { const s = getComputedStyle(document.activeElement); return s.outlineStyle === 'solid' && s.outlineColor === s.color && s.outlineColor !== s.backgroundColor })()`)))
+  await t.click('Filtrar')
+  await waitFor(`document.querySelector('dialog[open]')`)
+  await t.click('Adicionar condição')
+  check('uma condição que já nasce completa vale na hora', (await namesAre('Feita')) && (await has('Marcas.base', 'lido')), await names())
+  await close()
+  await undo()
+  await namesAre('Feita | Por fazer')
+  await run(`${tab('Cards')}.click()`)
+  await waitFor(`document.querySelector('.base-card')`)
+  check('o Tab chega aos cards, e o anel mostra o card inteiro', (await tabTo(newButton, '.base-name')) && (await run(`getComputedStyle(document.activeElement.closest('.base-card')).outlineStyle === 'solid'`)))
+  key('Return')
+  check('e Enter abre a página', await soon(() => run(`document.querySelector('header .title')?.textContent === 'Feita'`)))
+
   await row('Errada.base')
   check('uma base com erro avisa e não muda', (await soon(() => run(`document.querySelector('.content .empty')?.textContent.includes('O arquivo não foi alterado')`))) && read('Errada.base') === 'views: 3\n')
 })

@@ -627,7 +627,8 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
       ) : (
         <button
           className="base-name ellipsis"
-          tabIndex={-1}
+          // Na tabela, quem recebe o foco é a célula.
+          tabIndex={cards ? 0 : -1}
           title={page.path}
           onClick={(event) => {
             event.stopPropagation()
@@ -748,11 +749,13 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
             <PlusIcon />
           </MenuButton>
         )}
-        <HistoryButtons doc={doc} />
-        <button className="labeled base-new" onClick={() => void newPage()}>
-          <PlusIcon />
-          Nova página
-        </button>
+        <span className="base-end">
+          <HistoryButtons doc={doc} />
+          <button className="labeled base-new" onClick={() => void newPage()}>
+            <PlusIcon />
+            Nova página
+          </button>
+        </span>
       </div>
       {wanted < 0 && <Hint>O link desta página pede a visualização “{embed!.view}”, que não existe nesta base.</Hint>}
       {view.missing.length > 0 && <Hint>Esta visualização também usa {view.missing.join(' e ')}. O app ainda não mostra isso, mas nada foi tirado do arquivo.</Hint>}
@@ -845,19 +848,22 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
                 </span>
               </div>
             }
-            render={(scope) => (
+            render={(scope, _, start) => (
               <div key={scope.page.path} className="base-row" role="row">
-                {view.columns.map((id) => {
+                {view.columns.map((id, column) => {
                   const { page } = scope
                   const here = active?.path === page.path && active.id === id
+                  // Sem nenhuma célula escolhida, o Tab entra na tabela por esta.
+                  const entry = !active && start && column === 0
                   return (
                     <div
                       key={id}
                       role="gridcell"
-                      tabIndex={here ? 0 : -1}
+                      tabIndex={here || entry ? 0 : -1}
                       data-active={here || undefined}
                       className={id === NAME && id === view.columns[0] ? 'pinned' : undefined}
                       data-editable={editable(page, id) !== null || undefined}
+                      onFocus={({ target, currentTarget }) => entry && target === currentTarget && target.matches(':focus-visible') && select({ path: page.path, id })}
                       onClick={() => (here && editing) || naming === page.path || enter(page, id)}
                       onContextMenu={(event) => rowMenu(event, page.path, id)}
                     >
