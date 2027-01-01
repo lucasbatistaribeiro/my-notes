@@ -21,7 +21,8 @@ export function TabBar({ tabs, active, onSelect, onClose, onNew, onMove, onMenu 
   const [dropAt, setDropAt] = useState<number | null>(null)
   // A aba aberta fica à vista, também quando a janela diminui.
   useEffect(() => {
-    const show = () => box.current!.querySelector('[aria-selected=true]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+    // O aviso de tamanho pode chegar depois de a barra sair da tela, ao trocar de cofre.
+    const show = () => box.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
     show()
     const observer = new ResizeObserver(show)
     observer.observe(box.current!)
