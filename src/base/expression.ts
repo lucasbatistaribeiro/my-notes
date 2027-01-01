@@ -204,6 +204,13 @@ export function parseExpression(text: string): Node {
 
 const DATE = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?(Z|[+-]\d{2}:?\d{2})?)?$/
 
+/** Com new Date(79, …), o ano viraria 1979. */
+function localDay(year: number, month: number, day: number) {
+  const date = new Date(2000, 0, 1)
+  date.setFullYear(year, month, day)
+  return date
+}
+
 export function toDate(text: string): DateValue | null {
   const match = DATE.exec(text.trim())
   if (!match) return null
@@ -212,7 +219,8 @@ export function toDate(text: string): DateValue | null {
     const ms = Date.parse(text.trim().replace(' ', 'T'))
     return Number.isNaN(ms) ? null : new DateValue(ms, true)
   }
-  const date = new Date(Number(year), Number(month) - 1, Number(day), Number(hour ?? 0), Number(minute ?? 0), Number(second ?? 0), Number((part ?? '0').padEnd(3, '0')))
+  const date = localDay(Number(year), Number(month) - 1, Number(day))
+  date.setHours(Number(hour ?? 0), Number(minute ?? 0), Number(second ?? 0), Number((part ?? '0').padEnd(3, '0')))
   // 31 de fevereiro viraria março.
   return date.getDate() === Number(day) && date.getMonth() === Number(month) - 1 ? new DateValue(date.getTime(), hour !== undefined) : null
 }
@@ -372,7 +380,7 @@ function shift(date: DateValue, by: Duration, sign: number): DateValue {
     const day = moved.getDate()
     moved.setDate(1)
     moved.setMonth(moved.getMonth() + sign * by.months)
-    moved.setDate(Math.min(day, new Date(moved.getFullYear(), moved.getMonth() + 1, 0).getDate()))
+    moved.setDate(Math.min(day, localDay(moved.getFullYear(), moved.getMonth() + 1, 0).getDate()))
   }
   // Os dias inteiros andam no calendário, para o horário de verão não mudar a hora.
   const days = Math.trunc(by.ms / DAY)

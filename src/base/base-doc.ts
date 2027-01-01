@@ -5,6 +5,7 @@
 import { type Document, isMap, isSeq, parseDocument, type YAMLSeq } from 'yaml'
 import { OpenDoc } from '../ui/open-doc'
 import type { OpenFile } from '../ui/open-file'
+import { movedPath } from '../vault/names'
 import { type PropertyType, TYPES } from '../vault/properties'
 import { type Node, parseExpression } from './expression'
 import { type Group, readFilter, writeFilter } from './filters'
@@ -213,6 +214,18 @@ export class BaseDoc extends OpenDoc<Step> {
   private enqueue(task: () => Promise<void>) {
     this.running = this.running.then(task).catch((error) => this.onError(error))
     return this.running
+  }
+
+  /** O caminho de uma página na hora de desfazer: ela pode ter mudado de nome ou de pasta desde a mudança. */
+  follow(path: string): () => string {
+    let seen = this.file.memory.moves?.length ?? 0
+    return () => {
+      for (const [from, to] of this.file.memory.moves?.slice(seen) ?? []) {
+        path = movedPath(path, from, to)
+        seen++
+      }
+      return path
+    }
   }
 
   /** Faz uma mudança numa página, que depois pode ser desfeita. */
