@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { platform } from '../platform'
 import { movedPath, titleOf } from '../vault/names'
-import { OpenFile, type SaveStatus } from '../vault/open-file'
+import { OpenFile, type SaveStatus } from '../ui/open-file'
 import { toEditor, toFile } from '../vault/text'
 import { activeTab, emptyWorkspace, forgetPath, pathMoved, type Workspace } from './tabs'
 

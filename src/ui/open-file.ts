@@ -1,5 +1,5 @@
 import { platform } from '../platform'
-import { toEditor, toFile } from './text'
+import { toEditor, toFile } from '../vault/text'
 
 export type SaveStatus = 'saved' | 'pending' | 'conflict' | { error: string }
 

@@ -1,4 +1,4 @@
-import type { Editable, OpenFile } from '../vault/open-file'
+import type { Editable, OpenFile } from '../ui/open-file'
 import { type CanvasData, type CanvasNode, type CanvasSettings, parseCanvas, serializeCanvas, settingsOf, withSettings } from './json-canvas'
 import { type Ids, patchNodes, removeItems } from './operations'
 

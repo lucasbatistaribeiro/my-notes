@@ -4,7 +4,7 @@ import { IconButton } from '../ui/IconButton'
 import { ChevronIcon, ChevronUpIcon, CloseIcon, QuickIcon } from '../ui/icons'
 import { Empty } from '../ui/messages'
 import { ZoomButtons } from '../ui/ZoomButtons'
-import type { OpenFile } from '../vault/open-file'
+import type { OpenFile } from '../ui/open-file'
 import { type Found, openPdf, type Pdf, type PdfProblem } from './viewer'
 
 const STEP = 1.25

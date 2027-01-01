@@ -2,7 +2,7 @@
  * O arquivo .timeline: a lista de páginas, no formato dos cartões de um canvas. Campos desconhecidos são mantidos.
  * A posição de cada uma vem da data, então não há x nem y.
  */
-import type { OpenFile } from '../vault/open-file'
+import type { OpenFile } from '../ui/open-file'
 
 export interface TimelineItem {
   id: string

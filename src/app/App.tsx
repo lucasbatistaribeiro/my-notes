@@ -19,7 +19,7 @@ import { baseOf, canOpen, conflictOf, folderOf, isBase, isImage, isPdf, joinPath
 import { readProperties, setProperty } from '../vault/properties'
 import { renameValue } from '../vault/property-lists'
 import { toEditor } from '../vault/text'
-import type { OpenFile } from '../vault/open-file'
+import type { OpenFile } from '../ui/open-file'
 import { ORGANIZE, type Organize, type TreeOrder } from '../vault/order'
 import { DEFAULTS, FONTS, type VaultSettings, WIDTHS } from '../vault/vault-settings'
 import { findPaths, toEntries } from '../vault/find'

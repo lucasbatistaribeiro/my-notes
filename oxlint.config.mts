@@ -21,9 +21,6 @@ const ALLOWED: Record<string, string[]> = {
 
 /** Desvios conhecidos, que não devem ser copiados. Cada arquivo libera só a pasta que ele já usa. */
 const KNOWN: { files: string[]; area: string; also: string[] }[] = [
-  { files: ['src/vault/markdown-links.ts'], area: 'vault', also: ['editor'] },
-  { files: ['src/vault/open-file.ts'], area: 'vault', also: ['platform'] },
-  { files: ['src/ui/NoteCard.tsx'], area: 'ui', also: ['editor'] },
   { files: ['src/timeline/Timeline.tsx'], area: 'timeline', also: ['canvas', 'base'] },
   { files: ['Base.tsx', 'base-pages.ts', 'columns.ts', 'dialogs.tsx', 'expression.ts', 'number-format.ts'].map((name) => `src/base/${name}`), area: 'base', also: ['timeline'] }
 ]

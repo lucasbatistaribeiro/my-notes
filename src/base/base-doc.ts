@@ -3,7 +3,7 @@
  * comentários e opções que o app não conhece continuam no arquivo.
  */
 import { type Document, isMap, isSeq, parseDocument, type YAMLSeq } from 'yaml'
-import type { OpenFile } from '../vault/open-file'
+import type { OpenFile } from '../ui/open-file'
 import { type PropertyType, TYPES } from '../vault/properties'
 import { type Node, parseExpression } from './expression'
 import { type Group, readFilter, writeFilter } from './filters'

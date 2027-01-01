@@ -475,7 +475,7 @@ try {
       }
     }
   }
-  const { OpenFile } = await load(['src/vault/open-file.ts'], 'browser')
+  const { OpenFile } = await load(['src/ui/open-file.ts'], 'browser')
   mock.timers.enable({ apis: ['setTimeout'] })
   /** Deixa as promessas andarem. O relógio só anda com pass. */
   const drain = async () => {

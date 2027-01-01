@@ -64,7 +64,7 @@ Regras de dependência:
 - A tela fala com o Electron só por `platform.x()`. Nunca use `window.mynotes` direto.
 - O que aparece em mais de uma área fica em `src/ui`. Cada área tem o seu CSS, ao lado do código.
 
-`npm run lint` confere essas regras, com a tabela acima escrita no `oxlint.config.mts`. Há desvios conhecidos, liberados nesse arquivo um por um, que não devem ser copiados: `vault/markdown-links.ts` importa `editor/wiki-link`, `vault/open-file.ts` importa `platform`, `ui/NoteCard.tsx` importa tipos de `editor`, `base` e `timeline` se importam nos dois sentidos, e `timeline` usa `canvas/operations`.
+`npm run lint` confere essas regras, com a tabela acima escrita no `oxlint.config.mts`. Há desvios conhecidos, liberados nesse arquivo um por um, que não devem ser copiados: `base` e `timeline` se importam nos dois sentidos, e `timeline` usa `canvas/operations`.
 
 ## Regras que não podem ser quebradas
 
