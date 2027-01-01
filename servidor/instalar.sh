@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Prepara uma VPS para sincronizar os cofres do My Notes: CouchDB, HTTPS e senhas geradas na hora.
-# Uso: sudo bash instalar.sh [endereço]
-# Rodar de novo atualiza o servidor e mantém as senhas e os cofres.
+# Uso: sudo bash instalar.sh [endereço]        prepara ou atualiza, mantendo as senhas e os cofres
+#      sudo bash instalar.sh copiar [arquivo]  guarda os cofres do servidor num arquivo
+#      sudo bash instalar.sh voltar <arquivo>  põe de volta os cofres de uma cópia
+#      sudo bash instalar.sh trocar-senha      troca o usuário e a senha do app, se um aparelho for perdido
 set -euo pipefail
 
 PASTA=/opt/my-notes
@@ -97,6 +99,16 @@ FIM
   docker compose version >/dev/null || parar 'o Docker não foi instalado.'
 }
 
+gravar_senhas() {
+  (
+    umask 077
+    printf '%s=%s\n' DOMINIO "$DOMINIO" ADMIN_USUARIO "$ADMIN_USUARIO" ADMIN_SENHA "$ADMIN_SENHA" APP_USUARIO "$APP_USUARIO" APP_SENHA "$APP_SENHA" >"$PASTA/.env.novo"
+    # Uma regra da pasta (ACL) pode valer mais que o umask.
+    chmod 600 "$PASTA/.env.novo"
+    mv "$PASTA/.env.novo" "$PASTA/.env"
+  )
+}
+
 gravar_arquivos() {
   mkdir -p "$PASTA/dados" "$PASTA/certificados"
   # As notas ficam legíveis aqui dentro. Só o administrador da VPS entra.
@@ -105,13 +117,7 @@ gravar_arquivos() {
   # e um nome conhecido deixaria qualquer um bloquear o seu.
   : "${ADMIN_USUARIO:=admin-$(sorteio 4)}" "${ADMIN_SENHA:=$(sorteio 16)}"
   : "${APP_USUARIO:=notas-$(sorteio 4)}" "${APP_SENHA:=$(sorteio 16)}"
-  (
-    umask 077
-    printf '%s=%s\n' DOMINIO "$DOMINIO" ADMIN_USUARIO "$ADMIN_USUARIO" ADMIN_SENHA "$ADMIN_SENHA" APP_USUARIO "$APP_USUARIO" APP_SENHA "$APP_SENHA" >"$PASTA/.env.novo"
-    # Uma regra da pasta (ACL) pode valer mais que o umask.
-    chmod 600 "$PASTA/.env.novo"
-    mv "$PASTA/.env.novo" "$PASTA/.env"
-  )
+  gravar_senhas
 
   # O nome vem antes de docker.ini, onde a imagem grava o administrador.
   cat >"$PASTA/couchdb.ini" <<'FIM'
@@ -175,15 +181,21 @@ FIM
 }
 
 # Pedido direto ao CouchDB, de dentro do contêiner. As senhas vão pela entrada, para não aparecerem na lista de processos.
-couch() {
+couch_pede() {
   local metodo=$1 caminho=$2 corpo=${3:-}
+  shift 3
+  corpo=${corpo//\\/\\\\}
   {
     printf 'user = "%s:%s"\n' "$ADMIN_USUARIO" "$ADMIN_SENHA"
     printf 'request = "%s"\nurl = "http://127.0.0.1:5984%s"\n' "$metodo" "$caminho"
     printf 'header = "content-type: application/json"\n'
     [ -z "$corpo" ] || printf 'data = "%s"\n' "${corpo//\"/\\\"}"
-  } | docker compose exec -T couchdb curl -sS -o /dev/null -w '%{http_code}' -K -
+  } | docker compose exec -T couchdb curl -sS "$@" -K -
 }
+# O código da resposta.
+couch() { couch_pede "$1" "$2" "${3:-}" -o /dev/null -w '%{http_code}'; }
+# O conteúdo da resposta.
+couch_le() { couch_pede GET "$1" '' -f; }
 
 ligar() {
   etapa 'Ligando o servidor'
@@ -244,5 +256,140 @@ principal() {
   mostrar
 }
 
+precisa_do_servidor() {
+  conferir_sistema
+  [ -f "$PASTA/compose.yaml" ] && [ -d "$PASTA/dados" ] || parar 'o servidor ainda não foi instalado aqui. Rode antes: sudo bash instalar.sh'
+  ler_senhas
+}
+
+copiar() {
+  local destino=${1:-$PWD/my-notes-$(date +%Y-%m-%d-%H%M%S).tar.gz}
+  [[ "$destino" == /* ]] || destino=$PWD/$destino
+  precisa_do_servidor
+  [ ! -e "$destino" ] || parar "já existe um arquivo em $destino."
+  etapa 'Copiando os cofres'
+  cd "$PASTA"
+  # Parado, nada muda no meio da cópia. Os aparelhos esperam e continuam sozinhos.
+  trap 'rm -f "$destino.parte"; docker compose up -d --wait' EXIT
+  docker compose stop couchdb
+  (umask 077 && tar --numeric-owner -czf "$destino.parte" dados .env)
+  tar -tzf "$destino.parte" >/dev/null
+  chmod 600 "$destino.parte"
+  # Para quem usou sudo conseguir baixar o arquivo.
+  [ -z "${SUDO_USER:-}" ] || chown "$SUDO_USER" "$destino.parte"
+  mv "$destino.parte" "$destino"
+  trap - EXIT
+  docker compose up -d --wait
+  printf '\nCópia pronta: %s\n' "$destino"
+  printf 'Baixe para outro lugar: se ficar só aqui, ela se perde junto com a VPS.\nEla tem as notas e as senhas sem proteção. Guarde como guardaria as duas.\n'
+}
+
+revisao() { sed -n 's/.*"_rev":"\([^"]*\)".*/\1/p'; }
+confere_codigo() { case "$1" in 200 | 201 | 202) ;; *) parar "o CouchDB recusou $2 (código $1)." ;; esac; }
+
+# Cria o usuário do app ou, se ele já existe, dá a ele a senha atual.
+gravar_usuario() {
+  local caminho="/_users/org.couchdb.user:$APP_USUARIO" rev
+  rev=$(couch_le "$caminho" 2>/dev/null | revisao || true)
+  confere_codigo "$(couch PUT "$caminho" "{${rev:+\"_rev\":\"$rev\",}\"name\":\"$APP_USUARIO\",\"password\":\"$APP_SENHA\",\"roles\":[],\"type\":\"user\"}")" 'o usuário do app'
+}
+
+bancos() { couch_le /_all_dbs | grep -oE '"(my_notes|vault_[0-9a-f-]+)"' | tr -d '"' || true; }
+
+# O usuário atual passa a abrir tudo o que o antigo abria, e o antigo deixa de existir.
+trocar_usuario() {
+  local antigo=$1 lista banco regras rev
+  gravar_usuario
+  [ "$antigo" != "$APP_USUARIO" ] || return 0
+  lista=$(bancos)
+  for banco in $lista; do
+    regras=$(couch_le "/$banco/_security")
+    [[ "$regras" == *"\"$antigo\""* ]] || continue
+    confere_codigo "$(couch PUT "/$banco/_security" "${regras/"\"$antigo\""/"\"$APP_USUARIO\""}")" "o acesso a $banco"
+  done
+  # Só agora: se algo falhou antes, os aparelhos continuam entrando com o usuário antigo.
+  gravar_senhas
+  rev=$(couch_le "/_users/org.couchdb.user:$antigo" 2>/dev/null | revisao || true)
+  [ -z "$rev" ] || confere_codigo "$(couch DELETE "/_users/org.couchdb.user:$antigo?rev=$rev")" 'tirar o usuário antigo'
+}
+
+trocar_senha() {
+  precisa_do_servidor
+  etapa 'Trocando o usuário e a senha do app'
+  cd "$PASTA"
+  local antigo=$APP_USUARIO
+  # O nome muda junto: o aparelho perdido continua tentando, e as senhas erradas dele bloqueariam os outros.
+  APP_USUARIO=notas-$(sorteio 4)
+  APP_SENHA=$(sorteio 16)
+  trocar_usuario "$antigo"
+  mostrar
+  printf '\nEm cada aparelho que continua com você: Configurações, Sincronização, Mudar. O que foi perdido não entra mais.\n'
+  printf 'As notas que já estavam nele continuam lá.\n'
+}
+
+# Desfaz uma volta que parou no meio.
+desfazer() {
+  aviso 'a cópia não foi posta. Voltando ao que estava antes.'
+  docker compose stop couchdb || true
+  if [ -d "$ANTES" ]; then
+    rm -rf "$PASTA/dados"
+    mv "$ANTES" "$PASTA/dados"
+  fi
+  cp -p "$VOLTA/env-atual" "$PASTA/.env"
+  rm -rf "$VOLTA"
+  docker compose up -d --wait
+}
+
+voltar() {
+  local arquivo=${1:-} antigo resposta lista banco cofre
+  [ -n "$arquivo" ] || parar 'diga qual é o arquivo da cópia: sudo bash instalar.sh voltar my-notes-….tar.gz'
+  [[ "$arquivo" == /* ]] || arquivo=$PWD/$arquivo
+  [ -f "$arquivo" ] || parar "não achei $arquivo."
+  precisa_do_servidor
+  printf '\nOs cofres do servidor vão ser trocados pelos da cópia. Os arquivos dos seus computadores não são apagados.\n'
+  read -r -p 'Digite sim para continuar: ' resposta || true
+  [ "$resposta" = sim ] || parar 'nada mudou.'
+
+  etapa 'Abrindo a cópia'
+  cd "$PASTA"
+  VOLTA=$(mktemp -d "$PASTA/volta.XXXXXX")
+  ANTES=$PASTA/dados-antes-$(date +%Y-%m-%d-%H%M%S)
+  trap 'rm -rf "$VOLTA"' EXIT
+  tar --numeric-owner -xzf "$arquivo" -C "$VOLTA" dados .env || parar 'este arquivo não é uma cópia do My Notes, ou está incompleto.'
+  antigo=$(sed -n 's/^APP_USUARIO=//p' "$VOLTA/.env")
+  [[ "$antigo" =~ ^[A-Za-z0-9_-]+$ ]] || parar 'este arquivo não é uma cópia do My Notes.'
+  cp -p .env "$VOLTA/env-atual"
+
+  etapa 'Pondo os cofres de volta'
+  trap desfazer EXIT
+  # Sem o Caddy, nenhum aparelho entra antes de tudo estar pronto.
+  docker compose stop caddy couchdb
+  mv dados "$ANTES"
+  mv "$VOLTA/dados" dados
+  docker compose up -d --wait couchdb
+  # As senhas são as de agora: uma cópia antiga não devolve o acesso a um aparelho perdido.
+  trocar_usuario "$antigo"
+  # Com outro número, os aparelhos comparam tudo de novo. Sem isso, trocariam as notas novas pelas da cópia.
+  lista=$(bancos)
+  for banco in $lista; do
+    [ "$banco" != my_notes ] || continue
+    # Ainda sem nada: o próprio app dá o número quando entrar.
+    [ "$(couch GET "/$banco/vault")" != 404 ] || continue
+    cofre=$(couch_le "/$banco/vault")
+    [[ "$cofre" =~ \"instance\":\"[^\"]*\" ]] || parar "o cofre $banco está incompleto."
+    confere_codigo "$(couch PUT "/$banco/vault" "${cofre/"${BASH_REMATCH[0]}"/"\"instance\":\"$(cat /proc/sys/kernel/random/uuid)\""}")" "o cofre $banco"
+  done
+  trap - EXIT
+  rm -rf "$VOLTA"
+  docker compose up -d --wait
+  mostrar
+  printf '\nO que o servidor tinha antes ficou em %s. Quando conferir que está tudo certo, pode apagar.\n' "$ANTES"
+}
+
 # No fim: um arquivo baixado pela metade não executa nada.
-principal "$@"
+case "${1:-}" in
+  copiar) copiar "${2:-}" ;;
+  voltar) voltar "${2:-}" ;;
+  trocar-senha) trocar_senha ;;
+  *) principal "$@" ;;
+esac
