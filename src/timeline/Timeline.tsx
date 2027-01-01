@@ -12,7 +12,7 @@ import { BottomPanelIcon, CalendarOffIcon, ChevronIcon, NewNoteIcon, SettingsIco
 import type { MenuState } from '../ui/Menu'
 import { MenuButton } from '../ui/MenuButton'
 import { Empty, Hint } from '../ui/messages'
-import { type EditorTools, Note, ToolsContext } from '../ui/NoteCard'
+import { type EditorTools, Note, ToolsContext } from '../editor/NoteCard'
 import { FilePicker } from '../ui/Picker'
 import { Presence } from '../ui/Presence'
 import { CheckSetting, Setting } from '../ui/Setting'
@@ -22,7 +22,8 @@ import { type FileEntry, type PageInfo, platform } from '../platform'
 import { type DateKeys, pagesOfBase } from '../base/base-pages'
 import { STICKIES } from '../vault/colors'
 import { folderOf, isBase, isNote, joinPath, titleOf } from '../vault/names'
-import type { OpenFile } from '../vault/open-file'
+import type { OpenFile } from '../ui/open-file'
+import { isButtonClick, useScreenKeys } from '../ui/use-screen-keys'
 import { endOf, isEndName, type Moment, orderOf, parseMoment, startOf, textOf, yearOf } from './dates'
 import { type LazyTexts, lazyTexts } from './lazy-texts'
 import { inOrder, marksOf, marksOnRoad, placeMarks } from './marks'
@@ -582,37 +583,20 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
       ]
     })
   }
-  /** O menu abaixo de um botão. */
 
-  const onKey = (event: KeyboardEvent) => {
-    const { key, ctrlKey, shiftKey, altKey, metaKey } = event
-    if (altKey || metaKey) return
+  useScreenKeys(doc, { box, skip: isButtonClick }, (event) => {
+    const { key, ctrlKey } = event
     const { target } = at.current
     const steps: Record<string, number> = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 4, PageDown: -4 }
-    if (ctrlKey && key.toLowerCase() === 'z') shiftKey ? doc.redo() : doc.undo()
-    else if (ctrlKey && key.toLowerCase() === 'y') doc.redo()
-    else if (ctrlKey) return
+    if (ctrlKey) return false
     else if (key in steps) goTo(Math.round(target) + steps[key])
     else if (key === 'Home') goTo(0)
     else if (key === 'End') goTo(last)
     else if (key === 'Escape') setSelected(null)
     else if (key === 'Enter' && selected) open(selected)
     else if (key === 'Delete' && selected) remove(selected)
-    else return
-    event.preventDefault()
-  }
-  const listener = useRef(onKey)
-  listener.current = onKey
-  useEffect(() => {
-    const listen = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement
-      if (document.querySelector('dialog[open], .menu')) return
-      if (event.key === 'Enter' && target.closest('button')) return
-      if (target === document.body || box.current!.contains(target)) listener.current(event)
-    }
-    window.addEventListener('keydown', listen)
-    return () => window.removeEventListener('keydown', listen)
-  }, [])
+    else return false
+  })
 
   const long = gap * dated.length - width
   const natural = Math.max(0, Math.min(long, (position + 2) * gap - width / 2))

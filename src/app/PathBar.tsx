@@ -5,7 +5,7 @@ import type { MenuItem, MenuState } from '../ui/Menu'
 import { MenuButton } from '../ui/MenuButton'
 import { NameInput } from '../ui/NameInput'
 import { folderOf, titleOf } from '../vault/names'
-import type { SaveStatus } from '../vault/open-file'
+import type { SaveStatus } from '../ui/open-file'
 
 interface Props {
   /** null: a aba está vazia. */

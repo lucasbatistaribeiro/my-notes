@@ -1,6 +1,6 @@
 /** Links no formato [texto](nota.md) e ![texto](imagem.png). */
 import { GFM, parser } from '@lezer/markdown'
-import { wikiLink } from '../editor/wiki-link'
+import { wikiLink } from './wiki-link'
 import { baseOf } from './names'
 import { frontLength } from './text'
 

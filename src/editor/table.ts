@@ -18,7 +18,7 @@ import { cleanUrl } from './links'
 import { type PageMode, redoNotes, undoNotes } from './lock'
 import type { PreviewOptions } from './live-preview'
 import { type Cell, cellsOf, changeTable, fromCell, setCell, type TableChange, toCell } from './table-text'
-import { wikiLink } from './wiki-link'
+import { wikiLink } from '../vault/wiki-link'
 
 /** Numa célula só há texto corrido: nada de títulos, listas ou outros blocos. */
 export const inline = markdown({

@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { platform } from '../platform'
 import { movedPath, titleOf } from '../vault/names'
-import { OpenFile, type SaveStatus } from '../vault/open-file'
+import { OpenFile, type SaveStatus } from '../ui/open-file'
 import { toEditor, toFile } from '../vault/text'
 import { activeTab, emptyWorkspace, forgetPath, pathMoved, type Workspace } from './tabs'
 
@@ -127,6 +127,20 @@ export function useWorkspace(onError: (message: string) => void) {
     return {
       go,
       reload,
+      /** Confere se o arquivo aberto mudou fora do app. */
+      checkShown() {
+        const file = shown.current
+        if (!file) return
+        file.changedOutside().then(
+          (changed) => {
+            if (!changed || shown.current !== file) return
+            // Com edição pendente, a gravação percebe a mudança e pergunta.
+            if (file.dirty) void file.flush()
+            else void reload(file)
+          },
+          () => shown.current === file && onError(`${titleOf(file.path)} foi apagado ou movido fora do app.`)
+        )
+      },
       /** Abre uma nota para editar num cartão. É o mesmo arquivo das abas, com o mesmo histórico. */
       borrow(path: string): Promise<OpenFile> {
         borrowed.current.add(path)

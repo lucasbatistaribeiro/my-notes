@@ -56,6 +56,8 @@ As baterias são `regras`, `unidade`, `app`, `arquivos`, `editor`, `escrita`, `a
 | `docs` | Documentação para quem usa e para quem desenvolve | |
 | `planos` | Planos e ideias. Fora do Git | |
 
+Só `src` e `electron` chegam a quem instala o app. O resto é cozinha: serve para desenvolver, testar e publicar. A lista completa está em [docs/desenvolvimento.md](docs/desenvolvimento.md#o-que-vai-para-o-cliente-e-o-que-é-cozinha).
+
 Regras de dependência:
 
 - Só `src/main.tsx` importa `src/app`.
@@ -64,7 +66,7 @@ Regras de dependência:
 - A tela fala com o Electron só por `platform.x()`. Nunca use `window.mynotes` direto.
 - O que aparece em mais de uma área fica em `src/ui`. Cada área tem o seu CSS, ao lado do código.
 
-`npm run lint` confere essas regras, com a tabela acima escrita no `oxlint.config.mts`. Há desvios conhecidos, liberados nesse arquivo um por um, que não devem ser copiados: `vault/markdown-links.ts` importa `editor/wiki-link`, `vault/open-file.ts` importa `platform`, `ui/NoteCard.tsx` importa tipos de `editor`, `base` e `timeline` se importam nos dois sentidos, e `timeline` usa `canvas/operations`.
+`npm run lint` confere essas regras, com a tabela acima escrita no `oxlint.config.mts`. Há desvios conhecidos, liberados nesse arquivo um por um, que não devem ser copiados: `base` e `timeline` se importam nos dois sentidos, e `timeline` usa `canvas/operations`.
 
 ## Regras que não podem ser quebradas
 
@@ -109,8 +111,8 @@ Os valores de design e os componentes estão em [docs/interface.md](docs/interfa
 
 1. Assinatura na interface `Platform`, em `src/platform/types.ts`.
 2. Ponte em `electron/preload.ts`, com canal no formato `dominio:acao`.
-3. `ipcMain.handle` em `electron/main.ts`, validando cada argumento.
-4. Se grava no cofre, dentro de `change()`, que faz uma alteração por vez.
+3. `ipcMain.handle` no arquivo do assunto, em `electron/handlers/`, validando cada argumento.
+4. Se grava no cofre, dentro de `change()` (`electron/session.ts`), que faz uma alteração por vez.
 5. Avisos do Electron para a tela vão por `emit({ type })` e chegam em `onVaultEvent`.
 
 **Configuração nova do cofre**
@@ -122,8 +124,8 @@ Os valores de design e os componentes estão em [docs/interface.md](docs/interfa
 **Tipo de arquivo novo**
 
 1. Extensão e predicado em `src/vault/names.ts`.
-2. Tela e criação em `src/app/App.tsx`, e ícone em `src/app/FileTree.tsx`.
-3. Índice em `electron/indexer.ts` e atualização de links em `electron/main.ts`.
+2. Tela em `src/app/Screen.tsx`, criação em `src/app/use-file-actions.ts`, comando em `src/app/commands.ts`, item de menu em `src/app/menus.ts` e ícone em `src/app/FileTree.tsx`. Se ela tem desfazer, o documento parte de `src/ui/open-doc.ts` e as teclas de `src/ui/use-screen-keys.ts`.
+3. Índice em `electron/indexer.ts` e atualização de links em `electron/moving.ts`.
 4. Tipo na sincronização, em `electron/sync/engine.ts`.
 
 **Dependência nova no processo principal:** além do `package.json`, ela precisa entrar em `files` no `electron-builder.yml` ou ser embutida pelo `electron.vite.config.ts`. Sem isso, funciona no desenvolvimento e quebra no app instalado. O `npm run build` confere isso e para com um aviso (`scripts/conferir-pacote.mjs`). O programa empacotado se confere com `node scripts/testar-pacote.mjs`.

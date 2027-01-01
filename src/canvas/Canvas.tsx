@@ -27,12 +27,13 @@ import { Presence } from '../ui/Presence'
 import { IconButton } from '../ui/IconButton'
 import { ZoomButtons } from '../ui/ZoomButtons'
 import { Empty, Hint } from '../ui/messages'
-import { type EditorTools, ToolsContext } from '../ui/NoteCard'
+import { type EditorTools, ToolsContext } from '../editor/NoteCard'
 import { CheckSetting } from '../ui/Setting'
 import { pickFiles } from '../editor/attachments'
 import { type FileEntry, platform } from '../platform'
 import { canOpen, folderOf, isImage, isNote, joinPath, nameProblem, opensInApp } from '../vault/names'
-import type { OpenFile } from '../vault/open-file'
+import type { OpenFile } from '../ui/open-file'
+import { isButtonClick, isFor, type KeyArea, useScreenKeys } from '../ui/use-screen-keys'
 import { CanvasDoc } from './canvas-doc'
 import {
   type Actions,
@@ -763,18 +764,15 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     }
   }
 
-  const onKey = (event: KeyboardEvent) => {
-    const { key, code, ctrlKey: ctrl, shiftKey: shift, altKey, metaKey } = event
-    if (altKey || metaKey) return
+  const onKey = (event: KeyboardEvent): false | void => {
+    const { key, code, ctrlKey: ctrl, shiftKey: shift } = event
     const ids = chosen()
     const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[key]
     const letter = ctrl ? key.toLowerCase() : ''
-    if (letter === 'z') shift ? doc.redo() : doc.undo()
-    else if (letter === 'y') doc.redo()
-    else if (letter === 'a') select(new Set([...doc.data.nodes, ...doc.data.edges].map((item) => item.id)))
+    if (letter === 'a') select(new Set([...doc.data.nodes, ...doc.data.edges].map((item) => item.id)))
     else if (letter === 'g') group(ids)
     else if (letter === 'd') duplicate(ids)
-    else if (ctrl) return
+    else if (ctrl) return false
     else if (key === 'Delete' || key === 'Backspace') remove(ids)
     else if (key === 'Escape') {
       if (!tool) select(new Set())
@@ -799,8 +797,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
         if (card && card.type !== 'group') openOrEdit(card)
         else edit(id)
       }
-    } else return
-    event.preventDefault()
+    } else return false
   }
   const onCopy = (event: ClipboardEvent, cut: boolean) => {
     const ids = chosenNodes()
@@ -840,33 +837,22 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     event.preventDefault()
   }
 
-  const listeners = useRef({ onKey, onCopy, onPaste })
-  listeners.current = { onKey, onCopy, onPaste }
+  const area = useMemo<KeyArea>(() => ({ box, skip: (event) => isButtonClick(event) || !!(event.target as HTMLElement).closest('input, textarea, select, .cm-editor') }), [])
+  useScreenKeys(doc, area, onKey)
+  const listeners = useRef({ onCopy, onPaste })
+  listeners.current = { onCopy, onPaste }
   useEffect(() => {
-    // Depois de fechar um menu ou clicar no vazio, o foco fica na página, e não no quadro.
-    const mine = (event: Event) => {
-      const target = event.target as HTMLElement
-      if (document.querySelector('dialog[open], .menu')) return false
-      return target === document.body || (box.current!.contains(target) && !target.closest('input, textarea, select, .cm-editor'))
-    }
-    const key = (event: KeyboardEvent) => {
-      // Enter num botão é um clique nele.
-      if (event.key === 'Enter' && (event.target as HTMLElement).closest('button')) return
-      if (mine(event)) listeners.current.onKey(event)
-    }
-    const copy = (event: ClipboardEvent) => mine(event) && listeners.current.onCopy(event, event.type === 'cut')
-    const paste = (event: ClipboardEvent) => mine(event) && listeners.current.onPaste(event)
-    window.addEventListener('keydown', key)
+    const copy = (event: ClipboardEvent) => isFor(area, event) && listeners.current.onCopy(event, event.type === 'cut')
+    const paste = (event: ClipboardEvent) => isFor(area, event) && listeners.current.onPaste(event)
     window.addEventListener('copy', copy)
     window.addEventListener('cut', copy)
     window.addEventListener('paste', paste)
     return () => {
-      window.removeEventListener('keydown', key)
       window.removeEventListener('copy', copy)
       window.removeEventListener('cut', copy)
       window.removeEventListener('paste', paste)
     }
-  }, [])
+  }, [area])
 
   // Os textos livres e post-its escolhidos, ou o que está sendo escrito. Misturado com outros itens, a barra não aparece.
   const chosenCards = editing ? [cardOf(editing)] : nodes.filter((node) => node.selected).map((node) => cardOf(node.id))

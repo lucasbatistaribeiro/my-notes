@@ -6,7 +6,7 @@ Cada versão instalável vira uma [release no GitHub](https://github.com/lucasba
 
 - **Nome e tag:** `v` e o número da versão, como `v0.1.1`. É o mesmo número do `package.json`.
 - **Número:** o último aumenta em correções (`0.1.1`), o do meio em novidades (`0.2.0`).
-- **Arquivos:** só os do app: o instalador, o `.blockmap` dele, que deixa a atualização baixar menos, e o `latest.yml`, que diz ao app qual é a versão nova. Sem o `latest.yml`, ninguém é atualizado.
+- **Arquivos:** só os do app: o instalador, o `.blockmap` dele, que deixa a atualização baixar menos, e o `latest.yml`, que diz ao app qual é a versão nova. Sem o `latest.yml`, ninguém é atualizado. Veja [o que vai para o cliente e o que é cozinha](desenvolvimento.md#o-que-vai-para-o-cliente-e-o-que-é-cozinha).
 - **Código-fonte:** o GitHub acrescenta um pacote sozinho.
 - **Texto:** diga o que muda para quem usa, sem termos de código. Apague as seções vazias.
 

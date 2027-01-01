@@ -18,9 +18,9 @@ import { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, u
 import { Editor } from '../editor/Editor'
 import { platform } from '../platform'
 import { isImage, isNote, titleOf as fileTitle } from '../vault/names'
-import type { Editable } from '../vault/open-file'
+import type { Editable } from '../ui/open-file'
 import { BACKGROUND_STYLES, backgroundStyleOf, type CanvasEdge, type CanvasNode, colorOf, groupColors, isAutoWidth, lookOf, paperOf, type Side, TEXT_FONTS, textStyleOf } from './json-canvas'
-import { Note, ToolsContext } from '../ui/NoteCard'
+import { Note, ToolsContext } from '../editor/NoteCard'
 import { renderMarkdown } from '../ui/render-markdown'
 
 export type CardNode = Node<{ card: CanvasNode }>

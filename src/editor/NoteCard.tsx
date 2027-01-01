@@ -1,14 +1,14 @@
 /** O conteúdo de uma página dentro de um cartão, igual no canvas e na timeline. */
 import { createContext, useContext, useMemo } from 'react'
-import type { Attach } from '../editor/attachments'
-import type { Suggestions } from '../editor/complete'
-import type { PreviewOptions } from '../editor/live-preview'
+import type { Attach } from './attachments'
+import type { Suggestions } from './complete'
+import type { PreviewOptions } from './live-preview'
 import { cardImageOf, coverOf, splitNote } from '../vault/cover'
 import { plain, titleOf } from '../vault/names'
 import type { Property } from '../vault/properties'
-import { PropertyIcon } from './PropertyInput'
-import { renderMarkdown } from './render-markdown'
-import { Tag } from './Tag'
+import { PropertyIcon } from '../ui/PropertyInput'
+import { renderMarkdown } from '../ui/render-markdown'
+import { Tag } from '../ui/Tag'
 
 export interface EditorTools {
   preview: PreviewOptions

@@ -9,7 +9,7 @@ import { Compartment, EditorState, type Extension, Prec, type StateEffect } from
 import { drawSelection, EditorView, keymap, tooltips } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import { splitNote } from '../vault/cover'
-import type { Editable } from '../vault/open-file'
+import type { Editable } from '../ui/open-file'
 import { addBlock } from './add-block'
 import { annotating, showComments } from './annotate'
 import { type Attach, attachments, chooseFiles } from './attachments'
@@ -23,7 +23,7 @@ import { marks } from './marks'
 import type { PageHead } from './PageTitle'
 import { chooseCardImage, chooseCover, editText, propertiesPanel, refreshPage, startAdding, withBody } from './properties-panel'
 import { inline, tables } from './table'
-import { wikiLink } from './wiki-link'
+import { wikiLink } from '../vault/wiki-link'
 
 const style = HighlightStyle.define([
   { tag: tags.strong, fontWeight: '700' },

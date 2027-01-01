@@ -3,7 +3,8 @@
  * comentários e opções que o app não conhece continuam no arquivo.
  */
 import { type Document, isMap, isSeq, parseDocument, type YAMLSeq } from 'yaml'
-import type { OpenFile } from '../vault/open-file'
+import { OpenDoc } from '../ui/open-doc'
+import type { OpenFile } from '../ui/open-file'
 import { type PropertyType, TYPES } from '../vault/properties'
 import { type Node, parseExpression } from './expression'
 import { type Group, readFilter, writeFilter } from './filters'
@@ -145,31 +146,26 @@ export interface Step {
   undo(): void | Promise<void>
   redo(): void | Promise<void>
 }
-const STEPS = 200
 
-/** A base aberta: conteúdo, desfazer e gravação. Continua na memória do arquivo ao trocar de aba. */
-export class BaseDoc {
+/** A base aberta. Cada passo sabe como voltar, porque pode ser uma mudança numa página e não neste arquivo. */
+export class BaseDoc extends OpenDoc<Step> {
   data: BaseData
   onError: (error: unknown) => void = () => {}
   /** A mesma base pode aparecer mais de uma vez numa página. */
   private listeners = new Set<() => void>()
-  private text: string
-  private past: Step[] = []
-  private future: Step[] = []
+  protected text: string
   /** Letras seguidas num mesmo campo são um passo só. */
   private last: { key: string; time: number } | null = null
   private running: Promise<void> = Promise.resolve()
 
-  constructor(private file: OpenFile) {
+  constructor(file: OpenFile) {
+    super(file)
     this.text = file.text
     this.data = parseBase(this.text)
   }
 
-  /** Se o arquivo mudou no disco, desfazer apagaria a mudança de fora. */
   static of(file: OpenFile, known?: BaseDoc): BaseDoc {
-    if (!known || (known.file !== file && known.text !== file.text)) return new BaseDoc(file)
-    known.file = file
-    return known
+    return OpenDoc.reuse(file, known, () => new BaseDoc(file))
   }
 
   /** Avisa a cada mudança. Devolve como parar. */
@@ -185,12 +181,6 @@ export class BaseDoc {
   get blank() {
     return !this.text.trim()
   }
-  get canUndo() {
-    return this.past.length > 0
-  }
-  get canRedo() {
-    return this.future.length > 0
-  }
 
   private show(text: string) {
     this.data = parseBase(text)
@@ -199,9 +189,8 @@ export class BaseDoc {
     this.changed()
   }
 
-  private record(step: Step) {
-    this.past = [...this.past, step].slice(-STEPS)
-    this.future = []
+  protected override record(step: Step) {
+    super.record(step)
     this.last = null
     this.changed()
   }
@@ -246,8 +235,12 @@ export class BaseDoc {
         this.changed()
       }
     })
-  undo = () => this.move('past', 'future', (step) => step.undo())
-  redo = () => this.move('future', 'past', (step) => step.redo())
+  undo() {
+    return this.move('past', 'future', (step) => step.undo())
+  }
+  redo() {
+    return this.move('future', 'past', (step) => step.redo())
+  }
 
   // Mudanças
 

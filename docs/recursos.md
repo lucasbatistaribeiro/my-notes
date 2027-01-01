@@ -66,6 +66,7 @@ O que o My Notes faz hoje e como usar cada parte.
 - **Propriedades:** aparecem abaixo do título. Passe o mouse ali para adicionar, esconder ou editar como texto. Também dá para adicionar com `Ctrl+;`, pelo menu `/` ou pelo menu da nota. O ícone de cada uma muda o tipo, e cada valor de lista tem uma cor.
 - **Tipos:** texto, lista, número, caixa de seleção e data. As tags são uma lista chamada `tags`, com sugestões das que já existem.
 - **Opções de uma lista:** um clique no valor abre as opções da propriedade, na página e na tabela. Escreva para procurar, e use as setas e `Enter` ou um clique para escolher. Um nome novo vira uma opção. Os três pontos ao lado de cada uma mudam o nome, a cor e a ordem, ou a excluem. Mudar o nome muda também as páginas que a usam. Excluir só a tira da lista, e as páginas continuam com ela. "Só uma opção por página" faz a escolha nova trocar a de antes. As opções são do cofre: valem em todas as páginas e bases que têm uma propriedade com esse nome. Enquanto nenhuma é criada, aparecem os valores que as páginas já usam. `tags` e `aliases` continuam livres.
+- **Editar a lista inteira:** "Editar opções…", no menu da coluna da tabela ou embaixo das opções, abre uma janela com todas elas. Ali dá para criar, renomear, trocar a cor, excluir e mudar a ordem, arrastando pela alça ou com as setas `↑` e `↓` nela.
 - **Menu `/`:** cada bloco tem um ícone e o atalho à direita. Tem texto, títulos, listas, tarefas, citação, tabela, código, linha divisória, link, imagem ou arquivo, propriedade e data de hoje.
 - **Links:** `[[` sugere notas e canvas, e `![[` também sugere imagens. `[[Nota#` sugere os títulos dela. Clicar nesse link leva ao título.
 - **Tags:** `#` e uma letra sugerem as tags do cofre.
@@ -238,6 +239,7 @@ O app instalado se atualiza sozinho.
 | `Ctrl+N` | Nova nota |
 | `Ctrl+T` / `Ctrl+W` | Nova aba / fechar aba |
 | `Ctrl+Shift+T` | Reabrir aba fechada |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Próxima aba / aba anterior |
 | `Alt+←` / `Alt+→` | Voltar / avançar |
 | `Ctrl+Z` / `Ctrl+Y` | Desfazer / refazer |
 | `Ctrl` com `+`, `-` ou `0` | Zoom da página; fora de uma página, do app inteiro |

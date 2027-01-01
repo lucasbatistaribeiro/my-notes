@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { platform } from '../platform'
 import { Hint } from '../ui/messages'
-import type { OpenFile } from '../vault/open-file'
+import type { OpenFile } from '../ui/open-file'
 import { BaseOrError, type BaseProps } from './Base'
 
 interface Props extends Omit<BaseProps, 'file' | 'embed'> {

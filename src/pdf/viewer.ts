@@ -4,7 +4,7 @@ import { AnnotationEditorType, AnnotationMode, getDocument, PasswordException, P
 import { EventBus, LinkTarget, PDFFindController, PDFLinkService, PDFViewer } from 'pdfjs-dist/web/pdf_viewer.mjs'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { platform } from '../platform'
-import type { OpenFile } from '../vault/open-file'
+import type { OpenFile } from '../ui/open-file'
 
 /** Fontes e tabelas de letras para PDFs que não trazem as deles, e os leitores de alguns formatos de imagem. */
 const urls = import.meta.glob<string>(

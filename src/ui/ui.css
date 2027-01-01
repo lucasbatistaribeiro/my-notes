@@ -142,6 +142,23 @@ dialog[open]::backdrop { opacity: 1; }
 .option-form input { min-height: var(--control-small); padding: 0 var(--inset-s); font: inherit; color: inherit; background: var(--field); border: var(--border) solid var(--line); border-radius: var(--radius-control); outline: none; }
 .option-form input:focus { border-color: var(--accent); }
 .option-form .problem { margin: 0; }
+.option-list { flex: 1; min-height: var(--control-xlarge); overflow-y: auto; }
+.option-item { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-xs); padding: var(--inset-xxs) var(--inset-xs); border-radius: var(--radius-control); }
+.option-item:hover { background: var(--hover); }
+.option-item[data-dragged] { opacity: var(--opacity-off); }
+.option-item[data-drop]::after { content: ''; position: absolute; left: 0; right: 0; height: var(--border-thick); background: var(--accent); pointer-events: none; }
+.option-item[data-drop='before']::after { top: 0; }
+.option-item[data-drop='after']::after { bottom: 0; }
+.option-grip { cursor: grab; touch-action: none; }
+.option-grip:active { cursor: grabbing; }
+.option-color { flex: none; width: var(--icon-large); height: var(--icon-large); padding: 0; border: var(--border) solid var(--group); border-radius: var(--radius-round); }
+.option-item input, .option-new input { flex: 1; min-width: 0; min-height: var(--control-small); padding: 0 var(--inset-s); font: inherit; color: inherit; background: none; border: var(--border) solid transparent; border-radius: var(--radius-control); outline: none; }
+.option-item input:focus { background: var(--field); border-color: var(--accent); }
+.option-item .problem { order: 1; width: 100%; margin: 0; }
+.option-item .option-colors { order: 2; width: 100%; padding: var(--inset-xs); }
+.option-new { display: flex; gap: var(--gap-s); }
+.option-one { display: flex; align-items: center; gap: var(--gap-s); }
+.dialog > :is(.hint, .problem) { margin: 0; }
 .option-colors { display: flex; justify-content: space-between; }
 .option-colors button { width: var(--icon-large); height: var(--icon-large); padding: 0; border: var(--border) solid var(--group); border-radius: var(--radius-round); }
 .option-colors button[aria-checked='true'] { outline: var(--border-thick) solid var(--text); outline-offset: var(--offset-xxs); }

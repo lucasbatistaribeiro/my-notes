@@ -6,6 +6,8 @@ interface Bridge {
   save(lists: SavedLists): void
   /** Troca o nome de uma opção nas páginas que a usam. */
   rename(key: string, from: string, to: string): void
+  /** Abre a janela com a lista inteira. */
+  edit(key: string): void
 }
 
 let lists: SavedLists = {}
@@ -31,6 +33,7 @@ export function saveList(key: string, list: PropertyList) {
   bridge?.save(lists)
 }
 export const renameInPages = (key: string, from: string, to: string) => bridge?.rename(key, from, to)
+export const editList = (key: string) => bridge?.edit(key)
 
 const watch = (watcher: () => void) => {
   watchers.add(watcher)
