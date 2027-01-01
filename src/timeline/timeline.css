@@ -56,4 +56,12 @@ dialog:has(.time-live)::backdrop { background: transparent; }
 .time-colors button[aria-checked='true'] { outline: var(--border-thick) solid var(--text); outline-offset: var(--offset-xxs); }
 .time-form { display: flex; flex-direction: column; gap: var(--gap-m); }
 .time-form label { display: flex; flex-direction: column; gap: var(--gap-xs); }
+.time-props > :first-child { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--gap-xs); }
+.time-props > :first-child > button { color: var(--muted); }
+.time-props > :first-child > button:hover { color: var(--text); }
+.settings > .time-props { padding: var(--inset-s) var(--inset-l) var(--inset-m); background: var(--field); border-radius: var(--radius-card); }
+.time-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--gap-m); max-height: var(--popup-height); overflow-y: auto; margin: 0 calc(-1 * var(--inset-xs)); padding: 0 var(--inset-xs); }
+.time-props .time-choices > label { display: flex; flex-direction: row; align-items: center; gap: var(--gap-s); min-height: var(--row-height); cursor: pointer; }
+.time-choices svg { flex: none; color: var(--muted); }
+.time-choices > label > input[type='checkbox'] { flex: none; width: var(--icon); height: var(--icon); margin: 0; accent-color: var(--accent); }
 .time-buttons { display: flex; align-items: center; justify-content: space-between; }

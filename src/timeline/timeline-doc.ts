@@ -37,6 +37,8 @@ export interface TimelineData {
   /** As propriedades que têm a data. Sem elas, o app procura pelos nomes mais comuns. */
   startKey?: string
   endKey?: string
+  /** As propriedades que os cartões não mostram. Uma propriedade nova aparece. */
+  hiddenProps?: string[]
   [extra: string]: unknown
 }
 

@@ -32,8 +32,8 @@ function PropertyValue({ item: { key, type, value } }: { item: Property }) {
   return <span>{type === 'date' ? String(value).split('-').reverse().join('/') : withoutLinks(String(value))}</span>
 }
 
-/** A nota como no Obsidian: a Imagem do Card, o nome, propriedades e texto. */
-export function Note({ path, text }: { path: string; text: string }) {
+/** A nota como no Obsidian: a Imagem do Card, o nome, propriedades e texto. without: as propriedades que ficam de fora. */
+export function Note({ path, text, without }: { path: string; text: string; without?: string[] }) {
   const { preview } = useContext(ToolsContext)!
   const name = titleOf(path)
   const { shown, image, html } = useMemo(() => {
@@ -43,9 +43,9 @@ export function Note({ path, text }: { path: string; text: string }) {
     const rest = heading && plain(heading[1]) === plain(name) ? body.slice(heading[0].length) : body
     const image = cardImageOf(items ?? [])
     // A capa é só da página, então ela também não aparece como propriedade.
-    const hidden = [image?.key, coverOf(items ?? [])?.key]
+    const hidden = [image?.key, coverOf(items ?? [])?.key, ...(without ?? [])]
     return { shown: (items ?? []).filter((item) => !hidden.includes(item.key)), image, html: renderMarkdown(rest) }
-  }, [text, name])
+  }, [text, name, without])
   const url = image && preview.imageUrl(image.target)
   return (
     <div className="card-body">
