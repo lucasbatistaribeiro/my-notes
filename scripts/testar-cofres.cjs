@@ -90,7 +90,7 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   await tap(await middle(`[...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent === 'Escolher imagem…')`))
   const { backendNodeId } = await chooser
   await send('DOM.setFileInputFiles', { files: [process.env.MYNOTES_IMAGEM], backendNodeId })
-  check('uma imagem do computador', (await soon(() => saved(estudos)?.type === 'image')) && (await back('Estudos')).startsWith('url("data:image/webp'), saved(estudos)?.type)
+  check('uma imagem do computador', (await soon(() => saved(estudos)?.type === 'image')) && (await soon(async () => (await back('Estudos')).startsWith('url("data:image/webp'))), saved(estudos)?.type)
   check('cortada e pequena', saved(estudos).data.length < 60_000, saved(estudos).data?.length)
   await click('Fechar')
   // Um cofre que ainda não foi aberto com o nome novo do app.

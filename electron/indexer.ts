@@ -256,14 +256,14 @@ const hasExactName = async (path: string) =>
   relative(await realpath(root), await realpath(join(root, path)).catch(() => '')) === path.split('/').join(sep)
 
 async function updatePaths(paths: string[]) {
-  const find = db.prepare('SELECT id, size, mtime FROM files WHERE path = ?')
+  const find = db.prepare('SELECT id, size, mtime, ctime FROM files WHERE path = ?')
   const isFolder = db.prepare('SELECT 1 FROM folders WHERE path = ?').pluck()
   const files: Found[] = []
   const gone: number[] = []
   let listChanged = false
   for (const path of paths) {
     let info = await stat(join(root, path)).catch(() => null)
-    const old = find.get(path) as { id: number; size: number; mtime: number } | undefined
+    const old = find.get(path) as { id: number; size: number; mtime: number; ctime: number } | undefined
     // No Windows, "Nota.md" ainda é encontrada depois de virar "nota.md". Só o nome real conta.
     if (info && !(await hasExactName(path))) info = null
     if (info?.isDirectory()) {
@@ -272,7 +272,7 @@ async function updatePaths(paths: string[]) {
       return rescan()
     }
     if (info) {
-      if (old?.size === info.size && old.mtime === info.mtimeMs) continue
+      if (old?.size === info.size && old.mtime === info.mtimeMs && old.ctime === info.birthtimeMs) continue
       files.push({ path, size: info.size, mtime: info.mtimeMs, ctime: info.birthtimeMs })
       listChanged ||= !old
     } else if (old) {
