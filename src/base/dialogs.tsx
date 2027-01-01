@@ -173,7 +173,7 @@ function GroupEditor({ group, known, onChange }: { group: Group; known: Known; o
           const id = (known.columns.find(({ id }) => id.startsWith('note.')) ?? known.columns[0]).id
           const op = Object.keys(OPERATORS[known.kindOf(id)])[0] as Operator
           const condition = { id, op, value: '' }
-          setRows([...rows, { key: keys++, condition, item: needsValue(op) ? null : writeCondition(condition, known.kindOf(id)) }])
+          change([...rows, { key: keys++, condition, item: needsValue(op) ? null : writeCondition(condition, known.kindOf(id)) }])
         }}
       >
         Adicionar condição
