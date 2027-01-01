@@ -102,12 +102,21 @@ class CheckboxWidget extends WidgetType {
     box.type = 'checkbox'
     box.className = 'lp-checkbox'
     box.checked = this.checked
-    box.onmousedown = (event) => {
+    const toggle = (event: Event) => {
       event.preventDefault()
       const from = view.posAtDOM(box)
-      view.dispatch({ changes: { from: from + 1, to: from + 2, insert: this.checked ? ' ' : 'x' } })
+      view.dispatch({ changes: { from: from + 1, to: from + 2, insert: box.checked ? ' ' : 'x' } })
     }
+    box.onmousedown = toggle
+    box.onkeydown = (event) => event.key === ' ' && !event.repeat && toggle(event)
+    // Quem marca a caixa é o texto. Sem isto, o navegador a mudaria outra vez, sem gravar.
+    box.onclick = (event) => event.preventDefault()
     return box
+  }
+  /** A caixa continua a mesma, para não perder o foco do teclado. */
+  override updateDOM(box: HTMLElement) {
+    ;(box as HTMLInputElement).checked = this.checked
+    return true
   }
   override ignoreEvent() {
     return true

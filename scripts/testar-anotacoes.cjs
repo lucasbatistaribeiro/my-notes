@@ -97,6 +97,8 @@ async function main() {
   await clickAt('célula um', 2)
   check('uma célula não abre para escrever', !(await has('.lp-cell .cm-editor')))
   await t.page.insertText('xyz')
+  await run(`document.querySelector('.lp-checkbox').focus()`)
+  key('Space')
   await same('nada muda a página: teclas, tarefas e tabelas')
   check('a tarefa continua por fazer na tela', !(await run(`document.querySelector('.lp-checkbox').checked`)))
   check('o título, as propriedades e os botões do topo ficam travados', await run(`document.querySelector('.page-title textarea').readOnly && document.querySelector('.props fieldset').disabled && getComputedStyle(document.querySelector('.page-actions')).visibility === 'hidden'`))
