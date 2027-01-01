@@ -11,6 +11,8 @@ export class CanvasDoc extends SnapshotDoc<CanvasData, Ids> {
   private last: { tag?: string; time: number } = { time: 0 }
   /** O canvas com o texto que está sendo escrito num cartão. */
   private draft: (() => CanvasData) | null = null
+  /** Guarda esse texto como um passo do histórico. */
+  private endDraft: (() => void) | null = null
   /** Os cartões pelo id. Refeito só quando eles mudam: procurar um a um na lista pesava a cada quadro, com muitos cartões escolhidos. */
   private index: { nodes: CanvasNode[]; byId: Map<string, CanvasNode> } | null = null
 
@@ -52,12 +54,15 @@ export class CanvasDoc extends SnapshotDoc<CanvasData, Ids> {
     this.commit(next, same, select)
   }
 
+  /** O texto que está sendo escrito é o último passo: é ele que volta. */
   override undo() {
+    this.endDraft?.()
     this.last = { time: 0 }
     super.undo()
   }
 
   override redo() {
+    this.endDraft?.()
     this.last = { time: 0 }
     super.redo()
   }
@@ -86,12 +91,16 @@ export class CanvasDoc extends SnapshotDoc<CanvasData, Ids> {
     // Volta para antes de ele existir, passando pelas mudanças de estilo.
     let at = this.past.length - 1
     while (at >= 0 && nodeIn(this.past[at])?.text === '') at--
-    if (at >= 0 && !nodeIn(this.past[at])) {
-      const before = this.past[at]
-      this.past = this.past.slice(0, at)
-      this.last = { time: 0 }
-      this.show(before)
-    } else this.apply((data) => removeItems(data, new Set([id])))
+    const without = (data: CanvasData) => removeItems(data, new Set([id]))
+    if (at < 0 || nodeIn(this.past[at])) return this.apply(without)
+    // O que mudou no resto do canvas enquanto ele existia continua, e continua podendo ser desfeito.
+    const steps = this.past.slice(0, at + 1)
+    for (const data of [...this.past.slice(at + 1), this.data].map(without)) if (this.serialize(data) !== this.serialize(steps.at(-1)!)) steps.push(data)
+    const now = steps.pop()!
+    this.past = steps
+    this.future = this.future.map((data) => (nodeIn(data)?.text === '' ? without(data) : data))
+    this.last = { time: 0 }
+    this.show(now)
   }
 
   /**
@@ -101,6 +110,13 @@ export class CanvasDoc extends SnapshotDoc<CanvasData, Ids> {
   textOf(id: string, sizeOf?: () => Partial<Size>): Editable {
     let read: (() => string) | null = null
     const withText = (data: CanvasData, text: string) => patchNodes(data, (node) => (node.id === id ? { text, ...sizeOf?.() } : undefined))
+    const end = () => {
+      if (!read) return
+      const text = read()
+      read = null
+      this.draft = this.endDraft = null
+      this.apply((data) => withText(data, text))
+    }
     return {
       path: '',
       text: this.nodeOf(id)?.text ?? '',
@@ -109,15 +125,10 @@ export class CanvasDoc extends SnapshotDoc<CanvasData, Ids> {
       edit: (getText) => {
         read = getText
         this.draft = () => withText(this.data, getText())
+        this.endDraft = end
         this.save()
       },
-      flush: async () => {
-        if (!read) return
-        const text = read()
-        read = null
-        this.draft = null
-        this.apply((data) => withText(data, text))
-      }
+      flush: async () => end()
     }
   }
 }

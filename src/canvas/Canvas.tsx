@@ -308,6 +308,24 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     [flow, doc]
   )
 
+  /** Desfazer no meio de um texto também sai dele. Aberto, ele escreveria de novo o que acabou de voltar. */
+  const steps = {
+    get canUndo() {
+      return doc.canUndo
+    },
+    get canRedo() {
+      return doc.canRedo
+    },
+    undo() {
+      edit(null)
+      doc.undo()
+    },
+    redo() {
+      edit(null)
+      doc.redo()
+    }
+  }
+
   // Um texto livre vazio não aparece no quadro: ao sair dele, some.
   const wasEditing = useRef<string | null>(null)
   useEffect(() => {
@@ -1037,7 +1055,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
                     <ZoomLabel />
                   </ZoomButtons>
                   <hr />
-                  <HistoryButtons doc={doc} />
+                  <HistoryButtons doc={steps} />
                   <hr />
                   <IconButton label="Configurações do canvas" onClick={() => setSettings(true)}>
                     <SettingsIcon />
