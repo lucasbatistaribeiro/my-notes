@@ -45,6 +45,7 @@ aside nav > button { flex: none; padding-inline: var(--inset-s); white-space: no
 .search-folder > .labeled { min-width: 0; color: var(--muted); }
 .search-folder > .labeled[aria-pressed='true'] { color: var(--text); }
 .search-folder svg { flex: none; }
+.search-again { align-self: flex-start; font-weight: var(--weight-strong); }
 .results { overflow-y: auto; }
 .result { display: block; width: 100%; text-align: left; margin-bottom: var(--gap-xs); }
 .snippet { display: block; color: var(--muted); font-size: var(--type-body-s); line-height: var(--type-body-s-line); }
@@ -59,6 +60,8 @@ footer > * { flex: none; }
 .toolbar { display: flex; flex-wrap: wrap; gap: var(--gap-xxs); padding: var(--inset-s) var(--inset-s) var(--inset-s); }
 .tree { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .row.selected:not(.current) { background: var(--faint); }
+/* Uma pasta fechada com o arquivo aberto dentro dela. */
+.row.holds { background: var(--hover); }
 /* Uma linha e, numa pasta, o botão que organiza o que está nela. */
 .tree-row { position: relative; }
 .tree-row:hover > .row:not(.current) { background: var(--hover); }
@@ -203,12 +206,18 @@ dialog.page:not(:has(select:open)) > .window-bar { -webkit-app-region: drag; }
 .tab-row { display: flex; align-items: center; gap: var(--gap-xs); height: var(--bar); flex: none; padding-right: var(--window-buttons); transition: padding-right var(--time-move) var(--ease); }
 .shell[data-right] .tab-row { padding-right: var(--inset-s); }
 @media (prefers-reduced-motion: reduce) { .tab-row { transition: none; } }
-.tabs { --drop-gap: var(--gap-xs); flex: 1; min-width: 0; margin-right: var(--gap-3xl); height: 100%; display: flex; align-items: center; gap: var(--gap-xs); overflow-x: auto; scrollbar-width: none; }
-.tabs > .icon { flex: none; margin-left: var(--gap-xs); }
-.tab { position: relative; flex: 0 1 var(--field-wide); min-width: var(--label-width); height: var(--row-height); display: flex; align-items: center; gap: var(--gap-xs); padding: 0 var(--inset-xs) 0 var(--inset-m); color: var(--muted); border-radius: var(--radius-control); cursor: pointer; user-select: none; }
+.tab-strip { flex: 1; min-width: 0; margin-right: var(--gap-3xl); height: 100%; display: flex; align-items: center; gap: var(--gap-s); }
+.tab-strip > .icon { flex: none; }
+/* Onde há mais abas do que cabe, a ponta some aos poucos. */
+@property --fade-start { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fade-end { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.tabs { --drop-gap: var(--gap-xs); flex: 0 1 auto; min-width: 0; height: 100%; display: flex; align-items: center; gap: var(--gap-xs); overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, transparent, var(--accent) var(--fade-start), var(--accent) calc(100% - var(--fade-end)), transparent); animation: tabs-fade; animation-timeline: scroll(self inline); }
+@keyframes tabs-fade { from { --fade-start: 0px; --fade-end: var(--offset-2xl); } 5%, 95% { --fade-start: var(--offset-2xl); --fade-end: var(--offset-2xl); } to { --fade-start: var(--offset-2xl); --fade-end: 0px; } }
+.tab { position: relative; flex: 0 1 auto; width: var(--field-wide); min-width: var(--label-width); height: var(--row-height); display: flex; align-items: center; gap: var(--gap-xs); padding: 0 var(--inset-xs) 0 var(--inset-m); color: var(--muted); border-radius: var(--radius-control); cursor: pointer; user-select: none; }
 .tab > .ellipsis { flex: 1; }
-.tab .icon { width: var(--control-tiny); height: var(--control-tiny); flex: none; visibility: hidden; }
-.tab:hover .icon, .tab[aria-selected='true'] .icon { visibility: visible; }
+.tab .icon { width: var(--control-tiny); height: var(--control-tiny); flex: none; display: none; }
+/* O X só ocupa espaço quando aparece: o resto do tempo, o lugar é do nome. */
+.tab:hover .icon, .tab[aria-selected='true'] .icon { display: grid; }
 .tab:hover { color: var(--text); }
 .tab[aria-selected='true'] { background: var(--strong); color: var(--text); }
 /* Um traço reto no vão entre as abas, sem seguir os cantos delas. */

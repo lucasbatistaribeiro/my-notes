@@ -6,6 +6,8 @@ import type { SyncInfo } from './CloudSettings'
 
 interface Props {
   index: string
+  /** O que o índice leu, para quem passar o mouse. */
+  detail?: string
   sync: SyncInfo | null
   onSync(): void
   update: UpdateState
@@ -21,9 +23,9 @@ interface Props {
 }
 
 /** A barra de baixo, igual em todo tipo de arquivo. */
-export const StatusBar = ({ index, sync, onSync, update, onInstall, size, links, onLinks, zoom, onZoom }: Props) => (
+export const StatusBar = ({ index, detail, sync, onSync, update, onInstall, size, links, onLinks, zoom, onZoom }: Props) => (
   <footer>
-    <span className="index-status">{index}</span>
+    <span className="index-status" title={detail}>{index}</span>
     {sync && (
       <button className="sync-status" title={sync.detail ?? 'Ver a sincronização'} onClick={onSync}>
         {sync.text}

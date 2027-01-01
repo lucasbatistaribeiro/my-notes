@@ -19,6 +19,7 @@
 .bar .zoom { padding: var(--inset-xxs) 0; width: var(--control-height); font-size: var(--type-label-s); line-height: var(--type-label-s-line); color: var(--muted); }
 .bar hr { width: var(--icon-large); margin: var(--gap-xs) 0; border: 0; border-top: var(--border) solid var(--pop-line); }
 .menu kbd { float: right; margin-left: var(--gap-2xl); }
+.menu kbd::after { content: attr(data-keys); }
 .menu .swatches { display: flex; gap: var(--gap-s); padding: var(--inset-xs) var(--inset-m); }
 .menu .swatches button { width: var(--icon-large); height: var(--icon-large); padding: 0; border: var(--border) solid var(--group); border-radius: var(--radius-round); }
 .menu .swatches button[aria-checked='true'] { outline: var(--border-thick) solid var(--text); outline-offset: var(--offset-xxs); }
@@ -54,6 +55,10 @@ dialog { position: fixed; inset: 0; width: min(var(--dialog), 90vw); max-height:
 /* Uma página sobre a janela inteira. */
 dialog.page { width: 100vw; max-width: none; height: 100vh; max-height: none; margin: 0; overflow: hidden; border: 0; border-radius: 0; background: var(--frame); }
 dialog.page::backdrop { background: none; }
+/* Uma janela embaixo do botão que a abriu. Sem lugar ali, ela vira para o outro lado ou vai para o canto. */
+dialog.under { inset: auto; top: calc(anchor(bottom) + var(--offset-xs)); left: anchor(left); margin: 0; background: var(--pop); border-color: var(--pop-line); box-shadow: var(--shadow-pop); position-try-fallbacks: flip-inline, flip-block, flip-inline flip-block, --corner; }
+@position-try --corner { inset: auto var(--offset-l) var(--offset-l) auto; }
+dialog.under::backdrop { background: none; }
 /* Toda janela cresce de leve ao entrar e faz o caminho contrário, mais rápido, ao sair. */
 dialog { opacity: 0; transform: scale(var(--scale-press)); transition: opacity var(--time-pop) var(--ease-exit), transform var(--time-pop) var(--ease-exit), display var(--time-pop) allow-discrete, overlay var(--time-pop) allow-discrete; }
 dialog:not([open]) { pointer-events: none; }

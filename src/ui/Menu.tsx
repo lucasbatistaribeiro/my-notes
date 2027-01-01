@@ -78,6 +78,7 @@ export function Menu({ x, y, above, items, onClose }: MenuState & { onClose(): v
             key={item.label}
             role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
             aria-checked={item.checked}
+            aria-keyshortcuts={item.shortcut?.replace('Ctrl', 'Control')}
             className={item.danger ? 'danger' : undefined}
             onClick={() => {
               onClose()
@@ -85,7 +86,8 @@ export function Menu({ x, y, above, items, onClose }: MenuState & { onClose(): v
             }}
           >
             {item.label}
-            {item.shortcut && <kbd>{item.shortcut}</kbd>}
+            {/* O atalho vem do CSS para não fazer parte do nome do item. */}
+            {item.shortcut && <kbd data-keys={item.shortcut} />}
           </button>
         )
       )}

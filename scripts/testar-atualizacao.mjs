@@ -105,7 +105,7 @@ async function open(which = NEW) {
   }
   const send = (method, params) => new Promise((done) => (waiting.set(++last, done), socket.send(JSON.stringify({ id: last, method, params }))))
   const run = async (expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result?.value
-  await until(() => run(`/lidos em/.test(document.querySelector('.index-status')?.textContent)`), 'cofre aberto')
+  await until(() => run(`/lidos em/.test(((e) => e?.title + e?.textContent)(document.querySelector('.index-status')))`), 'cofre aberto')
   return { run, send }
 }
 const ready = (page, number) => until(() => page.run(`document.querySelector('footer .update')?.textContent.includes('${number}')`), `baixar ${number}`)

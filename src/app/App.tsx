@@ -278,16 +278,21 @@ export function App() {
     void run(() => platform.installUpdate())
   }
 
-  const itemTools = { actions, searchIn: panels.searchIn, startMoving: setMoving }
+  /** O item da árvore com o menu aberto. */
+  const [menuOn, setMenuOn] = useState<string | null>(null)
+  const itemTools = { actions, newNotes, searchIn: panels.searchIn, startMoving: setMoving }
   const treeMenu = (event: React.MouseEvent, item: TreeItem | null) => {
     event.preventDefault()
     event.stopPropagation()
-    if (item) setSelected(item)
-    setMenu({ x: event.clientX, y: event.clientY, items: item ? itemMenu(item, () => tree.setRenaming(item.path), itemTools) : newItems('', actions) })
+    setMenuOn(item?.path ?? null)
+    setMenu({ x: event.clientX, y: event.clientY, items: item ? itemMenu(item, () => tree.setRenaming(item.path), itemTools, 'Delete') : newItems('', actions, newNotes) })
   }
   // Um comando da paleta pode já ter aberto outra janela.
   const closePicker = useCallback(() => setPicker((now) => (now === picker ? null : now)), [picker])
-  const closeMenu = useCallback(() => setMenu(null), [])
+  const closeMenu = useCallback(() => {
+    setMenu(null)
+    setMenuOn(null)
+  }, [])
 
   const showInTree = (path: string) => {
     tree.reveal(folderOf(path))
@@ -390,7 +395,8 @@ export function App() {
                   whole={tree.wholeFolders}
                   onToggleWhole={tree.toggleWhole}
                   current={path ?? undefined}
-                  selected={tree.selected?.path}
+                  // Um arquivo escolhido é o que está aberto. Fora ele, só uma pasta fica marcada: é onde nasce o que for criado.
+                  selected={menuOn ?? (tree.selected?.folder ? tree.selected.path : undefined)}
                   renaming={tree.renaming}
                   onToggle={tree.toggle}
                   onSelect={tree.setSelected}
@@ -510,7 +516,8 @@ export function App() {
           </ErrorBoundary>
         </section>
         <StatusBar
-          index={index.text}
+          index={index.text || plural(files.length, 'arquivo', 'arquivos')}
+          detail={index.detail}
           sync={sync}
           onSync={openSync}
           update={update}

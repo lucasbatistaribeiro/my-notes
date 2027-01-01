@@ -61,7 +61,7 @@ try {
   await send('Runtime.enable')
   await send('Log.enable')
 
-  check('abre o cofre e lê as notas', await until(() => run(`/4 arquivos, \\d lidos/.test(document.querySelector('.index-status')?.textContent)`), 'índice').catch(() => false))
+  check('abre o cofre e lê as notas', await until(() => run(`/4 arquivos, \\d lidos/.test(document.querySelector('.index-status')?.title)`), 'índice').catch(() => false))
   check('busca com o SQLite', (await run(`window.mynotes.search('jabuticaba').then((r) => r.hits.map((h) => h.path).join())`)) === 'Primeira.md')
   await run(`[...document.querySelectorAll('.row')].find((r) => r.textContent === 'Primeira').click()`)
   check('mostra a nota com a imagem do cofre', await until(() => run(`document.querySelector('.lp-image')?.naturalWidth === 1`), 'imagem').catch(() => false))

@@ -308,7 +308,8 @@ export function FileTree(props: Props) {
             )
           }
           const kind = !row.folder && kindOf(row.path)
-          const classes = ['row', row.folder && 'folder', row.path === current && 'current', row.path === selected && 'selected', row.folder && dropOn === row.path && 'drop']
+          const holds = row.folder && !row.open && !!current?.startsWith(`${row.path}/`)
+          const classes = ['row', row.folder && 'folder', row.path === current && 'current', holds && 'holds', row.path === selected && 'selected', row.folder && dropOn === row.path && 'drop']
           return (
             <div key={row.path} className="tree-row" {...dropTarget(index)}>
               <button

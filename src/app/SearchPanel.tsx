@@ -1,10 +1,11 @@
-import { type RefObject, useEffect, useMemo, useState } from 'react'
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { platform, type SearchResult } from '../platform'
 import { IconButton } from '../ui/IconButton'
 import { CloseIcon, FolderIcon, QuickIcon } from '../ui/icons'
-import { Hint } from '../ui/messages'
+import { Hint, Problem } from '../ui/messages'
 import { FilePicker } from '../ui/Picker'
 import { Presence } from '../ui/Presence'
+import { plural } from '../vault/names'
 import { folderIn, readSearch, withFolder } from '../vault/search'
 
 const Snippet = ({ text }: { text: string }) => (
@@ -107,21 +108,60 @@ interface Props {
 
 /** Os resultados, no lugar dos arquivos enquanto houver algo escrito na busca. */
 export function SearchResults({ input, query, folders, onQuery, indexing, onOpen }: Props) {
-  const [result, setResult] = useState<SearchResult | null>(null)
+  /** null: ainda não chegou nada. 'failed': a busca deu erro. */
+  const [result, setResult] = useState<(SearchResult & { query: string }) | 'failed' | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const list = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     let active = true
     const timer = setTimeout(() => {
       platform.search(query).then(
-        (found) => active && setResult(found),
-        () => active && setResult(null)
+        (found) => active && setResult({ ...found, query }),
+        () => active && setResult('failed')
       )
     }, 80)
     return () => {
       active = false
       clearTimeout(timer)
     }
-  }, [query, indexing])
+  }, [query, indexing, attempt])
+  const found = result === 'failed' ? null : result
+
+  // No campo, a seta desce para os resultados e Enter abre o primeiro, mesmo que ele ainda esteja chegando.
+  const waiting = useRef<{ newTab: boolean } | null>(null)
+  const latest = useRef({ found, query, onOpen })
+  latest.current = { found, query, onOpen }
+  const openFirst = (newTab: boolean) => {
+    const { found, query, onOpen } = latest.current
+    const ready = found?.query === query
+    waiting.current = ready ? null : { newTab }
+    if (ready && found.hits.length) onOpen(found.hits[0].path, newTab)
+  }
+  useEffect(() => {
+    const field = input.current
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Enter' && !event.isComposing) openFirst(event.ctrlKey)
+      else if (event.key === 'ArrowDown') list.current?.querySelector('button')?.focus()
+      else return
+      event.preventDefault()
+    }
+    field?.addEventListener('keydown', onKeyDown)
+    return () => field?.removeEventListener('keydown', onKeyDown)
+  }, [input])
+  useEffect(() => {
+    if (waiting.current && found?.query === query) openFirst(waiting.current.newTab)
+  }, [found, query])
+  const onListKey = (event: React.KeyboardEvent) => {
+    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
+    if (!step) return
+    event.preventDefault()
+    const items = [...list.current!.querySelectorAll('button')]
+    const next = items.indexOf(document.activeElement as HTMLButtonElement) + step
+    if (next < 0) input.current?.focus()
+    else items[next]?.focus()
+  }
+  const filtered = readSearch(query).paths.length > 0
 
   return (
     <div className="search">
@@ -134,13 +174,32 @@ export function SearchResults({ input, query, folders, onQuery, indexing, onOpen
         }}
       />
       {indexing && <Hint>O cofre ainda está sendo indexado. A busca pode estar incompleta.</Hint>}
-      {query && result && (
-        <Hint data-query={query}>
-          {result.hits.length === 50 ? '50 melhores resultados' : `${result.hits.length} resultados`}, em {result.ms.toFixed(1)} ms
+      {result === 'failed' && (
+        <>
+          <Problem>Não deu para buscar agora.</Problem>
+          <button className="search-again" onClick={() => setAttempt(attempt + 1)}>
+            Tentar de novo
+          </button>
+        </>
+      )}
+      {query && found && (
+        <Hint data-query={found.query} role="status">
+          {found.hits.length === 50 ? '50 melhores resultados' : found.hits.length ? plural(found.hits.length, 'resultado', 'resultados') : filtered ? 'Nada encontrado nesta pasta.' : 'Nada encontrado.'}
         </Hint>
       )}
-      <div className="results">
-        {result?.hits.map((hit) => (
+      {query && filtered && found?.hits.length === 0 && (
+        <button
+          className="search-again"
+          onClick={() => {
+            onQuery(withFolder(query, null))
+            input.current?.focus()
+          }}
+        >
+          Buscar em todas as pastas
+        </button>
+      )}
+      <div className="results" ref={list} onKeyDown={onListKey}>
+        {found?.hits.map((hit) => (
           <button key={hit.path} className="result" onClick={(event) => onOpen(hit.path, event.ctrlKey)}
             onAuxClick={(event) => event.button === 1 && onOpen(hit.path, true)}
           >

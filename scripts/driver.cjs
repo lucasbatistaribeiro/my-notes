@@ -96,7 +96,7 @@ async function start() {
     await click(name)
     await waitFor(`document.querySelector('header .title')?.textContent === ${JSON.stringify(name)}`, `abrir ${name}`)
   }
-  const ready = () => waitFor(`/lidos em/.test(document.querySelector('.index-status')?.textContent)`, 'índice', 60_000)
+  const ready = () => waitFor(`/lidos em/.test(document.querySelector('.index-status')?.title)`, 'índice', 60_000)
   // Seleciona o conteúdo do campo e escreve por cima.
   const fill = async (value, enter = true) => {
     await waitFor(`/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)`, 'campo aberto')
