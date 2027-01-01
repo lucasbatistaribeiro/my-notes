@@ -103,7 +103,7 @@ export function App() {
   /** Quem vai anotar já vê a coluna dos comentários. */
   const chooseMode = (path: string, mode: PageMode) => {
     setMode(path, mode)
-    if (mode === 'annotate') panels.showRight('notes')
+    if (mode === 'annotate') panels.offerRight('notes')
   }
 
   /** O que está na área de conteúdo. Mudar só o nome, ou reler do disco, não é abrir outro arquivo. */

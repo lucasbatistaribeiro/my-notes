@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { load } from './carregar.mjs'
 
-const { names, order, tabs, canvas, marks, merge, files, vaultOrder, observe, fileList, lists } = await load(
+const { names, order, tabs, canvas, marks, merge, files, vaultOrder, observe, fileList, lists, panelFit } = await load(
   {
     names: 'src/vault/names.ts',
     order: 'src/vault/order.ts',
@@ -18,7 +18,8 @@ const { names, order, tabs, canvas, marks, merge, files, vaultOrder, observe, fi
     vaultOrder: 'electron/vault-order.ts',
     observe: 'electron/observe.ts',
     fileList: 'src/vault/file-list.ts',
-    lists: 'src/vault/property-lists.ts'
+    lists: 'src/vault/property-lists.ts',
+    panelFit: 'src/app/panel-fit.ts'
   },
   'node'
 )
@@ -945,6 +946,17 @@ try {
   check('trocar um nome não repete o que a página já tinha', same(renameValue(['a', 'b', 'c'], 'a', 'c'), ['c', 'b']))
   const page = (key, type, value) => ({ props: [{ key, type, value }] })
   check('as opções usadas vêm só das listas com esse nome', same(usedOptions([page('n', 'list', ['10', '9', 'b']), page('n', 'text', 'fora'), page('m', 'list', ['fora']), { props: null }, page('n', 'list', ['b', ''])], 'n').map(({ name }) => name), ['9', '10', 'b']))
+}
+
+// Painéis numa janela estreita
+{
+  const fit = (room, left, right, asked = null) => {
+    const shown = panelFit.panelsThatFit({ room, least: 400, left, right, asked })
+    return `${shown.left ? 'E' : ''}${shown.right ? 'D' : ''}`
+  }
+  check('com espaço, os painéis ficam como a pessoa deixou', same([fit(1000, 288, 296), fit(1000, 288, null), fit(1000, null, 296), fit(1000, null, null)], ['ED', 'E', 'D', '']))
+  check('sem lugar para os dois, fica o pedido por último', same([fit(900, 288, 296), fit(900, 288, 296, 'right'), fit(900, 288, 296, 'left')], ['D', 'D', 'E']))
+  check('sem lugar para nenhum, só aparece o que foi pedido', same([fit(600, 288, 296), fit(600, 288, 296, 'left'), fit(600, 288, null, 'left'), fit(600, null, 296, 'right'), fit(600, null, 296, 'left')], ['', 'E', 'E', 'D', '']))
 }
 
 console.log(failed ? `${failed} falha(s)` : 'Tudo certo')

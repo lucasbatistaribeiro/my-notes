@@ -51,7 +51,10 @@ aside nav > button { flex: none; padding-inline: var(--inset-s); white-space: no
 .shell > main { position: relative; isolation: isolate; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 header, footer { display: flex; color: var(--muted); }
 header { align-items: center; gap: var(--gap-xs); min-height: var(--bar-height); padding: var(--inset-s) var(--inset-l) var(--inset-s) var(--inset-m); font-size: var(--type-body-s); line-height: var(--type-body-s-line); }
-footer { justify-content: space-between; gap: var(--gap-l); padding: var(--inset-s) var(--inset-l); font-size: var(--type-body-s); line-height: var(--type-body-s-line); }
+footer { justify-content: space-between; gap: var(--gap-l); padding: var(--inset-s) var(--inset-l); font-size: var(--type-body-s); line-height: var(--type-body-s-line); white-space: nowrap; }
+/* Sem espaço, o que encolhe é a contagem dos arquivos. */
+footer > * { flex: none; }
+.index-status { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .content { flex: 1; min-height: 0; position: relative; }
 .toolbar { display: flex; flex-wrap: wrap; gap: var(--gap-xxs); padding: var(--inset-s) var(--inset-s) var(--inset-s); }
 .tree { flex: 1; min-height: 0; display: flex; flex-direction: column; }
