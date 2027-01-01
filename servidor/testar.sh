@@ -11,7 +11,7 @@ echo "127.0.0.1 $D" >>/etc/hosts
 
 bash "$aqui/instalar.sh" 203.0.113.5 >/dev/null 2>&1; confere 'recusa um número de IP' $? 1
 [ ! -e /opt/my-notes ]; confere 'e não deixa nada para trás' $? 0
-bash "$aqui/instalar.sh" "https://$D/" || { echo 'FALHA instalar'; exit 1; }
+bash "$aqui/instalar.sh" "https://$D/" || { echo 'FALHA instalar. Quem usa as portas:'; ss -Hltnp '( sport = :80 or sport = :443 )'; exit 1; }
 # shellcheck disable=SC1091
 . /opt/my-notes/.env
 pede() { local quem=$1; shift; curl -sk -o /tmp/corpo -w '%{http_code}' ${quem:+-u "$quem"} "$@"; }
