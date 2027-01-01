@@ -18,7 +18,7 @@
 .drag-block:active { cursor: grabbing; }
 .drop-line { position: absolute; z-index: 2; height: var(--mark-thick); margin-top: calc(-1 * var(--gap-xxs)); border-radius: var(--border-thick); background: var(--accent); pointer-events: none; }
 .drag-ghost { position: fixed; z-index: var(--layer-drag); top: 0; left: 0; opacity: var(--opacity-soft); pointer-events: none; }
-.cm-focused .cm-line[data-hint]::before { content: attr(data-hint); position: absolute; color: var(--muted); opacity: var(--opacity-soft); pointer-events: none; }
+.cm-focused .cm-line[data-hint]::before { content: attr(data-hint); position: absolute; color: var(--muted); pointer-events: none; }
 /* A escala do tema: texto de 16px, títulos de 32, 24 e 22px. Em em, para acompanhar o tamanho do texto. */
 .lp-h { font-weight: var(--weight-strong); line-height: var(--leading-tight); padding-top: 1em !important; }
 .lp-h1 { font-size: var(--type-h1); }
@@ -59,7 +59,7 @@
 .add-icon[data-level]::after { content: attr(data-level); position: absolute; right: 0; bottom: var(--offset-xs); font-size: var(--type-label-s); font-weight: var(--weight-strong); line-height: var(--leading-flat); }
 .add-menu::before { content: 'esc'; position: absolute; right: var(--offset-l); bottom: var(--offset-m); font: var(--type-body-s)/var(--type-body-s-line) var(--ui); color: var(--muted); pointer-events: none; }
 .add-menu::after { content: 'Fechar menu'; display: block; padding: var(--inset-s) var(--inset-l); border-top: var(--border) solid var(--pop-line); font: var(--type-body-m)/var(--type-body-m-line) var(--ui); color: var(--text); cursor: pointer; }
-.cm-line[data-filter]::after { content: attr(data-filter); color: var(--muted); opacity: var(--opacity-soft); pointer-events: none; }
+.cm-line[data-filter]::after { content: attr(data-filter); color: var(--muted); pointer-events: none; }
 .cm-completionDetail { font-style: normal !important; font-size: var(--type-body-s); line-height: var(--type-body-s-line); color: var(--muted); margin: 0 !important; overflow: hidden; text-overflow: ellipsis; }
 /* Grifos e comentários. A cor de cada um, em --mark, vem da paleta: src/main.tsx cria as regras de [data-mark].
    A mesma cor é mais leve no tema escuro, para o texto claro continuar legível. */

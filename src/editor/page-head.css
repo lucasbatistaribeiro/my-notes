@@ -16,7 +16,6 @@
 .page-title { padding: var(--inset-xs) 0 0 var(--inset-s); font-family: var(--note-font); }
 .page-title.name-input { display: block; max-width: none; }
 .page-title textarea { display: block; field-sizing: content; width: 100%; padding: 0 0 var(--inset-s); resize: none; overflow: hidden; font: var(--weight-heavy) var(--type-display-s)/var(--type-display-s-line) var(--note-font); color: var(--text); background: none; border: 0; border-radius: 0; outline: none; }
-.page-title textarea::placeholder { color: var(--muted); opacity: var(--opacity-off); }
 .page-title .problem { position: static; margin-top: var(--gap-xs); font: var(--type-body-m)/var(--type-body-m-line) var(--ui); background: none; border: 0; padding: 0; }
 .props { margin: var(--gap-xs) 0 var(--gap-m); padding-left: var(--inset-s); }
 .page .props { margin-bottom: var(--gap-xl); padding-bottom: var(--inset-xs); border-bottom: var(--border) solid var(--line); }
@@ -35,7 +34,6 @@
 .prop input:not([type='checkbox']) { font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radius-control); min-height: var(--control-height); padding: var(--inset-xs) var(--inset-s); min-width: 0; outline: none; }
 .prop input:not([type='checkbox']):hover { background: var(--faint); }
 .prop input:not([type='checkbox']):focus { background: var(--hover); }
-.prop input::placeholder { color: var(--muted); opacity: var(--opacity-near); }
 .prop input[type='checkbox'] { width: var(--icon); height: var(--icon); margin: calc((var(--control-height) - var(--icon)) / 2) var(--gap-s); vertical-align: top; accent-color: var(--accent); }
 .prop input.prop-name { flex: 0 0 var(--name-width); padding-left: var(--inset-s); color: var(--muted); text-overflow: ellipsis; }
 .prop .prop-value { flex: 1; min-width: 0; text-align: left; }

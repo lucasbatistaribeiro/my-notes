@@ -64,6 +64,7 @@
 .tools .icon { width: var(--control-height); height: var(--control-height); color: var(--text); }
 .tools .icon svg { width: var(--icon-large); height: var(--icon-large); }
 .tools .icon[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+.tools .icon[aria-pressed='true']:focus-visible { outline-color: var(--on-accent); outline-offset: calc(-1 * var(--offset-xs)); }
 .tools .more { display: grid; place-content: center; width: var(--icon-large); height: var(--control-height); padding: 0; color: var(--muted); }
 .tools .more:hover { color: var(--text); }
 .tools .more svg { width: var(--icon); height: var(--icon); }

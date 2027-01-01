@@ -136,6 +136,8 @@
   --side-width: var(--size-240);
   --panel-min: var(--size-288);
   --panel-max: var(--size-560);
+  /* O menor espaço do que está aberto, entre os painéis. */
+  --main-min: var(--size-400);
   /* O que flutua: a largura estreita e a comum, e a altura comum e a alta. */
   --popup-narrow: var(--size-280);
   --popup-width: var(--size-320);
@@ -182,11 +184,10 @@
   --layer-drag: 30;
   --layer-label: 100;
   --layer-top: 1000;
-  /* Opacidades: uma área mal marcada, o que está desligado, o que é secundário e o que quase não perde força. */
+  /* Opacidades: uma área mal marcada, o que está desligado, e o que é secundário. */
   --opacity-wash: 0.12;
   --opacity-off: 0.38;
   --opacity-soft: 0.6;
-  --opacity-near: 0.8;
   /* Misturas de cor: quanto de um grifo aparece no tema claro e no escuro, de uma bandeira com o mouse em cima,
      de uma marcação aberta, do brilho do progresso e do reflexo de um cartão. */
   --mix-mark: 65%;
@@ -259,8 +260,13 @@ small { font-size: var(--type-body-s); line-height: var(--type-body-s-line); }
 button { font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radius-control); padding: var(--inset-xs) var(--inset-m); cursor: pointer; }
 button:hover, button[aria-pressed='true'] { background: var(--hover); }
 :focus-visible { outline: var(--border-thick) solid var(--accent); outline-offset: calc(-1 * var(--offset-xxs)); }
+/* Uma caixa marcada tem a cor do anel, então ele fica em volta dela. */
+:is([type='checkbox'], [type='radio']):focus-visible { outline-offset: var(--offset-xxs); }
+::placeholder { color: var(--muted); opacity: 1; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .primary, .primary:hover { background: var(--accent); color: var(--on-accent); padding: var(--inset-s) var(--inset-xl); border-radius: var(--radius-control); font-weight: var(--weight-strong); }
+/* Num botão da cor do destaque, o anel de foco tem a cor do texto dele. */
+.primary:focus-visible { outline-color: var(--on-accent); outline-offset: calc(-1 * var(--offset-xs)); }
 mark { background: var(--select); color: inherit; border-radius: var(--radius-small); }
 .muted { color: var(--muted); }
 .danger { color: var(--danger); }

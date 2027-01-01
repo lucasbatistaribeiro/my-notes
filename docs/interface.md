@@ -161,6 +161,7 @@ Os tamanhos têm duas camadas, como no Material Design:
 | `--field-small` a `--field-large` | 80 a 240 | Larguras de campos e rótulos (`--label-width`, `--name-width`, `--field-medium`, `--field-wide`) |
 | `--column-min`, `--column`, `--column-wide` | 60, 180 e 280 | Colunas de uma base |
 | `--side-width`, `--panel-min`, `--panel-max` | 240, 288 e 560 | Laterais e painéis |
+| `--main-min` | 400 | O menor espaço do que está aberto, entre os painéis |
 | `--popup-narrow`, `--popup-width` | 280 e 320 | A largura do que flutua |
 | `--popup-height`, `--popup-height-tall` | 320 e 400 | A altura do que flutua |
 | `--dialog-narrow`, `--dialog`, `--dialog-wide`, `--dialog-page` | 480 a 680 | A largura de uma janela |
@@ -205,6 +206,8 @@ Os estados são véus sobre o fundo, nos níveis do Material Design 3:
 | `--strong` | 12% | O que está escolhido: a aba, a linha, a opção |
 | `--select` | 16% | Texto selecionado e o que está sendo arrastado |
 
+O foco do teclado é um anel de `--accent`. Num botão com fundo `--accent`, o anel é `--on-accent`, por dentro, e numa caixa de marcar ele fica em volta.
+
 O escolhido usa 12%, e não os 10% do Material, para não se confundir com o mouse em cima.
 
 ## Opacidades, pesos e alturas de linha
@@ -213,8 +216,7 @@ O escolhido usa 12%, e não os 10% do Material, para não se confundir com o mou
 |---|---|---|
 | `--opacity-wash` | 0,12 | Uma área mal marcada |
 | `--opacity-off` | 0,38 | O que está desligado, como no Material |
-| `--opacity-soft` | 0,6 | O que é secundário |
-| `--opacity-near` | 0,8 | O que quase não perde força |
+| `--opacity-soft` | 0,6 | O que é secundário, menos texto: para ele, use `--muted` inteiro |
 | `--weight-strong` | 600 | Títulos e destaques |
 | `--weight-heavy` | 700 | O título da página |
 | `--leading-flat` | 1 | Uma linha só, como um rótulo dentro de um botão |
