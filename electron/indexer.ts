@@ -124,15 +124,24 @@ const emitFiles = () => {
   emitList(db.prepare('SELECT path, size, mtime FROM files').all() as FileEntry[], db.prepare('SELECT path FROM folders').pluck().all() as string[])
 }
 
-async function walk(folder: string, found: Found[], folders: string[]) {
-  const entries = await readdir(join(root, folder), { withFileTypes: true })
+/** As pastas que não deixam ler já avisadas, para o aviso não voltar a cada leitura do cofre. */
+const warned = new Set<string>()
+
+/** Devolve em closed as pastas que não puderam ser lidas: uma só não pode esconder o resto do cofre. */
+async function walk(folder: string, found: Found[], folders: string[], closed: string[]) {
+  const entries = await readdir(join(root, folder), { withFileTypes: true }).catch((error) => {
+    if (!folder) throw error
+    // Apagada durante a leitura, ela não tem mais nada.
+    if (error.code !== 'ENOENT') closed.push(folder)
+    return []
+  })
   await Promise.all(
     entries.map(async (entry) => {
       if (entry.name.startsWith('.')) return
       const path = folder ? `${folder}/${entry.name}` : entry.name
       if (entry.isDirectory()) {
         folders.push(path)
-        return walk(path, found, folders)
+        return walk(path, found, folders, closed)
       }
       if (!entry.isFile()) return
       const info = await stat(join(root, path)).catch(() => null)
@@ -227,7 +236,17 @@ async function rescan() {
   const start = performance.now()
   const found: Found[] = []
   const folders: string[] = []
-  await walk('', found, folders)
+  const closed: string[] = []
+  await walk('', found, folders, closed)
+  if (closed.length) {
+    // O que havia nelas não foi apagado: continua como estava.
+    const inside = (path: string) => closed.some((folder) => path.startsWith(`${folder}/`))
+    for (const file of db.prepare('SELECT path, size, mtime, ctime FROM files').all() as Found[]) if (inside(file.path)) found.push(file)
+    for (const path of db.prepare('SELECT path FROM folders').pluck().all() as string[]) if (inside(path)) folders.push(path)
+    const news = closed.filter((folder) => !warned.has(folder))
+    for (const folder of news) warned.add(folder)
+    if (news.length) emit({ type: 'error', message: `O Windows não deixou ler ${news.length === 1 ? 'a pasta' : 'as pastas'} ${news.slice(0, 3).join(', ')}${news.length > 3 ? '…' : ''}. O resto do cofre está aqui.` })
+  }
   const foldersChanged = saveFolders(folders)
   const known = new Map(
     (db.prepare('SELECT id, path, size, mtime FROM files').all() as (Found & { id: number })[]).map((f) => [f.path, f])
