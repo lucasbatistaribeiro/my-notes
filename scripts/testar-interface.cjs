@@ -342,7 +342,7 @@ async function main() {
   key('Left')
   check('a seta troca a aba e leva o foco junto', await soon(() => run(`${tabNow}.textContent !== ${q(tabWas)} && document.activeElement === ${tabNow}`)), await run(`document.activeElement.outerHTML.slice(0, 200)`))
   key('Right')
-  await soon(() => run(`${tabNow}.textContent === ${q(tabWas)}`))
+  check('e a outra seta volta', await soon(() => run(`${tabNow}.textContent === ${q(tabWas)} && document.activeElement === ${tabNow}`)), await run(`${tabNow}.textContent + ' | ' + document.activeElement.className`))
   key('w', ['control'])
   // A nota que volta pede o foco quando termina de abrir.
   await waitFor(`document.activeElement?.matches('.cm-content')`, 'nota aberta de novo')
