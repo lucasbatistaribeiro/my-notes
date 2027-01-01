@@ -90,6 +90,7 @@ header .name-input { max-width: var(--dialog-narrow); }
 .note:hover { border-color: var(--pop-line); background: var(--hover); }
 .note .note-quote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; width: 100%; padding: 0 0 0 var(--inset-m); border-left: var(--mark-thick) solid var(--mark); border-radius: 0; background: none; color: var(--muted); font-size: var(--type-body-m); line-height: var(--type-body-m-line); text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .note p { margin: var(--gap-s) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: var(--type-body-m-line); }
+.note-field { margin-top: var(--gap-s); font: var(--type-body-m)/var(--type-body-m-line) var(--ui); cursor: auto; }
 .note small { display: block; margin-top: var(--gap-s); color: var(--muted); }
 .trash-item { display: flex; align-items: center; gap: var(--gap-xs); padding: var(--inset-xs) 0; }
 .trash-item > span { flex: 1; }

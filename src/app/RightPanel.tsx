@@ -1,5 +1,5 @@
 import { size, space } from '../ui/tokens'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { platform, type TagCount } from '../platform'
 import { folderOf, isNote, titleOf } from '../vault/names'
 import { type Note, partsOf, readDate } from '../vault/annotations'
@@ -30,41 +30,69 @@ interface Props {
   onOpen(path: string, newTab: boolean): void
   onHeading(heading: Heading): void
   onNote(note: Note): void
+  /** Abre o campo do comentário dentro do cartão. Sem ela, a página só pode ser lida. */
+  editNote?(parent: HTMLElement, note: Note, done: (byKey: boolean) => void): (() => void) | undefined
   onTag(tag: string): void
   onLink(target: string, newTab: boolean): void
 }
 
-/** Um grifo com o comentário e a data. O trecho leva até ele; as tags e os links levam a outros lugares. */
-const NoteCard = ({ note, onNote, onTag, onLink }: { note: Note } & Pick<Props, 'onNote' | 'onTag' | 'onLink'>) => (
-  <div className="note" data-mark={note.color} onClick={() => onNote(note)}>
-    <button className="note-quote">{plainText(note.text)}</button>
-    {note.comment.trim() && (
-      <p>
-        {partsOf(note.comment).map((part, i) =>
-          part.kind === 'text' ? (
-            part.text
-          ) : (
-            <button
-              key={i}
-              className={part.kind === 'tag' ? 'note-tag' : 'note-link'}
-              title={part.kind === 'tag' ? `Buscar #${part.text}` : part.target}
-              onClick={(event) => {
-                event.stopPropagation()
-                if (part.kind === 'tag') onTag(part.text)
-                else onLink(part.target, event.ctrlKey)
-              }}
-            >
-              {part.kind === 'tag' ? `#${part.text}` : part.text}
-            </button>
-          )
-        )}
-      </p>
-    )}
-    {note.date && <small title={note.date}>{readDate(note.date)}</small>}
-  </div>
-)
+/** O campo do comentário. Ele é montado uma vez, e o que se escreve vai na hora para a página. */
+function CommentField(props: { note: Note; edit: NonNullable<Props['editNote']>; onDone(byKey: boolean): void }) {
+  const first = useRef(props)
+  const box = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const { note, edit, onDone } = first.current
+    return edit(box.current!, note, onDone)
+  }, [])
+  return <div ref={box} className="note-field" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()} />
+}
 
-export function RightPanel({ view, onView, marking, path, backlinks, headings, notes, version, onOpen, onHeading, onNote, onTag, onLink }: Props) {
+/** Um grifo com o comentário e a data. O trecho leva até ele, as tags e os links levam a outros lugares, e dois cliques editam o comentário. */
+const NoteCard = ({ note, onNote, editNote, onTag, onLink }: { note: Note } & Pick<Props, 'onNote' | 'editNote' | 'onTag' | 'onLink'>) => {
+  const [editing, setEditing] = useState(false)
+  const quote = useRef<HTMLButtonElement>(null)
+  const done = (byKey: boolean) => {
+    setEditing(false)
+    if (byKey) quote.current?.focus()
+  }
+  return (
+    <div
+      className="note"
+      data-mark={note.color}
+      title={editNote && !editing ? 'Dois cliques editam o comentário' : undefined}
+      onClick={(event) => event.detail < 2 && onNote(note)}
+      onDoubleClick={(event) => editNote && !(event.target as Element).closest('.note-tag, .note-link') && setEditing(true)}
+    >
+      <button ref={quote} className="note-quote">{plainText(note.text)}</button>
+      {editing && editNote && <CommentField note={note} edit={editNote} onDone={done} />}
+      {!editing && note.comment.trim() && (
+        <p>
+          {partsOf(note.comment).map((part, i) =>
+            part.kind === 'text' ? (
+              part.text
+            ) : (
+              <button
+                key={i}
+                className={part.kind === 'tag' ? 'note-tag' : 'note-link'}
+                title={part.kind === 'tag' ? `Buscar #${part.text}` : part.target}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  if (part.kind === 'tag') onTag(part.text)
+                  else onLink(part.target, event.ctrlKey)
+                }}
+              >
+                {part.kind === 'tag' ? `#${part.text}` : part.text}
+              </button>
+            )
+          )}
+        </p>
+      )}
+      {note.date && <small title={note.date}>{readDate(note.date)}</small>}
+    </div>
+  )
+}
+
+export function RightPanel({ view, onView, marking, path, backlinks, headings, notes, version, onOpen, onHeading, onNote, editNote, onTag, onLink }: Props) {
   const [tags, setTags] = useState<TagCount[]>([])
   useEffect(() => {
     if (view !== 'tags') return
@@ -131,7 +159,7 @@ export function RightPanel({ view, onView, marking, path, backlinks, headings, n
         (isPage && notes.length ? (
           <div className="notes">
             {notes.map((note) => (
-              <NoteCard key={note.pos} note={note} onNote={onNote} onTag={onTag} onLink={onLink} />
+              <NoteCard key={`${path}:${note.pos}`} note={note} onNote={onNote} editNote={editNote} onTag={onTag} onLink={onLink} />
             ))}
           </div>
         ) : (

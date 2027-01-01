@@ -150,7 +150,7 @@ export function App() {
     onError: showError
   })
   const optionsDialog = useOptionLists({ propertyLists: settings.propertyLists, editor, editNote, changeSettings, run, setError })
-  const { headings, marked, size, backlinks, onEdit } = usePageInsights({
+  const { headings, marked, size, backlinks, onEdit, readText } = usePageInsights({
     path,
     file,
     editor,
@@ -542,6 +542,15 @@ export function App() {
             headings={headings}
             notes={marked}
             onNote={(note) => editor.current?.goTo(note.pos)}
+            editNote={
+              mode === 'view'
+                ? undefined
+                : (parent, note, done) =>
+                    editor.current?.editNote(parent, note, (byKey) => {
+                      readText()
+                      done(byKey)
+                    })
+            }
             version={indexed}
             onOpen={openPath}
             onHeading={(heading) => editor.current?.goTo(heading.pos)}

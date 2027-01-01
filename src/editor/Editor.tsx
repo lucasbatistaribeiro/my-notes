@@ -11,7 +11,7 @@ import { tags } from '@lezer/highlight'
 import { splitNote } from '../vault/cover'
 import type { Editable } from '../ui/open-file'
 import { addBlock } from './add-block'
-import { annotating, showComments } from './annotate'
+import { annotating, editNote, showComments } from './annotate'
 import { type Attach, attachments, chooseFiles } from './attachments'
 import { commentSuggestions, type Suggestions, suggestions } from './complete'
 import { formatBar } from './format-bar'
@@ -23,6 +23,7 @@ import { marks } from './marks'
 import type { PageHead } from './PageTitle'
 import { chooseCardImage, chooseCover, editText, propertiesPanel, refreshPage, startAdding, withBody } from './properties-panel'
 import { inline, tables } from './table'
+import type { Note } from '../vault/annotations'
 import { wikiLink } from '../vault/wiki-link'
 
 const style = HighlightStyle.define([
@@ -40,6 +41,8 @@ export interface EditorHandle {
   edit(change: (text: string) => string | null): Promise<string | null>
   /** Leva o cursor para uma posição e a põe no alto da tela. */
   goTo(pos: number): void
+  /** Abre o campo do comentário de um grifo num lugar fora da página. Devolve como desmontar. */
+  editNote(parent: HTMLElement, note: Note, done: (byKey: boolean) => void): () => void
   addProperty(): void
   /** Escolhe a cor ou a imagem da capa. */
   addCover(): void
@@ -270,6 +273,7 @@ export function Editor({ file, page, mode = 'edit', zoom = 100, onZoom, preview,
         view.dispatch({ selection: { anchor }, effects: EditorView.scrollIntoView(anchor, { y: 'start' }), userEvent: 'select' })
         view.focus()
       },
+      editNote: (parent, note, done) => editNote(view, parent, note, comment, done),
       addProperty: () => startAdding(view),
       addCover: () => chooseCover(view),
       addCardImage: () => chooseCardImage(view)
