@@ -464,7 +464,7 @@ export function App() {
           </Notice>
         )}
         {!!sync?.gone && (
-          <Notice text={`${plural(sync.gone, 'arquivo', 'arquivos')} sumiram da pasta deste cofre. Nada foi apagado no servidor.`}>
+          <Notice text={`${plural(sync.gone, 'arquivo sumiu', 'arquivos sumiram')} da pasta deste cofre. Nada foi apagado no servidor.`}>
             <button onClick={openSync}>Ver o que fazer</button>
           </Notice>
         )}

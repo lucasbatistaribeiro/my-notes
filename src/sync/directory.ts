@@ -1,5 +1,5 @@
 /** A lista de cofres do servidor. Fica num banco próprio, porque um usuário comum não pode listar os bancos do CouchDB. */
-import { Couch, SyncError } from './couch'
+import { Couch, SCHEMA, SyncError } from './couch'
 
 export interface Login {
   url: string
@@ -49,7 +49,7 @@ export async function createRemoteVault(admin: Login, user: string, name: string
   await couch.send('PUT', `/${id}`)
   try {
     await allow(couch, `/${id}`, user)
-    await couch.send('PUT', `/${id}/vault`, { body: { schemaVersion: 1, instance: crypto.randomUUID(), name } })
+    await couch.send('PUT', `/${id}/vault`, { body: { schemaVersion: SCHEMA, instance: crypto.randomUUID(), name } })
     // Por último: um cofre só aparece na lista depois de pronto.
     await couch.send('PUT', `${LIST}/${id}`, { body: { name, created: Date.now() } })
   } catch (error) {

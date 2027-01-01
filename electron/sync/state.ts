@@ -17,6 +17,8 @@ export interface Row {
   /** Tamanho e data de alteração (ctime) do arquivo no disco quando ele tinha esse hash. */
   size: number
   ctime: number
+  /** Data de criação combinada entre os aparelhos. 0 enquanto nenhum a informou. */
+  created: number
   /** Versão enviada que ainda pode não ter sido confirmada. */
   sentHash: string
   sentBase: Buffer | null
@@ -25,7 +27,7 @@ export interface Row {
 /** Cada sistema trata maiúsculas e acentos de um jeito. A comparação ignora isso. */
 export const keyOf = (path: string) => path.normalize('NFC').toLowerCase()
 
-const COLUMNS = 'id, path, remotePath, rev, hash, base, size, ctime, sentHash, sentBase'
+const COLUMNS = 'id, path, remotePath, rev, hash, base, size, ctime, created, sentHash, sentBase'
 const LIGHT = COLUMNS.replace('base,', 'NULL AS base,').replace('sentBase', 'NULL AS sentBase')
 
 type MetaKey = 'instance' | 'seq' | `config:${string}`
@@ -43,16 +45,23 @@ export class SyncState {
       CREATE TABLE IF NOT EXISTS files (
         id TEXT PRIMARY KEY, key TEXT UNIQUE NOT NULL, path TEXT NOT NULL, remotePath TEXT NOT NULL,
         rev TEXT NOT NULL, hash TEXT NOT NULL, base BLOB, size INTEGER NOT NULL, ctime REAL NOT NULL,
+        created REAL NOT NULL DEFAULT 0,
         sentHash TEXT NOT NULL, sentBase BLOB
       );
       CREATE TABLE IF NOT EXISTS writes (
         id TEXT PRIMARY KEY, disk TEXT NOT NULL, path TEXT NOT NULL, remotePath TEXT NOT NULL,
-        rev TEXT NOT NULL, hash TEXT NOT NULL, base BLOB, size INTEGER NOT NULL
+        rev TEXT NOT NULL, hash TEXT NOT NULL, base BLOB, size INTEGER NOT NULL,
+        created REAL NOT NULL DEFAULT 0
       );
       CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     `)
     // Antes guardava a data de modificação. Com o valor antigo, cada arquivo é lido de novo uma vez.
-    if ((this.db.pragma('table_info(files)') as { name: string }[]).some(({ name }) => name === 'mtime')) this.db.exec('ALTER TABLE files RENAME COLUMN mtime TO ctime')
+    if (this.has('files', 'mtime')) this.db.exec('ALTER TABLE files RENAME COLUMN mtime TO ctime')
+    for (const table of ['files', 'writes']) if (!this.has(table, 'created')) this.db.exec(`ALTER TABLE ${table} ADD COLUMN created REAL NOT NULL DEFAULT 0`)
+  }
+
+  private has(table: string, column: string) {
+    return (this.db.pragma(`table_info(${table})`) as { name: string }[]).some(({ name }) => name === column)
   }
 
   private prepare(sql: string) {
@@ -85,9 +94,9 @@ export class SyncState {
   save(row: Row) {
     this
       .prepare(
-        `INSERT INTO files (${COLUMNS}, key) VALUES (@id, @path, @remotePath, @rev, @hash, @base, @size, @ctime, @sentHash, @sentBase, @key)
+        `INSERT INTO files (${COLUMNS}, key) VALUES (@id, @path, @remotePath, @rev, @hash, @base, @size, @ctime, @created, @sentHash, @sentBase, @key)
          ON CONFLICT (id) DO UPDATE SET path = @path, remotePath = @remotePath, rev = @rev, hash = @hash, base = @base,
-           size = @size, ctime = @ctime, sentHash = @sentHash, sentBase = @sentBase, key = @key`
+           size = @size, ctime = @ctime, created = @created, sentHash = @sentHash, sentBase = @sentBase, key = @key`
       )
       .run({ ...row, key: keyOf(row.path) })
     this.forgetWrite(row.id)
@@ -99,7 +108,7 @@ export class SyncState {
    */
   willWrite(row: Row, disk: string) {
     this
-      .prepare('INSERT OR REPLACE INTO writes (id, disk, path, remotePath, rev, hash, base, size) VALUES (@id, @disk, @path, @remotePath, @rev, @hash, @base, @size)')
+      .prepare('INSERT OR REPLACE INTO writes (id, disk, path, remotePath, rev, hash, base, size, created) VALUES (@id, @disk, @path, @remotePath, @rev, @hash, @base, @size, @created)')
       .run({ ...row, disk })
   }
 

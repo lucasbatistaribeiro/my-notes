@@ -11,6 +11,7 @@ import { dirname, extname, join } from 'node:path'
 import { ATTACHMENT, type Couch, type FileKind, type RemoteFile, SyncError, type SyncErrorKind } from '../../src/sync/couch'
 import { mergeCanvas, mergeText } from '../../src/sync/merge'
 import { invalidPath, isBase, isBoard, isNote } from '../../src/vault/names'
+import { setBirths } from '../birth'
 import { isTemp, readIfExists, renameWithRetry, replaceFile, resolveInVault, sha } from '../files'
 import { moveToTrash } from '../vault-files'
 import { syncConfig } from './config'
@@ -44,6 +45,8 @@ interface Found {
   mtime: number
   /** Muda também ao renomear, e nenhum programa consegue mantê-la igual. */
   ctime: number
+  /** Data de criação. */
+  born: number
 }
 
 interface Local extends Found {
@@ -67,6 +70,10 @@ const BATCH_BYTES = 4 * 1024 * 1024
 export const MAX_SIZE = 20 * 1024 * 1024
 
 const kindOf = (path: string): FileKind => (isNote(path) || isBase(path) ? 'text' : isBoard(path) ? 'canvas' : 'binary')
+/** O servidor pode não ter a data, ou ter qualquer coisa no lugar. 0: desconhecida. */
+const createdOf = ({ created }: RemoteFile) => (typeof created === 'number' && created > 0 && created < 8.64e15 ? created : 0)
+/** Nem todo disco guarda os milésimos. */
+const SAME_DATE = 2000
 const isUtf8 = (data: Buffer) => Buffer.from(data.toString('utf8'), 'utf8').equals(data)
 /** Espera todas terminarem, mesmo se uma falhar, para nada continuar gravando depois do erro. */
 async function inParallel<T>(items: T[], task: (item: T) => Promise<void>) {
@@ -206,16 +213,38 @@ export class SyncEngine {
     await syncConfig(this.root, this.couch, this.state)
 
     for (let attempt = 0; attempt < 8; attempt++) {
-      await this.scan() // antes de receber, para reconhecer o que foi renomeado aqui
+      // Antes de receber, para reconhecer o que foi renomeado aqui e para uma pasta vazia não parecer em uso com o que chega.
+      this.checkGone((await this.scan()).gone, allowed, true)
       await this.pull()
       const { gone, dirty } = await this.scan()
-      const known = this.state.all().filter((row) => row.rev).length
-      if (gone.length > allowed && gone.length > 20 && gone.length > known / 2) {
-        throw new SyncError('mass-delete', `${gone.length} arquivos sumiram da pasta. Nada foi apagado no servidor`, gone.length)
-      }
-      if (await this.push(gone, dirty)) return this.report
+      this.checkGone(gone, allowed)
+      if (!(await this.push(gone, dirty))) continue
+      await this.fixDates()
+      return this.report
     }
     throw new SyncError('server', 'Alguns arquivos continuam mudando. A sincronização tenta de novo em seguida')
+  }
+
+  /** Para se sumiu o cofre inteiro, de qualquer tamanho, ou boa parte de um cofre grande. Pode ser a pasta que falhou. */
+  private checkGone(gone: Row[], allowed: number, onlyWhole = false) {
+    if (gone.length <= allowed) return
+    const known = this.state.all().filter((row) => row.rev).length
+    const whole = known > 0 && gone.filter((row) => row.rev).length === known
+    if (!whole && (onlyWhole || gone.length <= 20 || gone.length <= known / 2)) return
+    const what = gone.length === 1 ? '1 arquivo sumiu' : `${gone.length} arquivos sumiram`
+    throw new SyncError('mass-delete', `${what} da pasta. Nada foi apagado no servidor`, gone.length)
+  }
+
+  private misdated: { id: string; path: string; born: number; created: number }[] = []
+  /** A data que o arquivo tinha na última tentativa. Se ela não muda, o disco não aceita, e insistir seria à toa. */
+  private readonly tried = new Map<string, number>()
+
+  /** Um arquivo que chega nasce com a data de hoje. Dá a ele a de quando foi criado no outro aparelho. */
+  private async fixDates() {
+    const wrong = this.misdated.filter(({ id, born }) => this.tried.get(id) !== born)
+    if (!wrong.length) return
+    for (const { id, born } of wrong) this.tried.set(id, born)
+    await setBirths(await Promise.all(wrong.map(async ({ path, created }) => [await resolveInVault(this.root, path), created] as const)))
   }
 
   /**
@@ -248,7 +277,7 @@ export class SyncEngine {
           if (error.code === 'ENOENT') return null
           throw error
         })
-        if (info) found.push({ path, size: info.size, mtime: info.mtimeMs, ctime: info.ctimeMs })
+        if (info) found.push({ path, size: info.size, mtime: info.mtimeMs, ctime: info.ctimeMs, born: info.birthtimeMs })
       })
     )
     return found
@@ -265,7 +294,7 @@ export class SyncEngine {
     // A data é lida antes: se o arquivo mudar no meio, a próxima conferência percebe.
     const info = await stat(file).catch(() => null)
     const data = info?.isFile() ? await readIfExists(file) : null
-    return info && data && { path, size: info.size, mtime: info.mtimeMs, ctime: info.ctimeMs, data, hash: sha(data) }
+    return info && data && { path, size: info.size, mtime: info.mtimeMs, ctime: info.ctimeMs, born: info.birthtimeMs, data, hash: sha(data) }
   }
 
   /** Compara a pasta com a última sincronização. */
@@ -278,6 +307,7 @@ export class SyncEngine {
     const rows = this.state.all()
     const gone: Row[] = []
     const dirty: string[] = []
+    this.misdated = []
     for (const row of rows) {
       const file = found.get(keyOf(row.path))
       if (!file) {
@@ -286,6 +316,7 @@ export class SyncEngine {
       }
       found.delete(keyOf(row.path))
       if (file.path !== row.path) this.state.move(row.id, file.path)
+      if (row.created && Math.abs(file.born - row.created) > SAME_DATE) this.misdated.push({ id: row.id, path: file.path, born: file.born, created: row.created })
       let edited = file.size !== row.size || file.ctime !== row.ctime
       if (edited && row.hash) {
         const local = await this.read(file.path)
@@ -408,7 +439,7 @@ export class SyncEngine {
     const local = await this.read(row.path)
     const moved = doc.path !== row.remotePath
     let target = moved ? doc.path : row.path
-    const next: Row = { ...row, rev: doc._rev!, remotePath: doc.path, sentHash: '', sentBase: null }
+    const next: Row = { ...row, rev: doc._rev!, remotePath: doc.path, created: createdOf(doc) || row.created, sentHash: '', sentBase: null }
     let disk = local?.hash ?? ''
 
     if (!local) {
@@ -462,7 +493,7 @@ export class SyncEngine {
   private async applyNew(doc: RemoteFile, visiting: Set<string>) {
     const row: Row = {
       ...{ id: doc._id, path: doc.path, remotePath: doc.path, rev: doc._rev!, hash: doc.hash },
-      ...{ base: null, size: -1, ctime: 0, sentHash: '', sentBase: null }
+      ...{ base: null, size: -1, ctime: 0, created: createdOf(doc), sentHash: '', sentBase: null }
     }
     const kind = kindOf(doc.path)
     const occupant = this.state.byPath(doc.path)
@@ -686,10 +717,12 @@ export class SyncEngine {
     const kind = kindOf(path)
     row ??= {
       ...{ id: `file_${randomUUID()}`, path, remotePath: path, rev: '', hash: '', base: null, size: -1, ctime: 0 },
-      ...{ sentHash: '', sentBase: null }
+      ...{ created: 0, sentHash: '', sentBase: null }
     }
-    const pending: Row = { ...row, sentHash: local.hash, sentBase: kind === 'binary' ? null : local.data }
+    const created = row.created || Math.max(0, Math.round(local.born))
+    const pending: Row = { ...row, created, sentHash: local.hash, sentBase: kind === 'binary' ? null : local.data }
     const doc: RemoteFile = { _id: row.id, path, kind, hash: local.hash, size: local.size, mtime: Math.round(local.mtime) }
+    if (created) doc.created = created
     if (row.rev) doc._rev = row.rev
     if (local.size <= INLINE_LIMIT && isUtf8(local.data)) doc.content = local.data.toString('utf8')
     return { doc, local, row: pending }

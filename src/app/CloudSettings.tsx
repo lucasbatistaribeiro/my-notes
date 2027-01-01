@@ -65,7 +65,7 @@ function Missing({ count }: { count: number }) {
   const files = plural(count, 'arquivo', 'arquivos')
   return (
     <Row
-      title={sure ? `Apagar ${files} do servidor?` : `${files} sumiram da pasta`}
+      title={sure ? `Apagar ${files} do servidor?` : `${plural(count, 'arquivo sumiu', 'arquivos sumiram')} da pasta`}
       buttons={
         sure ? (
           <>

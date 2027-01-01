@@ -1,11 +1,11 @@
 /** Traz a pasta de um cofre para dentro da pasta dos cofres, copiando ou movendo. */
-import { spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { constants, createReadStream } from 'node:fs'
 import { copyFile, mkdir, readdir, rename, rm, stat, statfs } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { cloudFolder } from '../src/vault/names'
+import { setBirths } from './birth'
 import { patiently } from './vaults'
 
 /** A cópia nasce com este nome, que a barra não mostra, e só ganha o do cofre quando está inteira. */
@@ -54,24 +54,6 @@ async function hashOf(path: string, signal: AbortSignal) {
   return hash.digest('hex')
 }
 
-/** O Windows dá a data de hoje a um arquivo copiado, e a árvore pode estar em ordem de criação. Se não der, a cópia vale igual. */
-function keepBirth(root: string, tree: Tree): Promise<void> {
-  const script =
-    "$start = [DateTime]::new(1970, 1, 1, 0, 0, 0, [DateTimeKind]::Utc); while ($null -ne ($line = [Console]::In.ReadLine())) { try { $time, $path = $line.Split(' '); [IO.Directory]::SetCreationTimeUtc([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($path)), $start.AddMilliseconds([double]$time)) } catch {} }"
-  return new Promise((done) => {
-    const shell = spawn(join(process.env.SystemRoot ?? 'C:\\Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', script], {
-      windowsHide: true,
-      stdio: ['pipe', 'ignore', 'ignore'],
-      timeout: 60_000
-    })
-    shell.on('error', () => done())
-    shell.on('close', () => done())
-    shell.stdin.on('error', () => {})
-    const times = [...tree.folders, ...[...tree.files].map(([path, { born }]) => [path, born] as const)]
-    shell.stdin.end(times.map(([path, born]) => `${Math.round(born)} ${Buffer.from(join(root, path)).toString('base64')}\n`).join(''))
-  })
-}
-
 async function copyVault(from: string, home: string, onProgress: (done: number, total: number) => void, signal: AbortSignal): Promise<string> {
   // Sobras de uma cópia interrompida. As de agora há pouco podem ser de outro computador, numa pasta do OneDrive.
   for (const name of await readdir(home)) {
@@ -104,7 +86,8 @@ async function copyVault(from: string, home: string, onProgress: (done: number, 
     }
     onProgress(total, total)
     if (!sameTree(tree, await listTree(from))) throw new Error('O cofre mudou durante a cópia. Feche os programas que usam arquivos dele e tente de novo.')
-    await keepBirth(part, tree)
+    // O Windows dá a data de hoje a um arquivo copiado, e a árvore pode estar em ordem de criação.
+    await setBirths([...tree.folders, ...[...tree.files].map(([path, { born }]) => [path, born] as const)].map(([path, born]) => [join(part, path), born]))
     signal.throwIfAborted()
     return part
   } catch (error) {
