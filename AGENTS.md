@@ -37,7 +37,7 @@ App de notas para Windows, de código aberto e domínio público. As notas são 
 | `npm test` | Compila e roda todas as baterias |
 | `npm run instalador` | Gera o instalador em `dist/` |
 
-As baterias são `regras`, `unidade`, `app`, `arquivos`, `editor`, `escrita`, `anotacoes`, `zoom`, `tabela`, `canvas`, `grupo`, `base`, `opcoes`, `imagem`, `pdf`, `timeline`, `config`, `interface`, `animacoes`, `primeiro`, `cofres` e `listas`. Só `regras` e `unidade` rodam sem abrir o app.
+As baterias são `regras`, `unidade`, `app`, `arquivos`, `editor`, `escrita`, `anotacoes`, `zoom`, `tabela`, `canvas`, `grupo`, `base`, `opcoes`, `imagem`, `pdf`, `timeline`, `config`, `interface`, `animacoes`, `primeiro`, `cofres`, `listas` e `perdas`. Só `regras` e `unidade` rodam sem abrir o app.
 
 ## Onde fica cada coisa
 

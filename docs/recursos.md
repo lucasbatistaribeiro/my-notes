@@ -33,6 +33,7 @@ O que o My Notes faz hoje e como usar cada parte.
 - Links no formato `[texto](nota.md)` e `![texto](imagem.png)` também são atualizados e contam nos links inversos. Só o endereço muda: o texto, o título entre aspas e o resto do arquivo ficam iguais.
 - O endereço pode ser relativo à nota, a partir da raiz do cofre ou só o nome, nessa ordem. O link continua do jeito que foi escrito, com `%20` ou entre `<` e `>`. Abrir o link segue a mesma regra.
 - Mover uma nota corrige os links relativos dela. Numa nota na raiz, os dois jeitos são iguais, então o link conta como relativo.
+- Dá para continuar escrevendo numa nota enquanto os links dela são atualizados: as duas mudanças se juntam. O app só pergunta se você estiver mexendo no próprio link.
 - Endereços da internet, links que já não levavam a um arquivo e links no formato `[texto][referência]` não mudam.
 
 ## Interface
@@ -40,7 +41,8 @@ O que o My Notes faz hoje e como usar cada parte.
 - **Abas:** um clique abre na aba atual. `Ctrl`+clique ou o botão do meio abrem em outra. Se o arquivo já estiver em uma aba, o app vai para ela, sem repetir. Quando não cabem todas, a ponta some aos poucos, e a roda do mouse anda por elas. Dá para arrastar para mudar a ordem e reabrir a última fechada com `Ctrl+Shift+T`.
 - **Histórico:** cada aba tem o seu, com `Alt+←`, `Alt+→` ou os botões laterais do mouse.
 - **Ao voltar para uma aba,** o cursor, a rolagem e o desfazer continuam como estavam. No canvas, a posição do quadro também.
-- **Texto não salvo:** a aba não fecha se a nota ainda tiver um conflito ou um erro ao gravar. Depois de um erro ao gravar, como um arquivo que outro programa está usando, o app tenta de novo sozinho: 1, 3 e 10 segundos depois, e daí a cada 30.
+- **Texto não salvo:** a aba não fecha se a nota ainda tiver um conflito ou um erro ao gravar. Depois de um erro ao gravar, como um arquivo que outro programa está usando, o app tenta de novo sozinho: 1, 3 e 10 segundos depois, e daí a cada 30. Fechar o app espera a gravação. Se ela não puder ser feita, o app pergunta antes: voltar para a nota ou fechar sem salvar.
+- **Mudanças de fora:** a nota aberta é lida de novo quando outro programa a muda, sem tirar o cursor de onde ele está. Se você estiver escrevendo numa propriedade, num comentário ou numa célula de tabela, ela espera você sair do campo.
 - **Tema:** o botão ao lado do painel direito alterna entre claro e escuro. Para seguir o Windows, use as configurações.
 - **Painel direito:** links inversos, sumário, anotações e tags. As listas acompanham o que é escrito, no app ou por fora. Clicar numa tag busca as notas dela.
 - **Janela estreita:** os painéis nunca espremem a página. Sem lugar para os dois, um dá lugar ao outro, e sem lugar para nenhum, só a página aparece. Os botões dos painéis continuam abrindo cada um, e eles voltam quando a janela cresce.
@@ -137,6 +139,7 @@ Para organizar também os antigos, use "Organizar os anexos que já existem", lo
 - `Ctrl+Z` e `Ctrl+Y` valem para os últimos 200 passos, enquanto o canvas estiver aberto numa aba. O texto de um cartão vira um passo só.
 - O texto de uma nota tem o histórico do próprio editor.
 - Se o arquivo do canvas mudar por fora, o histórico recomeça, para desfazer não apagar essa mudança. Renomear uma nota que está no canvas também muda o arquivo.
+- Desfazer pelo botão enquanto se escreve num cartão volta o texto inteiro dele e sai da edição. Refazer o traz de volta.
 
 Um cartão de link mostra só o endereço.
 

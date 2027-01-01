@@ -316,6 +316,21 @@ const zoomFiles = {
 }
 for (const [name, content] of Object.entries(zoomFiles)) writeFileSync(join(zoomVault, name), content)
 
+// Cofres de tudo o que já fez alguém perder texto. Cada etapa estraga o seu, então cada uma tem um.
+const lossVaults = ['1', '2', '3'].map((step) => join(base, 'perdas', step))
+const lossFiles = {
+  'Aberta.md': '---\nautor: Lem\n---\noriginal\n',
+  'Cita.md': '---\nsobre: "[[Citada]]"\n---\nliga [[Citada]] aqui\n\n',
+  'Citada.md': 'citada\n',
+  'Fechada/Dentro.md': 'dentro\n'
+}
+for (const root of lossVaults) {
+  mkdirSync(join(root, 'Fechada'), { recursive: true })
+  for (const [name, text] of Object.entries(lossFiles)) writeFileSync(join(root, name), text)
+}
+// Muitas notas citam a mesma: atualizar os links delas demora o bastante para alguém escrever enquanto isso.
+for (let i = 0; i < 150; i++) writeFileSync(join(lossVaults[0], 'Fechada', `n${i}.md`), 'liga [[Citada]]\n')
+
 /** Quanto uma bateria pode demorar. Num computador ocupado, MYNOTES_LIMITE dá mais tempo, em segundos. */
 const LIMIT = (Number(process.env.MYNOTES_LIMITE) || 90) * 1000
 /** Quantas baterias rodam ao mesmo tempo. Todas juntas disputam a máquina e falham por tempo. */
@@ -377,6 +392,10 @@ const suites = {
   animacoes: () => play('testar-animacoes.cjs', { MYNOTES_COFRE: moveVault, MYNOTES_DADOS: data('animacoes') }),
   primeiro: () => play('testar-primeiro.cjs', { MYNOTES_COFRE: '', MYNOTES_DADOS: data('primeiro') }),
   cofres: () => play('testar-cofres.cjs', { MYNOTES_COFRE: manyVaults[0], MYNOTES_COFRES: JSON.stringify(manyVaults), MYNOTES_DADOS: manyData, MYNOTES_IMAGEM: resolve(here, '../build/icon.png') }),
+  async perdas() {
+    const parts = await Promise.all(lossVaults.map((root, i) => play('testar-perdas.cjs', { MYNOTES_COFRE: root, MYNOTES_DADOS: data(`perdas-${i + 1}`), MYNOTES_ETAPA: String(i + 1) })))
+    return { text: parts.map(({ text }) => text.trim()).join('\n'), ok: parts.every(({ ok }) => ok) }
+  },
   listas: () => play('testar-listas.cjs', { MYNOTES_COFRE: listVault, MYNOTES_DADOS: data('listas') }),
   app: () => play('testar-app.cjs', { MYNOTES_COFRE: vault, MYNOTES_DADOS: data('app') }),
   arquivos: () => play('testar-arquivos.cjs', { MYNOTES_COFRE: organize, MYNOTES_DADOS: data('arquivos') }),

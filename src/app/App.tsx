@@ -21,7 +21,7 @@ import { canOpen, conflictOf, folderOf, joinPath, movedPath, plural, titleOf, va
 import { FONTS, WIDTHS } from '../vault/vault-settings'
 import { Conflicts } from './CloudSettings'
 import { commandsOf, type PickerName } from './commands'
-import { MoveDialog, TrashDialog } from './dialogs'
+import { MoveDialog, TrashDialog, UnsavedDialog } from './dialogs'
 import { FileTree, type TreeItem } from './FileTree'
 import { itemMenu, newItems, pageMenu } from './menus'
 import { HomeChoice } from './NewVaultDialog'
@@ -52,6 +52,8 @@ import { messageOf, useWorkspace } from './use-workspace'
 
 const TOAST_TIME = 8000
 const RECENT = 50
+/** Quanto tempo o app espera uma gravação antes de perguntar se fecha assim mesmo. */
+const CLOSE_WAIT = 5000
 /** O zoom das páginas, em porcentagem. */
 const ZOOM = { min: 50, max: 200, step: 10 }
 
@@ -70,7 +72,7 @@ export function App() {
   const [titleOfFile, setTitleOfFile] = useState<OpenFile | null>(null)
 
   const workspace = useWorkspace(setError)
-  const { ws, file, status, shown, go, reload, checkShown, moved, borrow, giveBack, readNote, editNote, flushAll, settle, restart } = workspace
+  const { ws, file, status, shown, go, reload, checkShown, moved, relinked, unsaved, discardAll, borrow, giveBack, readNote, editNote, flushAll, settle, restart } = workspace
   const path = tabs.activeTab(ws).path
   const data = useVaultData(showError)
   const { files, folders, order, settings, index, indexed, sync, changeSettings, setSettings } = data
@@ -220,6 +222,7 @@ export function App() {
         setRecent((list) => list.map((path) => movedPath(path, from, to)))
         treeMoved(from, to)
       }
+      else if (event.type === 'relinked') relinked(event.path, event.from, event.to)
       // O cofre foi lido de novo por inteiro: pode ter mudado algo de que nenhum aviso falou.
       else if (event.type === 'ready') checkShown()
       else if (event.type === 'changed' && shown.current && event.paths.includes(shown.current.path)) checkShown()
@@ -237,7 +240,7 @@ export function App() {
       .catch((e) => setError(messageOf(e)))
       .finally(() => setStarting(false))
     return stop
-  }, [receive, moved, modesMoved, treeMoved, checkShown, shown, enter, askOutside, bringing])
+  }, [receive, moved, relinked, modesMoved, treeMoved, checkShown, shown, enter, askOutside, bringing])
 
   useEffect(() => {
     let live = false
@@ -251,13 +254,29 @@ export function App() {
 
   useEffect(() => {
     const flush = () => void flushAll()
-    window.addEventListener('beforeunload', flush)
     window.addEventListener('blur', flush)
-    return () => {
-      window.removeEventListener('beforeunload', flush)
-      window.removeEventListener('blur', flush)
-    }
+    return () => window.removeEventListener('blur', flush)
   }, [flushAll])
+
+  /** O texto que impede o app de fechar. */
+  const [stuck, setStuck] = useState<{ path: string; reason: string } | null>(null)
+  useEffect(() => {
+    // Fecha só depois de gravar. O que não pode ser gravado, como uma nota que também mudou por fora, é a pessoa que decide.
+    const close = async () => {
+      const late = new Promise<string>((done) => setTimeout(done, CLOSE_WAIT, 'A gravação está demorando mais do que devia.'))
+      const reason = await Promise.race([settle(), late])
+      const file = unsaved()
+      if (file && reason) setStuck({ path: file.path, reason })
+      else window.close()
+    }
+    const leave = (event: BeforeUnloadEvent) => {
+      if (!unsaved()) return
+      event.preventDefault()
+      void close()
+    }
+    window.addEventListener('beforeunload', leave)
+    return () => window.removeEventListener('beforeunload', leave)
+  }, [settle, unsaved])
 
   useEffect(() => {
     if (!toast) return
@@ -625,6 +644,21 @@ export function App() {
         )}
       </Presence>
       {menu && <Menu {...menu} onClose={closeMenu} />}
+      <Presence>
+        {stuck && (
+          <UnsavedDialog
+            {...stuck}
+            onClose={() => {
+              setStuck(null)
+              if (stuck.path !== path) void openPath(stuck.path)
+            }}
+            onLeave={() => {
+              discardAll()
+              window.close()
+            }}
+          />
+        )}
+      </Presence>
       <Presence>
         {moving && (
           <MoveDialog
