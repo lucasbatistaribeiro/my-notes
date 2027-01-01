@@ -1,6 +1,6 @@
 /** As páginas do cofre numa tabela ou em cards. Na tabela, cada linha é uma página, e cada coluna é uma propriedade dela. */
 import { size } from '../ui/tokens'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type FileEntry, type PageInfo, platform } from '../platform'
 import { Dialog } from '../ui/Dialog'
 import { HistoryButtons } from '../ui/HistoryButtons'
@@ -368,6 +368,9 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   }, [naming])
 
   // Janelas e menus
+  // Uma página pode mostrar mais de uma base, e cada janela se prende ao botão da sua.
+  const own = useId().replace(/\W/g, '')
+  const under = (button: string) => `--${button}-${own}`
   const [open, setOpen] = useState<'filter' | 'sort' | 'show' | 'folder' | 'pages' | 'tag' | null>(null)
   const [tags, setTags] = useState<string[]>([])
   /** A coluna que está mudando de nome. */
@@ -627,7 +630,8 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
       ) : (
         <button
           className="base-name ellipsis"
-          tabIndex={-1}
+          // Na tabela, quem recebe o foco é a célula.
+          tabIndex={cards ? 0 : -1}
           title={page.path}
           onClick={(event) => {
             event.stopPropagation()
@@ -731,15 +735,15 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
         <span className="muted base-count" role="status">
           {pages && plural(rows.length, 'página', 'páginas')}
         </span>
-        <button className="labeled" aria-pressed={filters > 0} onClick={() => setOpen('filter')}>
+        <button className="labeled" aria-pressed={filters > 0} style={{ anchorName: under('filter') }} onClick={() => setOpen('filter')}>
           <FilterIcon />
           {filters ? `Filtrar (${filters})` : 'Filtrar'}
         </button>
-        <button className="labeled" aria-pressed={view.sort.length > 0} onClick={() => setOpen('sort')}>
+        <button className="labeled" aria-pressed={view.sort.length > 0} style={{ anchorName: under('sort') }} onClick={() => setOpen('sort')}>
           <SortIcon />
           Ordenar
         </button>
-        <button className="labeled" onClick={() => setOpen('show')}>
+        <button className="labeled" style={{ anchorName: under('show') }} onClick={() => setOpen('show')}>
           <EyeIcon />
           Exibir
         </button>
@@ -748,11 +752,13 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
             <PlusIcon />
           </MenuButton>
         )}
-        <HistoryButtons doc={doc} />
-        <button className="labeled base-new" onClick={() => void newPage()}>
-          <PlusIcon />
-          Nova página
-        </button>
+        <span className="base-end">
+          <HistoryButtons doc={doc} />
+          <button className="labeled base-new" onClick={() => void newPage()}>
+            <PlusIcon />
+            Nova página
+          </button>
+        </span>
       </div>
       {wanted < 0 && <Hint>O link desta página pede a visualização “{embed!.view}”, que não existe nesta base.</Hint>}
       {view.missing.length > 0 && <Hint>Esta visualização também usa {view.missing.join(' e ')}. O app ainda não mostra isso, mas nada foi tirado do arquivo.</Hint>}
@@ -791,7 +797,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
             rowHeight={size('control-height')}
             show={show}
             header={
-              <div className="base-row base-head" role="row">
+              <div className="base-row base-head" role="row" aria-rowindex={1}>
                 {view.columns.map((id) => {
                   const { label, type } = columnOf(id)
                   const order = view.sort.find((item) => item.id === id)
@@ -845,19 +851,22 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
                 </span>
               </div>
             }
-            render={(scope) => (
-              <div key={scope.page.path} className="base-row" role="row">
-                {view.columns.map((id) => {
+            render={(scope, i, start) => (
+              <div key={scope.page.path} className="base-row" role="row" aria-rowindex={i + 2}>
+                {view.columns.map((id, column) => {
                   const { page } = scope
                   const here = active?.path === page.path && active.id === id
+                  // Sem nenhuma célula escolhida, o Tab entra na tabela por esta.
+                  const entry = !active && start && column === 0
                   return (
                     <div
                       key={id}
                       role="gridcell"
-                      tabIndex={here ? 0 : -1}
+                      tabIndex={here || entry ? 0 : -1}
                       data-active={here || undefined}
                       className={id === NAME && id === view.columns[0] ? 'pinned' : undefined}
                       data-editable={editable(page, id) !== null || undefined}
+                      onFocus={({ target, currentTarget }) => entry && target === currentTarget && target.matches(':focus-visible') && select({ path: page.path, id })}
                       onClick={() => (here && editing) || naming === page.path || enter(page, id)}
                       onContextMenu={(event) => rowMenu(event, page.path, id)}
                     >
@@ -885,12 +894,13 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
             shared={shared}
             onOwn={(group) => doc.setFilter(at, group, 'filtro da tabela')}
             onShared={setShared}
+            under={under('filter')}
             onClose={() => setOpen(null)}
           />
         )}
       </Presence>
       <Presence>
-        {open === 'sort' && <SortDialog sort={view.sort} columns={listed.filter(({ id }) => id !== 'file.tags')} onChange={(sort) => doc.setSort(at, sort)} onClose={() => setOpen(null)} />}
+        {open === 'sort' && <SortDialog sort={view.sort} columns={listed.filter(({ id }) => id !== 'file.tags')} under={under('sort')} onChange={(sort) => doc.setSort(at, sort)} onClose={() => setOpen(null)} />}
       </Presence>
       <Presence>
         {open === 'show' && (
@@ -898,6 +908,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
             shown={view.columns}
             columns={known.filter(({ id }) => !cards || id !== NAME)}
             required={!cards}
+            under={under('show')}
             onToggle={(id, show) => (show ? doc.setColumns(at, [...view.columns, id]) : hide(id))}
             onClose={() => setOpen(null)}
           />

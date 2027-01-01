@@ -44,6 +44,7 @@ export type SizeRole =
   | 'column-wide'
   | 'side-width'
   | 'panel-min'
+  | 'main-min'
   | 'panel-max'
   | 'popup-narrow'
   | 'popup-width'

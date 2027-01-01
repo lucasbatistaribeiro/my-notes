@@ -51,5 +51,5 @@ export function usePageInsights({ path, file, editor, busy, indexed, wantsOutlin
     textTimer.current = setTimeout(readText, TEXT_DELAY)
   }, [readText])
 
-  return { headings, marked, size, backlinks, onEdit }
+  return { headings, marked, size, backlinks, onEdit, readText }
 }

@@ -11,17 +11,19 @@
 /* O ponto de apoio é o chão, no meio do cartão. */
 .time-card { position: absolute; top: 0; left: 0; width: 0; height: 0; transform-origin: 0 0; cursor: pointer; }
 .time-face { position: absolute; bottom: var(--offset-xl); left: calc(-1 * var(--face-width) / 2); width: var(--face-width); }
-/* O reflexo pesa para desenhar, e de longe quase não aparece. */
-.mirrored .time-face { -webkit-box-reflect: below var(--offset-2xl) linear-gradient(transparent 62%, color-mix(in srgb, black var(--mix-reflect), transparent)); }
+/* O reflexo pesa para desenhar, e de longe quase não aparece. O contorno do escolhido fica fora dele, em .time-face. */
+.time-mirror { position: relative; }
+.mirrored .time-mirror { -webkit-box-reflect: below var(--offset-2xl) linear-gradient(transparent 62%, color-mix(in srgb, black var(--mix-reflect), transparent)); }
 /* A seta nasce 3px dentro do cartão. Só encostada, a escala deixaria uma fresta entre os dois. */
-.time-face::after { content: ''; position: absolute; top: calc(100% - var(--offset-xs)); left: 50%; width: var(--pointer-width); height: var(--pointer-height); background: var(--card); clip-path: polygon(0 0, 100% 0, 100% var(--mark-thick), 50% 100%, 0 var(--mark-thick)); translate: -50% 0; }
+.time-mirror::after { content: ''; position: absolute; top: calc(100% - var(--offset-xs)); left: 50%; width: var(--pointer-width); height: var(--pointer-height); background: var(--card); clip-path: polygon(0 0, 100% 0, 100% var(--mark-thick), 50% 100%, 0 var(--mark-thick)); translate: -50% 0; }
 /* O contorno da seta: uma seta maior, atrás, que sobra um pouco de cada lado. */
 .selected .time-face::before { content: ''; position: absolute; top: 100%; left: 50%; border: solid transparent; border-width: var(--pointer-height) calc((var(--pointer-width) + var(--offset-m)) / 2) 0; border-top-color: var(--accent); translate: -50% 0; }
 .time-card .card { height: auto; max-height: var(--card-height); box-shadow: var(--shadow-bar); }
 /* Com imagem, o cartão é mais alto, para caberem as mesmas propriedades. */
 .time-card .card:has(.card-picture) { max-height: var(--card-height-tall); }
 .time-card .card-body { min-height: 0; overflow: hidden; pointer-events: none; }
-.time-card.selected .card { outline: var(--mark-thick) solid var(--accent); }
+.time-card.selected .card { outline: 0; }
+.selected .time-face { outline: var(--mark-thick) solid var(--accent); border-radius: var(--radius-card); }
 .time-date { flex: none; padding: var(--inset-s) var(--inset-l); font-size: var(--type-title-m); line-height: var(--type-title-m-line); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; color: var(--on-accent); background: var(--accent); }
 .time-date:empty { display: none; }
 .time-now { position: absolute; top: var(--offset-l); left: var(--offset-xl); display: flex; flex-direction: column; pointer-events: none; }
@@ -43,6 +45,7 @@
 .time-flag { position: absolute; display: flex; align-items: center; padding: 0 var(--inset-s); font-size: var(--type-label-l); font-weight: var(--weight-strong); line-height: var(--leading-flat); color: var(--on-color); background: var(--mark); border-radius: var(--radius-small); }
 .time-flag:hover { color: var(--on-color); background: color-mix(in srgb, var(--mark) var(--mix-hover), white); }
 .time-flag > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: var(--leading-tight); }
+.time-flag > .time-flag-end { flex: none; white-space: pre; }
 .time-flag[data-end='true'], .time-flag[data-end='true']:hover { color: var(--text); background: color-mix(in srgb, var(--mark) var(--mix-wash), var(--bg)); box-shadow: inset 0 0 0 var(--border-thick) var(--mark); }
 /* A mudança aparece na pista na hora, então a janela não a escurece e fica longe das bandeiras. */
 dialog:has(.time-live) { margin: auto var(--gap-2xl) auto auto; }
@@ -53,4 +56,15 @@ dialog:has(.time-live)::backdrop { background: transparent; }
 .time-colors button[aria-checked='true'] { outline: var(--border-thick) solid var(--text); outline-offset: var(--offset-xxs); }
 .time-form { display: flex; flex-direction: column; gap: var(--gap-m); }
 .time-form label { display: flex; flex-direction: column; gap: var(--gap-xs); }
+.time-props > :first-child { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--gap-xs); }
+.time-props > :first-child > button { color: var(--muted); }
+.time-props > :first-child > button:hover { color: var(--text); }
+.time-props + .time-props { margin-top: var(--gap-s); }
+.settings .time-choices { max-height: none; }
+.time-props > :first-child > button { flex: none; }
+.settings > .time-props { padding: var(--inset-s) var(--inset-l) var(--inset-m); background: var(--field); border-radius: var(--radius-card); }
+.time-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--gap-m); max-height: var(--popup-height); overflow-y: auto; margin: 0 calc(-1 * var(--inset-xs)); padding: 0 var(--inset-xs); }
+.time-props .time-choices > label { display: flex; flex-direction: row; align-items: center; gap: var(--gap-s); min-height: var(--row-height); cursor: pointer; }
+.time-choices svg { flex: none; color: var(--muted); }
+.time-choices > label > input[type='checkbox'] { flex: none; width: var(--icon); height: var(--icon); margin: 0; accent-color: var(--accent); }
 .time-buttons { display: flex; align-items: center; justify-content: space-between; }

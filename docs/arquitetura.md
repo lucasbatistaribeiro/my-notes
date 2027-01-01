@@ -151,6 +151,9 @@ Um `.timeline` é um JSON com a lista de páginas, como num canvas. Não há pos
 |---|---|
 | `nodes[].date`, `nodes[].end` | Datas escritas à mão. Valem mais que as da página |
 | `nodes[].startKey`, `nodes[].endKey` | As propriedades com a data desta página, quando ela veio de uma base. `endKey` com `null` é sem fim |
+| `nodes[].base` | O `id` da base que trouxe a página, em `bases`. Sem ele, a página não veio de uma base |
+| `bases[]` | As bases já adicionadas: `id`, `file`, com o caminho, e `hiddenProps`, as propriedades que os cartões das páginas dela não mostram |
+| `hiddenProps` | O mesmo, para as páginas que não vieram de uma base |
 | `startKey`, `endKey` | As propriedades com a data, para a timeline toda. Sem elas, o app procura nomes comuns, como `data` e `nascimento` |
 | `marks` | As marcações: um período com nome |
 | `marks[].color` | A cor, com os mesmos valores dos post-its: um número de `1` a `6` ou um código como `#b9d4ff` |

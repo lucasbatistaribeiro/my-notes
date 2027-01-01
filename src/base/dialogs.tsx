@@ -173,7 +173,7 @@ function GroupEditor({ group, known, onChange }: { group: Group; known: Known; o
           const id = (known.columns.find(({ id }) => id.startsWith('note.')) ?? known.columns[0]).id
           const op = Object.keys(OPERATORS[known.kindOf(id)])[0] as Operator
           const condition = { id, op, value: '' }
-          setRows([...rows, { key: keys++, condition, item: needsValue(op) ? null : writeCondition(condition, known.kindOf(id)) }])
+          change([...rows, { key: keys++, condition, item: needsValue(op) ? null : writeCondition(condition, known.kindOf(id)) }])
         }}
       >
         Adicionar condição
@@ -189,14 +189,15 @@ interface FilterProps extends Known {
   shared: Group
   onOwn(group: Group): void
   onShared(group: Group): void
+  under: string
   onClose(): void
 }
 
-export function FilterDialog({ own, shared, onOwn, onShared, onClose, ...known }: FilterProps) {
+export function FilterDialog({ own, shared, onOwn, onShared, under, onClose, ...known }: FilterProps) {
   // Continua na tela mesmo que a última condição seja tirada.
   const [both] = useState(shared.items.length > 0)
   return (
-    <Dialog title="Filtrar" onClose={onClose}>
+    <Dialog title="Filtrar" under={under} onClose={onClose}>
       <div className="base-dialog">
         {both && <h3>Só nesta visualização</h3>}
         <GroupEditor group={own} known={known} onChange={onOwn} />
@@ -211,10 +212,10 @@ export function FilterDialog({ own, shared, onOwn, onShared, onClose, ...known }
   )
 }
 
-export function SortDialog({ sort, columns, onChange, onClose }: { sort: Sort[]; columns: Column[]; onChange(sort: Sort[]): void; onClose(): void }) {
+export function SortDialog({ sort, columns, under, onChange, onClose }: { sort: Sort[]; columns: Column[]; under: string; onChange(sort: Sort[]): void; onClose(): void }) {
   const free = columns.find(({ id }) => !sort.some((item) => item.id === id))
   return (
-    <Dialog title="Ordenar" onClose={onClose}>
+    <Dialog title="Ordenar" under={under} onClose={onClose}>
       <div className="base-dialog base-rules">
         {!sort.length && <Hint>As páginas estão em ordem de nome.</Hint>}
         {sort.map((item, i) => (
@@ -250,13 +251,14 @@ interface ShowProps {
   /** Uma tabela sem colunas não teria o que mostrar. Um card sempre tem o nome. */
   required: boolean
   onToggle(id: string, show: boolean): void
+  under: string
   onClose(): void
 }
 
 /** Mostra e oculta colunas. Nenhum valor é apagado. */
-export const ShowDialog = ({ shown, columns, required, onToggle, onClose }: ShowProps) => (
-  <Dialog title="Exibir" onClose={onClose}>
-    <div className="base-dialog">
+export const ShowDialog = ({ shown, columns, required, onToggle, under, onClose }: ShowProps) => (
+  <Dialog title="Exibir" under={under} onClose={onClose}>
+    <div className="base-dialog base-shown">
       {columns.map(({ id, label, type }) => (
         <label key={id} className="base-choice">
           <input type="checkbox" checked={shown.includes(id)} disabled={required && shown.length === 1 && shown[0] === id} onChange={(event) => onToggle(id, event.target.checked)} />

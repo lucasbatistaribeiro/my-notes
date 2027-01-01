@@ -48,6 +48,7 @@ Para mudar um cinza em todo lugar, mude a primitiva. Para mudar a cor de uma coi
 | `--pop`, `--pop-line` | O fundo e a borda do que flutua: menus, dicas, avisos |
 | `--code` | O fundo de um bloco de código |
 | `--warn` | O fundo de um aviso |
+| `--field-line` | A borda de um campo ou seletor. Tem contraste de 3 para 1 com o fundo |
 | `--line` | Linhas e bordas |
 | `--text` | O texto |
 | `--muted` | Texto secundário, ícones e legendas |
@@ -161,6 +162,7 @@ Os tamanhos têm duas camadas, como no Material Design:
 | `--field-small` a `--field-large` | 80 a 240 | Larguras de campos e rótulos (`--label-width`, `--name-width`, `--field-medium`, `--field-wide`) |
 | `--column-min`, `--column`, `--column-wide` | 60, 180 e 280 | Colunas de uma base |
 | `--side-width`, `--panel-min`, `--panel-max` | 240, 288 e 560 | Laterais e painéis |
+| `--main-min` | 400 | O menor espaço do que está aberto, entre os painéis |
 | `--popup-narrow`, `--popup-width` | 280 e 320 | A largura do que flutua |
 | `--popup-height`, `--popup-height-tall` | 320 e 400 | A altura do que flutua |
 | `--dialog-narrow`, `--dialog`, `--dialog-wide`, `--dialog-page` | 480 a 680 | A largura de uma janela |
@@ -205,6 +207,8 @@ Os estados são véus sobre o fundo, nos níveis do Material Design 3:
 | `--strong` | 12% | O que está escolhido: a aba, a linha, a opção |
 | `--select` | 16% | Texto selecionado e o que está sendo arrastado |
 
+O foco do teclado é um anel de `--accent`. Num botão com fundo `--accent`, o anel é `--on-accent`, por dentro, e numa caixa de marcar ele fica em volta.
+
 O escolhido usa 12%, e não os 10% do Material, para não se confundir com o mouse em cima.
 
 ## Opacidades, pesos e alturas de linha
@@ -213,8 +217,7 @@ O escolhido usa 12%, e não os 10% do Material, para não se confundir com o mou
 |---|---|---|
 | `--opacity-wash` | 0,12 | Uma área mal marcada |
 | `--opacity-off` | 0,38 | O que está desligado, como no Material |
-| `--opacity-soft` | 0,6 | O que é secundário |
-| `--opacity-near` | 0,8 | O que quase não perde força |
+| `--opacity-soft` | 0,6 | O que é secundário, menos texto: para ele, use `--muted` inteiro |
 | `--weight-strong` | 600 | Títulos e destaques |
 | `--weight-heavy` | 700 | O título da página |
 | `--leading-flat` | 1 | Uma linha só, como um rótulo dentro de um botão |
@@ -317,9 +320,9 @@ Todos em [`src/ui`](../src/ui). O estilo deles fica em `ui.css` e, o dos cartõe
 
 | Componente | Quando usar |
 |---|---|
-| `Menu` | O menu do app: itens, separadores e listas de cores |
+| `Menu` | O menu do app: itens, separadores e listas de cores. Ao fechar, o foco volta para quem o abriu |
 | `openMenu` | Abre o mesmo menu a partir de fora do React, como no editor de texto |
-| `Dialog` | Uma janela sobre o app, com título e botões |
+| `Dialog` | Uma janela sobre o app, com título e botões. Com `under`, abre embaixo do botão, sem escurecer o resto |
 | `PageDialog` | Uma página sobre a janela inteira. `Esc` fecha |
 | `FilePicker` | Escolher um arquivo do cofre |
 | `QuickOpen`, `CommandPalette` | A abertura rápida e a paleta de comandos |
@@ -354,6 +357,7 @@ Todos em [`src/ui`](../src/ui). O estilo deles fica em `ui.css` e, o dos cartõe
 | `Note` | Uma página dentro de um cartão: Imagem do Card, nome, propriedades e texto |
 | `Tag` | Uma etiqueta: um valor de uma lista ou uma tag |
 | `renderMarkdown` | HTML limpo de um texto, para mostrar fora do editor |
+| `iconOf` | O ícone de um arquivo pelo tipo dele, em `file-icon.ts`. O mesmo na árvore e nas listas de escolha |
 | `VirtualList` | Uma lista que monta só as linhas visíveis. Use em qualquer lista que possa passar de algumas centenas de itens |
 
 **Estrutura e movimento**

@@ -6,6 +6,10 @@ interface Props {
   onClose(): void
   children: ReactNode
 }
+interface DialogProps extends Props {
+  /** O anchor-name do botão que a abriu: ela fica embaixo dele, e o que ela muda continua à vista. */
+  under?: string
+}
 
 /** Uma janela sobre o app. Dentro de Presence, ela sai com animação. */
 export function useModal(onClose: () => void) {
@@ -31,8 +35,8 @@ export const PageDialog = ({ title, onClose, children }: Props) => (
   </dialog>
 )
 
-export const Dialog = ({ title, onClose, children }: Props) => (
-  <dialog {...useModal(onClose)} aria-label={title} onClick={(event) => event.target === event.currentTarget && onClose()}>
+export const Dialog = ({ title, under, onClose, children }: DialogProps) => (
+  <dialog {...useModal(onClose)} className={under && 'under'} style={{ positionAnchor: under }} aria-label={title} onClick={(event) => event.target === event.currentTarget && onClose()}>
     <div className="dialog">
       <div className="dialog-title">
         <h2>{title}</h2>

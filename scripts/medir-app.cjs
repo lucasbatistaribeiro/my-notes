@@ -27,7 +27,7 @@ async function openings(t) {
   const tree = since()
   await t.ready()
   report(phase === 'primeira' ? 'Primeira abertura: árvore pronta' : 'Reabrir: árvore pronta', `${tree} ms desde o início do processo`)
-  report('  índice conferido', `${since()} ms (${await t.text('.index-status')})`)
+  report('  índice conferido', `${since()} ms (${await t.run(`document.querySelector('.index-status').title`)})`)
 }
 
 /** Tempo entre a tecla e o quadro desenhado. */

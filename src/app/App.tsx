@@ -103,7 +103,7 @@ export function App() {
   /** Quem vai anotar já vê a coluna dos comentários. */
   const chooseMode = (path: string, mode: PageMode) => {
     setMode(path, mode)
-    if (mode === 'annotate') panels.showRight('notes')
+    if (mode === 'annotate') panels.offerRight('notes')
   }
 
   /** O que está na área de conteúdo. Mudar só o nome, ou reler do disco, não é abrir outro arquivo. */
@@ -150,7 +150,7 @@ export function App() {
     onError: showError
   })
   const optionsDialog = useOptionLists({ propertyLists: settings.propertyLists, editor, editNote, changeSettings, run, setError })
-  const { headings, marked, size, backlinks, onEdit } = usePageInsights({
+  const { headings, marked, size, backlinks, onEdit, readText } = usePageInsights({
     path,
     file,
     editor,
@@ -278,16 +278,21 @@ export function App() {
     void run(() => platform.installUpdate())
   }
 
-  const itemTools = { actions, searchIn: panels.searchIn, startMoving: setMoving }
+  /** O item da árvore com o menu aberto. */
+  const [menuOn, setMenuOn] = useState<string | null>(null)
+  const itemTools = { actions, newNotes, searchIn: panels.searchIn, startMoving: setMoving }
   const treeMenu = (event: React.MouseEvent, item: TreeItem | null) => {
     event.preventDefault()
     event.stopPropagation()
-    if (item) setSelected(item)
-    setMenu({ x: event.clientX, y: event.clientY, items: item ? itemMenu(item, () => tree.setRenaming(item.path), itemTools) : newItems('', actions) })
+    setMenuOn(item?.path ?? null)
+    setMenu({ x: event.clientX, y: event.clientY, items: item ? itemMenu(item, () => tree.setRenaming(item.path), itemTools, 'Delete') : newItems('', actions, newNotes) })
   }
   // Um comando da paleta pode já ter aberto outra janela.
   const closePicker = useCallback(() => setPicker((now) => (now === picker ? null : now)), [picker])
-  const closeMenu = useCallback(() => setMenu(null), [])
+  const closeMenu = useCallback(() => {
+    setMenu(null)
+    setMenuOn(null)
+  }, [])
 
   const showInTree = (path: string) => {
     tree.reveal(folderOf(path))
@@ -390,7 +395,8 @@ export function App() {
                   whole={tree.wholeFolders}
                   onToggleWhole={tree.toggleWhole}
                   current={path ?? undefined}
-                  selected={tree.selected?.path}
+                  // Um arquivo escolhido é o que está aberto. Fora ele, só uma pasta fica marcada: é onde nasce o que for criado.
+                  selected={menuOn ?? (tree.selected?.folder ? tree.selected.path : undefined)}
                   renaming={tree.renaming}
                   onToggle={tree.toggle}
                   onSelect={tree.setSelected}
@@ -510,7 +516,8 @@ export function App() {
           </ErrorBoundary>
         </section>
         <StatusBar
-          index={index.text}
+          index={index.text || plural(files.length, 'arquivo', 'arquivos')}
+          detail={index.detail}
           sync={sync}
           onSync={openSync}
           update={update}
@@ -528,12 +535,22 @@ export function App() {
           <Splitter side="right" min={rightMin()} width={panels.rightWidth} onChange={panels.setRightWidth} />
           <RightPanel
             view={panels.rightView}
+            marking={mode === 'annotate'}
             onView={panels.setRightView}
             path={file ? path : null}
             backlinks={backlinks}
             headings={headings}
             notes={marked}
             onNote={(note) => editor.current?.goTo(note.pos)}
+            editNote={
+              mode === 'view'
+                ? undefined
+                : (parent, note, done) =>
+                    editor.current?.editNote(parent, note, (byKey) => {
+                      readText()
+                      done(byKey)
+                    })
+            }
             version={indexed}
             onOpen={openPath}
             onHeading={(heading) => editor.current?.goTo(heading.pos)}
@@ -546,6 +563,7 @@ export function App() {
         {picker === 'quick' && (
           <QuickOpen
             files={files}
+            current={path}
             recent={recent}
             onOpen={openPath}
             onCreate={(name) => void create(joinPath(newNotes, `${name}.md`), false)}

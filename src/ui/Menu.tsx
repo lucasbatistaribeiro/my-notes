@@ -20,13 +20,26 @@ export interface MenuState {
 
 export function Menu({ x, y, above, items, onClose }: MenuState & { onClose(): void }) {
   const box = useRef<HTMLDivElement>(null)
+  /** Onde estava o foco antes de o menu abrir. */
+  const opener = useRef<HTMLElement | null>(null)
   const [place, setPlace] = useState({ left: x, top: y })
 
   useLayoutEffect(() => {
+    opener.current ??= document.activeElement as HTMLElement | null
     const { width, height } = box.current!.getBoundingClientRect()
     setPlace({ left: Math.max(4, Math.min(x, innerWidth - width - 4)), top: Math.max(4, Math.min(above ? y - height : y, innerHeight - height - 4)) })
     box.current!.querySelector('button')?.focus()
   }, [x, y, above])
+
+  // Quando fecha, o foco volta para o que a abriu, a não ser que o item escolhido já o tenha levado para outro lugar.
+  useLayoutEffect(() => {
+    const menu = box.current!
+    const before = opener.current
+    return () => {
+      const now = document.activeElement
+      if ((!now || now === document.body || menu.contains(now)) && before?.isConnected) before.focus({ preventScroll: true })
+    }
+  }, [])
 
   useEffect(() => {
     const outside = (event: PointerEvent) => !box.current?.contains(event.target as Node) && onClose()
@@ -78,6 +91,7 @@ export function Menu({ x, y, above, items, onClose }: MenuState & { onClose(): v
             key={item.label}
             role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
             aria-checked={item.checked}
+            aria-keyshortcuts={item.shortcut?.replace('Ctrl', 'Control')}
             className={item.danger ? 'danger' : undefined}
             onClick={() => {
               onClose()
@@ -85,7 +99,8 @@ export function Menu({ x, y, above, items, onClose }: MenuState & { onClose(): v
             }}
           >
             {item.label}
-            {item.shortcut && <kbd>{item.shortcut}</kbd>}
+            {/* O atalho vem do CSS para não fazer parte do nome do item. */}
+            {item.shortcut && <kbd data-keys={item.shortcut} />}
           </button>
         )
       )}

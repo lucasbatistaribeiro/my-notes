@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { platform, type RecentVault, type VaultsHome } from '../platform'
 import { readSetting, saveSetting } from '../ui/settings'
-import type { VaultLook } from '../vault/vault-look'
+import { lookOf, type VaultLook } from '../vault/vault-look'
 
 const ORDER = 'ordem-cofres'
 // O Windows não diferencia maiúsculas nos caminhos.
@@ -70,8 +70,8 @@ export function useVaults(current: string | null, onError: (error: unknown) => v
           localStorage.removeItem(`${kind}:${from}`)
           if (saved) saveSetting(`${kind}:${to}`, saved)
         }
-        // Na hora, para a janela aberta sobre ele não perder o cofre de vista.
-        setVaults((list) => list.map((vault) => (vault.path === from ? { ...vault, path: to } : vault)))
+        // Na hora, para a janela aberta sobre ele não perder o cofre de vista. Sem aparência lida ainda, a cor sairia do nome novo e piscaria.
+        setVaults((list) => list.map((vault) => (vault.path === from ? { ...vault, path: to, look: lookOf(vault) } : vault)))
         reload()
       },
       /** Vale na hora, antes de ser gravado no cofre. */

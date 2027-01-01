@@ -68,8 +68,8 @@ export const ActionsContext = createContext<Actions | null>(null)
 /** O que muda enquanto se usa o quadro. */
 export const LiveContext = createContext<{ editing: string | null; missing: ReadonlySet<string> }>({ editing: null, missing: new Set() })
 
-const titleOf = (card: CanvasNode) =>
-  card.type === 'file' ? fileTitle(card.file ?? '') : (card.text ?? card.url ?? '').split('\n')[0].replace(/^#+\s*/, '')
+export const titleOf = (card: CanvasNode) =>
+  card.type === 'group' ? (card.label ?? 'Grupo') : card.type === 'file' ? fileTitle(card.file ?? '') : (card.text ?? card.url ?? '').split('\n')[0].replace(/^#+\s*/, '')
 
 /** Muda cada vez que o arquivo muda no disco. */
 function useVersion(path: string) {

@@ -4,7 +4,8 @@ import { syntaxTree } from '@codemirror/language'
 import { Annotation, type ChangeSpec, EditorState, type Extension, Facet, Prec, StateEffect, StateField } from '@codemirror/state'
 import { drawSelection, EditorView, hoverTooltip, keymap, placeholder, showTooltip, tooltips, type TooltipView } from '@codemirror/view'
 import { domButton, svg } from '../ui/dom'
-import { closing, type Highlight, highlightIn, MARKS, partsOf, readDate, withoutNotes } from '../vault/annotations'
+import { space } from '../ui/tokens'
+import { closing, type Highlight, highlightIn, MARKS, type Note, notesOf, partsOf, readDate, withoutNotes } from '../vault/annotations'
 import { selectionBar } from './format-bar'
 import { frontmatterEnd, type PreviewOptions } from './live-preview'
 import { redoNotes, undoNotes } from './lock'
@@ -174,6 +175,76 @@ const cardField = StateField.define<Card | null>({
 const openCard = (view: EditorView) => drawCard(view, true)
 const showCard = (view: EditorView) => drawCard(view, false)
 
+/** No painel, a lista de sugestões não encosta na borda da janela. */
+const windowSpace = () => {
+  const gap = space('gap-s')
+  return { top: gap, left: gap, bottom: innerHeight - gap, right: innerWidth - gap }
+}
+
+const fromPage = Annotation.define<boolean>()
+/** O campo de um comentário, igual na caixa sobre o grifo e no painel. */
+function commentText(doc: string, extensions: Extension, write: (text: string) => void, close: () => boolean) {
+  const text = new EditorView({
+    state: EditorState.create({
+      doc,
+      extensions: [
+        extensions,
+        keymap.of([{ key: 'Enter', run: close, shift: insertNewline }, { key: 'Escape', run: close }, ...historyKeymap, ...defaultKeymap]),
+        history(),
+        // O editor da página esconde o cursor do sistema também aqui dentro.
+        drawSelection(),
+        EditorView.lineWrapping,
+        placeholder('Comente. Use # para tags e páginas'),
+        EditorView.contentAttributes.of({ 'aria-label': 'Comentário', spellcheck: 'true' }),
+        tooltips({ parent: document.body, tooltipSpace: windowSpace }),
+        EditorView.updateListener.of((update) => {
+          if (update.docChanged && !update.transactions.some((tr) => tr.annotation(fromPage))) write(update.state.doc.toString())
+        })
+      ]
+    })
+  })
+  // Os atalhos do app e da página não valem enquanto se escreve aqui.
+  text.dom.addEventListener('keydown', (event) => event.stopPropagation())
+  return text
+}
+const focusEnd = (text: EditorView) => {
+  text.focus()
+  text.dispatch({ selection: { anchor: text.state.doc.length } })
+}
+
+function inTable(state: EditorState, pos: number) {
+  for (let node = syntaxTree(state).resolveInner(pos, 1); node.parent; node = node.parent) if (node.name === 'Table') return true
+  return false
+}
+
+/** Edita o comentário de um grifo fora da página, no lugar dado. Chama o fim ao sair, e devolve como desmontar. */
+export function editNote(view: EditorView, parent: HTMLElement, note: Note, extensions: Extension, done: (byKey: boolean) => void): () => void {
+  let now = note
+  // Numa tabela, uma barra sem escape abriria outra coluna.
+  const table = inTable(view.state, note.pos)
+  const write = (value: string) => {
+    const comment = table ? value.replace(/\\?\|/g, '\\|') : value
+    const same = notesOf(view.state.doc.toString()).filter((other) => other.text === now.text && other.color === now.color && other.comment === now.comment && other.date === now.date)
+    const [found] = same.sort((a, b) => Math.abs(a.pos - now.pos) - Math.abs(b.pos - now.pos))
+    // O grifo saiu da página: melhor não escrever do que escrever no lugar errado.
+    if (!found) return done(false)
+    send(view, { from: found.pos + 2 + found.text.length, to: found.pos + found.length, insert: closing(found.color, comment, found.date) })
+    now = notesOf(view.state.doc.toString()).find(({ pos }) => pos === found.pos) ?? found
+  }
+  // A caixa sobre o grifo, aberta pelo primeiro clique, mostraria o mesmo campo duas vezes.
+  view.dispatch({ effects: setCard.of(null) })
+  const close = () => {
+    done(true)
+    return true
+  }
+  const text = commentText(table ? note.comment.replaceAll('\\|', '|') : note.comment, extensions, write, close)
+  // Trocar de janela também tira o foco, mas quem volta quer continuar.
+  text.contentDOM.addEventListener('blur', () => document.hasFocus() && done(false))
+  parent.append(text.dom)
+  focusEnd(text)
+  return () => text.destroy()
+}
+
 /** A anotação de um grifo. O que se escreve vai na hora para a página. */
 function drawCard(view: EditorView, focus: boolean): TooltipView {
   const current = () => {
@@ -200,30 +271,11 @@ function drawCard(view: EditorView, focus: boolean): TooltipView {
     view.focus()
     return true
   }
-  const fromPage = Annotation.define<boolean>()
-  const text = new EditorView({
-    state: EditorState.create({
-      doc: current()?.comment ?? '',
-      extensions: [
-        view.state.facet(commentField),
-        keymap.of([{ key: 'Enter', run: close, shift: insertNewline }, { key: 'Escape', run: close }, ...historyKeymap, ...defaultKeymap]),
-        history(),
-        // O editor da página esconde o cursor do sistema também aqui dentro.
-        drawSelection(),
-        EditorView.lineWrapping,
-        placeholder('Comente. Use # para tags e páginas'),
-        EditorView.contentAttributes.of({ 'aria-label': 'Comentário', spellcheck: 'true' }),
-        tooltips({ parent: document.body }),
-        EditorView.updateListener.of((update) => {
-          if (!update.docChanged || update.transactions.some((tr) => tr.annotation(fromPage))) return
-          const found = current()
-          if (found) send(view, { from: found.end, to: found.to, insert: closing(found.color, update.state.doc.toString(), found.date) })
-        })
-      ]
-    })
-  })
-  // Os atalhos do app e da página não valem enquanto se escreve aqui.
-  text.dom.addEventListener('keydown', (event) => event.stopPropagation())
+  const write = (comment: string) => {
+    const found = current()
+    if (found) send(view, { from: found.end, to: found.to, insert: closing(found.color, comment, found.date) })
+  }
+  const text = commentText(current()?.comment ?? '', view.state.facet(commentField), write, close)
   dom.append(row, text.dom, date)
   const show = () => {
     const found = current()
@@ -236,9 +288,7 @@ function drawCard(view: EditorView, focus: boolean): TooltipView {
   return {
     dom,
     mount() {
-      if (!focus) return
-      text.focus()
-      text.dispatch({ selection: { anchor: text.state.doc.length } })
+      if (focus) focusEnd(text)
     },
     update: (update) => update.docChanged && show(),
     destroy: () => text.destroy()

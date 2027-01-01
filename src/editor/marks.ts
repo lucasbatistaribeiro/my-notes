@@ -96,7 +96,8 @@ const pending = StateField.define<Mark[]>({
 /** Refaz as marcas em volta do que mudou: sem espaço nas pontas, uma vez por linha, e nenhuma sem a outra. */
 const repair = EditorState.transactionFilter.of((tr) => {
   if (!tr.docChanged || tr.annotation(done) || !(tr.isUserEvent('input') || tr.isUserEvent('delete'))) return tr
-  if (tr.isUserEvent('input.complete') || tr.isUserEvent('input.property')) return tr
+  // Uma anotação feita no painel já chega com as marcas certas.
+  if (tr.isUserEvent('input.complete') || tr.isUserEvent('input.property') || tr.isUserEvent('input.annotation')) return tr
   const found = new Map<string, Marked>()
   tr.changes.iterChangedRanges((from, to) => {
     for (const marked of markedIn(tr.startState, from, to)) found.set(`${marked.open} ${marked.close}`, marked)

@@ -1,9 +1,14 @@
 /** Ícones de linha, 16 px. */
-const icon = (paths: string) => () => (
-  <svg className="glyph" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d={paths} />
-  </svg>
-)
+const icon = (paths: string) =>
+  Object.assign(
+    () => (
+      <svg className="glyph" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d={paths} />
+      </svg>
+    ),
+    // O desenho, para as listas feitas sem o React.
+    { paths }
+  )
 
 export const NewNoteIcon = icon('M9 2H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V6zM9 2v4h4M8 8.5v3M6.5 10h3')
 export const NoteIcon = icon('M9 2H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V6zM9 2v4h4M5.5 9h5M5.5 11.3h3')

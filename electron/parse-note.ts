@@ -49,7 +49,10 @@ export function parseCanvasFile(raw: string): ParsedNote {
   const addresses = new Set<string>()
   const texts: string[] = []
   try {
-    for (const node of JSON.parse(raw).nodes ?? []) {
+    const data = JSON.parse(raw)
+    // As bases de uma timeline também acompanham uma mudança de nome.
+    if (Array.isArray(data.bases)) for (const base of data.bases) if (typeof base?.file === 'string') links.add(base.file)
+    for (const node of data.nodes ?? []) {
       if (typeof node?.file === 'string') links.add(node.file)
       if (typeof node?.text !== 'string') continue
       texts.push(node.text)

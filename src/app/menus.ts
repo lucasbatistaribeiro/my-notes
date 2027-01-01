@@ -6,6 +6,8 @@ import type { FileActions } from './use-file-actions'
 
 interface ItemTools {
   actions: FileActions
+  /** A pasta das notas novas, onde o Ctrl+N cria. */
+  newNotes: string
   searchIn(folder: string): void
   /** Abre a janela que pergunta para onde vai. */
   startMoving(item: TreeItem): void
@@ -14,22 +16,23 @@ interface ItemTools {
 /** Vale para todas as páginas. A Imagem do Card continua nos cartões. */
 export const coversLabel = (hidden: boolean) => (hidden ? 'Mostrar capas em todas as páginas' : 'Ocultar capas em todas as páginas')
 
-export const newItems = (folder: string, { createNote, createCanvas, createTimeline, createBase, createFolder }: FileActions): MenuItem[] => [
-  { label: 'Nova nota', run: () => createNote(folder) },
+export const newItems = (folder: string, { createNote, createCanvas, createTimeline, createBase, createFolder }: FileActions, newNotes: string): MenuItem[] => [
+  { label: 'Nova nota', shortcut: folder === newNotes ? 'Ctrl+N' : undefined, run: () => createNote(folder) },
   { label: 'Novo canvas', run: () => createCanvas(folder) },
   { label: 'Nova timeline', run: () => createTimeline(folder) },
   { label: 'Nova base', run: () => createBase(folder) },
   { label: 'Nova pasta', run: () => createFolder(folder) }
 ]
 
-export const itemMenu = (item: TreeItem, renameIt: () => void, { actions, searchIn, startMoving }: ItemTools): MenuState['items'] => [
-  ...(item.folder ? ([...newItems(item.path, actions), 'line', { label: 'Buscar nesta pasta', run: () => searchIn(item.path) }] satisfies MenuItem[]) : []),
-  { label: 'Renomear', run: renameIt },
+/** trashKey só vale na árvore: numa página aberta, Delete apaga texto. */
+export const itemMenu = (item: TreeItem, renameIt: () => void, { actions, newNotes, searchIn, startMoving }: ItemTools, trashKey?: string): MenuState['items'] => [
+  ...(item.folder ? ([...newItems(item.path, actions, newNotes), 'line', { label: 'Buscar nesta pasta', run: () => searchIn(item.path) }] satisfies MenuItem[]) : []),
+  { label: 'Renomear', shortcut: 'F2', run: renameIt },
   { label: 'Mover para…', run: () => startMoving(item) },
   ...(item.folder ? [] : [{ label: 'Duplicar', run: () => actions.duplicate(item.path) }]),
   { label: 'Mostrar na pasta', run: () => actions.showInFolder(item.path) },
   'line',
-  { label: 'Excluir', run: () => actions.trash(item), danger: true }
+  { label: 'Excluir', shortcut: trashKey, run: () => actions.trash(item), danger: true }
 ]
 
 /** Vêm antes, no menu da página aberta no modo de edição. */

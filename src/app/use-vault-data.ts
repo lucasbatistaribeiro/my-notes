@@ -13,7 +13,7 @@ export function useVaultData(onError: (error: unknown) => void) {
   const [folders, setFolders] = useState<string[]>([])
   const [order, setOrder] = useState<TreeOrder>(new Map())
   const [settings, setSettings] = useState<VaultSettings>(DEFAULTS)
-  const [index, setIndex] = useState<{ busy: boolean; text: string }>({ busy: true, text: '' })
+  const [index, setIndex] = useState<{ busy: boolean; text: string; detail?: string }>({ busy: true, text: '' })
   /** Muda a cada vez que o índice lê algo de novo, para as tags e os links inversos acompanharem as edições. */
   const [indexed, setIndexed] = useState(0)
   const [sync, setSync] = useState<SyncInfo | null>(null)
@@ -37,7 +37,7 @@ export function useVaultData(onError: (error: unknown) => void) {
         else if (event.type === 'moved') platform.vaultSettings().then(setSettings, () => {})
         else if (event.type === 'settings') setSettings(event.settings)
         else if (event.type === 'progress') setIndex({ busy: true, text: `Indexando ${event.done} de ${event.total}` })
-        else if (event.type === 'ready') setIndex({ busy: false, text: `${event.total} arquivos, ${event.indexed} lidos em ${event.ms} ms` })
+        else if (event.type === 'ready') setIndex({ busy: false, text: '', detail: `${event.total} arquivos, ${event.indexed} lidos em ${event.ms} ms` })
         else if (event.type === 'sync') {
           if (event.state === 'off') setSync(null)
           else if (event.progress) setSync(syncProgress(event.progress))

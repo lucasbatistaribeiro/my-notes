@@ -51,7 +51,7 @@ export function PageTitle({ name, editing, locked, onSubmit, onDone, onLeave }: 
     else if (!reason) onLeave()
   }
   return (
-    <div className={focused ? 'page-title name-input' : 'page-title'}>
+    <div role="heading" aria-level={1} className={focused ? 'page-title name-input' : 'page-title'}>
       <textarea
         ref={input}
         rows={1}

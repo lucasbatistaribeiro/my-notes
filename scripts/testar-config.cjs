@@ -119,10 +119,15 @@ async function main() {
     const parse = (c) => { const x = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data] }
     const light = (rgb) => { const [r, g, b] = rgb.map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
     const behind = (el) => { const layers = []; for (; el; el = el.parentElement) { const c = parse(getComputedStyle(el).backgroundColor); if (c[3]) layers.push(c); if (c[3] === 255) break } return layers.reduceRight((under, [r, g, b, a]) => [r, g, b].map((v, i) => v * a / 255 + under[i] * (1 - a / 255)), [255, 255, 255]) }
-    return [...document.querySelectorAll('body *')].filter((el) => el.offsetParent && !el.disabled && [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim())).map((el) => {
-      const [a, b] = [light(parse(getComputedStyle(el).color).slice(0, 3)), light(behind(el))]
+    return [...document.querySelectorAll('body *')].filter((el) => el.offsetParent && !el.disabled && (el.matches('.file-kind') || [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim()))).map((el) => {
+      const [a, b] = [light(parse(getComputedStyle(el, el.matches('.file-kind') ? '::after' : undefined).color).slice(0, 3)), light(behind(el))]
       return [el.className + ':' + el.textContent.trim().slice(0, 20), (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)]
     }).filter(([, ratio]) => ratio < 4.5)
+      // A borda de um campo precisa de 3 para 1 com o que está em volta.
+      .concat([...document.querySelectorAll('.search-box, .settings-search input, .setting select')].filter((el) => el.offsetParent).map((el) => {
+        const [a, b] = [light(parse(getComputedStyle(el).borderTopColor).slice(0, 3)), light(behind(el.parentElement))]
+        return ['borda ' + el.className, (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)]
+      }).filter(([, ratio]) => ratio < 3))
   })()`)
   const weak = await weakTexts()
   await photo('claro')

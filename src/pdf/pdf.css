@@ -5,13 +5,14 @@
 .pdf-zoom { top: var(--offset-l); right: var(--offset-2xl); }
 .pdf-pages { bottom: var(--offset-l); left: 50%; transform: translateX(-50%); }
 .pdf-find { top: var(--offset-l); left: 50%; transform: translateX(-50%); max-width: calc(100% - var(--name-width)); }
-.pdf-pages input, .pdf-find input { font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-control); padding: var(--inset-xs) var(--inset-s); }
+.pdf-pages input, .pdf-find input { font: inherit; color: inherit; background: var(--field); border: var(--border) solid var(--field-line); border-radius: var(--radius-control); padding: var(--inset-xs) var(--inset-s); }
 .pdf-page { display: flex; align-items: center; gap: var(--gap-s); padding: 0 var(--inset-xs); font-size: var(--type-body-s); line-height: var(--type-body-s-line); white-space: nowrap; color: var(--muted); }
 .pdf-page input { box-sizing: content-box; padding: var(--inset-xs) var(--inset-xs); text-align: center; color: var(--text); }
 .pdf-find input { flex: 1; width: var(--field-large); min-width: var(--column-min); }
 .pdf-count { min-width: var(--label-width); padding: 0 var(--inset-s); font-size: var(--type-body-s); line-height: var(--type-body-s-line); text-align: center; white-space: nowrap; color: var(--muted); }
 .pdf-wait { position: absolute; inset: 20vh 0 auto; margin: 0; text-align: center; color: var(--muted); animation: pdf-wait var(--time-move) var(--time-slow) backwards; }
 @keyframes pdf-wait { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pdf-wait { animation: none; } }
 
 /* Daqui para baixo, o que o pdf.js precisa para pôr o texto, os links e os comentários sobre o desenho da página.
    É a parte usada do pdf_viewer.css dele. O papel não muda com o tema: as cores são do documento. */

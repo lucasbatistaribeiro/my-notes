@@ -180,9 +180,18 @@ export function OptionInput({ label, name, items, onChange }: Props) {
                   ))}
                 </div>
                 {options.length > 0 && (
-                  <button className="option-single" role="switch" aria-checked={single} tabIndex={-1} title="Escolher uma opção tira a que estava antes" onClick={() => save((options) => options, !single)}>
+                  <label
+                    className="option-single"
+                    title="Escolher uma opção tira a que estava antes"
+                    onClick={(event) => {
+                      // O foco fica no campo: um rótulo o levaria para a caixa.
+                      event.preventDefault()
+                      save((options) => options, !single)
+                    }}
+                  >
+                    <input type="checkbox" checked={single} tabIndex={-1} readOnly />
                     Só uma opção por página
-                  </button>
+                  </label>
                 )}
                 <button
                   className="option-single"

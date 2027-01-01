@@ -11,10 +11,13 @@
 .base-views > .labeled { flex: none; max-width: var(--field-large); color: var(--muted); }
 .base-views > [aria-pressed='true'] { color: var(--text); font-weight: var(--weight-strong); }
 .base-views .name-input { flex: 0 0 var(--field-wide); }
-.base-bar { flex: none; display: flex; align-items: center; gap: var(--gap-xs); padding: var(--inset-xs) var(--inset-m) var(--inset-s); }
+.base-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-xs); padding: var(--inset-xs) var(--inset-m) var(--inset-s); }
 .base-bar .labeled { flex: none; max-width: var(--field-large); }
-.base-count { flex: 1; min-width: 0; margin-left: var(--gap-s); font-size: var(--type-body-s); line-height: var(--type-body-s-line); white-space: nowrap; }
+.base-count { flex: 1 0 auto; margin-left: var(--gap-s); font-size: var(--type-body-s); line-height: var(--type-body-s-line); white-space: nowrap; }
+/* Sem espaço na linha, estes descem juntos, e ficam à direita. */
+.base-end { display: flex; align-items: center; gap: var(--gap-xs); margin-left: auto; }
 .base-new, .base-new:hover { margin-left: var(--gap-s); padding: var(--inset-s) var(--inset-m) var(--inset-s) var(--inset-s); font-weight: var(--weight-strong); background: var(--accent); color: var(--on-accent); }
+.base-new:focus-visible { outline-color: var(--on-accent); outline-offset: calc(-1 * var(--offset-xs)); }
 .base > .hint { margin: 0 var(--gap-xl) var(--gap-s); }
 :is(.base-table, .base-cards) { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; border-top: var(--border) solid var(--line); }
 .base-table .list { padding: 0; overflow: auto; scroll-padding: var(--control-height) var(--control-height) 0 var(--pinned); }
@@ -46,17 +49,20 @@
 .base-cards-row { display: grid; gap: var(--gap-l); padding-bottom: var(--inset-l); }
 .base-card { min-width: 0; border-width: var(--border); border-color: var(--line); cursor: pointer; }
 .base-card:hover { border-color: var(--group); }
+/* O foco fica no nome, e o anel mostra o card inteiro. */
+.base-card:has(.base-name:focus-visible) { outline: var(--border-thick) solid var(--accent); }
+.base-card .base-name:focus-visible { outline: none; }
 /* O campo do nome, com o aviso dele, pode ser maior que o card. */
 .base-card:has(.name-input) { overflow: visible; }
 .base-card-image { flex: none; background: var(--faint); }
 .base-card-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .base-card-image .whole { object-fit: contain; }
 .base-card-name { flex: none; display: flex; align-items: center; height: var(--bar-height); padding: var(--inset-xs) var(--inset-m) 0; }
-.base-card dl { margin: 0; padding: 0 var(--inset-m); font-size: var(--type-body-m); line-height: var(--type-body-m-line); }
-.base-card dl > div { display: flex; align-items: center; gap: var(--gap-s); height: var(--row-height); }
-.base-card dt { flex: 0 0 38%; min-width: 0; display: flex; align-items: center; gap: var(--gap-s); color: var(--muted); }
+.base-card dl { display: grid; grid-template-columns: fit-content(50%) minmax(0, 1fr); column-gap: var(--gap-m); margin: 0; padding: 0 var(--inset-m); font-size: var(--type-body-m); line-height: var(--type-body-m-line); }
+.base-card dl > div { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; height: var(--row-height); }
+.base-card dt { min-width: 0; display: flex; align-items: center; gap: var(--gap-s); color: var(--muted); }
 .base-card dt svg { flex: none; width: var(--icon); height: var(--icon); }
-.base-card dd { flex: 1; min-width: 0; display: flex; gap: var(--gap-xs); margin: 0; overflow: hidden; }
+.base-card dd { min-width: 0; display: flex; gap: var(--gap-xs); margin: 0; overflow: hidden; }
 .base-name, .base-link { min-width: 0; padding: 0; border-radius: 0; text-align: left; }
 .base-name { font-weight: var(--weight-strong); }
 .base-name:hover, .base-link, .base-link:hover { background: none; text-decoration: underline; text-decoration-color: var(--group); text-underline-offset: var(--offset-xs); }
@@ -67,7 +73,6 @@
 .base-edit .prop-list input { width: auto; min-height: var(--control-tiny); padding: 0; }
 /* Dentro de uma página, a base tem a altura do que mostra, até um limite. */
 .base.embedded { height: auto; max-height: var(--card-height-tall); margin: var(--gap-xs) 0; border: var(--border) solid var(--line); border-radius: var(--radius-card); }
-.embedded .base-bar { flex-wrap: wrap; }
 .embedded :is(.base-table, .base-cards, .list) { flex: 0 1 auto; }
 .embedded :is(.base-table, .base-cards) > .hint { position: static; padding: var(--inset-m); }
 .base-open { margin-left: auto; }
@@ -76,16 +81,17 @@
 .base-dialog { overflow-y: auto; min-height: var(--bar-height); }
 .base-dialog h3 { margin: var(--gap-m) 0 var(--gap-s); font-size: var(--type-title-s); line-height: var(--type-title-s-line); font-weight: var(--weight-strong); }
 .base-dialog h3:first-child { margin-top: 0; }
+dialog:has(.base-shown) { width: var(--popup-width); }
 .base-rules { display: flex; flex-direction: column; align-items: flex-start; gap: var(--gap-s); }
 .base-rule { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-s); width: 100%; }
-.base-rule > select { width: var(--name-width); }
+.base-rule > select { min-width: var(--name-width); max-width: var(--field-large); }
 .base-rule > input { flex: 1; min-width: var(--field-small); }
 .base-rule > .muted { flex: 1; }
 .base-rule > .problem { width: 100%; margin: 0; }
-.base-rules input { height: var(--control-height); font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-control); padding: 0 var(--inset-m); }
+.base-rules input { height: var(--control-height); font: inherit; color: inherit; background: var(--field); border: var(--border) solid var(--field-line); border-radius: var(--radius-control); padding: 0 var(--inset-m); }
 .base-rules .base-code { font: var(--type-body-m)/var(--type-body-m-line) var(--mono); }
 .base-formula > input { width: 100%; }
-.base-formula textarea { width: 100%; field-sizing: content; min-height: var(--field-small); max-height: 40vh; resize: none; font: var(--type-body-m)/var(--type-body-m-line) var(--mono); color: inherit; background: var(--field); border: 0; border-radius: var(--radius-control); padding: var(--inset-s) var(--inset-m); }
+.base-formula textarea { width: 100%; field-sizing: content; min-height: var(--field-small); max-height: 40vh; resize: none; font: var(--type-body-m)/var(--type-body-m-line) var(--mono); color: inherit; background: var(--field); border: var(--border) solid var(--field-line); border-radius: var(--radius-control); padding: var(--inset-s) var(--inset-m); }
 .base-formula .base-rule > select { flex: 1; min-width: 0; }
 .base-trial { width: 100%; min-height: var(--control-tiny); }
 .base-trial p { margin: 0; overflow-wrap: anywhere; }
@@ -100,7 +106,7 @@
 .base-choice:hover { background: var(--hover); }
 .base-choice .ellipsis { flex: 1; }
 .base-choice input { width: var(--icon); height: var(--icon); accent-color: var(--accent); }
-.base-find { flex: none; height: var(--control-height); font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-control); padding: 0 var(--inset-m); }
+.base-find { flex: none; height: var(--control-height); font: inherit; color: inherit; background: var(--field); border: var(--border) solid var(--field-line); border-radius: var(--radius-control); padding: 0 var(--inset-m); }
 .base-pick { display: flex; flex-direction: column; height: 44vh; min-height: 0; }
 .base-pick .list { padding: 0; }
 .base-pick .base-choice { height: var(--control-small); }

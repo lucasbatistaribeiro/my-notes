@@ -1,4 +1,4 @@
-const { existsSync, writeFileSync } = require('node:fs')
+const { existsSync, mkdirSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { testCanvas, vault, read, q, check, soon, sleep } = require('./canvas-driver.cjs')
 
@@ -274,6 +274,8 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   // Filtros
   await t.click('Filtrar')
   await waitFor(`document.querySelector('dialog[open]')`)
+  await t.still(`document.querySelector('dialog[open]').getBoundingClientRect().top`)
+  check('a janela de filtrar abre embaixo do botão, sem escurecer a tabela', await run(`(() => { const d = document.querySelector('dialog[open]'); const b = [...document.querySelectorAll('.base-bar .labeled')].find((b) => b.textContent.startsWith('Filtrar')).getBoundingClientRect(); const r = d.getBoundingClientRect(); return r.top >= b.bottom && r.top - b.bottom < 20 && Math.min(Math.abs(r.left - b.left), Math.abs(r.right - b.right)) < 2 && getComputedStyle(d, '::backdrop').backgroundColor === 'rgba(0, 0, 0, 0)' })()`), await run(`JSON.stringify(document.querySelector('dialog[open]').getBoundingClientRect())`))
   await t.click('Adicionar condição')
   await waitFor(`document.querySelector('dialog[open] select')`)
   await sleep(100)
@@ -330,7 +332,7 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   check('uma página nova já cumpre os filtros', await has('Livros/Lidos/Sem título.md', 'autor: Jane Austen'))
   await t.fill('Persuasão')
   check('e recebe um nome na hora', (await soon(() => existsSync(join(vault, 'Livros/Lidos/Persuasão.md')))) && (await namesAre('Emma | Persuasão')), await names())
-  await menu(await middle(cell('Persuasão', 'nota')), 'RenomearF2')
+  await menu(await middle(cell('Persuasão', 'nota')), 'Renomear')
   await waitFor(`document.activeElement?.closest('.base .name-input')`)
   await t.fill('Persuasion')
   check('renomear pelo menu', await soon(() => existsSync(join(vault, 'Livros/Lidos/Persuasion.md'))))
@@ -696,6 +698,7 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   await byType('Número', 'nota')
   await byType('Texto', 'autor')
   check('as propriedades visíveis aparecem no card', await soon(async () => (await run(`${card('Fora')}?.querySelector('dl').innerText.replace(/\\s+/g, ' ')`)) === 'nota 10 autor Frank Herbert'), await run(`${card('Fora')}?.querySelector('dl').innerText`))
+  check('o nome das propriedades aparece inteiro', await run(`[...document.querySelectorAll('.base-card dt .ellipsis')].every((e) => e.scrollWidth <= e.clientWidth)`))
   check('e as vazias não', await run(`${card('Quebrada')}.querySelectorAll('dl > div').length === 0`))
   check('as alturas de Cards.tsx são as do CSS', await run(`[...document.querySelectorAll('.base-card')].every((c) => { const dl = c.querySelector('dl'); return c.scrollHeight <= c.clientHeight && dl.getBoundingClientRect().bottom <= c.getBoundingClientRect().bottom - 8 })`))
   await t.click('Exibir')
@@ -725,6 +728,48 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   check('uma página nova vira um card', await soon(() => run(`!!${card('Outra página')}`)), await names())
   await viewMenu('Galeria', 'Tabela')
   check('os cards podem virar tabela', (await soon(async () => (await heads()) === 'Nome | nota | autor')) && (await soon(() => !read('Tudo.base').includes('cards'))), read('Tudo.base'))
+
+  // Só com o teclado, e um filtro que já nasce completo
+  mkdirSync(join(vault, 'Marcas'))
+  writeFileSync(join(vault, 'Marcas/Feita.md'), '---\nlido: true\n---\n')
+  writeFileSync(join(vault, 'Marcas/Por fazer.md'), '---\nlido: false\n---\n')
+  writeFileSync(join(vault, 'Marcas.base'), 'filters:\n  and:\n    - file.inFolder("Marcas")\nviews:\n  - type: table\n    name: Tabela\n    order:\n      - file.name\n      - lido\n  - type: cards\n    name: Cards\n    order:\n      - file.name\n')
+  await row('Marcas.base')
+  await namesAre('Feita | Por fazer')
+  /** Aperta Tab a partir de um botão até o foco chegar onde deve. */
+  const tabTo = async (from, wanted) => {
+    await run(`(${from}).focus()`)
+    for (let i = 0; i < 12; i++) {
+      key('Tab')
+      await frame()
+      if (await run(`!!document.activeElement?.matches(${q(wanted)})`)) return true
+    }
+    return false
+  }
+  const newButton = `document.querySelector('.base-new')`
+  check('cada linha diz qual é', await run(`[...document.querySelectorAll('.base-table [role=row]')].every((r, i) => Number(r.ariaRowIndex ?? r.getAttribute('aria-rowindex')) === i + 1)`))
+  check('o Tab entra na tabela, na primeira célula', (await tabTo(newButton, '[role=gridcell]')) && (await soon(() => run(`document.activeElement === ${cell('Feita', 'Nome')} && document.activeElement.matches('[data-active]')`))), await run(`document.activeElement.outerHTML.slice(0, 200)`))
+  key('Down')
+  key('Right')
+  check('e as setas andam a partir dela', await soon(() => run(`document.activeElement === ${cell('Por fazer', 'lido')}`)))
+  key('Space')
+  check('a barra de espaço marca a caixa da célula', await has('Marcas/Por fazer.md', 'lido: true'))
+  await undo()
+  await has('Marcas/Por fazer.md', 'lido: false')
+  check('o anel de foco aparece num botão da cor do destaque', (await tabTo(`document.querySelector('.base-bar .labeled')`, '.base-new')) && (await run(`(() => { const s = getComputedStyle(document.activeElement); return s.outlineStyle === 'solid' && s.outlineColor === s.color && s.outlineColor !== s.backgroundColor })()`)))
+  await t.click('Filtrar')
+  await waitFor(`document.querySelector('dialog[open]')`)
+  await t.click('Adicionar condição')
+  check('uma condição que já nasce completa vale na hora', (await namesAre('Feita')) && (await has('Marcas.base', 'lido')), await names())
+  await close()
+  await undo()
+  await namesAre('Feita | Por fazer')
+  await run(`${tab('Cards')}.click()`)
+  await waitFor(`document.querySelector('.base-card')`)
+  check('o Tab chega aos cards, e o anel mostra o card inteiro', (await tabTo(newButton, '.base-name')) && (await run(`getComputedStyle(document.activeElement.closest('.base-card')).outlineStyle === 'solid'`)))
+  key('Return')
+  check('e Enter abre a página', await soon(() => run(`document.querySelector('header .title')?.textContent === 'Feita'`)))
+
   await row('Errada.base')
   check('uma base com erro avisa e não muda', (await soon(() => run(`document.querySelector('.content .empty')?.textContent.includes('O arquivo não foi alterado')`))) && read('Errada.base') === 'views: 3\n')
 })

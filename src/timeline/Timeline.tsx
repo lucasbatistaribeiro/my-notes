@@ -25,6 +25,7 @@ import { folderOf, isBase, isNote, joinPath, titleOf } from '../vault/names'
 import type { OpenFile } from '../ui/open-file'
 import { isButtonClick, useScreenKeys } from '../ui/use-screen-keys'
 import { endOf, isEndName, type Moment, orderOf, parseMoment, startOf, textOf, yearOf } from './dates'
+import { basesIn, hiddenIn, propsOf, PropsChoice } from './card-props'
 import { type LazyTexts, lazyTexts } from './lazy-texts'
 import { inOrder, marksOf, marksOnRoad, placeMarks } from './marks'
 import { fadeAt, FAR, halfAt, heightAt, laneOf, NEAR, roadAt, scaleAt } from './perspective'
@@ -49,6 +50,8 @@ interface Entry {
   page: PageInfo | null | undefined
   start: Moment | null
   end: Moment | null
+  /** A base que a trouxe, ou null. */
+  base: string | null
 }
 interface Memory {
   doc: TimelineDoc
@@ -74,12 +77,12 @@ const placeOf = ({ start, end }: Entry) => orderOf((start ?? end)!)
 const markOf = ({ start, end }: Entry) => (start ? yearOf(start) : `até ${yearOf(end!)}`)
 
 /** O mesmo cartão de página do canvas, com a data em cima. text: undefined enquanto não foi lido, e o cartão mostra só o nome. null: o arquivo não pôde ser lido. */
-const PageCard = memo(function PageCard({ entry, text }: { entry: Entry; text: string | null | undefined }) {
+const PageCard = memo(function PageCard({ entry, text, without }: { entry: Entry; text: string | null | undefined; without: string[] }) {
   return (
     <div className="card">
       <div className="time-date">{rangeOf(entry)}</div>
       {entry.page && text !== null ? (
-        <Note path={entry.path} text={text ?? ''} />
+        <Note path={entry.path} text={text ?? ''} without={without} />
       ) : (
         entry.page !== undefined && (
           <div className="card-missing">
@@ -136,17 +139,21 @@ interface Dropped {
   dates: DateKeys
 }
 type Keys = Pick<TimelineItem, 'startKey' | 'endKey'>
+const onlyDate = (key: string): Keys => (isEndName(key) ? { endKey: key } : { startKey: key })
 const hasDate = ({ props }: PageInfo, { startKey, endKey }: Keys) => !!(startOf(props ?? [], startKey) ?? endOf(props ?? [], endKey))
 
-/** A base tem mais de uma data: qual delas põe as páginas em ordem? */
-function BaseDatesDialog({ dropped: { path, pages, dates }, onAdd, onClose }: { dropped: Dropped; onAdd(keys: Keys): void; onClose(): void }) {
+/** O que a pessoa escolhe antes de as páginas de uma base entrarem: a data, se há mais de uma, e o que os cartões mostram. */
+function BaseDialog({ dropped: { path, pages, dates }, hidden: before, onAdd, onClose }: { dropped: Dropped; hidden: string[]; onAdd(keys: Keys, hidden: string[]): void; onClose(): void }) {
   const { sure, maybe } = dates
   // A janela, ao abrir, põe o foco em Fechar.
   const first = useRef<HTMLSelectElement>(null)
-  useEffect(() => first.current!.focus(), [])
+  useEffect(() => first.current?.focus(), [])
+  const [hidden, setHidden] = useState(before)
+  const props = useMemo(() => propsOf(pages), [pages])
   const [start, setStart] = useState([...sure, ...maybe].find((key) => !isEndName(key)) ?? [...sure, ...maybe][0])
   const [end, setEnd] = useState(sure.find((key) => isEndName(key) && key !== start) ?? '')
-  const keys: Keys = { startKey: start, endKey: end || null }
+  const many = sure.length + maybe.length > 1
+  const keys: Keys = many ? { startKey: start, endKey: end || null } : onlyDate(start)
   const inside = pages.filter((page) => hasDate(page, keys)).length
   const out = pages.length - inside
   const options = (skip?: string) => {
@@ -159,35 +166,43 @@ function BaseDatesDialog({ dropped: { path, pages, dates }, onAdd, onClose }: { 
     )
   }
   return (
-    <Dialog title={`Datas de ${titleOf(path)}`} onClose={onClose}>
+    <Dialog title={`Adicionar ${titleOf(path)}`} onClose={onClose}>
       <form
         className="time-form"
         onSubmit={(event) => {
           event.preventDefault()
-          if (inside) onAdd(keys)
+          if (inside) onAdd(keys, hidden)
         }}
       >
-        <Hint>Esta base tem mais de uma data. Qual delas põe as páginas em ordem na timeline?</Hint>
-        <label>
-          Data na timeline
-          <select
-            ref={first}
-            value={start}
-            onChange={({ target }) => {
-              setStart(target.value)
-              if (target.value === end) setEnd('')
-            }}
-          >
-            {options()}
-          </select>
-        </label>
-        <label>
-          Fim (se tiver)
-          <select value={end} onChange={({ target }) => setEnd(target.value)}>
-            <option value="">Nenhum</option>
-            {options(start)}
-          </select>
-        </label>
+        {many && (
+          <>
+            <Hint>Esta base tem mais de uma data. Qual delas põe as páginas em ordem na timeline?</Hint>
+            <div className="time-pair">
+              <label>
+                Data na timeline
+                <select
+                  ref={first}
+                  value={start}
+                  onChange={({ target }) => {
+                    setStart(target.value)
+                    if (target.value === end) setEnd('')
+                  }}
+                >
+                  {options()}
+                </select>
+              </label>
+              <label>
+                Fim (se tiver)
+                <select value={end} onChange={({ target }) => setEnd(target.value)}>
+                  <option value="">Nenhum</option>
+                  {options(start)}
+                </select>
+              </label>
+            </div>
+          </>
+        )}
+        <PropsChoice props={props} hidden={hidden} onChange={setHidden} />
+        <Hint>A escolha vale só para os cartões desta base. Para mudar depois, abra as configurações da timeline.</Hint>
         <Hint role="status">
           {inside === 1 ? 'Entra 1 página' : `Entram ${inside} páginas`}
           {out > 0 && (out === 1 ? '. 1 fica de fora, porque não tem essa data' : `. ${out} ficam de fora, porque não têm essa data`)}.
@@ -311,6 +326,9 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
     }
   }, [doc, file])
 
+  const bases = useMemo(() => basesIn(data.bases), [data.bases])
+  /** O que os cartões de cada base não mostram. null: as páginas que não vieram de uma base. */
+  const hiddenBy = useMemo(() => new Map<string | null, string[]>([[null, hiddenIn(data.hiddenProps)], ...bases.map(({ id, hiddenProps }): [string, string[]] => [id, hiddenIn(hiddenProps)])]), [data.hiddenProps, bases])
   const pathOf = (item: TimelineItem) => (typeof item.file === 'string' ? item.file : '')
   /** O caminho de cada arquivo como está no cofre. No Windows, maiúsculas e minúsculas não distinguem um arquivo, mas o índice guarda o caminho como ele é. */
   const real = useMemo(() => new Map(files.map(({ path }) => [path.toLowerCase(), path])), [files])
@@ -333,13 +351,14 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
       if (!isNote(path)) return []
       const page = pages.get(realOf(path))
       const items = page?.props ?? []
-      return [{ id: item.id, path, page, start: parseMoment(item.date) ?? startOf(items, item.startKey ?? data.startKey), end: parseMoment(item.end) ?? endOf(items, item.endKey === undefined ? data.endKey : item.endKey) }]
+      const base = typeof item.base === 'string' && hiddenBy.has(item.base) ? item.base : null
+      return [{ id: item.id, path, page, base, start: parseMoment(item.date) ?? startOf(items, item.startKey ?? data.startKey), end: parseMoment(item.end) ?? endOf(items, item.endKey === undefined ? data.endKey : item.endKey) }]
     })
     return {
       dated: all.filter((entry) => entry.start || entry.end).sort((a, b) => placeOf(a) - placeOf(b) || Number(!!a.start) - Number(!!b.start) || a.path.localeCompare(b.path, 'pt-BR')),
       undated: all.filter((entry) => !entry.start && !entry.end)
     }
-  }, [data, pages, realOf])
+  }, [data, pages, realOf, hiddenBy])
 
   // A posição é contada em páginas. A tela segue o destino aos poucos.
   const last = Math.max(0, dated.length - 1)
@@ -459,6 +478,12 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
       ]
     })
   }
+  const hiding = (hidden: string[]) => ({ hiddenProps: hidden.length ? hidden : undefined })
+  /** Com o que não der para entender, para nada sair do arquivo. */
+  const basesNow = () => (Array.isArray(doc.data.bases) ? doc.data.bases : [])
+  const hide = (base: string | null, hidden: string[]) =>
+    doc.apply(base === null ? { ...doc.data, ...hiding(hidden) } : { ...doc.data, bases: basesNow().map((other) => (other?.id === base ? { ...other, ...hiding(hidden) } : other)) })
+  const baseAt = (path: string) => basesIn(doc.data.bases).find(({ file }) => realOf(file).toLowerCase() === path.toLowerCase())
   const known = () => new Map(doc.data.nodes.map((item) => [realOf(pathOf(item)).toLowerCase(), item.id]))
   const add = (list: string[]) => {
     const nodes = list.map((path) => ({ id: newId(), type: 'file', file: path }))
@@ -511,7 +536,9 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
   /** A base à espera da escolha da data. */
   const [dropped, setDropped] = useState<Dropped | null>(null)
   /** Entram as páginas com data. As que já estavam ficam, e passam a usar a data escolhida. */
-  const addPages = ({ path, pages: found }: Dropped, keys: Keys) => {
+  const addPages = ({ path, pages: found }: Dropped, keys: Keys, hidden = hiddenIn(baseAt(path)?.hiddenProps)) => {
+    const before = baseAt(path)
+    const base = { ...(before ?? { id: newId(), file: path }), ...hiding(hidden) }
     const list = found.filter((page) => hasDate(page, keys))
     const now = doc.data
     const same = (a: Moment | null, b: Moment | null) => (a && textOf(a)) === (b && textOf(b))
@@ -520,10 +547,12 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
     const own: Keys = usual ? { startKey: undefined, endKey: undefined } : keys
     const have = known()
     const coming = new Set(list.map((page) => page.path.toLowerCase()))
-    const fresh = list.filter((page) => !have.has(page.path.toLowerCase())).map((page) => ({ id: newId(), type: 'file', file: page.path, ...own }))
-    const changed = now.nodes.some((node) => coming.has(pathOf(node).toLowerCase()) && (node.startKey !== own.startKey || node.endKey !== own.endKey))
-    if (!fresh.length && !changed) return onError(new Error(`As páginas de ${titleOf(path)} já estão nesta timeline.`))
-    doc.apply({ ...now, nodes: [...now.nodes.map((node) => (coming.has(pathOf(node).toLowerCase()) ? { ...node, ...own } : node)), ...fresh] })
+    const fresh = list.filter((page) => !have.has(page.path.toLowerCase())).map((page) => ({ id: newId(), type: 'file', file: page.path, ...own, base: base.id }))
+    const changed = now.nodes.some((node) => coming.has(pathOf(node).toLowerCase()) && (node.startKey !== own.startKey || node.endKey !== own.endKey || node.base !== base.id))
+    const old = hiddenIn(before?.hiddenProps)
+    const reveals = hidden.length !== old.length || hidden.some((key) => !old.includes(key))
+    if (!fresh.length && !changed && !reveals) return onError(new Error(`As páginas de ${titleOf(path)} já estão nesta timeline.`))
+    doc.apply({ ...now, bases: before ? basesNow().map((other) => (other?.id === base.id ? base : other)) : [...basesNow(), base], nodes: [...now.nodes.map((node) => (coming.has(pathOf(node).toLowerCase()) ? { ...node, ...own, base: base.id } : node)), ...fresh] })
   }
   const addBase = async (path: string) => {
     try {
@@ -532,9 +561,9 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
       if (!pages.length) throw new Error(`A base ${titleOf(path)} não tem páginas.`)
       if (!all.length) throw new Error(`As páginas de ${titleOf(path)} não têm nenhuma propriedade de data.`)
       const base = { path, pages, dates }
-      if (all.length > 1) return setDropped(base)
-      const [key] = all
-      const keys: Keys = isEndName(key) ? { endKey: key } : { startKey: key }
+      // Só com a data, não há o que escolher.
+      if (all.length > 1 || propsOf(pages).length > 1) return setDropped(base)
+      const keys = onlyDate(all[0])
       addPages(base, keys)
       const out = pages.filter((page) => !hasDate(page, keys)).length
       if (out) onError(new Error(out === 1 ? '1 página ficou de fora, porque não tem data.' : `${out} páginas ficaram de fora, porque não têm data.`))
@@ -578,6 +607,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
             ]
           : []),
         { label: 'Mudar a data', run: () => setDating(entry.id) },
+        { label: 'Propriedades nos cartões', run: () => setShowing(entry) },
         'line',
         { label: 'Remover da timeline', danger: true, run: () => remove(entry.id) }
       ]
@@ -593,7 +623,8 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
     else if (key === 'Home') goTo(0)
     else if (key === 'End') goTo(last)
     else if (key === 'Escape') setSelected(null)
-    else if (key === 'Enter' && selected) open(selected)
+    // Sem um cartão escolhido, vale o da frente, que é para onde as setas levam.
+    else if (key === 'Enter' && (selected || dated[Math.round(target)])) open(selected ?? dated[Math.round(target)].id)
     else if (key === 'Delete' && selected) remove(selected)
     else return false
   })
@@ -614,6 +645,8 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
 
   const road = useMemo(() => roadAt(position, width, height), [position, width, height])
   const onRoad = useMemo(() => marksOnRoad(placedMarks, position, width, height, sizeOf('row-height'), space('gap-xs')), [placedMarks, position, width, height])
+  /** Onde uma bandeira termina. Numa janela estreita, a da frente não sai pela esquerda. */
+  const flagEnd = (x: number) => Math.max(x, sizeOf('label-width') + 2 * space('offset-m'))
   const near = part(Math.ceil(position + NEAR), Math.floor(position + FAR) + 1)
   const { texts } = memory
   const [, redraw] = useState(0)
@@ -654,6 +687,17 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
     () => [...new Set([...pages.values()].flatMap((page) => page?.props?.map((item) => item.key) ?? []))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
     [pages]
   )
+  /** O cartão que abriu a escolha das propriedades. Ela vale para os que vieram da mesma base. */
+  const [showing, setShowing] = useState<Entry | null>(null)
+  /** Cada base que ainda tem páginas aqui, e as páginas que não vieram de uma. */
+  const groups = useMemo(() => {
+    if (!settings && !showing) return []
+    const all = [...dated, ...undated]
+    return [...bases.map(({ id, file }) => ({ id, title: `Cartões de ${titleOf(file)}` })), { id: null, title: bases.length ? 'Cartões das outras páginas' : undefined }]
+      .map((group) => ({ ...group, props: propsOf(all.filter(({ base }) => base === group.id).map(({ page }) => page ?? null)) }))
+      .filter(({ props }) => props.length)
+  }, [settings, showing, dated, undated, bases])
+  const shownGroup = showing && groups.find(({ id }) => id === showing.base)
   const lastClick = useRef<string | null>(null)
   const keyPicker = (id: string, name: 'startKey' | 'endKey') => (
     <select id={id} value={data[name] ?? ''} onChange={(event) => doc.apply({ ...doc.data, [name]: event.target.value || undefined, nodes: doc.data.nodes.map((node) => (node[name] === undefined ? node : { ...node, [name]: undefined })) })}>
@@ -739,14 +783,16 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
               className="time-flag"
               data-end={end}
               title={markText(mark)}
-              style={{ '--mark': markColor(mark.color), right: width - x, top: y - sizeOf('row-height') / 2, height: sizeOf('row-height'), maxWidth: Math.max(sizeOf('label-width'), x - space('offset-m')), opacity: fadeAt(distance) } as React.CSSProperties}
+              style={{ '--mark': markColor(mark.color), right: width - flagEnd(x), top: y - sizeOf('row-height') / 2, height: sizeOf('row-height'), maxWidth: flagEnd(x) - space('offset-m'), opacity: fadeAt(distance) } as React.CSSProperties}
               onClick={(event) => {
                 event.stopPropagation()
                 openMark(mark)
               }}
               onContextMenu={(event) => markMenu(event, mark)}
             >
-              <span>{end ? `Fim de ${mark.name}` : mark.name}</span>
+              <span>{mark.name}</span>
+              {/* Fica inteiro mesmo quando o nome não cabe. */}
+              {end && <span className="time-flag-end"> (fim)</span>}
             </button>
           ))}
           {near.map(({ entry, index, distance }) => {
@@ -766,7 +812,9 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
                 onContextMenu={(event) => cardMenu(event, entry)}
               >
                 <div className="time-face">
-                  <PageCard entry={entry} text={texts.get(entry.path)} />
+                  <div className="time-mirror">
+                    <PageCard entry={entry} text={texts.get(entry.path)} without={hiddenBy.get(entry.base)!} />
+                  </div>
                 </div>
               </div>
             )
@@ -816,6 +864,7 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
             className="time-strip"
             style={{ height: strip }}
             role="slider"
+            tabIndex={0}
             aria-label="Posição na timeline"
             aria-valuemin={1}
             aria-valuemax={Math.max(1, dated.length)}
@@ -871,11 +920,12 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
       </Presence>
       <Presence>
         {dropped && (
-          <BaseDatesDialog
+          <BaseDialog
             dropped={dropped}
-            onAdd={(keys) => {
+            hidden={hiddenIn(baseAt(dropped.path)?.hiddenProps)}
+            onAdd={(keys, hidden) => {
               setDropped(null)
-              addPages(dropped, keys)
+              addPages(dropped, keys, hidden)
             }}
             onClose={() => setDropped(null)}
           />
@@ -899,6 +949,15 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
         )}
       </Presence>
       <Presence>
+        {shownGroup && (
+          <Dialog title={shownGroup.title ?? 'Cartões'} onClose={() => setShowing(null)}>
+            <div className="settings">
+              <PropsChoice props={shownGroup.props} hidden={hiddenBy.get(shownGroup.id)!} onChange={(hidden) => hide(shownGroup.id, hidden)} />
+            </div>
+          </Dialog>
+        )}
+      </Presence>
+      <Presence>
         {settings && (
           <Dialog title="Configurações da timeline" onClose={() => setSettings(false)}>
             <div className="settings">
@@ -908,6 +967,9 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
               <Setting label="Propriedade do fim" hint="Automática procura nomes como fim e morte.">
                 {(id) => keyPicker(id, 'endKey')}
               </Setting>
+              {groups.map(({ id, title, props }) => (
+                <PropsChoice key={id} title={title} props={props} hidden={hiddenBy.get(id)!} onChange={(hidden) => hide(id, hidden)} />
+              ))}
               <Hint>
                 Vale só para esta timeline.
                 {data.nodes.some((node) => node.startKey !== undefined || node.endKey !== undefined) && ' Há páginas que vieram de uma base com outra data. Uma escolha aqui passa a valer também para elas.'}
