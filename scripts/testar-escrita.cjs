@@ -175,6 +175,7 @@ async function main() {
   await run(`document.querySelector('.lp-checkbox').focus()`)
   await keys('Space')
   await fileIs('e desmarcada com a barra de espaço', '- [ ] tarefa')
+  check('a caixa diz ao leitor de tela qual é a tarefa', await run(`document.querySelector('.lp-checkbox').ariaLabel === 'tarefa'`))
   check('a caixa na tela acompanha, e o foco continua nela', await run(`document.activeElement.matches('.lp-checkbox') && !document.activeElement.checked`))
   await keys('Space')
   await fileIs('a barra de espaço também marca', '- [x] tarefa')
@@ -182,6 +183,28 @@ async function main() {
   for (const type of ['mouseDown', 'mouseUp']) t.page.sendInputEvent({ type, ...spot, button: 'left', clickCount: 1 })
   await fileIs('um clique do mouse muda o arquivo uma vez só', '- [ ] tarefa')
   check('e a tela fica igual ao arquivo', await run(`!document.querySelector('.lp-checkbox').checked`))
+  await reset('## Um título\n\nUm texto com [[links]] e outro [[links|nome maior]] que segue, com [[links]] outra vez até a linha acabar.')
+  check('um título é título para o leitor de tela', await soon(() => run(`!!document.querySelector('.cm-line[role=heading][aria-level="2"]') && !!document.querySelector('.page-title[role=heading]')`)))
+  const loose = await run(`(async () => {
+    const box = document.querySelector('.cm-content')
+    const bad = []
+    for (let width = 200; width < 560; width += 4) {
+      box.style.maxWidth = width + 'px'
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      for (const link of box.querySelectorAll('.lp-link')) {
+        let next = link.nextSibling
+        while (next && !next.textContent) next = next.nextSibling
+        if (next?.nodeType !== 3 || next.data[0] !== ' ') continue
+        const range = document.createRange()
+        range.setStart(next, 0)
+        range.setEnd(next, 1)
+        if (range.getBoundingClientRect().top > [...link.getClientRects()].at(-1).top + 5) bad.push(width)
+      }
+    }
+    box.style.maxWidth = ''
+    return bad
+  })()`)
+  check('nenhuma linha começa com o espaço que vem depois de um link', !loose.length, loose.join())
   await reset('um')
   await keys('End')
   await keys('Return', 2)

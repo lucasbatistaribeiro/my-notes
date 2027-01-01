@@ -84,7 +84,7 @@
 dialog:has(.base-shown) { width: var(--popup-width); }
 .base-rules { display: flex; flex-direction: column; align-items: flex-start; gap: var(--gap-s); }
 .base-rule { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-s); width: 100%; }
-.base-rule > select { width: var(--name-width); }
+.base-rule > select { min-width: var(--name-width); max-width: var(--field-large); }
 .base-rule > input { flex: 1; min-width: var(--field-small); }
 .base-rule > .muted { flex: 1; }
 .base-rule > .problem { width: 100%; margin: 0; }

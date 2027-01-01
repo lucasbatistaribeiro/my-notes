@@ -44,7 +44,7 @@ O que o My Notes faz hoje e como usar cada parte.
 - **Tema:** o botão ao lado do painel direito alterna entre claro e escuro. Para seguir o Windows, use as configurações.
 - **Painel direito:** links inversos, sumário, anotações e tags. As listas acompanham o que é escrito, no app ou por fora. Clicar numa tag busca as notas dela.
 - **Janela estreita:** os painéis nunca espremem a página. Sem lugar para os dois, um dá lugar ao outro, e sem lugar para nenhum, só a página aparece. Os botões dos painéis continuam abrindo cada um, e eles voltam quando a janela cresce.
-- **Busca rápida** (`Ctrl+O`): procura pelo nome, sem acentos nem maiúsculas. Sem texto, mostra as últimas notas abertas. Se nada tiver o nome digitado, oferece criar a nota.
+- **Busca rápida** (`Ctrl+O`): procura pelo nome, sem acentos nem maiúsculas. Sem texto, mostra as últimas notas abertas e começa na anterior: `Ctrl+O` e `Enter` vão de uma à outra. Se nada tiver o nome digitado, oferece criar a nota.
 - **Paleta de comandos** (`Ctrl+P`): todas as ações do app, com os atalhos.
 - **Busca no cofre** (`Ctrl+Shift+F`, ou `/` fora de um texto): a barra fica sempre no alto do painel esquerdo. Ao escrever, os resultados tomam o lugar dos arquivos, e o X ou `Esc` volta para eles. Aceita palavras e `#tag`. `#projeto` também acha `#projeto/casa`. Mostra os 50 melhores resultados. `Enter` abre o primeiro, e as setas andam pela lista.
 - **Filtro por pasta:** o botão abaixo do texto escolhe a pasta, e o `x` ao lado volta ao cofre todo. "Buscar nesta pasta", no botão direito da lista de arquivos, faz o mesmo. As subpastas entram, e dá para somar palavras e `#tag`. Só com a pasta, aparecem as notas dela, das mais novas para as mais antigas, e depois os anexos.

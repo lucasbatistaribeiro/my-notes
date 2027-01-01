@@ -1,14 +1,15 @@
 import { size } from '../ui/tokens'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { FileEntry } from '../platform'
-import { baseOf, folderOf, isImage, isNote, joinPath, kindOf, titleOf } from '../vault/names'
+import { baseOf, folderOf, joinPath, kindOf, titleOf } from '../vault/names'
 import { type Child, inOrder, ORGANIZE, type Organize, type TreeOrder } from '../vault/order'
 import type { MenuState } from '../ui/Menu'
 import { MenuButton } from '../ui/MenuButton'
 import { NameInput } from '../ui/NameInput'
 import { DRAG } from '../ui/drag'
 import { DragLabel, hideDragImage } from '../ui/DragLabel'
-import { ChevronIcon, ChevronUpIcon, FileIcon, FolderIcon, ImageIcon, NewBaseIcon, NewCanvasIcon, NewTimelineIcon, NoteIcon, SortIcon } from '../ui/icons'
+import { iconOf } from '../ui/file-icon'
+import { ChevronIcon, ChevronUpIcon, FolderIcon, SortIcon } from '../ui/icons'
 import { VirtualList } from '../ui/VirtualList'
 
 interface TreeNode extends Child {
@@ -49,9 +50,6 @@ function buildTree(files: FileEntry[], folders: string[], order: TreeOrder) {
   for (const node of all.values()) node.children = inOrder(node.children, order.get(node.path))
   return all
 }
-
-const KINDS: Record<string, typeof NoteIcon> = { CANVAS: NewCanvasIcon, TIMELINE: NewTimelineIcon, BASE: NewBaseIcon }
-const iconOf = (path: string) => KINDS[kindOf(path) ?? ''] ?? (isNote(path) ? NoteIcon : isImage(path) ? ImageIcon : FileIcon)
 
 /** Onde o item arrastado vai ficar: antes de um nome da pasta, ou no fim dela. */
 interface Place {
@@ -236,12 +234,19 @@ export function FileTree(props: Props) {
     }
   })
 
+  // A árvore é uma parada só do Tab: a última linha em foco, ou o arquivo aberto. Dentro dela, andam as setas.
+  const [focused, setFocused] = useState<string | null>(null)
+  const atFocus = rows.findIndex((row) => row.path === focused)
+  const entry = atFocus < 0 ? rows.findIndex((row) => row.path === current) : atFocus
+  const focusRow = (path: string) => box.current!.querySelector<HTMLElement>(`.row[data-path="${CSS.escape(path)}"]`)?.focus()
+
   const onKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, row: Row) => {
     const { currentTarget: button, key } = event
     if (key === 'F2' && !row.more) props.onRename(row)
     else if (key === 'Delete' && !row.more) props.onTrash(row)
     else if (key === 'ArrowDown') button.parentElement!.nextElementSibling?.querySelector<HTMLElement>('.row')?.focus()
     else if (key === 'ArrowUp') button.parentElement!.previousElementSibling?.querySelector<HTMLElement>('.row')?.focus()
+    else if (key === 'ArrowLeft' && !row.open && row.depth) focusRow(folderOf(row.path))
     else if ((key === 'ArrowRight' && row.folder && !row.open) || (key === 'ArrowLeft' && row.open)) props.onToggle(row.path)
     else return
     event.preventDefault()
@@ -252,6 +257,8 @@ export function FileTree(props: Props) {
   return (
     <div
       className="tree"
+      role="tree"
+      aria-label="Arquivos"
       ref={box}
       onContextMenu={(event) => props.onMenu(event, null)}
       onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node) && setPlace(null)}
@@ -261,13 +268,16 @@ export function FileTree(props: Props) {
         items={rows}
         rowHeight={size('row-height')}
         show={show}
-        render={(row, index) => {
+        entry={entry}
+        render={(row, index, start) => {
+          const stop = { role: 'treeitem', 'aria-level': row.depth + 1, tabIndex: start ? 0 : -1, onFocus: () => setFocused(row.path) }
           const style = { '--depth': row.depth, '--line-depth': line?.depth } as React.CSSProperties
           const { more } = row
           if (more) {
             return (
               <div key={row.path} className="tree-row" {...dropTarget(index)}>
                 <button
+                  {...stop}
                   className="row more"
                   style={style}
                   data-line={lineOf(row)}
@@ -284,7 +294,7 @@ export function FileTree(props: Props) {
           }
           const Icon = row.folder ? FolderIcon : iconOf(row.path)
           // O ícone de um arquivo fica embaixo do ícone da pasta dele, por isso não há espaço para a seta.
-          const start = (
+          const lead = (
             <>
               {row.folder && (
                 <span className="chevron" data-open={row.open || undefined}>
@@ -297,7 +307,7 @@ export function FileTree(props: Props) {
           if (row.path === renaming) {
             return (
               <div key={row.path} className="row" style={style}>
-                {start}
+                {lead}
                 <NameInput
                   name={row.name}
                   label="Novo nome"
@@ -313,6 +323,9 @@ export function FileTree(props: Props) {
           return (
             <div key={row.path} className="tree-row" {...dropTarget(index)}>
               <button
+                {...stop}
+                data-path={row.path}
+                aria-current={row.path === current ? 'page' : undefined}
                 className={classes.filter(Boolean).join(' ')}
                 style={style}
                 title={row.path}
@@ -339,13 +352,14 @@ export function FileTree(props: Props) {
                 onContextMenu={(event) => props.onMenu(event, row)}
                 onKeyDown={(event) => onKeyDown(event, row)}
               >
-                {start}
+                {lead}
                 <span className="ellipsis">{row.name}</span>
                 {kind && <span className="file-kind" data-kind={kind} />}
               </button>
               {row.folder && row.count > 1 && (
                 <MenuButton
                   label={`Organizar ${row.name}`}
+                  tabIndex={start ? 0 : -1}
                   showMenu={props.showMenu}
                   items={(Object.keys(ORGANIZE) as Organize[]).map((by) => ({
                     label: ORGANIZE[by],

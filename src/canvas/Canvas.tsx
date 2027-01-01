@@ -45,8 +45,7 @@ import {
   DETAIL_ZOOM,
   Group,
   LiveContext,
-  textSize,
-} from './cards'
+  textSize, titleOf } from './cards'
 import { GroupBar } from './GroupBar'
 import { type BackgroundStyle, BACKGROUND_STYLES, backgroundStyleOf, type CanvasData, type CanvasEdge, type CanvasNode, colorOf, isAutoWidth, lookOf, parseCanvas, type Side, type TextStyle, withLook, withTextStyle } from './json-canvas'
 import { CANVAS_COLORS, STICKIES } from '../vault/colors'
@@ -98,6 +97,17 @@ const GROUP_SIZE = { width: 500, height: 400 }
 const COPY_SHIFT = { x: 30, y: 30 }
 const CLIPBOARD = 'application/x-mynotes-canvas'
 
+/** O que o leitor de tela diz. Sem isto, a biblioteca fala em inglês. */
+const NODE_ROLE = { 'aria-roledescription': 'cartão' } as const
+const EDGE_ROLE = { 'aria-roledescription': 'seta' } as const
+const SPOKEN = {
+  'node.a11yDescription.default': 'Clique para escolher o cartão. Com ele escolhido, as setas do teclado movem, Enter edita e Delete exclui.',
+  'node.a11yDescription.keyboardDisabled': 'Clique para escolher o cartão. Com ele escolhido, as setas do teclado movem, Enter edita e Delete exclui.',
+  'node.a11yDescription.ariaLiveMessage': () => 'Cartão movido.',
+  'edge.a11yDescription.default': 'Clique para escolher a seta. Com ela escolhida, Delete exclui.',
+  'handle.ariaLabel': 'Ponto para puxar uma seta'
+}
+
 function toNodes(data: CanvasData, old: CardNode[], select?: Ids): CardNode[] {
   const known = new Map(old.map((node) => [node.id, node]))
   // O grupo menor fica na frente do maior, para dar para clicar num que está dentro de outro.
@@ -118,6 +128,8 @@ function toNodes(data: CanvasData, old: CardNode[], select?: Ids): CardNode[] {
       measured: { width: card.width, height: card.height },
       zIndex,
       selected,
+      ariaLabel: titleOf(card),
+      domAttributes: NODE_ROLE,
       data: { card }
     }
   })
@@ -125,10 +137,12 @@ function toNodes(data: CanvasData, old: CardNode[], select?: Ids): CardNode[] {
 
 function toEdges(data: CanvasData, old: CardEdge[], select?: Ids): CardEdge[] {
   const known = new Map(old.map((edge) => [edge.id, edge]))
+  const names = new Map(data.nodes.map((card) => [card.id, titleOf(card) || 'um cartão vazio']))
   return data.edges.map((edge) => {
     const before = known.get(edge.id)
     const selected = select ? select.has(edge.id) : !!before?.selected
-    if (before && before.data!.edge === edge && !!before.selected === selected) return before
+    const ariaLabel = `Seta de ${names.get(edge.fromNode)} para ${names.get(edge.toNode)}`
+    if (before && before.data!.edge === edge && !!before.selected === selected && before.ariaLabel === ariaLabel) return before
     const marker: EdgeMarker = { type: MarkerType.ArrowClosed, color: colorOf(edge.color) ?? 'var(--edge)' }
     return {
       id: edge.id,
@@ -140,6 +154,8 @@ function toEdges(data: CanvasData, old: CardEdge[], select?: Ids): CardEdge[] {
       markerStart: edge.fromEnd === 'arrow' ? marker : undefined,
       markerEnd: edge.toEnd === 'none' ? undefined : marker,
       selected,
+      ariaLabel,
+      domAttributes: EDGE_ROLE,
       data: { edge }
     }
   })
@@ -967,6 +983,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
               onlyRenderVisibleElements
               // O teclado é tratado aqui, para tudo entrar no histórico.
               disableKeyboardA11y
+              ariaLabelConfig={SPOKEN}
               deleteKeyCode={null}
               selectionKeyCode={null}
               multiSelectionKeyCode={['Shift', 'Control']}

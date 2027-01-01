@@ -43,6 +43,7 @@
 .time-flag { position: absolute; display: flex; align-items: center; padding: 0 var(--inset-s); font-size: var(--type-label-l); font-weight: var(--weight-strong); line-height: var(--leading-flat); color: var(--on-color); background: var(--mark); border-radius: var(--radius-small); }
 .time-flag:hover { color: var(--on-color); background: color-mix(in srgb, var(--mark) var(--mix-hover), white); }
 .time-flag > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: var(--leading-tight); }
+.time-flag > .time-flag-end { flex: none; white-space: pre; }
 .time-flag[data-end='true'], .time-flag[data-end='true']:hover { color: var(--text); background: color-mix(in srgb, var(--mark) var(--mix-wash), var(--bg)); box-shadow: inset 0 0 0 var(--border-thick) var(--mark); }
 /* A mudança aparece na pista na hora, então a janela não a escurece e fica longe das bandeiras. */
 dialog:has(.time-live) { margin: auto var(--gap-2xl) auto auto; }

@@ -64,6 +64,7 @@ testCanvas(async ({ t, run, key, waitFor, tap, drag, boxOf, undo, frame }) => {
 
   // Só uma por página
   await field()
+  check('o limite é uma caixa de marcar, como na janela da lista', await run(`document.querySelector('.option-single input')?.type === 'checkbox'`))
   await press(`document.querySelector('.option-single')`)
   check('a lista pode aceitar só uma opção', await soon(() => saved().single === true), saved())
   key('Down')

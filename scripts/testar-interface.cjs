@@ -136,6 +136,8 @@ async function main() {
   key('o', ['control'])
   await waitFor(`document.querySelector('[role=option]')`, 'lista')
   check('sem texto, mostra as últimas abertas', (await list('[role=option]')).startsWith('Memória da águaPasta,A,'), await list('[role=option]'))
+  check('e já começa na anterior', (await t.text('[role=option][aria-selected=true]')).startsWith('A'), await t.text('[role=option][aria-selected=true]'))
+  check('com o ícone de cada arquivo', await run(`[...document.querySelectorAll('[role=option]')].every((o) => o.querySelector('svg'))`))
   await fill('Nota inventada')
   check('sem resultado, cria a nota', (await titleIs('Nota inventada')) && read('Pasta/Nota inventada.md') === '', await title())
 
@@ -314,6 +316,15 @@ async function main() {
   check('com o menu aberto, a linha dele fica marcada', await run(`document.querySelectorAll('.row.selected').length === 1`))
   key('Escape')
   check('e depois, não', await soon(() => run(`!document.querySelector('.menu') && ![...document.querySelectorAll('.row.selected')].some((r) => r.textContent === 'Pasta')`)))
+  // A árvore para quem usa o teclado ou um leitor de tela
+  const stops = () => run(`[...document.querySelectorAll('.tree .row[tabindex="0"]')].map((r) => r.textContent).join()`)
+  check('a árvore é uma parada só do Tab, no arquivo aberto', await run(`(() => { const s = [...document.querySelectorAll('.tree .row[tabindex="0"]')]; const now = document.querySelector('.row.current'); return s.length === 1 && (!now || s[0] === now) })()`), await stops())
+  check('e diz o nível e o arquivo aberto', await run(`[...document.querySelectorAll('.tree .row')].every((r) => r.role === 'treeitem' && Number(r.ariaLevel) > 0) && [...document.querySelectorAll('.row.current')].every((r) => r.ariaCurrent === 'page')`))
+  await run(`document.querySelector('.tree .row[tabindex="0"]').focus()`)
+  key('Down')
+  key('Up')
+  key('Up')
+  check('as setas levam a parada junto', await soon(() => run(`(() => { const s = [...document.querySelectorAll('.tree .row[tabindex="0"]')]; return s.length === 1 && s[0] === document.activeElement })()`)), await stops())
   // O foco volta para quem abriu o menu, e nas abas ele anda junto com a escolha
   const modeButton = `document.querySelector('.page-mode')`
   if (await run(`!!${modeButton}`)) {

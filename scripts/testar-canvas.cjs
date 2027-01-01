@@ -120,6 +120,8 @@ testCanvas(async ({ t, run, key, type, waitFor, click, page, frame, mouse, down,
   check('e nada fica embaixo das barras', await run(`(() => { const bars = [...document.querySelectorAll('.react-flow__panel .bar')].map((b) => b.getBoundingClientRect()); return bars.length > 1 && [...document.querySelectorAll('.react-flow__node')].every((n) => { const c = n.getBoundingClientRect(); return bars.every((b) => c.right <= b.left || c.left >= b.right || c.bottom <= b.top || c.top >= b.bottom) }) })()`))
   check('mover o quadro não altera o arquivo', q(board('Mapa.canvas')) === q(original))
 
+  check('o leitor de tela ouve os cartões e as setas em português', await run(`(() => { const edges = [...document.querySelectorAll('.react-flow__edge')]; const nodes = [...document.querySelectorAll('.react-flow__node')]; return edges.length > 0 && edges.every((e) => /^Seta de .+ para .+/.test(e.ariaLabel) && e.ariaRoleDescription === 'seta') && nodes.every((n) => n.ariaRoleDescription === 'cartão') && !/Press|Edge from/.test(document.querySelector('.canvas').parentElement.textContent) })()`), await run(`[...document.querySelectorAll('.react-flow__edge')].map((e) => e.ariaLabel).join(' | ')`))
+
   // Menus
   await menu(await at('fora'), 'Verde')
   check('cor do cartão', await file('Mapa.canvas', (d) => find(d, 'fora').color === '4'))

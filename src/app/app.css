@@ -69,16 +69,15 @@ footer > * { flex: none; }
 .tree-row:hover > .icon, .tree-row:focus-within > .icon { opacity: 1; }
 .tree-row:has(> .icon):is(:hover, :focus-within) > .row { padding-right: var(--inset-3xl); }
 .row { transition: box-shadow var(--time-press); }
+@media (prefers-reduced-motion: reduce) { .row, .vault-square { transition: none; } }
 .drop { box-shadow: inset 0 0 0 var(--border-thick) var(--accent); }
 .row[data-dragged] { opacity: var(--opacity-off); }
 /* Onde o item arrastado vai ficar: um anel e uma linha, no nível da pasta de destino. */
 .row[data-line]::after { content: ''; position: absolute; z-index: 1; left: calc(var(--offset-s) + var(--line-depth) * var(--offset-xl)); right: 0; top: calc(-1 * var(--offset-xs)); height: var(--grip); pointer-events: none; background: radial-gradient(circle at var(--mark-thick) var(--mark-thick), transparent var(--offset-xxs), var(--accent) var(--offset-xxs) calc(var(--mark-thick) - var(--border) / 2), transparent var(--mark-thick)) 0 0 / var(--grip) var(--grip) no-repeat, linear-gradient(var(--accent), var(--accent)) var(--grip) var(--mark-thick) / 100% var(--border-thick) no-repeat; }
 .tree-row:first-child > .row[data-line='before']::after { top: 0; }
 .row[data-line='after']::after { top: auto; bottom: calc(-1 * var(--offset-xs)); }
-/* Vem do CSS para não fazer parte do nome do arquivo. */
-.file-kind::after { content: attr(data-kind); font-size: var(--type-label-s); line-height: var(--type-label-s-line); text-transform: lowercase; color: var(--muted); }
+.row .file-kind { margin-left: auto; }
 .row.current .file-kind::after { color: var(--text-soft); }
-.file-kind { flex: none; margin-left: auto; }
 .side-foot { display: flex; justify-content: flex-end; padding: var(--inset-s); }
 header .title { min-width: 0; padding: var(--inset-xxs) var(--inset-s); color: var(--text); }
 header .name-input { max-width: var(--dialog-narrow); }

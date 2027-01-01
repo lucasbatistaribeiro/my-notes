@@ -357,6 +357,7 @@ Todos em [`src/ui`](../src/ui). O estilo deles fica em `ui.css` e, o dos cartõe
 | `Note` | Uma página dentro de um cartão: Imagem do Card, nome, propriedades e texto |
 | `Tag` | Uma etiqueta: um valor de uma lista ou uma tag |
 | `renderMarkdown` | HTML limpo de um texto, para mostrar fora do editor |
+| `iconOf` | O ícone de um arquivo pelo tipo dele, em `file-icon.ts`. O mesmo na árvore e nas listas de escolha |
 | `VirtualList` | Uma lista que monta só as linhas visíveis. Use em qualquer lista que possa passar de algumas centenas de itens |
 
 **Estrutura e movimento**

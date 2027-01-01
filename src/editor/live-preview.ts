@@ -1,9 +1,10 @@
 import { syntaxTree } from '@codemirror/language'
-import { type EditorState, type Range, StateEffect } from '@codemirror/state'
+import { type EditorState, type Range, StateEffect, type Text } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from '@codemirror/view'
 import type { SyntaxNodeRef } from '@lezer/common'
 import { highlightIn } from '../vault/annotations'
 import { isBase } from '../vault/names'
+import { plainText } from '../vault/outline'
 import { svg } from '../ui/dom'
 import { cleanUrl } from './links'
 import type { PageMode } from './lock'
@@ -91,17 +92,22 @@ class ImageWidget extends WidgetType {
 }
 
 class CheckboxWidget extends WidgetType {
-  constructor(readonly checked: boolean) {
+  /** label: o texto da tarefa, que o leitor de tela diz junto com a caixa. */
+  constructor(
+    readonly checked: boolean,
+    readonly label: string
+  ) {
     super()
   }
   override eq(other: CheckboxWidget) {
-    return other.checked === this.checked
+    return other.checked === this.checked && other.label === this.label
   }
   toDOM(view: EditorView) {
     const box = document.createElement('input')
     box.type = 'checkbox'
     box.className = 'lp-checkbox'
     box.checked = this.checked
+    box.ariaLabel = this.label
     const toggle = (event: Event) => {
       event.preventDefault()
       const from = view.posAtDOM(box)
@@ -116,6 +122,7 @@ class CheckboxWidget extends WidgetType {
   /** A caixa continua a mesma, para não perder o foco do teclado. */
   override updateDOM(box: HTMLElement) {
     ;(box as HTMLInputElement).checked = this.checked
+    box.ariaLabel = this.label
     return true
   }
   override ignoreEvent() {
@@ -154,6 +161,10 @@ const commented = Decoration.replace({ widget: new CommentWidget() })
 
 const hide = Decoration.replace({})
 const line = (name: string) => Decoration.line({ class: name })
+/** O texto de uma tarefa, sem as marcas do Markdown. */
+const taskText = (doc: Text, from: number) => plainText(doc.sliceString(from, doc.lineAt(from).to)).trim() || 'Tarefa'
+/** Um título também é título para o leitor de tela. */
+const titleLine = (level: string, hint?: string) => Decoration.line({ class: `lp-h lp-h${level}`, attributes: { role: 'heading', 'aria-level': level, ...(hint && { 'data-hint': hint }) } })
 const quoteLine = line('lp-quote')
 const codeLine = line('lp-code')
 const propsLine = line('lp-props')
@@ -205,7 +216,7 @@ function build(view: EditorView, options: TableOptions): { shown: DecorationSet;
       // Um # sozinho ainda pode virar uma tag.
       if (doc.sliceString(from + +heading[1], from + +heading[1] + 1) !== ' ') return
       const empty = !current.text.slice(from - current.from + +heading[1]).trim()
-      out.push((empty ? Decoration.line({ class: `lp-h lp-h${heading[1]}`, attributes: { 'data-hint': `Título ${heading[1]}` } }) : line(`lp-h lp-h${heading[1]}`)).range(current.from))
+      out.push(titleLine(heading[1], empty ? `Título ${heading[1]}` : undefined).range(current.from))
       return
     }
     switch (name) {
@@ -256,7 +267,7 @@ function build(view: EditorView, options: TableOptions): { shown: DecorationSet;
         if (!/^[-*+] /.test(mark)) return
         const task = /^[-*+] \[[ xX]\] /.test(mark)
         out.push(task ? hide.range(from, to + 1) : Decoration.replace({ widget: new BulletWidget() }).range(from, to))
-        if (task) out.push(Decoration.replace({ widget: new CheckboxWidget(/x/i.test(mark)) }).range(from + 2, from + 5))
+        if (task) out.push(Decoration.replace({ widget: new CheckboxWidget(/x/i.test(mark), taskText(doc, from + 5)) }).range(from + 2, from + 5))
         return
       }
       case 'TaskMarker':
@@ -264,7 +275,7 @@ function build(view: EditorView, options: TableOptions): { shown: DecorationSet;
         if (/^[-*+] $/.test(doc.sliceString(from - 2, from))) return
         out.push(
           Decoration.replace({
-            widget: new CheckboxWidget(/x/i.test(doc.sliceString(from, to)))
+            widget: new CheckboxWidget(/x/i.test(doc.sliceString(from, to)), taskText(doc, to))
           }).range(from, to)
         )
         return

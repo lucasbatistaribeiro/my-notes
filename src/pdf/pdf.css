@@ -12,6 +12,7 @@
 .pdf-count { min-width: var(--label-width); padding: 0 var(--inset-s); font-size: var(--type-body-s); line-height: var(--type-body-s-line); text-align: center; white-space: nowrap; color: var(--muted); }
 .pdf-wait { position: absolute; inset: 20vh 0 auto; margin: 0; text-align: center; color: var(--muted); animation: pdf-wait var(--time-move) var(--time-slow) backwards; }
 @keyframes pdf-wait { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pdf-wait { animation: none; } }
 
 /* Daqui para baixo, o que o pdf.js precisa para pôr o texto, os links e os comentários sobre o desenho da página.
    É a parte usada do pdf_viewer.css dele. O papel não muda com o tema: as cores são do documento. */

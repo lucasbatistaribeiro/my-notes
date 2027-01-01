@@ -18,6 +18,8 @@ const order = new Intl.Collator('pt-BR', { numeric: true })
 interface Props {
   view: RightView
   onView(view: RightView): void
+  /** A página já está no modo Anotações. */
+  marking: boolean
   /** O arquivo aberto, ou null. */
   path: string | null
   backlinks: string[]
@@ -62,7 +64,7 @@ const NoteCard = ({ note, onNote, onTag, onLink }: { note: Note } & Pick<Props, 
   </div>
 )
 
-export function RightPanel({ view, onView, path, backlinks, headings, notes, version, onOpen, onHeading, onNote, onTag, onLink }: Props) {
+export function RightPanel({ view, onView, marking, path, backlinks, headings, notes, version, onOpen, onHeading, onNote, onTag, onLink }: Props) {
   const [tags, setTags] = useState<TagCount[]>([])
   useEffect(() => {
     if (view !== 'tags') return
@@ -133,7 +135,7 @@ export function RightPanel({ view, onView, path, backlinks, headings, notes, ver
             ))}
           </div>
         ) : (
-          <Hint>{isPage ? 'Nenhum grifo nesta página. Mude para o modo Anotações, no alto da página, e escolha um texto.' : 'Abra uma página para ver os grifos e comentários dela.'}</Hint>
+          <Hint>{isPage ? (marking ? 'Nenhum grifo nesta página. Selecione um texto para grifar ou comentar.' : 'Nenhum grifo nesta página. Mude para o modo Anotações, no alto da página, e selecione um texto.') : 'Abra uma página para ver os grifos e comentários dela.'}</Hint>
         ))}
       {view === 'tags' &&
         (tags.length ? (

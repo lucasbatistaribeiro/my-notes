@@ -747,6 +747,7 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
     return false
   }
   const newButton = `document.querySelector('.base-new')`
+  check('cada linha diz qual é', await run(`[...document.querySelectorAll('.base-table [role=row]')].every((r, i) => Number(r.ariaRowIndex ?? r.getAttribute('aria-rowindex')) === i + 1)`))
   check('o Tab entra na tabela, na primeira célula', (await tabTo(newButton, '[role=gridcell]')) && (await soon(() => run(`document.activeElement === ${cell('Feita', 'Nome')} && document.activeElement.matches('[data-active]')`))), await run(`document.activeElement.outerHTML.slice(0, 200)`))
   key('Down')
   key('Right')

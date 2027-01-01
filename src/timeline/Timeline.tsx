@@ -615,6 +615,8 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
 
   const road = useMemo(() => roadAt(position, width, height), [position, width, height])
   const onRoad = useMemo(() => marksOnRoad(placedMarks, position, width, height, sizeOf('row-height'), space('gap-xs')), [placedMarks, position, width, height])
+  /** Onde uma bandeira termina. Numa janela estreita, a da frente não sai pela esquerda. */
+  const flagEnd = (x: number) => Math.max(x, sizeOf('label-width') + 2 * space('offset-m'))
   const near = part(Math.ceil(position + NEAR), Math.floor(position + FAR) + 1)
   const { texts } = memory
   const [, redraw] = useState(0)
@@ -740,14 +742,16 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
               className="time-flag"
               data-end={end}
               title={markText(mark)}
-              style={{ '--mark': markColor(mark.color), right: width - x, top: y - sizeOf('row-height') / 2, height: sizeOf('row-height'), maxWidth: Math.max(sizeOf('label-width'), x - space('offset-m')), opacity: fadeAt(distance) } as React.CSSProperties}
+              style={{ '--mark': markColor(mark.color), right: width - flagEnd(x), top: y - sizeOf('row-height') / 2, height: sizeOf('row-height'), maxWidth: flagEnd(x) - space('offset-m'), opacity: fadeAt(distance) } as React.CSSProperties}
               onClick={(event) => {
                 event.stopPropagation()
                 openMark(mark)
               }}
               onContextMenu={(event) => markMenu(event, mark)}
             >
-              <span>{end ? `Fim de ${mark.name}` : mark.name}</span>
+              <span>{mark.name}</span>
+              {/* Fica inteiro mesmo quando o nome não cabe. */}
+              {end && <span className="time-flag-end"> (fim)</span>}
             </button>
           ))}
           {near.map(({ entry, index, distance }) => {

@@ -46,7 +46,7 @@
   --backdrop: light-dark(var(--black-33), var(--black-53));
   --ring: light-dark(var(--black-10), var(--white-12));
   --ring-light: light-dark(var(--black-12), transparent);
-  --switch: light-dark(var(--gray-57), var(--gray-47));
+  --switch: light-dark(var(--gray-57), var(--gray-51));
   --switch-knob: light-dark(var(--gray-100), var(--gray-7));
   --on-color: var(--gray-11);
   /* O cinza que apaga, no tema escuro, uma cor vinda de outro programa. */

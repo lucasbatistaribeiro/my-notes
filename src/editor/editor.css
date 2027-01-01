@@ -33,6 +33,8 @@
 .lp-quote { border-left: var(--mark-thick) solid var(--accent); padding-left: var(--inset-l) !important; }
 .lp-code { font-family: var(--mono); font-size: var(--type-body-m); background: var(--code); }
 .lp-inline-code { font-family: var(--mono); font-size: var(--type-code); background: var(--hover); border-radius: var(--radius-small); padding: var(--border) var(--inset-xs); }
+/* Com o break-spaces do CodeMirror, o espaço depois de um link podia ir para o começo da linha de baixo. */
+.editor .cm-content.cm-lineWrapping { white-space: pre-wrap; }
 .lp-link { color: var(--accent); }
 .lp-link[data-target] { cursor: pointer; text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: var(--offset-xs); }
 .lp-link-missing { color: var(--muted); }

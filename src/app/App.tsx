@@ -535,6 +535,7 @@ export function App() {
           <Splitter side="right" min={rightMin()} width={panels.rightWidth} onChange={panels.setRightWidth} />
           <RightPanel
             view={panels.rightView}
+            marking={mode === 'annotate'}
             onView={panels.setRightView}
             path={file ? path : null}
             backlinks={backlinks}
@@ -553,6 +554,7 @@ export function App() {
         {picker === 'quick' && (
           <QuickOpen
             files={files}
+            current={path}
             recent={recent}
             onOpen={openPath}
             onCreate={(name) => void create(joinPath(newNotes, `${name}.md`), false)}

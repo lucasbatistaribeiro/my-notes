@@ -797,7 +797,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
             rowHeight={size('control-height')}
             show={show}
             header={
-              <div className="base-row base-head" role="row">
+              <div className="base-row base-head" role="row" aria-rowindex={1}>
                 {view.columns.map((id) => {
                   const { label, type } = columnOf(id)
                   const order = view.sort.find((item) => item.id === id)
@@ -851,8 +851,8 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
                 </span>
               </div>
             }
-            render={(scope, _, start) => (
-              <div key={scope.page.path} className="base-row" role="row">
+            render={(scope, i, start) => (
+              <div key={scope.page.path} className="base-row" role="row" aria-rowindex={i + 2}>
                 {view.columns.map((id, column) => {
                   const { page } = scope
                   const here = active?.path === page.path && active.id === id
