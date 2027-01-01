@@ -1,4 +1,4 @@
-import { time } from '../ui/tokens'
+import { size, space, time } from '../ui/tokens'
 import {
   Background,
   type Connection,
@@ -145,6 +145,11 @@ function toEdges(data: CanvasData, old: CardEdge[], select?: Ids): CardEdge[] {
   })
 }
 
+/** O espaço que as barras ocupam em volta do quadro, mais o nome em cima de um cartão. Nada que se quer ver fica atrás delas. */
+const clear = () => {
+  const bar = size('control-large') + space('gap-2xl')
+  return { top: `${size('control-large')}px`, bottom: `${bar}px`, x: `${bar}px` } as const
+}
 const selectedIds = (items: { id: string; selected?: boolean }[]) => new Set(items.filter((item) => item.selected).map((item) => item.id))
 
 /** As figuras entram no tamanho delas, até um limite. */
@@ -472,7 +477,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     doc.apply((data) => groupItems(data, ids, id), { select: new Set([id]) })
     if (cardOf(id)) edit(id)
   }
-  const fit = (ids?: Ids) => void flow.fitView({ nodes: ids && [...ids].map((id) => ({ id })), padding: 0.1, maxZoom: 1, duration: time('move') })
+  const fit = (ids?: Ids) => void flow.fitView({ nodes: ids && [...ids].map((id) => ({ id })), padding: clear(), maxZoom: 1, duration: time('move') })
 
   const toNote = async (id: string) => {
     const text = cardOf(id)?.text ?? ''
@@ -975,7 +980,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
               maxZoom={4}
               defaultViewport={place}
               fitView={!place}
-              fitViewOptions={{ maxZoom: 1 }}
+              fitViewOptions={{ padding: clear(), maxZoom: 1 }}
             >
               <Background />
               {looseTexts.length > 0 && <TextStyleBar cards={looseTexts} onChange={styleTexts} colors={colorItems(new Set(looseTexts.map((card) => card.id)))} showMenu={showMenu} />}

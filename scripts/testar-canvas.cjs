@@ -117,6 +117,7 @@ testCanvas(async ({ t, run, key, type, waitFor, click, page, frame, mouse, down,
   key('1', ['shift'])
   await sleep(500)
   check('Shift+1 mostra tudo', (await view()) !== spaced && (await run(`document.querySelectorAll('.react-flow__node').length`)) === 4)
+  check('e nada fica embaixo das barras', await run(`(() => { const bars = [...document.querySelectorAll('.react-flow__panel .bar')].map((b) => b.getBoundingClientRect()); return bars.length > 1 && [...document.querySelectorAll('.react-flow__node')].every((n) => { const c = n.getBoundingClientRect(); return bars.every((b) => c.right <= b.left || c.left >= b.right || c.bottom <= b.top || c.top >= b.bottom) }) })()`))
   check('mover o quadro não altera o arquivo', q(board('Mapa.canvas')) === q(original))
 
   // Menus

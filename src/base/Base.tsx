@@ -1,6 +1,6 @@
 /** As páginas do cofre numa tabela ou em cards. Na tabela, cada linha é uma página, e cada coluna é uma propriedade dela. */
 import { size } from '../ui/tokens'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type FileEntry, type PageInfo, platform } from '../platform'
 import { Dialog } from '../ui/Dialog'
 import { HistoryButtons } from '../ui/HistoryButtons'
@@ -368,6 +368,9 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   }, [naming])
 
   // Janelas e menus
+  // Uma página pode mostrar mais de uma base, e cada janela se prende ao botão da sua.
+  const own = useId().replace(/\W/g, '')
+  const under = (button: string) => `--${button}-${own}`
   const [open, setOpen] = useState<'filter' | 'sort' | 'show' | 'folder' | 'pages' | 'tag' | null>(null)
   const [tags, setTags] = useState<string[]>([])
   /** A coluna que está mudando de nome. */
@@ -732,15 +735,15 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
         <span className="muted base-count" role="status">
           {pages && plural(rows.length, 'página', 'páginas')}
         </span>
-        <button className="labeled" aria-pressed={filters > 0} onClick={() => setOpen('filter')}>
+        <button className="labeled" aria-pressed={filters > 0} style={{ anchorName: under('filter') }} onClick={() => setOpen('filter')}>
           <FilterIcon />
           {filters ? `Filtrar (${filters})` : 'Filtrar'}
         </button>
-        <button className="labeled" aria-pressed={view.sort.length > 0} onClick={() => setOpen('sort')}>
+        <button className="labeled" aria-pressed={view.sort.length > 0} style={{ anchorName: under('sort') }} onClick={() => setOpen('sort')}>
           <SortIcon />
           Ordenar
         </button>
-        <button className="labeled" onClick={() => setOpen('show')}>
+        <button className="labeled" style={{ anchorName: under('show') }} onClick={() => setOpen('show')}>
           <EyeIcon />
           Exibir
         </button>
@@ -891,12 +894,13 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
             shared={shared}
             onOwn={(group) => doc.setFilter(at, group, 'filtro da tabela')}
             onShared={setShared}
+            under={under('filter')}
             onClose={() => setOpen(null)}
           />
         )}
       </Presence>
       <Presence>
-        {open === 'sort' && <SortDialog sort={view.sort} columns={listed.filter(({ id }) => id !== 'file.tags')} onChange={(sort) => doc.setSort(at, sort)} onClose={() => setOpen(null)} />}
+        {open === 'sort' && <SortDialog sort={view.sort} columns={listed.filter(({ id }) => id !== 'file.tags')} under={under('sort')} onChange={(sort) => doc.setSort(at, sort)} onClose={() => setOpen(null)} />}
       </Presence>
       <Presence>
         {open === 'show' && (
@@ -904,6 +908,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
             shown={view.columns}
             columns={known.filter(({ id }) => !cards || id !== NAME)}
             required={!cards}
+            under={under('show')}
             onToggle={(id, show) => (show ? doc.setColumns(at, [...view.columns, id]) : hide(id))}
             onClose={() => setOpen(null)}
           />

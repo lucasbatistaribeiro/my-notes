@@ -58,11 +58,11 @@
 .base-card-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .base-card-image .whole { object-fit: contain; }
 .base-card-name { flex: none; display: flex; align-items: center; height: var(--bar-height); padding: var(--inset-xs) var(--inset-m) 0; }
-.base-card dl { margin: 0; padding: 0 var(--inset-m); font-size: var(--type-body-m); line-height: var(--type-body-m-line); }
-.base-card dl > div { display: flex; align-items: center; gap: var(--gap-s); height: var(--row-height); }
-.base-card dt { flex: 0 0 38%; min-width: 0; display: flex; align-items: center; gap: var(--gap-s); color: var(--muted); }
+.base-card dl { display: grid; grid-template-columns: fit-content(50%) minmax(0, 1fr); column-gap: var(--gap-m); margin: 0; padding: 0 var(--inset-m); font-size: var(--type-body-m); line-height: var(--type-body-m-line); }
+.base-card dl > div { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; height: var(--row-height); }
+.base-card dt { min-width: 0; display: flex; align-items: center; gap: var(--gap-s); color: var(--muted); }
 .base-card dt svg { flex: none; width: var(--icon); height: var(--icon); }
-.base-card dd { flex: 1; min-width: 0; display: flex; gap: var(--gap-xs); margin: 0; overflow: hidden; }
+.base-card dd { min-width: 0; display: flex; gap: var(--gap-xs); margin: 0; overflow: hidden; }
 .base-name, .base-link { min-width: 0; padding: 0; border-radius: 0; text-align: left; }
 .base-name { font-weight: var(--weight-strong); }
 .base-name:hover, .base-link, .base-link:hover { background: none; text-decoration: underline; text-decoration-color: var(--group); text-underline-offset: var(--offset-xs); }
@@ -81,6 +81,7 @@
 .base-dialog { overflow-y: auto; min-height: var(--bar-height); }
 .base-dialog h3 { margin: var(--gap-m) 0 var(--gap-s); font-size: var(--type-title-s); line-height: var(--type-title-s-line); font-weight: var(--weight-strong); }
 .base-dialog h3:first-child { margin-top: 0; }
+dialog:has(.base-shown) { width: var(--popup-width); }
 .base-rules { display: flex; flex-direction: column; align-items: flex-start; gap: var(--gap-s); }
 .base-rule { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-s); width: 100%; }
 .base-rule > select { width: var(--name-width); }
