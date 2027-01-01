@@ -109,8 +109,8 @@ Os valores de design e os componentes estão em [docs/interface.md](docs/interfa
 
 1. Assinatura na interface `Platform`, em `src/platform/types.ts`.
 2. Ponte em `electron/preload.ts`, com canal no formato `dominio:acao`.
-3. `ipcMain.handle` em `electron/main.ts`, validando cada argumento.
-4. Se grava no cofre, dentro de `change()`, que faz uma alteração por vez.
+3. `ipcMain.handle` no arquivo do assunto, em `electron/handlers/`, validando cada argumento.
+4. Se grava no cofre, dentro de `change()` (`electron/session.ts`), que faz uma alteração por vez.
 5. Avisos do Electron para a tela vão por `emit({ type })` e chegam em `onVaultEvent`.
 
 **Configuração nova do cofre**
@@ -122,8 +122,8 @@ Os valores de design e os componentes estão em [docs/interface.md](docs/interfa
 **Tipo de arquivo novo**
 
 1. Extensão e predicado em `src/vault/names.ts`.
-2. Tela e criação em `src/app/App.tsx`, e ícone em `src/app/FileTree.tsx`.
-3. Índice em `electron/indexer.ts` e atualização de links em `electron/main.ts`.
+2. Tela em `src/app/Screen.tsx`, criação em `src/app/use-file-actions.ts`, comando em `src/app/commands.ts`, item de menu em `src/app/menus.ts` e ícone em `src/app/FileTree.tsx`. Se ela tem desfazer, o documento parte de `src/ui/open-doc.ts` e as teclas de `src/ui/use-screen-keys.ts`.
+3. Índice em `electron/indexer.ts` e atualização de links em `electron/moving.ts`.
 4. Tipo na sincronização, em `electron/sync/engine.ts`.
 
 **Dependência nova no processo principal:** além do `package.json`, ela precisa entrar em `files` no `electron-builder.yml` ou ser embutida pelo `electron.vite.config.ts`. Sem isso, funciona no desenvolvimento e quebra no app instalado. O `npm run build` confere isso e para com um aviso (`scripts/conferir-pacote.mjs`). O programa empacotado se confere com `node scripts/testar-pacote.mjs`.

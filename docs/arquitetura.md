@@ -288,9 +288,11 @@ my-notes/
 │   ├── pdf/                 # o PDF aberto numa aba, com o pdf.js
 │   ├── platform/            # a interface entre a tela e o Electron
 │   ├── sync/                # cliente do CouchDB e junção de versões
-│   ├── ui/                  # componentes compartilhados: botões, menus, barras, avisos, diálogos, cartão de página e ícones
+│   ├── ui/                  # o que mais de uma área usa: botões, menus, diálogos e ícones, o arquivo aberto e o desfazer
 │   └── theme.css            # cores, tipografia, espaços, cantos, sombras, tempos e camadas
-├── electron/                # processo principal, índice, sincronização e preload
+├── electron/                # processo principal, índice e preload
+│   ├── handlers/            # o que a tela pode pedir: cofres, arquivos, app e nuvem
+│   └── sync/                # o motor da sincronização
 ├── scripts/                 # testes, medições e ferramentas
 └── docs/                    # esta documentação
 ```
@@ -299,5 +301,15 @@ my-notes/
 
 - O que aparece em mais de uma área fica em `src/ui`. Mudar lá muda em todo o app.
 - `src/ui` não usa nada de `app`, `canvas`, `timeline` ou `base`, e só `main.tsx` usa `app`.
+- **O app (`src/app`):** `App.tsx` junta as partes e desenha a janela. Cada assunto tem o seu módulo: `use-vault-data.ts` (o cofre aberto), `use-file-actions.ts` (criar, mover e excluir), `use-vault-switcher.tsx` (trocar de cofre), `use-tree.ts`, `use-panels.ts`, `use-editor-tools.ts` (o que as telas recebem), `commands.ts` e `menus.ts`. `Screen.tsx` escolhe a tela pelo tipo do arquivo.
+- **Canvas, timeline e base** usam o mesmo arquivo aberto (`ui/open-file.ts`), o mesmo desfazer (`ui/open-doc.ts`) e as mesmas regras de teclado (`ui/use-screen-keys.ts`). No canvas e na timeline, cada passo é o conteúdo inteiro de antes. Na base, cada passo sabe como voltar, porque pode ser uma mudança numa página.
 - Dentro do texto, o CodeMirror trabalha sem o React. `ui/dom.ts` cria os botões, e `ui/open-menu.tsx` abre o mesmo menu do app.
 - Cores, tipografia, espaços, cantos, sombras, tempos de animação e camadas vêm de `theme.css`. As paletas ficam em `vault/colors.ts`. A lista completa e os componentes estão em [Interface](interface.md).
+
+**Processo principal:** `main.ts` só liga as partes.
+
+- `startup.ts` decide de onde vêm os dados do app, antes de tudo.
+- `session.ts` guarda o cofre aberto e as filas: uma troca de cofre e uma gravação por vez.
+- `open-vault.ts` abre um cofre, com o índice e a pasta observada. `vault-sync.ts` liga a sincronização dele.
+- `moving.ts` renomeia, muda de pasta e corrige os links.
+- `window.ts` cria a janela e manda os avisos para a tela. `vault-images.ts` entrega as imagens.
