@@ -152,10 +152,10 @@ export class RowWidget extends WidgetType {
       .join()
   }
   private same(other: RowWidget) {
-    return other.mode === this.mode && other.header === this.header && other.last === this.last && other.found === this.found && other.cells.length === this.cells.length
+    return other.mode === this.mode && other.header === this.header && other.last === this.last && other.cells.length === this.cells.length
   }
   override eq(other: RowWidget) {
-    return this.same(other) && other.cells.join('\0') === this.cells.join('\0')
+    return this.same(other) && other.found === this.found && other.cells.join('\0') === this.cells.join('\0')
   }
   toDOM(view: EditorView) {
     const dom = document.createElement('span')
@@ -188,9 +188,11 @@ export class RowWidget extends WidgetType {
     const row = rows.get(dom)
     if (!row || !this.same(from)) return false
     const changed = this.cells.flatMap((text, column) => (text === from.cells[column] ? [] : [column]))
+    // Um link que passou a existir, ou deixou, muda só o desenho. Refazer a linha levaria embora a célula em uso, no meio do [[.
+    const redrawn = from.found === this.found ? changed : [...this.cells.keys()]
     // Com uma célula em uso, esta linha só pode continuar sendo ela mesma.
     if (row.active && changed.some((column) => column !== row.active!.column)) return false
-    for (const column of changed) {
+    for (const column of redrawn) {
       const text = this.cells[column]
       if (row.active?.column !== column) draw(boxOf(dom, column), toCell(text), this.options)
       else if (text !== row.active.written) {
