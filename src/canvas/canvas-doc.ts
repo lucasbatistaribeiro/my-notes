@@ -1,33 +1,34 @@
+import { OpenDoc, SnapshotDoc } from '../ui/open-doc'
 import type { Editable, OpenFile } from '../ui/open-file'
 import { type CanvasData, type CanvasNode, type CanvasSettings, parseCanvas, serializeCanvas, settingsOf, withSettings } from './json-canvas'
 import { type Ids, patchNodes, removeItems } from './operations'
 
 type Size = Pick<CanvasNode, 'width' | 'height'>
-const STEPS = 200
 const TOGETHER = 1000
 
-/** O canvas aberto: conteúdo, histórico de desfazer e gravação. Continua na memória do arquivo ao trocar de aba. */
-export class CanvasDoc {
-  data: CanvasData
-  /** Avisa a tela. Se vierem ids, eles passam a ser a seleção. */
-  onChange: (select?: Ids) => void = () => {}
-  private past: CanvasData[] = []
-  private future: CanvasData[] = []
+/** O canvas aberto. Os ids que vão no aviso passam a ser a seleção. */
+export class CanvasDoc extends SnapshotDoc<CanvasData, Ids> {
   private last: { tag?: string; time: number } = { time: 0 }
   /** O canvas com o texto que está sendo escrito num cartão. */
   private draft: (() => CanvasData) | null = null
   /** Os cartões pelo id. Refeito só quando eles mudam: procurar um a um na lista pesava a cada quadro, com muitos cartões escolhidos. */
   private index: { nodes: CanvasNode[]; byId: Map<string, CanvasNode> } | null = null
 
-  constructor(private file: OpenFile) {
-    this.data = parseCanvas(file.text)
+  constructor(file: OpenFile) {
+    super(file, parseCanvas(file.text))
   }
 
-  /** Se o arquivo mudou no disco, o histórico antigo não vale mais: desfazer apagaria a mudança de fora. */
   static of(file: OpenFile, known?: CanvasDoc): CanvasDoc {
-    if (!known || (known.file !== file && serializeCanvas(known.data) !== file.text)) return new CanvasDoc(file)
-    known.file = file
-    return known
+    return OpenDoc.reuse(file, known, () => new CanvasDoc(file))
+  }
+
+  protected serialize(data: CanvasData) {
+    return serializeCanvas(data)
+  }
+
+  /** Com o texto que está sendo escrito num cartão. */
+  protected override latest() {
+    return this.draft?.() ?? this.data
   }
 
   nodeOf(id: string): CanvasNode | undefined {
@@ -41,42 +42,24 @@ export class CanvasDoc {
     return this.index.byId.get(id)
   }
 
-  get canUndo() {
-    return this.past.length > 0
-  }
-  get canRedo() {
-    return this.future.length > 0
-  }
-
-  private save() {
-    this.file.edit(() => serializeCanvas(this.draft?.() ?? this.data))
-  }
-
   /** Mudanças seguidas com a mesma etiqueta são desfeitas de uma vez. */
   apply(change: (data: CanvasData) => CanvasData, { select, tag }: { select?: Ids; tag?: string } = {}) {
     const next = change(this.data)
     if (next === this.data) return
     const time = Date.now()
-    if (!tag || tag !== this.last.tag || time - this.last.time > TOGETHER) this.past = [...this.past, this.data].slice(-STEPS)
+    const same = !!tag && tag === this.last.tag && time - this.last.time <= TOGETHER
     this.last = { tag, time }
-    this.future = []
-    this.show(next, select)
+    this.commit(next, same, select)
   }
 
-  undo() {
-    const data = this.past.pop()
-    if (!data) return
-    this.future.push(this.data)
+  override undo() {
     this.last = { time: 0 }
-    this.show(data)
+    super.undo()
   }
 
-  redo() {
-    const data = this.future.pop()
-    if (!data) return
-    this.past.push(this.data)
+  override redo() {
     this.last = { time: 0 }
-    this.show(data)
+    super.redo()
   }
 
   get settings() {
@@ -109,12 +92,6 @@ export class CanvasDoc {
       this.last = { time: 0 }
       this.show(before)
     } else this.apply((data) => removeItems(data, new Set([id])))
-  }
-
-  private show(data: CanvasData, select?: Ids) {
-    this.data = data
-    this.save()
-    this.onChange(select)
   }
 
   /**

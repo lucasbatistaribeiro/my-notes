@@ -2,6 +2,7 @@
  * O arquivo .timeline: a lista de páginas, no formato dos cartões de um canvas. Campos desconhecidos são mantidos.
  * A posição de cada uma vem da data, então não há x nem y.
  */
+import { OpenDoc, SnapshotDoc } from '../ui/open-doc'
 import type { OpenFile } from '../ui/open-file'
 
 export interface TimelineItem {
@@ -46,57 +47,24 @@ export function parseTimeline(text: string): TimelineData {
     throw new Error('O arquivo não é uma timeline')
   return { ...data, nodes }
 }
-const serialize = (data: TimelineData) => JSON.stringify(data, null, '\t')
 
-const STEPS = 200
-
-/** A timeline aberta: conteúdo, desfazer e gravação. Continua na memória do arquivo ao trocar de aba. */
-export class TimelineDoc {
-  data: TimelineData
-  onChange: () => void = () => {}
-  private past: TimelineData[] = []
-  private future: TimelineData[] = []
-
-  constructor(private file: OpenFile) {
-    this.data = parseTimeline(file.text)
+/** A timeline aberta. */
+export class TimelineDoc extends SnapshotDoc<TimelineData> {
+  constructor(file: OpenFile) {
+    super(file, parseTimeline(file.text))
   }
 
-  /** Se o arquivo mudou no disco, desfazer apagaria a mudança de fora. */
   static of(file: OpenFile, known?: TimelineDoc): TimelineDoc {
-    if (!known || (known.file !== file && serialize(known.data) !== file.text)) return new TimelineDoc(file)
-    known.file = file
-    return known
+    return OpenDoc.reuse(file, known, () => new TimelineDoc(file))
   }
 
-  get canUndo() {
-    return this.past.length > 0
-  }
-  get canRedo() {
-    return this.future.length > 0
+  protected serialize(data: TimelineData) {
+    return JSON.stringify(data, null, '\t')
   }
 
-  private show(data: TimelineData) {
-    this.data = data
-    this.file.edit(() => serialize(this.data))
-    this.onChange()
-  }
   /** same: continua o passo anterior, e desfazer volta os dois juntos. */
   apply(data: TimelineData, same = false) {
-    if (!same) this.past = [...this.past, this.data].slice(-STEPS)
-    this.future = []
-    this.show(data)
-  }
-  undo() {
-    const data = this.past.pop()
-    if (!data) return
-    this.future.push(this.data)
-    this.show(data)
-  }
-  redo() {
-    const data = this.future.pop()
-    if (!data) return
-    this.past.push(this.data)
-    this.show(data)
+    this.commit(data, same)
   }
 
   /** Um campo vazio sai do arquivo. */

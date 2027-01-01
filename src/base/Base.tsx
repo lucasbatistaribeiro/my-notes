@@ -19,6 +19,7 @@ import { changeNote } from '../vault/cover'
 import { parseMoment } from '../timeline/dates'
 import { baseOf, folderOf, isNote, joinPath, movedPath, plain, plural, titleOf } from '../vault/names'
 import type { OpenFile } from '../ui/open-file'
+import { useScreenKeys } from '../ui/use-screen-keys'
 import { type Property, type PropertyType, type PropertyValue, putProperty, readProperties, removeProperty, setProperty, TYPES } from '../vault/properties'
 import { BaseDoc, parseBase } from './base-doc'
 import { Cards } from './Cards'
@@ -293,43 +294,25 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
     cell?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [active, editing, naming, show])
 
-  const onKey = (event: KeyboardEvent) => {
-    const { key, ctrlKey, shiftKey, altKey, metaKey } = event
-    const target = event.target as HTMLElement
-    if (altKey || metaKey) return
-    if (ctrlKey && key.toLowerCase() === 'z') void (shiftKey ? doc.redo() : doc.undo())
-    else if (ctrlKey && key.toLowerCase() === 'y') void doc.redo()
-    else if (ctrlKey || cards || !active || (target !== document.body && !target.closest('[role=gridcell]'))) return
-    else {
-      const page = rows[rowAt(active.path)]?.page
-      if (!page) return
-      const item = editable(page, active.id)
-      const steps: Record<string, [number, number]> = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowRight: [0, 1], ArrowLeft: [0, -1], PageDown: [10, 0], PageUp: [-10, 0], Home: [-Infinity, 0], End: [Infinity, 0] }
-      if (key in steps) move(...steps[key])
-      else if (key === 'Enter') active.id === NAME ? openFile(page.path) : enter(page, active.id)
-      else if (key === ' ' && item?.type === 'check') enter(page, active.id)
-      else if (key === 'F2') setNaming(page.path)
-      else if ((key === 'Delete' || key === 'Backspace') && item) void setValue(page, item, item.type === 'list' ? [] : item.type === 'check' ? false : null)
-      else if (key === 'Escape') {
-        select(null)
-        ;(document.activeElement as HTMLElement | null)?.blur()
-      } else return
-    }
-    event.preventDefault()
-  }
   const root = useRef<HTMLDivElement>(null)
-  const listener = useRef(onKey)
-  listener.current = onKey
-  const embedded = !!embed
-  useEffect(() => {
-    const listen = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement
-      if (document.querySelector('dialog[open], .menu') || target instanceof HTMLInputElement) return
-      if ((target === document.body && !embedded) || root.current!.contains(target)) listener.current(event)
-    }
-    window.addEventListener('keydown', listen)
-    return () => window.removeEventListener('keydown', listen)
-  }, [embedded])
+  useScreenKeys(doc, { box: root, body: !embed, skip: ({ target }) => target instanceof HTMLInputElement }, (event) => {
+    const { key, ctrlKey } = event
+    const target = event.target as HTMLElement
+    if (ctrlKey || cards || !active || (target !== document.body && !target.closest('[role=gridcell]'))) return false
+    const page = rows[rowAt(active.path)]?.page
+    if (!page) return false
+    const item = editable(page, active.id)
+    const steps: Record<string, [number, number]> = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowRight: [0, 1], ArrowLeft: [0, -1], PageDown: [10, 0], PageUp: [-10, 0], Home: [-Infinity, 0], End: [Infinity, 0] }
+    if (key in steps) move(...steps[key])
+    else if (key === 'Enter') active.id === NAME ? openFile(page.path) : enter(page, active.id)
+    else if (key === ' ' && item?.type === 'check') enter(page, active.id)
+    else if (key === 'F2') setNaming(page.path)
+    else if ((key === 'Delete' || key === 'Backspace') && item) void setValue(page, item, item.type === 'list' ? [] : item.type === 'check' ? false : null)
+    else if (key === 'Escape') {
+      select(null)
+      ;(document.activeElement as HTMLElement | null)?.blur()
+    } else return false
+  })
 
   /** Começa uma base sem nenhuma página do cofre, só com as que forem criadas nela. */
   const fromScratch = () => {

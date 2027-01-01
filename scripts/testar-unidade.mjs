@@ -801,6 +801,43 @@ try {
   check('com dois cartões de mesmo id, vale o primeiro, como antes', twice.nodeOf('igual').text === 'primeiro')
 }
 
+// O que canvas, timeline e base têm em comum: desfazer, e continuar na memória ao trocar de aba
+{
+  const { CanvasDoc, TimelineDoc, BaseDoc } = await load(['src/canvas/canvas-doc.ts', 'src/timeline/timeline-doc.ts', 'src/base/base-doc.ts'])
+  const item = (id) => ({ id, type: 'file', file: `${id}.md` })
+  const box = (id) => ({ id, type: 'text', text: id, x: 0, y: 0, width: 100, height: 50 })
+  const canvas = { text: '', edit: (read) => (canvas.saved = read()) }
+  const timeline = { text: '', edit: (read) => (timeline.saved = read()) }
+  const base = { text: '', edit: (read) => (base.saved = read()) }
+  const screens = [
+    { name: 'canvas', Doc: CanvasDoc, file: canvas, change: (doc, i) => doc.apply((data) => ({ ...data, nodes: [...data.nodes, box(`c${i}`)] })) },
+    { name: 'timeline', Doc: TimelineDoc, file: timeline, change: (doc, i) => doc.apply({ ...doc.data, nodes: [...doc.data.nodes, item(`p${i}`)] }) },
+    { name: 'base', Doc: BaseDoc, file: base, change: (doc, i) => doc.renameView(0, `Nome ${i}`) }
+  ]
+  for (const { name, Doc, file, change } of screens) {
+    const doc = Doc.of(file)
+    change(doc, 1)
+    const one = file.saved
+    change(doc, 2)
+    const two = file.saved
+    await doc.undo()
+    check(`${name}: desfazer grava o passo anterior e deixa refazer`, file.saved === one && one !== two && doc.canUndo && doc.canRedo)
+    await doc.redo()
+    check(`${name}: refazer grava de novo o que foi desfeito`, file.saved === two && !doc.canRedo)
+    await doc.undo()
+    change(doc, 3)
+    check(`${name}: uma mudança nova descarta o que dava para refazer`, !doc.canRedo && file.saved !== two)
+    const last = file.saved
+    check(`${name}: voltar para a aba mantém o histórico se o arquivo está igual`, Doc.of({ text: last, edit: file.edit }, doc) === doc && doc.canUndo)
+    const outside = Doc.of({ text: one, edit: file.edit }, doc)
+    check(`${name}: com o arquivo mudado por fora, o histórico antigo não vale mais`, outside !== doc && !outside.canUndo)
+    for (let i = 0; i < 250; i++) change(doc, i + 10)
+    let steps = 0
+    for (; doc.canUndo; steps++) await doc.undo()
+    check(`${name}: o histórico guarda os últimos 200 passos`, steps === 200, steps)
+  }
+}
+
 // O texto dos cartões da timeline, lido aos poucos
 {
   const { lazyTexts } = await load(['src/timeline/lazy-texts.ts'])
