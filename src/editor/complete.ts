@@ -4,6 +4,9 @@ import { syntaxTree } from '@codemirror/language'
 import type { EditorState, Extension } from '@codemirror/state'
 import { type EditorView, keymap } from '@codemirror/view'
 import { folderOf, kindOf, plain, titleOf } from '../vault/names'
+import { svg } from '../ui/dom'
+import { iconOf } from '../ui/file-icon'
+import { TagIcon } from '../ui/icons'
 import { addMenu, addMenuExtras, type Block } from './add-menu'
 
 export interface Suggestions {
@@ -21,6 +24,41 @@ export interface SlashActions {
   /** Num cartão, não há capa. */
   addCover?(view: EditorView): void
   addCardImage(view: EditorView): void
+}
+
+/** Uma tag ou um arquivo na lista, com o mesmo ícone e o mesmo tipo da árvore. */
+interface Found extends Completion {
+  icon16: string
+  kind?: string | null
+}
+const fileItem = (path: string): Found => ({ label: titleOf(path), detail: folderOf(path), icon16: iconOf(path).paths, kind: kindOf(path) })
+const tagItem = (tag: string): Found => ({ label: tag, icon16: TagIcon.paths })
+const look = {
+  ...addMenu,
+  addToOptions: [
+    ...addMenu.addToOptions,
+    {
+      position: 21,
+      render(option: Completion) {
+        if (!('icon16' in option)) return null
+        const dom = document.createElement('span')
+        dom.className = 'found-icon'
+        dom.innerHTML = svg(16, `<path d="${(option as Found).icon16}"/>`)
+        return dom
+      }
+    },
+    {
+      position: 60,
+      render(option: Completion) {
+        const { kind } = option as Found
+        if (!kind) return null
+        const dom = document.createElement('span')
+        dom.className = 'file-kind'
+        dom.dataset.kind = kind
+        return dom
+      }
+    }
+  ]
 }
 
 const inCode = (state: EditorState, pos: number) => {
@@ -62,8 +100,7 @@ const linkSource =
       from: context.pos - typed.length,
       filter: false,
       options: options.paths(typed, embed).map((path) => ({
-        label: kindOf(path) ? path.replace(/^.*\//, '') : titleOf(path),
-        detail: folderOf(path),
+        ...fileItem(path),
         apply: insertLink(options.linkTo(path), true)
       }))
     }
@@ -82,11 +119,10 @@ const tagSource =
     const found = (await options.tags()).filter((tag) => plain(tag).includes(wanted) && tag !== typed.toLowerCase())
     found.sort((a, b) => Number(plain(b).startsWith(wanted)) - Number(plain(a).startsWith(wanted)))
     const from = context.pos - typed.length
-    const tags: Completion[] = found.slice(0, pages ? 6 : 50).map((label) => ({ label, section: pages ? TAGS : undefined }))
+    const tags: Completion[] = found.slice(0, pages ? 6 : 50).map((tag) => ({ ...tagItem(tag), section: pages ? TAGS : undefined }))
     if (!pages) return { from, filter: false, options: tags }
     const links = options.paths(typed, false).slice(0, 20).map((path) => ({
-      label: kindOf(path) ? path.replace(/^.*\//, '') : titleOf(path),
-      detail: folderOf(path),
+      ...fileItem(path),
       section: PAGES,
       apply: (view: EditorView, _: Completion, at: number, to: number) => {
         const insert = `[[${options.linkTo(path)}]]`
@@ -250,12 +286,13 @@ const slashSource = (actions: SlashActions) => {
 
 /** Num comentário: [[ para páginas e # para tags e páginas. */
 export const commentSuggestions = (options: Suggestions): Extension => [
-  autocompletion({ override: [linkSource(options), tagSource(options, true)], icons: false, maxRenderedOptions: 50 }),
+  autocompletion({ override: [linkSource(options), tagSource(options, true)], icons: false, maxRenderedOptions: 50, ...look }),
+  addMenuExtras,
   keymap.of([{ key: 'Tab', run: acceptCompletion }])
 ]
 
 export const suggestions = (options: Suggestions, actions?: SlashActions): Extension => [
-  autocompletion({ override: [...(actions ? [slashSource(actions)] : []), linkSource(options), tagSource(options)], icons: false, maxRenderedOptions: 50, ...addMenu }),
+  autocompletion({ override: [...(actions ? [slashSource(actions)] : []), linkSource(options), tagSource(options)], icons: false, maxRenderedOptions: 50, ...look }),
   addMenuExtras,
   keymap.of([{ key: 'Tab', run: acceptCompletion }])
 ]

@@ -4,6 +4,7 @@ import { syntaxTree } from '@codemirror/language'
 import { Annotation, type ChangeSpec, EditorState, type Extension, Facet, Prec, StateEffect, StateField } from '@codemirror/state'
 import { drawSelection, EditorView, hoverTooltip, keymap, placeholder, showTooltip, tooltips, type TooltipView } from '@codemirror/view'
 import { domButton, svg } from '../ui/dom'
+import { space } from '../ui/tokens'
 import { closing, type Highlight, highlightIn, MARKS, type Note, notesOf, partsOf, readDate, withoutNotes } from '../vault/annotations'
 import { selectionBar } from './format-bar'
 import { frontmatterEnd, type PreviewOptions } from './live-preview'
@@ -174,6 +175,12 @@ const cardField = StateField.define<Card | null>({
 const openCard = (view: EditorView) => drawCard(view, true)
 const showCard = (view: EditorView) => drawCard(view, false)
 
+/** No painel, a lista de sugestões não encosta na borda da janela. */
+const windowSpace = () => {
+  const gap = space('gap-s')
+  return { top: gap, left: gap, bottom: innerHeight - gap, right: innerWidth - gap }
+}
+
 const fromPage = Annotation.define<boolean>()
 /** O campo de um comentário, igual na caixa sobre o grifo e no painel. */
 function commentText(doc: string, extensions: Extension, write: (text: string) => void, close: () => boolean) {
@@ -189,7 +196,7 @@ function commentText(doc: string, extensions: Extension, write: (text: string) =
         EditorView.lineWrapping,
         placeholder('Comente. Use # para tags e páginas'),
         EditorView.contentAttributes.of({ 'aria-label': 'Comentário', spellcheck: 'true' }),
-        tooltips({ parent: document.body }),
+        tooltips({ parent: document.body, tooltipSpace: windowSpace }),
         EditorView.updateListener.of((update) => {
           if (update.docChanged && !update.transactions.some((tr) => tr.annotation(fromPage))) write(update.state.doc.toString())
         })
