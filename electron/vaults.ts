@@ -1,4 +1,5 @@
 /** Os cofres deste aparelho e a pasta onde eles ficam. */
+import { createHash } from 'node:crypto'
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, sep } from 'node:path'
 import { app } from 'electron'
@@ -30,6 +31,9 @@ async function writeJson(file: string, value: unknown) {
   await rename(`${file}.tmp`, file)
 }
 const save = (paths: string[]) => writeJson(file(), paths)
+
+/** O nome dos arquivos que o app guarda sobre um cofre fora da pasta dele. */
+export const vaultId = (root: string) => createHash('sha1').update(root.toLowerCase()).digest('hex')
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 /** path é a pasta root ou está dentro dela. */

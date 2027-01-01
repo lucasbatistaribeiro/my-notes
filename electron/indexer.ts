@@ -24,7 +24,13 @@ export type IndexerRequest =
   | { type: 'linking'; id: number; from: string; to: string }
   | { type: 'move'; from: string; to: string }
 
-export type IndexerMessage = { event: VaultEvent } | { id: number; result?: unknown; error?: string }
+/** A resposta a uma pergunta. */
+export interface Reply {
+  id: number
+  result?: unknown
+  error?: string
+}
+export type IndexerMessage = { event: VaultEvent } | Reply
 
 export interface Linking {
   paths: string[]
