@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type { FileEntry } from '../src/platform/types'
 import { baseOf, folderOf, joinPath, movedPath } from '../src/vault/names'
 import { byName, type Child, inOrder, ORGANIZE, type Organize, placeName, readOrder } from '../src/vault/order'
-import { readIfExists, replaceFile, resolveInVault, sha } from './files'
+import { readIfExists, replaceFile, requireFolder, resolveInVault, sha } from './files'
 
 export const ORDER = '.mynotes/ordem.json'
 const RETRY = 200
@@ -72,6 +72,7 @@ export class VaultOrder {
     // Junta as mudanças feitas de uma vez.
     await new Promise((done) => setTimeout(done, 100))
     try {
+      await requireFolder(this.root)
       for (let attempt = 0; this.dirty.size; attempt++) {
         if (attempt === 5) throw new Error('O arquivo .mynotes/ordem.json não para de mudar.')
         const { hash, order: read, invalid } = await this.read()

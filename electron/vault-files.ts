@@ -5,7 +5,7 @@ import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs
 import { dirname, join } from 'node:path'
 import type { TrashItem } from '../src/platform/types'
 import { attachmentFolder, baseOf, joinPath, nameProblem, opensInApp } from '../src/vault/names'
-import { renameWithRetry, resolveInVault } from './files'
+import { folderOfNew, renameWithRetry, resolveInVault } from './files'
 
 const exists = (file: string) => stat(file).then(() => true, () => false)
 const hasCode = (error: unknown, code: string) => (error as NodeJS.ErrnoException)?.code === code
@@ -42,7 +42,7 @@ export function createFile(root: string, path: string): Promise<string> {
   path.split('/').forEach(checkName)
   const text = /\.canvas$/i.test(path) ? '{\n\t"nodes": [],\n\t"edges": []\n}' : /\.timeline$/i.test(path) ? '{\n\t"nodes": []\n}' : ''
   return firstFree(root, candidates(path), async (file) => {
-    await mkdir(dirname(file), { recursive: true })
+    await folderOfNew(file)
     await writeFile(file, text, { flag: 'wx' })
   })
 }
@@ -69,7 +69,7 @@ export async function attach(root: string, folder: string, organize: boolean, na
   if (problem) throw new Error(problem)
   const place = organize ? await folderFor(root, folder, safe) : folder
   return firstFree(root, candidates(joinPath(place, safe)), async (file) => {
-    await mkdir(dirname(file), { recursive: true })
+    await folderOfNew(file)
     await writeFile(file, Buffer.from(data), { flag: 'wx' })
   })
 }
@@ -111,7 +111,7 @@ export async function moveItem(root: string, from: string, to: string) {
     throw new Error(`Já existe "${baseOf(to)}" nessa pasta. Escolha outro nome.`)
   }
   if (!(await exists(source))) throw new Error(`"${baseOf(from)}" não está mais no cofre.`)
-  await mkdir(dirname(target), { recursive: true })
+  await folderOfNew(target)
   await renameWithRetry(source, target)
 }
 
@@ -172,7 +172,7 @@ export async function restore(root: string, id: unknown): Promise<string> {
   if (!item) throw new Error('Este item não está mais na lixeira.')
   const path = await firstFree(root, candidates(item.path, item.folder), async (file) => {
     if (await exists(file)) throw Object.assign(new Error(), { code: 'EEXIST' })
-    await mkdir(dirname(file), { recursive: true })
+    await folderOfNew(file)
     await renameWithRetry(join(trashOf(root), item.id, item.path), file)
   })
   await deleteItem(root, item.id)
