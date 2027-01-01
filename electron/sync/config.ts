@@ -2,7 +2,7 @@
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import type { Couch } from '../../src/sync/couch'
-import { readIfExists, replaceFile, sha } from '../files'
+import { readIfExists, replaceFile, requireFolder, sha } from '../files'
 import type { SyncState } from './state'
 
 type Json = Record<string, unknown>
@@ -30,6 +30,7 @@ export function mergeConfig(local: Json | null, base: Json | null, remote: Json 
 }
 
 export async function syncConfig(root: string, couch: Couch, state: SyncState) {
+  await requireFolder(root)
   let waiting = FILES
   for (let attempt = 0; waiting.length && attempt < 5; attempt++) {
     const remote = await couch.configs(waiting.map(({ id }) => id))

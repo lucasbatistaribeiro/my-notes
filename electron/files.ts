@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream } from 'node:fs'
-import { link, mkdir, open, readFile, realpath, rename, rm, unlink } from 'node:fs/promises'
+import { link, mkdir, open, readFile, realpath, rename, rm, stat, unlink } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { cloudFolder } from '../src/vault/names'
 import type { FileContent, FilePart, WriteResult } from '../src/platform/types'
@@ -19,6 +19,21 @@ export async function readIfExists(file: string): Promise<Buffer | null> {
   } catch (error) {
     if (missing(error)) return null
     throw error
+  }
+}
+
+/** Renomeada ou movida por fora com o cofre aberto, a pasta não pode nascer de novo só com os arquivos do app. */
+export async function requireFolder(root: string) {
+  if (!(await stat(root).then((info) => info.isDirectory(), () => false))) throw new Error('A pasta do cofre não foi encontrada. Ela pode ter mudado de nome ou de lugar. Abra o cofre de novo.')
+}
+
+/** A pasta de um arquivo que vai nascer. Um arquivo no lugar dela tem o mesmo código de erro de um nome em uso, e quem procura um nome livre não pararia mais. */
+export async function folderOfNew(file: string) {
+  try {
+    await mkdir(dirname(file), { recursive: true })
+  } catch (error) {
+    if (!['EEXIST', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error
+    throw new Error('Há um arquivo com o nome de uma das pastas desse caminho. Mude o nome dele ou escolha outra pasta.')
   }
 }
 

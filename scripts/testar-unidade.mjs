@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { load } from './carregar.mjs'
 
-const { names, order, tabs, canvas, marks, merge, files, vaultOrder, observe, fileList, lists, panelFit } = await load(
+const { names, order, tabs, canvas, marks, merge, files, vaultOrder, observe, fileList, lists, panelFit, texts } = await load(
   {
     names: 'src/vault/names.ts',
     order: 'src/vault/order.ts',
@@ -19,7 +19,8 @@ const { names, order, tabs, canvas, marks, merge, files, vaultOrder, observe, fi
     observe: 'electron/observe.ts',
     fileList: 'src/vault/file-list.ts',
     lists: 'src/vault/property-lists.ts',
-    panelFit: 'src/app/panel-fit.ts'
+    panelFit: 'src/app/panel-fit.ts',
+    texts: 'src/vault/text.ts'
   },
   'node'
 )
@@ -460,6 +461,19 @@ try {
   check('se a pasta não abre da primeira vez, o erro é de quem pediu', (() => { try { observe.observeFolder('x', events, fakeWatch, 5); return false } catch { return true } })())
 }
 
+// Uma mudança dentro das linhas que acompanha o texto em edição
+{
+  const { followChanges } = texts
+  const apply = (text, changes) => changes && [...changes].reverse().reduce((out, { from, to, insert }) => out.slice(0, from) + insert + out.slice(to), text)
+  const follow = (before, edited, after) => apply(edited, followChanges(before, edited, after))
+  const [before, after] = ['um [[A]]\nmeio\nfim [[A]] e [[A]]\n', 'um [[Nova]]\nmeio\nfim [[Nova]] e [[Nova]]\n']
+  check('sem edição, o texto vira o novo', follow(before, before, after) === after)
+  check('escrever entre os links mantém as duas mudanças', follow(before, before.replace('meio', 'meio\nmais'), after) === after.replace('meio', 'meio\nmais'))
+  check('no começo, no fim e logo depois de um link também', follow(before, `x${before}`, after) === `x${after}` && follow(before, `${before}x`, after) === `${after}x` && follow(before, before.replace('[[A]]\n', '[[A]]!\n'), after) === after.replace('[[Nova]]\n', '[[Nova]]!\n'))
+  check('mexer no próprio link não junta', followChanges(before, before.replace('[[A]]', '[[Ab]]'), after) === null)
+  check('nem uma mudança que põe ou tira linhas', followChanges('a\nb', 'a\nbc', 'a\n\nb') === null)
+}
+
 // O arquivo aberto: gravação que falha
 {
   /** Um cofre de mentira, com um arquivo só. */
@@ -542,6 +556,54 @@ try {
     await file.keepMine()
     await drain()
     check('até a pessoa escolher a versão dela', disk.text === 'quinta\n' && !file.dirty && texts === 1, [disk, texts])
+
+
+    // O app atualizou um link da nota enquanto alguém escrevia nela
+    let shown = 'quinta\nver [[A]]\n'
+    file.edit(() => shown)
+    await pass(800)
+    file.onFollow = (find) => {
+      const changes = find(shown)
+      for (const { from, to, insert } of [...(changes ?? [])].reverse()) shown = shown.slice(0, from) + insert + shown.slice(to)
+      return changes !== null
+    }
+    const relink = (hash, name) => {
+      const from = disk.hash
+      Object.assign(disk, { text: disk.text.replace(/\[\[.*\]\]/, `[[${name}]]`), hash })
+      return [from, hash]
+    }
+    shown = `mais ${shown}`
+    file.edit(() => shown)
+    const first = relink('link-1', 'B')
+    const second = relink('link-2', 'C')
+    file.relinked(...first)
+    file.relinked(...second)
+    await pass(800)
+    check('um link atualizado pelo próprio app se junta ao que está sendo escrito', states.at(-1) === 'saved' && shown === 'mais quinta\nver [[C]]\n' && disk.text === shown, [states.at(-1), shown, disk])
+    shown = `e ${shown}`
+    file.edit(() => shown)
+    file.relinked(...relink('link-3', 'D'))
+    Object.assign(disk, { text: 'de fora [[D]]\n', hash: 'fora-2' })
+    await pass(800)
+    check('uma mudança de fora depois dela continua perguntando', states.at(-1) === 'conflict' && disk.text === 'de fora [[D]]\n', [states.at(-1), disk])
+    await file.keepMine()
+    await drain()
+    const [here] = relink('volta-1', 'E')
+    file.relinked(here, 'volta-1')
+    file.relinked('volta-1', here)
+    Object.assign(disk, { text: 'de fora outra vez\n', hash: 'volta-1' })
+    await drain()
+    file.relinked('volta-2', 'volta-3')
+    file.relinked('volta-3', 'volta-2')
+    Object.assign(disk, { hash: 'volta-2' })
+    shown = `z${shown}`
+    file.edit(() => shown)
+    await pass(800)
+    check('renomear e voltar ao nome antigo não prende o app', states.at(-1) === 'conflict', states.at(-1))
+    await file.keepMine()
+    shown = 'quinta\n'
+    file.edit(() => shown)
+    await pass(800)
 
     failing = 5
     file.edit(() => 'sexta\n')

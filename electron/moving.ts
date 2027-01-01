@@ -106,7 +106,11 @@ async function updateLinks(root: string, path: string, source: string, updater: 
     const next = isBoard(path) ? updater.canvas(text, source) : isBase(path) ? updater.base(text) : updater.note(text, source)
     if (next === text) return false
     // Se outro programa gravou enquanto isso, lê de novo.
-    if ((await writeText(file, next, hash)).ok) return true
+    const result = await writeText(file, next, hash)
+    if (!result.ok) continue
+    // Logo em seguida, e não no fim: quem está escrevendo nesta nota junta a mudança ao texto dela.
+    emit({ type: 'relinked', path, from: hash, to: result.hash })
+    return true
   }
   throw new Error('O arquivo não para de mudar')
 }

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { platform } from '../platform'
-import { movedPath, titleOf } from '../vault/names'
+import { titleOf } from '../vault/names'
 import { OpenFile, type SaveStatus } from '../ui/open-file'
 import { toEditor, toFile } from '../vault/text'
 import { activeTab, emptyWorkspace, forgetPath, pathMoved, type Workspace } from './tabs'
@@ -9,6 +9,13 @@ export const messageOf = (error: unknown) =>
   (error instanceof Error ? error.message : String(error)).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 
 const unsavedText = (file: OpenFile) => `${titleOf(file.path)} ainda tem texto não salvo. Resolva isso antes.`
+
+/** O campo em uso dentro da página, fora do texto dela: uma propriedade, um comentário ou uma célula de tabela. */
+function fieldInUse() {
+  const field = document.activeElement
+  if (!field?.matches('input:not([type=checkbox]), textarea, .cm-content .cm-content')) return null
+  return field.closest('.editor.page') ? field : null
+}
 
 /** Liga as abas aos arquivos abertos. Só o arquivo da aba ativa fica na tela. */
 export function useWorkspace(onError: (message: string) => void) {
@@ -110,13 +117,16 @@ export function useWorkspace(onError: (message: string) => void) {
         }
       })
 
-    /** Lê de novo do disco e larga o que não foi gravado. */
-    const reload = (old: OpenFile) =>
+    /** Lê de novo do disco. drop: larga o que não foi gravado, porque a pessoa escolheu a versão de fora. */
+    const reload = (old: OpenFile, drop = true) =>
       enqueue(async () => {
         if (shown.current !== old) return
-        old.discard()
+        if (drop) old.discard()
         try {
           const fresh = await OpenFile.open(old.path)
+          // Alguém escreveu durante a leitura: a gravação percebe a mudança e pergunta.
+          if (!drop && old.dirty) return void old.flush()
+          old.discard()
           fresh.memory = old.memory
           show(fresh)
         } catch (error) {
@@ -124,23 +134,36 @@ export function useWorkspace(onError: (message: string) => void) {
         }
       })
 
+    /** Confere se o arquivo aberto mudou fora do app. */
+    const checkShown = () => {
+      const file = shown.current
+      if (!file) return
+      file.changedOutside().then(
+        (changed) => {
+          if (!changed || shown.current !== file) return
+          // Com edição pendente, a gravação percebe a mudança e pergunta.
+          if (file.dirty) void file.flush()
+          else {
+            const field = fieldInUse()
+            // Ler de novo agora levaria o que está sendo escrito numa propriedade ou numa célula.
+            if (field) field.addEventListener('focusout', () => setTimeout(checkShown), { once: true })
+            else void reload(file, false)
+          }
+        },
+        () => shown.current === file && onError(`${titleOf(file.path)} foi apagado ou movido fora do app.`)
+      )
+    }
+
     return {
       go,
       reload,
-      /** Confere se o arquivo aberto mudou fora do app. */
-      checkShown() {
-        const file = shown.current
-        if (!file) return
-        file.changedOutside().then(
-          (changed) => {
-            if (!changed || shown.current !== file) return
-            // Com edição pendente, a gravação percebe a mudança e pergunta.
-            if (file.dirty) void file.flush()
-            else void reload(file)
-          },
-          () => shown.current === file && onError(`${titleOf(file.path)} foi apagado ou movido fora do app.`)
-        )
-      },
+      checkShown,
+      /** O app atualizou os links de um arquivo que pode estar aberto. */
+      relinked: (path: string, from: string, to: string) => files.current.get(path)?.relinked(from, to),
+      /** O primeiro arquivo com algo que ainda não chegou ao disco. */
+      unsaved: () => [...files.current.values()].find((item) => item.status !== 'saved'),
+      /** Larga o que não foi gravado. Só para fechar o app, quando a pessoa pede. */
+      discardAll: () => files.current.forEach((item) => item.discard()),
       /** Abre uma nota para editar num cartão. É o mesmo arquivo das abas, com o mesmo histórico. */
       borrow(path: string): Promise<OpenFile> {
         borrowed.current.add(path)
@@ -181,7 +204,7 @@ export function useWorkspace(onError: (message: string) => void) {
         const all = [...files.current.values()]
         files.current.clear()
         for (const item of all) {
-          item.path = movedPath(item.path, from, to)
+          item.moved(from, to)
           files.current.set(item.path, item)
         }
         commit(pathMoved(latest.current, from, to))

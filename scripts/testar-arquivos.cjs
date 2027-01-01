@@ -147,14 +147,14 @@ async function main() {
   const mdNew = mdText.replace('(Md%20alvo.md "', '(Água%20%281%29.md "').replace('(Md/Md%20alvo.md#', '(Md/Água%20%281%29.md#') + 'ainda não salvo'
   check('a nota aberta não perde o texto que ainda não estava salvo', unsaved && read('Md/Md origem.md') === mdNew, `${unsaved} ${JSON.stringify(read('Md/Md origem.md'))}`)
   check('e os outros arquivos só mudam no endereço', read('Md fora.md') === '[a](Md/Água%20%281%29.md)\r\n[b](Alvo.md)\n' && read('Md quadro.canvas') === mdFiles['Md quadro.canvas'].replace('Md%20alvo', 'Água%20%281%29'), read('Md quadro.canvas'))
-  // A releitura de antes, por causa do nome novo, não pode ser confundida com a de mover.
-  await waitFor(`document.querySelector('[data-target="Md/Água (1).md"]')`, 'nota relida depois de renomear')
+  await waitFor(`document.querySelector('[data-target="Md/Água (1).md"]')`, 'nota com o link novo')
   await run(`document.querySelector('.cm-editor').dataset.antigo = '1'`)
   const mdMoved = await call('move', 'Md/Md origem.md', 'Md/Outra/Md origem.md')
   const mdThere = mdNew.replace('(Água%20', '(../Água%20').replace('<Sub/', '<../Sub/')
   check('mover a nota corrige os links relativos dela', read('Md/Outra/Md origem.md') === mdThere && read('Md/Água (1).md') === '# Parte\n[volta](./Outra/Md%20origem.md)\n' && mdMoved.updated === 2, `${JSON.stringify(mdMoved)} ${JSON.stringify(read('Md/Outra/Md origem.md'))}`)
-  // A nota aberta é lida de novo, com os links novos.
-  await waitFor(`document.querySelector('.cm-editor:not([data-antigo]) .cm-content')`, 'nota relida')
+  // A nota aberta recebe os links novos sem ser desmontada, para quem está escrevendo nela.
+  await t.saved()
+  check('sem desmontar a nota que está na tela', await run(`document.querySelector('.cm-editor').dataset.antigo === '1'`))
   await run(`document.querySelector('.cm-content').focus()`)
   key('End', ['control'])
   await type('!')

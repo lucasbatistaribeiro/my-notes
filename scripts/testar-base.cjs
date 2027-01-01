@@ -770,6 +770,23 @@ testCanvas(async ({ t, run, key, waitFor, tap, doubleTap, boxOf, drag, menu, und
   key('Return')
   check('e Enter abre a página', await soon(() => run(`document.querySelector('header .title')?.textContent === 'Feita'`)))
 
+  // Desfazer numa página que mudou de nome e de pasta depois da mudança
+  await row('Marcas.base')
+  await waitFor(tab('Tabela'), 'a base de marcas')
+  await run(`${tab('Tabela')}.click()`)
+  await namesAre('Feita | Por fazer')
+  await tapCell('Por fazer', 'lido')
+  await has('Marcas/Por fazer.md', 'lido: true')
+  await run(`window.mynotes.move('Marcas/Por fazer.md', 'Marcas/Depois.md')`)
+  await run(`window.mynotes.createFile('Marcas/Por fazer.md')`)
+  await namesAre('Depois | Feita | Por fazer')
+  await undo()
+  check('desfazer acompanha a página que mudou de nome', (await has('Marcas/Depois.md', 'lido: false')) && !(await notices()), `${await notices()} ${read('Marcas/Depois.md')}`)
+  await t.saved()
+  check('sem mexer na que ficou com o nome antigo', read('Marcas/Por fazer.md') === '', read('Marcas/Por fazer.md'))
+  key('y', ['control'])
+  check('e refazer também', await has('Marcas/Depois.md', 'lido: true'))
+
   await row('Errada.base')
   check('uma base com erro avisa e não muda', (await soon(() => run(`document.querySelector('.content .empty')?.textContent.includes('O arquivo não foi alterado')`))) && read('Errada.base') === 'views: 3\n')
 })

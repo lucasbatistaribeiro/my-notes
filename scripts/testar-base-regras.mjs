@@ -182,6 +182,18 @@ await doc.undo()
 check('letras seguidas são um passo só', view().filter.items.length === 0, view().filter)
 check('comentários e opções desconhecidas ficam', written.includes('# minha base') && written.includes('# só livros') && written.includes('novidade: 1') && written.includes('groupBy:'))
 
+// Uma página que muda de nome entre a mudança e o desfazer
+{
+  const memory = {}
+  const moved = new BaseDoc({ text: original, edit() {}, memory })
+  const [first, other] = [moved.follow('P/A.md'), moved.follow('Q/A.md')]
+  memory.moves = [['P/A.md', 'P/B.md'], ['P', 'R']]
+  const late = moved.follow('P/A.md')
+  check('o caminho de uma página acompanha as mudanças de nome e de pasta', first() === 'R/B.md' && first() === 'R/B.md' && other() === 'Q/A.md', [first(), other()])
+  memory.moves.push(['R/B.md', 'C.md'])
+  check('só as que vieram depois dela', first() === 'C.md' && late() === 'P/A.md', [first(), late()])
+}
+
 // Visualizações
 let many = original
 const book = new BaseDoc({ text: original, edit: (get) => (many = get()) })
@@ -387,6 +399,8 @@ const YEAR = { style: 'year', decimals: null }
 check('o formato de ano', formatNumber(-4000, YEAR) === '4000 a.C.' && formatNumber(1500, YEAR) === '1500')
 const chain = new Map([['f0', parseExpression('1')], ...Array.from({ length: 40 }, (_, i) => [`f${i + 1}`, parseExpression(`formula.f${i} + formula.f${i}`)])])
 const chainBegan = Date.now()
+const dayOf = (text) => toText(evaluate(parseExpression(text), scope))
+check('os anos de antes do ano 100 não viram 19xx', evaluate(parseExpression('date("0079-08-24").year'), scope) === 79 && evaluate(parseExpression('(date("0079-08-31") + "6M").year'), scope) === 80 && evaluate(parseExpression('(date("0004-01-31") + "1M").day'), scope) === 29, [dayOf('date("0079-08-24")'), dayOf('date("0079-08-31") + "6M"'), dayOf('date("0004-01-31") + "1M"')])
 check('fórmulas encadeadas são calculadas uma vez cada', evaluate(parseExpression('formula.f40'), { ...scope, formulas: chain }) === 2 ** 40 && Date.now() - chainBegan < 500, Date.now() - chainBegan)
 const heavy = (() => {
   try {

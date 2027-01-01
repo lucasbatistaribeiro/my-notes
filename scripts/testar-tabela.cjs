@@ -163,6 +163,17 @@ async function main() {
   await write('acima')
   check('escrever logo acima não desfaz a tabela', (await soon(() => /acima\n\n\| Nome/.test(read()))) && (await run(`document.querySelectorAll('.lp-row').length`)) === 3, q(read()))
 
+  // Um link escrito letra por letra: no meio dele, o nome passa por uma página que existe
+  await enter(2, 0)
+  const row = `document.querySelectorAll('.lp-row')[2]`
+  await run(`window.row = ${row}; true`)
+  for (const letter of ' [[Manual') await write(letter)
+  await isAt('escrever um link não tira o cursor da célula', '2,0')
+  for (const letter of 'zinho]] fim') await write(letter)
+  check('e o link inteiro fica nela', await soon(() => read().includes('|Rui [[Manualzinho]] fim|1985|') || read().includes('| Rui [[Manualzinho]] fim |')), q(read()))
+  check('sem refazer a linha', await run(`window.row === ${row}`))
+  await keys('Escape')
+
   // Escrever a tabela à mão
   await open('Manual')
   await run(`document.querySelector('.cm-content').focus()`)

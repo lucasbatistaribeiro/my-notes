@@ -20,6 +20,54 @@ function split(raw: string) {
 
 export const toEditor = (raw: string) => (raw.startsWith(BOM) ? raw.slice(1) : raw).replace(/\r\n?/g, '\n')
 
+export interface TextChange {
+  from: number
+  to: number
+  insert: string
+}
+
+/**
+ * Leva para um texto em edição o que mudou dentro das linhas do original, como um link renomeado.
+ * As posições são as do texto em edição. null se a mudança e a edição caem no mesmo trecho, ou se o número de linhas mudou.
+ */
+export function followChanges(before: string, edited: string, after: string): TextChange[] | null {
+  const [old, next] = [before.split('\n'), after.split('\n')]
+  if (old.length !== next.length) return null
+  const shared = (a: string, b: string, limit = Math.min(a.length, b.length)) => {
+    let size = 0
+    while (size < limit && a[size] === b[size]) size++
+    return size
+  }
+  const sharedEnd = (a: string, b: string, limit: number) => {
+    let size = 0
+    while (size < limit && a[a.length - 1 - size] === b[b.length - 1 - size]) size++
+    return size
+  }
+  // O que foi editado fica entre head e o fim que continua igual.
+  const head = shared(before, edited)
+  const tail = before.length - sharedEnd(before, edited, Math.min(before.length, edited.length) - head)
+  const moved = edited.length - before.length
+  // Encostar já é mexer: quem escreve no meio de um link que muda de nome é perguntado.
+  const same = before === edited
+  const changes: TextChange[] = []
+  let at = 0
+  for (const [i, line] of old.entries()) {
+    if (line !== next[i]) {
+      const start = shared(line, next[i])
+      const end = sharedEnd(line, next[i], Math.min(line.length, next[i].length) - start)
+      const [from, to] = [at + start, at + line.length - end]
+      const insert = next[i].slice(start, next[i].length - end)
+      if (to < head || same) changes.push({ from, to, insert })
+      else if (from > tail) changes.push({ from: from + moved, to: to + moved, insert })
+      else return null
+    }
+    at += line.length + 1
+  }
+  return changes
+}
+
+export const applyChanges = (text: string, changes: TextChange[]) => changes.reduceRight((out, { from, to, insert }) => out.slice(0, from) + insert + out.slice(to), text)
+
 /** Junta o texto editado ao original: BOM e quebras das linhas que não mudaram ficam como estavam. */
 export function toFile(original: string, edited: string): string {
   const bom = original.startsWith(BOM) ? BOM : ''

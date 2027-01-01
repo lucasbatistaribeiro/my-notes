@@ -5,7 +5,7 @@ import { currentCompletions } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyField, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
-import { Compartment, EditorState, type Extension, Prec, type StateEffect } from '@codemirror/state'
+import { Compartment, EditorState, type Extension, Prec, type StateEffect, Transaction } from '@codemirror/state'
 import { drawSelection, EditorView, keymap, tooltips } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import { splitNote } from '../vault/cover'
@@ -120,6 +120,8 @@ export function Editor({ file, page, mode = 'edit', zoom = 100, onZoom, preview,
   const modes = useRef({ box: new Compartment(), extensions: (_: PageMode): Extension => [] })
   const latest = useRef({ ...preview, mode, page, onZoom, suggest, attach, onReady, onEdit, onLeave })
   latest.current = { ...preview, mode, page, onZoom, suggest, attach, onReady, onEdit, onLeave }
+  /** O caminho do arquivo que estava aqui antes. */
+  const last = useRef<string | null>(null)
   /** A altura do mouse, quando é a roda que muda o zoom. */
   const wheelAt = useRef<number | null>(null)
 
@@ -260,6 +262,13 @@ export function Editor({ file, page, mode = 'edit', zoom = 100, onZoom, preview,
       state: state.update({ selection: state.selection }).state
     })
     current.current = view
+    file.onFollow = (find) => {
+      const changes = find(view.state.doc.toString())
+      // Fora do histórico: desfazer o que se escreveu não traz o nome antigo de volta.
+      // Sem os filtros: eles desviariam para o corpo um link das propriedades, e recusariam tudo numa página só para ler.
+      if (changes?.length) view.dispatch({ changes, filter: false, annotations: Transaction.addToHistory.of(false) })
+      return changes !== null
+    }
     latest.current.onReady?.({
       file,
       text: () => view.state.doc.toString(),
@@ -279,9 +288,14 @@ export function Editor({ file, page, mode = 'edit', zoom = 100, onZoom, preview,
       addCardImage: () => chooseCardImage(view)
     })
     // Numa nota nova, o título é escrito primeiro. Quem anda pelas abas com as setas continua nelas.
+    // Lida de novo do disco, a página só recebe o foco se ele era dela: senão, o que se escreve na busca iria parar na nota.
+    if (last.current === file.path && document.activeElement !== document.body) return leave
     if (!latest.current.page?.editing && !document.activeElement?.closest('.name-input, [role=tab]:focus-visible')) view.focus()
-    return () => {
+    return leave
+    function leave() {
       latest.current.onReady?.(null)
+      last.current = file.path
+      file.onFollow = null
       file.memory.view = { state: view.state.toJSON({ history: historyField }), scroll: view.scrollSnapshot() } satisfies Memory
       void file.flush()
       view.destroy()

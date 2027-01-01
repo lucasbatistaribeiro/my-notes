@@ -39,6 +39,26 @@ export function MoveDialog({ item, folders, onMove, onClose }: { item: TreeItem;
   )
 }
 
+/** Ao fechar o app com algo que não pôde ser gravado. */
+export function UnsavedDialog({ path, reason, onLeave, onClose }: { path: string; reason: string; onLeave(): void; onClose(): void }) {
+  return (
+    <Dialog title="Fechar sem salvar?" onClose={onClose}>
+      <div className="new-vault">
+        <p>{reason}</p>
+        <Hint>Se você fechar agora, o que escreveu em {titleOf(path)} e ainda não foi salvo se perde.</Hint>
+        <div className="confirm">
+          <button data-focus onClick={onClose}>
+            Voltar
+          </button>
+          <button className="danger" onClick={onLeave}>
+            Fechar sem salvar
+          </button>
+        </div>
+      </div>
+    </Dialog>
+  )
+}
+
 const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
 export function TrashDialog({ onRestore, onClose }: { onRestore(item: TrashItem): Promise<string | null>; onClose(): void }) {

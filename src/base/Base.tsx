@@ -214,20 +214,28 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
     queue.current = result.catch(() => {})
     return result
   }
+  /** Muda sempre estas páginas, mesmo que troquem de nome. Cada uma é conhecida pelo lugar dela na lista. only: só algumas. */
+  const changeSame = (paths: Iterable<string>) => {
+    const places = [...paths].map((path) => doc.follow(path))
+    return (change: (yaml: string, page: number) => string | null, only?: ReadonlyMap<number, unknown>) => {
+      const now = new Map(places.map((path, page) => [path(), page] as const).filter(([, page]) => !only || only.has(page)))
+      return changePages(now.keys(), (yaml, path) => change(yaml, now.get(path)!))
+    }
+  }
   /** Cria e apaga propriedades nas páginas, num passo só. */
   const equalize = ({ differences }: Comparison, changes: Change[]) => {
-    const paths = new Set(changes.flatMap(({ key, decision }) => differences.find((item) => item.key === key)![decision === 'add' ? 'missing' : 'having']))
-    const written = new Map<string, { before: string; after: string }>()
+    const changeAll = changeSame(new Set(changes.flatMap(({ key, decision }) => differences.find((item) => item.key === key)![decision === 'add' ? 'missing' : 'having'])))
+    const written = new Map<number, { before: string; after: string }>()
     return doc.perform({
       redo: () => {
         written.clear()
-        return changePages(paths, (before, path) => {
+        return changeAll((before, page) => {
           const after = applyChanges(before, changes)
-          if (after !== null) written.set(path, { before, after })
+          if (after !== null) written.set(page, { before, after })
           return after
         })
       },
-      undo: () => changePages([...written.keys()], (yaml, path) => revertChanges(yaml, written.get(path)!.before, written.get(path)!.after, changes))
+      undo: () => changeAll((yaml, page) => revertChanges(yaml, written.get(page)!.before, written.get(page)!.after, changes), written)
     })
   }
   const itemOf = (page: PageInfo, key: string) => page.props?.find((item) => item.key === key)
@@ -244,9 +252,10 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
     if (type === 'other') return
     const before = itemOf(page, key)
     if ((blank(before?.value) && blank(value)) || JSON.stringify(before?.value) === JSON.stringify(value)) return
+    const path = doc.follow(page.path)
     await doc.perform({
-      undo: () => changePage(page.path, (yaml) => (before ? putProperty(yaml, key, before.value, before.type as PropertyType) : (removeProperty(yaml, key) ?? yaml))),
-      redo: () => changePage(page.path, (yaml) => putProperty(yaml, key, value, type))
+      undo: () => changePage(path(), (yaml) => (before ? putProperty(yaml, key, before.value, before.type as PropertyType) : (removeProperty(yaml, key) ?? yaml))),
+      redo: () => changePage(path(), (yaml) => putProperty(yaml, key, value, type))
     })
   }
 
@@ -452,23 +461,23 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
       return typeof value === 'number' ? [{ path: page.path, value }] : []
     })
   const divide = (key: string) => {
-    const written = new Map<string, { before: number; after: number }>()
-    const paths = numbersOf(key).map(({ path }) => path)
+    const written = new Map<number, { before: number; after: number }>()
+    const changeAll = changeSame(numbersOf(key).map(({ path }) => path))
     const swap = (from: 'before' | 'after', to: 'before' | 'after') =>
-      changePages([...written.keys()], (yaml, path) => {
-        const step = written.get(path)!
+      changeAll((yaml, page) => {
+        const step = written.get(page)!
         // O que foi escrito depois continua.
         return readProperties(yaml)?.find((item) => item.key === key)?.value === step[from] ? setProperty(yaml, key, step[to], 'number') : yaml
-      })
+      }, written)
     void doc.perform({
       redo: () =>
         written.size
           ? swap('before', 'after')
-          : changePages(paths, (yaml, path) => {
+          : changeAll((yaml, page) => {
               const before = readProperties(yaml)?.find((item) => item.key === key)?.value
               if (typeof before !== 'number') return yaml
               const after = fromPercent(before)
-              written.set(path, { before, after })
+              written.set(page, { before, after })
               return setProperty(yaml, key, after, 'number')
             }),
       undo: () => swap('after', 'before')

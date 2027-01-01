@@ -2,6 +2,7 @@
 import type { UtilityProcess } from 'electron'
 import type { VaultSettings } from '../src/vault/vault-settings'
 import { stopProcess } from './cloud'
+import { requireFolder } from './files'
 import type { IndexerRequest, Reply } from './indexer'
 import type { Observer } from './observe'
 import { currentTheme, setTheme } from './preferences'
@@ -115,8 +116,9 @@ let changes: Promise<unknown> = Promise.resolve()
 /** Uma alteração na pasta por vez. O app espera por elas antes de fechar. */
 export function change<T>(task: (root: string) => Promise<T>): Promise<T> {
   const { root } = currentVault()
-  const result = changes.then(() => {
+  const result = changes.then(async () => {
     if (vault?.root !== root) throw new Error('Cofre fechado')
+    await requireFolder(root)
     return task(root)
   })
   changes = track(result)

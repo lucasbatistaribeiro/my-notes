@@ -85,6 +85,8 @@ export type VaultEvent =
   | { type: 'order'; order: [string, string[]][] }
   /** Enviado antes de qualquer aviso de mudança, para a nota aberta acompanhar o arquivo. */
   | { type: 'moved'; from: string; to: string }
+  /** O próprio app atualizou os links deste arquivo, depois de mover outro. from e to são os hashes de antes e de depois. */
+  | { type: 'relinked'; path: string; from: string; to: string }
   | { type: 'progress'; done: number; total: number }
   | { type: 'ready'; indexed: number; removed: number; total: number; ms: number }
   | { type: 'changed'; paths: string[] }
