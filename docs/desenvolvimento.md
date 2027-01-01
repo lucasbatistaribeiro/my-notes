@@ -61,6 +61,31 @@ As regras do projeto, as convenções de código e as receitas estão em [AGENTS
 - O que aparece em mais de uma área fica em `src/ui`, e os valores de design vêm de `src/theme.css`. Veja [Interface](interface.md) e a [estrutura de pastas](arquitetura.md#estrutura-de-pastas).
 - O app nunca pode mudar um arquivo que a pessoa só abriu, nem gravar por cima de uma mudança feita fora dele.
 
+## O que vai para o cliente e o que é cozinha
+
+**Cliente** é quem instala o app. **Cozinha** é tudo o que usamos para fazer o app e que não chega a essa pessoa.
+
+| Onde | O que tem | Cliente | GitHub |
+|---|---|---|---|
+| `src/`, `electron/` | O código do app | Sim, compilado em `out/` | Sim |
+| `package.json` | O nome, a versão e as dependências | Sim | Sim |
+| `node_modules/` | As bibliotecas | Só as que o app usa | Não |
+| `out/` | O app compilado e as licenças das bibliotecas | Sim | Não |
+| `build/` | O ícone | Só o ícone, dentro do programa | Sim |
+| `electron-builder.yml`, `electron.vite.config.ts` | A receita do instalador e da compilação | Não | Sim |
+| `scripts/` | Testes, medições e ferramentas | Não | Sim |
+| `docs/`, `README.md`, `README.en.md`, `AGENTS.md`, `CLAUDE.md` | Documentação | Não | Sim |
+| `servidor/` | A instalação do servidor de sincronização | Não | Sim |
+| `.github/` | As conferências automáticas do GitHub | Não | Sim |
+| `LICENSE`, `package-lock.json`, `tsconfig.json`, `oxlint.config.mts`, `.npmrc`, `.gitignore`, `.gitattributes` | A licença e as configurações do projeto | Não | Sim |
+| `dist/` | O instalador pronto | É de onde saem os arquivos da release | Não |
+| `planos/` | Planos e ideias | Não | Não, só na máquina |
+| `.tmp/` | Cofres de teste e arquivos provisórios | Não | Não, só na máquina |
+
+- **Na release** vão três arquivos de `dist/`: o instalador, o `.blockmap` e o `latest.yml`. O "Source code" que aparece junto é criado pelo GitHub, com tudo o que está no repositório.
+- **Quem decide o que o cliente recebe** é a lista `files` do `electron-builder.yml`. Uma pasta nova na raiz é cozinha até entrar nela.
+- **O repositório é público.** Um arquivo de cozinha no Git não chega ao cliente, mas qualquer pessoa pode ler. O que é pessoal fica em `planos/` ou fora do projeto.
+
 ## Instalador
 
 `npm run instalador` cria `dist/my-notes-<versão>-instalador.exe`, com cerca de 115 MB.

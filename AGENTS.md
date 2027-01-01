@@ -56,6 +56,8 @@ As baterias são `regras`, `unidade`, `app`, `arquivos`, `editor`, `escrita`, `a
 | `docs` | Documentação para quem usa e para quem desenvolve | |
 | `planos` | Planos e ideias. Fora do Git | |
 
+Só `src` e `electron` chegam a quem instala o app. O resto é cozinha: serve para desenvolver, testar e publicar. A lista completa está em [docs/desenvolvimento.md](docs/desenvolvimento.md#o-que-vai-para-o-cliente-e-o-que-é-cozinha).
+
 Regras de dependência:
 
 - Só `src/main.tsx` importa `src/app`.
