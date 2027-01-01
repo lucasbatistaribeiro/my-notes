@@ -46,7 +46,7 @@
 .card.sticky .cm-scroller { padding: var(--inset-l) 0 var(--inset-2xl); }
 .card.sticky .cm-content { padding: 0 var(--inset-l) !important; }
 .text-editor { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.text-style select { min-height: 0; padding: var(--inset-xs) var(--inset-s); font-size: var(--type-body-m); line-height: var(--type-body-m-line); background: none; }
+.text-style select { min-height: 0; padding: var(--inset-xs) var(--inset-s); font-size: var(--type-body-m); line-height: var(--type-body-m-line); background: none; border-color: transparent; }
 .text-style select:enabled:hover { background: var(--hover); }
 .item-bar .color { display: flex; align-items: center; gap: var(--gap-xxs); padding: var(--inset-xs) var(--inset-xs) var(--inset-xs) var(--inset-s); color: var(--muted); }
 .item-bar .color span { width: var(--icon-large); height: var(--icon-large); border: var(--border) solid var(--group); border-radius: var(--radius-round); }

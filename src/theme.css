@@ -19,6 +19,7 @@
   --board: light-dark(var(--gray-100), var(--gray-7));
   --side: light-dark(var(--gray-97), var(--gray-4));
   --field: light-dark(var(--gray-93), var(--gray-14));
+  --field-line: light-dark(var(--gray-57), var(--gray-51));
   --line: light-dark(var(--gray-91), var(--gray-21));
   --text: light-dark(var(--gray-9), var(--gray-95));
   --muted: light-dark(var(--gray-42), var(--gray-64));
@@ -60,7 +61,7 @@
   --road-line: light-dark(var(--gray-86), var(--gray-24));
   --road-tick: light-dark(var(--gray-69), var(--gray-51));
   --road-edge: light-dark(var(--gray-51), var(--gray-79));
-  --road-year: light-dark(var(--gray-57), var(--gray-57));
+  --road-year: light-dark(var(--gray-42), var(--gray-57));
   /* Sobre a folha de um PDF, clara nos dois temas: a seleção, o link, o que a busca achou e o achado da vez. */
   --paper-select: var(--blue-28);
   --paper-link: var(--blue-12);

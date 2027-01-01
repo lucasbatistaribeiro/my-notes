@@ -80,7 +80,7 @@
 .note-card { width: var(--popup-width); padding: var(--inset-s); font: var(--type-body-m)/var(--type-body-m-line) var(--ui); color: var(--text); }
 .note-card > div:first-child { display: flex; align-items: center; gap: var(--gap-xxs); margin-bottom: var(--gap-s); }
 .note-card > div:first-child > :last-child { display: grid; place-content: center; width: var(--row-height); height: var(--row-height); margin-left: auto; padding: 0; color: var(--muted); }
-.note-card .cm-editor { max-height: var(--popup-height); background: var(--field); border: var(--border) solid var(--pop-line); border-radius: var(--radius-control); outline: none; height: auto; }
+.note-card .cm-editor { max-height: var(--popup-height); background: var(--field); border: var(--border) solid var(--field-line); border-radius: var(--radius-control); outline: none; height: auto; }
 .note-card .cm-editor.cm-focused { border-color: var(--muted); }
 .note-card .cm-scroller { container-type: normal; padding: var(--inset-s) var(--inset-s); font: inherit !important; line-height: inherit !important; }
 .note-card .cm-content { max-width: none; margin: 0 !important; padding: 0 !important; }
@@ -98,7 +98,7 @@
 .link-bar span { max-width: var(--popup-narrow); padding: 0 var(--inset-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .link-form { display: grid; gap: var(--gap-m); width: var(--popup-width); padding: var(--inset-m); font: var(--type-body-m)/var(--type-body-m-line) var(--ui); color: var(--text); }
 .link-form label { display: grid; gap: var(--gap-xs); font-size: var(--type-body-s); line-height: var(--type-body-s-line); color: var(--muted); }
-.link-form input { width: 100%; padding: var(--inset-xs) var(--inset-s); font: var(--type-body-m)/var(--type-body-m-line) var(--ui); color: var(--text); background: var(--field); border: var(--border) solid var(--pop-line); border-radius: var(--radius-control); outline: none; }
-.link-form input:focus { border-color: var(--muted); }
+.link-form input { width: 100%; padding: var(--inset-xs) var(--inset-s); font: var(--type-body-m)/var(--type-body-m-line) var(--ui); color: var(--text); background: var(--field); border: var(--border) solid var(--field-line); border-radius: var(--radius-control); outline: none; }
+.link-form input:focus { border-color: var(--accent); box-shadow: inset 0 0 0 var(--border) var(--accent); }
 .link-form div { display: flex; justify-content: flex-end; gap: var(--gap-s); }
 .link-form .primary { color: var(--on-accent); background: var(--accent); }

@@ -43,7 +43,7 @@
 .menu [aria-checked='true']::after { content: '✓'; float: right; margin-left: var(--gap-l); }
 /* As listas de escolha, com a mesma aparência do menu. Continuam nativas: teclado e leitor de tela funcionam. */
 select, select::picker(select) { appearance: base-select; }
-select { display: inline-flex; align-items: center; gap: var(--gap-s); min-width: 0; min-height: var(--control-height); padding: var(--inset-xs) var(--inset-m); overflow: hidden; font: inherit; color: inherit; white-space: nowrap; background: var(--field); border: 0; border-radius: var(--radius-control); cursor: pointer; }
+select { display: inline-flex; align-items: center; gap: var(--gap-s); min-width: 0; min-height: var(--control-height); padding: var(--inset-xs) var(--inset-m); overflow: hidden; font: inherit; color: inherit; white-space: nowrap; background: var(--field); border: var(--border) solid var(--field-line); border-radius: var(--radius-control); cursor: pointer; }
 select:enabled:hover { background: var(--strong); }
 select::picker-icon { content: ''; flex: none; width: var(--grip); height: var(--grip); margin: calc(-1 * var(--gap-xs)) var(--gap-xxs) 0 auto; border: solid currentColor; border-width: 0 var(--border-thick) var(--border-thick) 0; opacity: var(--opacity-soft); transform: rotate(45deg); }
 select::picker(select) { min-width: max(anchor-size(self-inline), var(--field-medium)); max-height: min(var(--popup-height), 45vh); margin: var(--gap-xs) 0; position-try-order: normal; padding: var(--inset-xs); overflow-y: auto; font: var(--type-body-m)/var(--type-body-m-line) var(--ui); color: var(--text); background: var(--pop); border: var(--border) solid var(--pop-line); border-radius: var(--radius-card); box-shadow: var(--shadow-pop); }
@@ -83,7 +83,7 @@ dialog[open]::backdrop { opacity: 1; }
 .dialog { display: flex; flex-direction: column; gap: var(--gap-m); max-height: calc(70vh - var(--border-thick)); padding: var(--inset-l); }
 .dialog-title { display: flex; align-items: center; justify-content: space-between; }
 .dialog h2 { margin: 0; font-size: var(--type-title-m); line-height: var(--type-title-m-line); }
-.dialog form input { width: 100%; font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-control); padding: var(--inset-s) var(--inset-m); }
+.dialog form input { width: 100%; font: inherit; color: inherit; background: var(--field); border: var(--border) solid var(--field-line); border-radius: var(--radius-control); padding: var(--inset-s) var(--inset-m); }
 .dialog-list { overflow-y: auto; min-height: var(--control-xlarge); }
 .dialog-list > button { display: block; width: 100%; text-align: left; }
 .settings { overflow-y: auto; padding-right: var(--inset-s); }
@@ -125,6 +125,7 @@ dialog[open]::backdrop { opacity: 1; }
 .picker-list > button:hover { background: none; }
 .picker-list > [aria-selected='true'], .picker-list > [aria-selected='true']:hover { background: var(--strong); }
 .picker-list small { flex: 0 1 auto; color: var(--muted); }
+.picker-list > [aria-selected='true'] small { color: var(--text-soft); }
 .picker-list .hint { margin: var(--gap-s) var(--gap-m); }
 .chip { display: inline-flex; align-items: center; border-radius: var(--radius-small); padding: 0 var(--inset-s); font-size: var(--type-body-m); line-height: var(--type-body-m-line); color: var(--text); }
 /* O x aparece por cima da ponta, para a etiqueta não mudar de largura. */
@@ -144,8 +145,8 @@ dialog[open]::backdrop { opacity: 1; }
 .options .chip { min-width: 0; overflow-wrap: anywhere; }
 .option-single { display: flex; width: 100%; margin-top: var(--gap-xs); padding: var(--inset-s); color: var(--muted); text-align: left; }
 .option-form { display: flex; flex-direction: column; gap: var(--gap-s); padding: var(--inset-xs); }
-.option-form input { min-height: var(--control-small); padding: 0 var(--inset-s); font: inherit; color: inherit; background: var(--field); border: var(--border) solid var(--line); border-radius: var(--radius-control); outline: none; }
-.option-form input:focus { border-color: var(--accent); }
+.option-form input { min-height: var(--control-small); padding: 0 var(--inset-s); font: inherit; color: inherit; background: var(--field); border: var(--border) solid var(--field-line); border-radius: var(--radius-control); outline: none; }
+.option-form input:focus { border-color: var(--accent); box-shadow: inset 0 0 0 var(--border) var(--accent); }
 .option-form .problem { margin: 0; }
 .option-list { flex: 1; min-height: var(--control-xlarge); overflow-y: auto; }
 .option-item { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-xs); padding: var(--inset-xxs) var(--inset-xs); border-radius: var(--radius-control); }

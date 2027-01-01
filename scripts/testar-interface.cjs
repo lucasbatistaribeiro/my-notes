@@ -314,6 +314,27 @@ async function main() {
   check('com o menu aberto, a linha dele fica marcada', await run(`document.querySelectorAll('.row.selected').length === 1`))
   key('Escape')
   check('e depois, não', await soon(() => run(`!document.querySelector('.menu') && ![...document.querySelectorAll('.row.selected')].some((r) => r.textContent === 'Pasta')`)))
+  // O foco volta para quem abriu o menu, e nas abas ele anda junto com a escolha
+  const modeButton = `document.querySelector('.page-mode')`
+  if (await run(`!!${modeButton}`)) {
+    await run(`${modeButton}.focus(), ${modeButton}.click()`)
+    await waitFor(`document.activeElement?.closest('.menu')`, 'foco no menu')
+    key('Escape')
+    check('Esc fecha o menu e o foco volta para o botão', await soon(() => run(`!document.querySelector('.menu') && document.activeElement === ${modeButton}`)))
+  }
+  key('t', ['control'])
+  await waitFor(`document.querySelectorAll('.tab').length > 1`, 'outra aba')
+  key('Escape')
+  const tabNow = `document.querySelector('.tab[aria-selected=true]')`
+  await run(`${tabNow}.focus()`)
+  const tabWas = await run(`${tabNow}.textContent`)
+  key('Left')
+  check('a seta troca a aba e leva o foco junto', await soon(() => run(`${tabNow}.textContent !== ${q(tabWas)} && document.activeElement === ${tabNow}`)), await run(`document.activeElement.outerHTML.slice(0, 200)`))
+  key('Right')
+  await soon(() => run(`${tabNow}.textContent === ${q(tabWas)}`))
+  key('w', ['control'])
+  // A nota que volta pede o foco quando termina de abrir.
+  await waitFor(`document.activeElement?.matches('.cm-content')`, 'nota aberta de novo')
   const tools = await run(`[...document.querySelectorAll('.toolbar button')].map((b) => b.ariaLabel).join()`)
   check('o painel tem todas as ações', tools === 'Nova nota,Novo canvas,Nova timeline,Nova base,Nova pasta,Recolher tudo', tools)
   check('numa linha só', await run(`new Set([...document.querySelectorAll('.toolbar button')].map((b) => b.getBoundingClientRect().top)).size === 1`))

@@ -48,6 +48,7 @@ Para mudar um cinza em todo lugar, mude a primitiva. Para mudar a cor de uma coi
 | `--pop`, `--pop-line` | O fundo e a borda do que flutua: menus, dicas, avisos |
 | `--code` | O fundo de um bloco de código |
 | `--warn` | O fundo de um aviso |
+| `--field-line` | A borda de um campo ou seletor. Tem contraste de 3 para 1 com o fundo |
 | `--line` | Linhas e bordas |
 | `--text` | O texto |
 | `--muted` | Texto secundário, ícones e legendas |
@@ -319,9 +320,9 @@ Todos em [`src/ui`](../src/ui). O estilo deles fica em `ui.css` e, o dos cartõe
 
 | Componente | Quando usar |
 |---|---|
-| `Menu` | O menu do app: itens, separadores e listas de cores |
+| `Menu` | O menu do app: itens, separadores e listas de cores. Ao fechar, o foco volta para quem o abriu |
 | `openMenu` | Abre o mesmo menu a partir de fora do React, como no editor de texto |
-| `Dialog` | Uma janela sobre o app, com título e botões |
+| `Dialog` | Uma janela sobre o app, com título e botões. Com `under`, abre embaixo do botão, sem escurecer o resto |
 | `PageDialog` | Uma página sobre a janela inteira. `Esc` fecha |
 | `FilePicker` | Escolher um arquivo do cofre |
 | `QuickOpen`, `CommandPalette` | A abertura rápida e a paleta de comandos |

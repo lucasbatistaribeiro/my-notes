@@ -274,8 +274,8 @@ export function Editor({ file, page, mode = 'edit', zoom = 100, onZoom, preview,
       addCover: () => chooseCover(view),
       addCardImage: () => chooseCardImage(view)
     })
-    // Numa nota nova, o título é escrito primeiro.
-    if (!latest.current.page?.editing && !document.activeElement?.closest('.name-input')) view.focus()
+    // Numa nota nova, o título é escrito primeiro. Quem anda pelas abas com as setas continua nelas.
+    if (!latest.current.page?.editing && !document.activeElement?.closest('.name-input, [role=tab]:focus-visible')) view.focus()
     return () => {
       latest.current.onReady?.(null)
       file.memory.view = { state: view.state.toJSON({ history: historyField }), scroll: view.scrollSnapshot() } satisfies Memory

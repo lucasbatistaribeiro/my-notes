@@ -88,10 +88,10 @@ dialog:has(.base-shown) { width: var(--popup-width); }
 .base-rule > input { flex: 1; min-width: var(--field-small); }
 .base-rule > .muted { flex: 1; }
 .base-rule > .problem { width: 100%; margin: 0; }
-.base-rules input { height: var(--control-height); font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-control); padding: 0 var(--inset-m); }
+.base-rules input { height: var(--control-height); font: inherit; color: inherit; background: var(--field); border: var(--border) solid var(--field-line); border-radius: var(--radius-control); padding: 0 var(--inset-m); }
 .base-rules .base-code { font: var(--type-body-m)/var(--type-body-m-line) var(--mono); }
 .base-formula > input { width: 100%; }
-.base-formula textarea { width: 100%; field-sizing: content; min-height: var(--field-small); max-height: 40vh; resize: none; font: var(--type-body-m)/var(--type-body-m-line) var(--mono); color: inherit; background: var(--field); border: 0; border-radius: var(--radius-control); padding: var(--inset-s) var(--inset-m); }
+.base-formula textarea { width: 100%; field-sizing: content; min-height: var(--field-small); max-height: 40vh; resize: none; font: var(--type-body-m)/var(--type-body-m-line) var(--mono); color: inherit; background: var(--field); border: var(--border) solid var(--field-line); border-radius: var(--radius-control); padding: var(--inset-s) var(--inset-m); }
 .base-formula .base-rule > select { flex: 1; min-width: 0; }
 .base-trial { width: 100%; min-height: var(--control-tiny); }
 .base-trial p { margin: 0; overflow-wrap: anywhere; }
@@ -106,7 +106,7 @@ dialog:has(.base-shown) { width: var(--popup-width); }
 .base-choice:hover { background: var(--hover); }
 .base-choice .ellipsis { flex: 1; }
 .base-choice input { width: var(--icon); height: var(--icon); accent-color: var(--accent); }
-.base-find { flex: none; height: var(--control-height); font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-control); padding: 0 var(--inset-m); }
+.base-find { flex: none; height: var(--control-height); font: inherit; color: inherit; background: var(--field); border: var(--border) solid var(--field-line); border-radius: var(--radius-control); padding: 0 var(--inset-m); }
 .base-pick { display: flex; flex-direction: column; height: 44vh; min-height: 0; }
 .base-pick .list { padding: 0; }
 .base-pick .base-choice { height: var(--control-small); }
