@@ -16,6 +16,8 @@ export interface TimelineItem {
   startKey?: string
   /** null: sem fim. */
   endKey?: string | null
+  /** O id da base que trouxe a página. Sem ele, ela foi adicionada sozinha ou por uma pasta. */
+  base?: string
   [extra: string]: unknown
 }
 /** Um período marcado na pista, como "Era espacial, de 1957 a 1975". */
@@ -31,13 +33,22 @@ export interface TimelineMark {
   background?: boolean
   [extra: string]: unknown
 }
+/** Uma base que já trouxe páginas para cá. */
+export interface TimelineBase {
+  id: string
+  file: string
+  /** As propriedades que os cartões das páginas dela não mostram. Uma propriedade nova aparece. */
+  hiddenProps?: string[]
+  [extra: string]: unknown
+}
 export interface TimelineData {
   nodes: TimelineItem[]
+  bases?: TimelineBase[]
   marks?: TimelineMark[]
   /** As propriedades que têm a data. Sem elas, o app procura pelos nomes mais comuns. */
   startKey?: string
   endKey?: string
-  /** As propriedades que os cartões não mostram. Uma propriedade nova aparece. */
+  /** O mesmo que o de uma base, para as páginas que não vieram de nenhuma. */
   hiddenProps?: string[]
   [extra: string]: unknown
 }

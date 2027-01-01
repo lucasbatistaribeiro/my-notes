@@ -4,6 +4,7 @@ import type { PageInfo } from '../platform'
 import { PropertyIcon } from '../ui/PropertyInput'
 import { cardImageOf, coverOf } from '../vault/cover'
 import type { Property } from '../vault/properties'
+import type { TimelineBase } from './timeline-doc'
 
 type Prop = Pick<Property, 'key' | 'type'>
 
@@ -21,12 +22,16 @@ export function propsOf(pages: Iterable<PageInfo | null>): Prop[] {
 /** O arquivo pode ter sido escrito à mão. */
 export const hiddenIn = (value: unknown): string[] => (Array.isArray(value) ? value.filter((key) => typeof key === 'string') : [])
 
+/** As bases guardadas na timeline, sem o que não der para entender. */
+export const basesIn = (value: unknown): TimelineBase[] => (Array.isArray(value) ? value.filter((base) => typeof base?.id === 'string' && typeof base.file === 'string') : [])
+
 interface Props {
+  title?: string
   props: Prop[]
   hidden: string[]
   onChange(hidden: string[]): void
 }
-export function PropsChoice({ props, hidden, onChange }: Props) {
+export function PropsChoice({ title: name = 'Propriedades nos cartões', props, hidden, onChange }: Props) {
   const title = useId()
   const keys = props.map(({ key }) => key)
   const all = !keys.some((key) => hidden.includes(key))
@@ -35,7 +40,9 @@ export function PropsChoice({ props, hidden, onChange }: Props) {
   return (
     <div className="time-props" role="group" aria-labelledby={title}>
       <div>
-        <span id={title}>Propriedades nos cartões</span>
+        <span id={title} className="ellipsis">
+          {name}
+        </span>
         <button type="button" onClick={() => onChange(all ? [...others, ...keys] : others)}>
           {all ? 'Ocultar todas' : 'Mostrar todas'}
         </button>

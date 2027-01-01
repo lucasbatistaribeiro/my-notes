@@ -59,6 +59,9 @@ dialog:has(.time-live)::backdrop { background: transparent; }
 .time-props > :first-child { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--gap-xs); }
 .time-props > :first-child > button { color: var(--muted); }
 .time-props > :first-child > button:hover { color: var(--text); }
+.time-props + .time-props { margin-top: var(--gap-s); }
+.settings .time-choices { max-height: none; }
+.time-props > :first-child > button { flex: none; }
 .settings > .time-props { padding: var(--inset-s) var(--inset-l) var(--inset-m); background: var(--field); border-radius: var(--radius-card); }
 .time-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--gap-m); max-height: var(--popup-height); overflow-y: auto; margin: 0 calc(-1 * var(--inset-xs)); padding: 0 var(--inset-xs); }
 .time-props .time-choices > label { display: flex; flex-direction: row; align-items: center; gap: var(--gap-s); min-height: var(--row-height); cursor: pointer; }
