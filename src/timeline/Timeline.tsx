@@ -771,7 +771,9 @@ function Timeline({ file, files, recent, openFile, readNote, resolve, showMenu, 
                 onContextMenu={(event) => cardMenu(event, entry)}
               >
                 <div className="time-face">
-                  <PageCard entry={entry} text={texts.get(entry.path)} />
+                  <div className="time-mirror">
+                    <PageCard entry={entry} text={texts.get(entry.path)} />
+                  </div>
                 </div>
               </div>
             )

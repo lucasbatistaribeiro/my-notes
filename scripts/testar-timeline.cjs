@@ -87,10 +87,12 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   await calm()
   const arrow = await run(`(() => {
     const face = document.querySelector('.time-card.selected .time-face')
-    const [back, front] = ['::before', '::after'].map((p) => getComputedStyle(face, p))
-    return { line: back.borderTopColor, card: getComputedStyle(face.querySelector('.card')).outlineColor, spare: parseFloat(back.borderTopWidth) - (parseFloat(front.top) + parseFloat(front.height) - face.offsetHeight) }
+    const mirror = face.querySelector('.time-mirror')
+    const [back, front] = [getComputedStyle(face, '::before'), getComputedStyle(mirror, '::after')]
+    return { line: back.borderTopColor, card: getComputedStyle(face).outlineColor, mirrored: getComputedStyle(mirror).webkitBoxReflect, inside: [mirror, ...mirror.querySelectorAll('*')].some((e) => getComputedStyle(e).outlineStyle !== 'none'), outside: getComputedStyle(face).webkitBoxReflect, spare: parseFloat(back.borderTopWidth) - (parseFloat(front.top) + parseFloat(front.height) - face.offsetHeight) }
   })()`)
   check('o contorno do cartão selecionado segue pela seta', arrow.line === arrow.card && arrow.spare >= 3, JSON.stringify(arrow))
+  check('e não aparece no reflexo', arrow.mirrored !== 'none' && arrow.outside === 'none' && !arrow.inside, JSON.stringify(arrow))
   // A cor não muda do cartão até a seta, em nenhum tamanho.
   const seam = async () => {
     const spots = await run(`[...document.querySelectorAll('.time-card')].map((card) => { const r = card.querySelector('.time-face').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.bottom, k: r.width / 400, top: document.elementFromPoint(r.x + r.width / 2, r.bottom - 3)?.closest('.time-card') === card } }).filter(({ top, k }) => top && k > 0.35)`)
