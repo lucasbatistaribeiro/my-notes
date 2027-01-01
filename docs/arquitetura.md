@@ -75,6 +75,7 @@ Design/
 └── .mynotes/
     ├── settings.json       # tema, fonte, pasta de anexos, opções das listas e outras preferências
     ├── aparencia.json      # o quadrado do cofre na barra: degradê, cor ou uma cópia pequena da imagem
+    ├── ordem.json          # a ordem da árvore
     └── trash/              # lixeira do cofre
 ```
 
@@ -127,6 +128,108 @@ As datas são gravadas no formato `AAAA-MM-DD` e mostradas como `DD/MM/AAAA`. Mu
 | `group` | Grupo de cartões |
 
 Campos que o app não conhece são mantidos ao salvar.
+
+### Timeline
+
+Um `.timeline` é um JSON com a lista de páginas, como num canvas. Não há posições: o lugar de cada página vem da data.
+
+```json
+{
+  "nodes": [
+    { "id": "a1", "type": "file", "file": "01 Biografias/Michael Thonet.md" },
+    { "id": "b2", "type": "file", "file": "Cadeira nº 14.md", "date": "1859", "end": "c. 1930" }
+  ],
+  "marks": [
+    { "id": "m1", "name": "Revolução Industrial", "color": "3", "start": "1760", "end": "1840" }
+  ],
+  "startKey": "nascimento",
+  "endKey": "morte"
+}
+```
+
+| Campo | Significado |
+|---|---|
+| `nodes[].date`, `nodes[].end` | Datas escritas à mão. Valem mais que as da página |
+| `nodes[].startKey`, `nodes[].endKey` | As propriedades com a data desta página, quando ela veio de uma base. `endKey` com `null` é sem fim |
+| `startKey`, `endKey` | As propriedades com a data, para a timeline toda. Sem elas, o app procura nomes comuns, como `data` e `nascimento` |
+| `marks` | As marcações: um período com nome |
+| `marks[].color` | A cor, com os mesmos valores dos post-its: um número de `1` a `6` ou um código como `#b9d4ff` |
+| `marks[].end` | Sem ele, a marcação é só uma linha com o nome |
+| `marks[].background` | `false` tira o fundo colorido |
+
+As datas aceitam o que a tela aceita: `1796`, `07/1796`, `1796-07-02`, `44 a.C.` e `c. 1300`. Campos desconhecidos são mantidos.
+
+### Base
+
+Um `.base` é um YAML que partiu do formato do Obsidian. Ele guarda só a pergunta: as páginas continuam nos arquivos delas.
+
+```yaml
+filters:
+  and:
+    - file.inFolder("01 Biografias")
+formulas:
+  idade: morte.year - nascimento.year
+properties:
+  nascimento:
+    displayName: Nasceu em
+    type: date
+  preco:
+    type: number
+    format: BRL
+    decimals: 2
+views:
+  - type: table
+    name: Todos
+    order: [file.name, nascimento, formula.idade]
+    sort:
+      - property: nascimento
+        direction: ASC
+    columnSize:
+      file.name: 280
+  - type: cards
+    name: Retratos
+    order: [file.name, tipo]
+    filters:
+      and:
+        - tipo == "biografia"
+    image: note.foto
+    imageFit: contain
+```
+
+| Campo | Significado |
+|---|---|
+| `filters` | Quais páginas entram. Os grupos são `and`, `or` e `not`, e podem ficar um dentro do outro. Na raiz, vale para a base toda |
+| `formulas` | As colunas calculadas |
+| `properties` | Por propriedade: o nome na tela (`displayName`), o tipo (`type`) e, nos números, `format` e `decimals` |
+| `views[].type` | `table` ou `cards` |
+| `views[].order` | As colunas, na ordem |
+| `views[].sort` | A ordem das linhas, com `ASC` ou `DESC` |
+| `views[].filters`, `views[].limit` | Filtros e número máximo de páginas só desta visualização |
+| `views[].columnSize` | A largura das colunas, em pixels |
+| `views[].image`, `imageFit`, `imageAspectRatio`, `cardSize` | Nos cards: a propriedade da imagem, `contain` para não cortar, a altura dividida pela largura e a menor largura |
+
+- **Nomes das colunas:** `file.` é algo do arquivo, como `file.name`, `formula.` é uma fórmula, e o resto é uma propriedade da página. `note.status` e `status` são a mesma.
+- **Tipos:** `text`, `list`, `number`, `check` e `date`. O tipo fica guardado porque uma propriedade nova ainda não tem valor em nenhuma página.
+- **Formatos de número:** `grouped`, `percent`, `year`, `BRL`, `USD`, `EUR` e `GBP`. Sem `format`, o número aparece como está.
+- **Cada mudança mexe só no trecho dela.** Comentários e opções que o app não conhece continuam no arquivo.
+- O agrupamento (`groupBy`), os resumos (`summaries`) e outros tipos de visualização do Obsidian são mantidos no arquivo, e a tela avisa que não os mostra.
+- As opções de uma lista não ficam na base. Elas valem para o cofre inteiro e estão em `settings.json`.
+
+### Ordem da árvore
+
+`.mynotes/ordem.json` guarda a ordem que a pessoa escolheu, uma lista de nomes por pasta. A raiz do cofre é a pasta com nome vazio.
+
+```json
+{
+  "": ["Início.md", "01 Biografias", "00 Inbox"],
+  "01 Biografias": ["Michael Thonet.md", "Alvar Aalto.md"]
+}
+```
+
+- Uma pasta fora do arquivo aparece em ordem de nome, com as subpastas primeiro.
+- Um item que ainda não está na lista é novo e fica em cima.
+- Ao gravar, o app lê o arquivo de novo e troca só as pastas que mudaram neste computador. Assim, a ordem vinda de outro não se perde.
+- Com o arquivo pela metade ou com erro, a ordem da tela não muda.
 
 ## Índices
 
@@ -294,6 +397,7 @@ my-notes/
 │   ├── handlers/            # o que a tela pode pedir: cofres, arquivos, app e nuvem
 │   └── sync/                # o motor da sincronização
 ├── scripts/                 # testes, medições e ferramentas
+├── servidor/                # instala o servidor de sincronização numa VPS
 └── docs/                    # esta documentação
 ```
 

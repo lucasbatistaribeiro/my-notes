@@ -239,6 +239,7 @@ O app instalado se atualiza sozinho.
 | `Ctrl+N` | Nova nota |
 | `Ctrl+T` / `Ctrl+W` | Nova aba / fechar aba |
 | `Ctrl+Shift+T` | Reabrir aba fechada |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Próxima aba / aba anterior |
 | `Alt+←` / `Alt+→` | Voltar / avançar |
 | `Ctrl+Z` / `Ctrl+Y` | Desfazer / refazer |
 | `Ctrl` com `+`, `-` ou `0` | Zoom da página; fora de uma página, do app inteiro |
