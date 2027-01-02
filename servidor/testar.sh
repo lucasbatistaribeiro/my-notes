@@ -75,6 +75,43 @@ novo="$APP_USUARIO:$APP_SENHA"
 confere 'o aparelho perdido não entra mais' "$(pede "$app" "$url/$V/file_2")" 401
 confere 'com a senha nova, entra' "$(pede "$novo" "$url/$V/file_2")" 200
 
+# A troca de senha para no meio, em cada pedido ao CouchDB. Com dois cofres, um deles já pode ter mudado.
+W="vault_$(cat /proc/sys/kernel/random/uuid)"
+confere 'um segundo cofre' "$(pede "$admin" -X PUT "$url/$W")" 201
+confere 'liberado para o app' "$(pede "$admin" -X PUT "${json[@]}" -d "{\"members\":{\"names\":[\"$APP_USUARIO\"]}}" "$url/$W/_security")" 200
+mkdir -p /tmp/falso
+docker_real=$(command -v docker)
+cat >/tmp/falso/docker <<FIM
+#!/usr/bin/env bash
+if [[ "\$*" == *' exec '* ]]; then
+  n=\$((\$(cat /tmp/falso/pedidos) + 1)); echo \$n >/tmp/falso/pedidos
+  [ \$n -lt "\$PARA_EM" ] || exit 1
+fi
+exec $docker_real "\$@"
+FIM
+chmod +x /tmp/falso/docker
+paradas=0 sem_acesso=0
+for parada in $(seq 1 30); do
+  velho="$APP_USUARIO:$APP_SENHA"
+  echo 0 >/tmp/falso/pedidos
+  if PARA_EM=$parada PATH="/tmp/falso:$PATH" bash "$aqui/instalar.sh" trocar-senha >/dev/null 2>&1; then break; fi
+  paradas=$((paradas + 1))
+  # shellcheck disable=SC1091
+  . /opt/my-notes/.env
+  for cofre in "$V" "$W"; do [ "$(pede "$APP_USUARIO:$APP_SENHA" "$url/$cofre")" = 200 ] || sem_acesso=$((sem_acesso + 1)); done
+  bash "$aqui/instalar.sh" trocar-senha >/dev/null || falhas=$((falhas + 1))
+  # shellcheck disable=SC1091
+  . /opt/my-notes/.env
+  for cofre in "$V" "$W"; do [ "$(pede "$APP_USUARIO:$APP_SENHA" "$url/$cofre")" = 200 ] || sem_acesso=$((sem_acesso + 1)); done
+  [ "$(pede "$velho" "$url/$V")" = 401 ] || sem_acesso=$((sem_acesso + 1))
+done
+[ "$paradas" -ge 5 ]; confere "a troca de senha para no meio em $paradas pontos" $? 0
+confere 'e nenhum cofre fica sem acesso, nem o aparelho perdido continua entrando' "$sem_acesso" 0
+[ ! -e /opt/my-notes/troca-de-senha ]; confere 'e não sobra nada da troca' $? 0
+# shellcheck disable=SC1091
+. /opt/my-notes/.env
+novo="$APP_USUARIO:$APP_SENHA"
+
 echo | bash "$aqui/instalar.sh" voltar /tmp/copia.tar.gz >/dev/null 2>&1; confere 'sem confirmar, nada volta' $? 1
 echo sim | bash "$aqui/instalar.sh" voltar /tmp/copia.tar.gz || falhas=$((falhas + 1))
 confere 'a cópia volta, com a senha nova' "$(pede "$novo" "$url/$V/file_2")" 200

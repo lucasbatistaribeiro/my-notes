@@ -2,6 +2,7 @@
 import { join } from 'node:path'
 import { app, BrowserWindow, Menu, shell } from 'electron'
 import type { UpdateState, VaultEvent } from '../src/platform/types'
+import { opensOutside } from '../src/vault/names'
 import { rememberWindow, windowButtons, windowColor, windowPlace } from './preferences'
 import { textMenu } from './spelling'
 import { hidden } from './startup'
@@ -58,7 +59,7 @@ export function createWindow() {
   win.on('close', () => rememberWindow(win!))
   textMenu(win)
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
+    if (opensOutside(url)) void shell.openExternal(url)
     return { action: 'deny' }
   })
   win.webContents.on('will-navigate', (event) => event.preventDefault())

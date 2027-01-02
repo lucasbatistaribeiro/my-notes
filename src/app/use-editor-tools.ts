@@ -9,7 +9,7 @@ import type { MenuState } from '../ui/Menu'
 import type { OpenFile } from '../ui/open-file'
 import { findPaths, toEntries } from '../vault/find'
 import { LinkResolver } from '../vault/links'
-import { baseOf, isBase, joinPath, kindOf, opensInApp, plain, viewOnly } from '../vault/names'
+import { baseOf, isBase, joinPath, kindOf, opensInApp, opensOutside, plain, viewOnly } from '../vault/names'
 import { outline } from '../vault/outline'
 import { toEditor } from '../vault/text'
 import type { FileActions } from './use-file-actions'
@@ -63,7 +63,7 @@ export function useEditorTools({ files, folders, recent, newNotesFolder, file, s
       linkExists: (target: string) => target.trim().startsWith('#') || links.resolve(target) !== null,
       openTag: searchTag,
       openLink: (target: string, newTab: boolean) => {
-        if (/^https?:\/\//i.test(target)) return void window.open(target)
+        if (opensOutside(target)) return void window.open(target)
         const [name, heading] = [target.split('#')[0], target.split('#').at(-1)!.trim()]
         const path = name.trim() ? links.resolve(name) : shown.current?.path
         if (path) {

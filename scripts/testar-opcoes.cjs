@@ -254,6 +254,27 @@ testCanvas(async ({ t, run, key, waitFor, tap, drag, boxOf, undo, frame }) => {
   check('a janela também liga "só uma opção por página"', await soon(() => saved().single === true), saved().single)
   key('Escape')
   await gone()
+
+  // Duas trocas de nome seguidas, com muitas páginas
+  await t.saved()
+  const quick = settings()
+  quick.propertyLists.Nota.options = [{ name: 'Um' }]
+  writeFileSync(join(vault, '.mynotes/settings.json'), JSON.stringify(quick))
+  const many = Array.from({ length: 120 }, (_, i) => `Livros/n${i}.md`)
+  for (const path of many) writeFileSync(join(vault, path), '---\nNota: [Um]\n---\n')
+  await soon(() => run(`window.mynotes.pages().then((all) => all.filter((p) => p.props?.some((i) => i.key === 'Nota' && i.value?.[0] === 'Um')).length === 120)`))
+  await press(`[...document.querySelectorAll('.base-head button')].find((b) => b.textContent.includes('Nota'))`)
+  await t.click('Editar opções…')
+  await waitFor(inDialog('Nome de Um'), 'a opção')
+  for (const [from, to] of [['Um', 'Dois'], ['Dois', 'Três']]) {
+    await waitFor(`(() => { const e = ${inDialog(`Nome de ${from}`)}; e?.focus(); e?.select(); return !!e })()`, from)
+    await type(to)
+    key('Return')
+  }
+  const left = () => many.filter((path) => read(path) !== '---\nNota: [Três]\n---\n')
+  check('renomear duas vezes seguidas leva todas as páginas ao último nome', (await soon(() => !left().length)) || (await soon(() => !left().length)) || (await soon(() => !left().length)), `${left().length} ${read(left()[0] ?? many[0])}`)
+  key('Escape')
+  await gone()
   await t.saved()
   await frame()
 })

@@ -20,12 +20,15 @@ const check = (name, ok, detail = '') => {
 
 // Fica entre o aparelho e o servidor, para simular a rede.
 async function network(target) {
-  const net = { online: true, dropReplies: 0, pattern: null }
+  const net = { online: true, dropReplies: 0, pattern: null, slow: null, hang: null }
   const server = createServer((req, res) => {
     if (!net.online) return req.socket.destroy()
     const chunks = []
     req.on('data', (chunk) => chunks.push(chunk))
-    req.on('end', () => {
+    req.on('end', async () => {
+      const what = `${req.method} ${req.url}`
+      if (net.hang?.test(what)) return
+      if (net.slow?.pattern.test(what)) await new Promise((done) => setTimeout(done, net.slow.ms))
       const up = httpRequest(target + req.url, { method: req.method, headers: req.headers }, (reply) => {
         // O servidor já gravou, mas a resposta não volta.
         if (net.dropReplies > 0 && net.pattern.test(`${req.method} ${req.url}`)) {
@@ -401,7 +404,7 @@ const tests = {
     await sameEverywhere('apagar em um durante o envio do outro não perde a edição', [pc, cel], () => cel.read('Nota.md') === 'um\neditado aqui\n')
   },
 
-  async 'proteções'() {
+  async 'proteções do motor'() {
     const [pc, cel] = await vault()
     for (let i = 0; i < 30; i++) pc.write(`${i}.md`, `nota ${i}\n`)
     await pc.sync()
@@ -758,6 +761,233 @@ const tests = {
     check('confirmado, um cofre pequeno pode ser esvaziado', !cel.names().length, cel.names())
   },
 
+  async 'sumiço sem resposta'() {
+    const names = ['A.md', 'B.md', 'C.md']
+    const start = async () => {
+      const devices = await vault()
+      for (const name of names) devices[0].write(name, `${name}\n`)
+      await settle(devices)
+      return devices
+    }
+    const [pc, cel] = await start()
+    for (const name of names) pc.remove(name)
+    check('o cofre que some inteiro pergunta', (await fails(pc.sync())) === 'mass-delete')
+    pc.write('A.md', 'A.md\n')
+    await pc.engine.stop()
+    pc.connect()
+    const again = await pc.sync().catch((error) => error)
+    check('um arquivo que volta antes da resposta não responde por ela, nem ao reabrir o app', again.kind === 'mass-delete' && again.count === 2, again)
+    await cel.sync()
+    check('e o outro aparelho continua com tudo', cel.names().join() === names.join(), cel.names())
+    for (const name of names) pc.write(name, `${name}\n`)
+    await pc.sync()
+    pc.remove('B.md')
+    await pc.sync()
+    await cel.sync()
+    check('se todos voltam, a pergunta acaba, e apagar um volta a ser comum', cel.names().join() === 'A.md,C.md', cel.names())
+
+    // A permissão vale para o sumiço perguntado, e não para o próximo.
+    const [pc2, cel2] = await start()
+    for (const name of names) pc2.remove(name)
+    await fails(pc2.sync())
+    pc2.engine.approveDelete(3)
+    pc2.net.online = false
+    await fails(pc2.sync())
+    for (const name of names) pc2.write(name, `${name}\n`)
+    await fails(pc2.sync())
+    for (const name of names) pc2.remove(name)
+    pc2.net.online = true
+    check('uma permissão que falhou não vale para outro sumiço', (await fails(pc2.sync())) === 'mass-delete')
+    pc2.engine.approveDelete(3)
+    pc2.net.online = false
+    await fails(pc2.sync())
+    pc2.net.online = true
+    await pc2.sync()
+    await cel2.sync()
+    check('mas vale para o mesmo, quando a internet volta', !cel2.names().length, cel2.names())
+  },
+
+  async 'pastas com maiúsculas diferentes'() {
+    const [pc, cel] = await vault()
+    const lower = (device) => JSON.stringify(Object.entries(device.files()).map(([name, text]) => [name.toLowerCase(), text]).sort())
+    const quiet = async (name, test = () => true) => {
+      const still = await settle([pc, cel])
+      check(name, still && lower(pc) === lower(cel) && test(), { still, pc: pc.names(), cel: cel.names() })
+    }
+    pc.write('Projetos/a.md', 'a\n')
+    cel.write('projetos/b.md', 'b\n')
+    await quiet('Projetos e projetos não se renomeiam sem parar', () => pc.names().join() === 'Projetos/a.md,Projetos/b.md' && cel.names().join() === 'projetos/a.md,projetos/b.md')
+    pc.write('Projetos/b.md', 'b do pc\n')
+    cel.write('projetos/a.md', 'a do celular\n')
+    await quiet('editar continua chegando, sem mexer no nome das pastas', () => pc.names()[0] === 'Projetos/a.md' && cel.names()[0] === 'projetos/a.md' && pc.read('Projetos/a.md') === 'a do celular\n')
+    pc.rename('Projetos', 'provisória')
+    pc.rename('provisória', 'PROJETOS')
+    await quiet('renomear a pasta de propósito chega ao outro', () => cel.names().join() === 'PROJETOS/a.md,PROJETOS/b.md')
+    cel.rename('PROJETOS/a.md', 'PROJETOS/A.md')
+    await quiet('e um arquivo só de maiúsculas também', () => pc.names().join() === 'PROJETOS/A.md,PROJETOS/b.md')
+  },
+
+  async 'arquivo em uso'() {
+    const [pc, cel] = await vault()
+    for (const name of ['Planilha.xlsx', 'Recebida.xlsx', 'Nota.md']) pc.write(name, `${name} 1\n`)
+    await settle([pc, cel])
+    // Como faz o Excel: ninguém mais lê nem grava enquanto ele está com o arquivo.
+    const hold = async (device, names) => {
+      const list = names.map((name) => `'${device.path(name)}'`).join()
+      const child = spawn('powershell.exe', ['-NoProfile', '-Command', `$f = ${list} | ForEach-Object { [IO.File]::Open($_, 'Open', 'ReadWrite', 'None') }; 'pronto'; [Console]::In.ReadLine(); $f | ForEach-Object { $_.Close() }`], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] })
+      await new Promise((done) => child.stdout.once('data', done))
+      return () => new Promise((done) => (child.once('exit', done), child.stdin.end('\n')))
+    }
+    cel.write('Recebida.xlsx', 'Recebida.xlsx 2\n')
+    cel.write('Nota.md', 'do celular\n')
+    await cel.sync()
+    pc.write('Planilha.xlsx', 'Planilha.xlsx 2\n')
+    pc.write('Outra.md', 'outra\n')
+    const free = await hold(pc, ['Planilha.xlsx', 'Recebida.xlsx'])
+    const report = await pc.sync().catch((error) => error)
+    await cel.sync()
+    check('um arquivo em uso não para os outros', pc.read('Nota.md') === 'do celular\n' && cel.read('Outra.md') === 'outra\n', report.message ?? report)
+    check('e aparece na lista dos que ficaram de fora', ['Planilha.xlsx', 'Recebida.xlsx'].every((name) => report.problems?.some(({ path, reason }) => path === name && /em uso/.test(reason))), report)
+    await free()
+    await sameEverywhere('liberado, ele envia e recebe o que faltava', [pc, cel], () => cel.read('Planilha.xlsx') === 'Planilha.xlsx 2\n' && pc.read('Recebida.xlsx') === 'Recebida.xlsx 2\n' && pc.names().length === 4)
+
+    // Renomeado enquanto está em uso, ele não pode parecer apagado.
+    pc.rename('Planilha.xlsx', 'Contas.xlsx')
+    const release = await hold(pc, ['Contas.xlsx'])
+    await pc.sync()
+    await cel.sync()
+    check('renomeado e em uso, não some do outro aparelho', cel.read('Planilha.xlsx') !== null, cel.names())
+    await release()
+    await sameEverywhere('e o nome novo chega depois', [pc, cel], () => cel.names().includes('Contas.xlsx') && cel.names().length === 4)
+
+    // Sem ninguém avisar que ele foi liberado.
+    await pc.engine.stop()
+    const seen = []
+    pc.engine = new SyncEngine(pc.root, pc.state, new Couch(pc.url, couch.app.user, couch.app.password), (status) => seen.push(status))
+    pc.write('Contas.xlsx', 'contas 3\n')
+    const last = await hold(pc, ['Contas.xlsx'])
+    void pc.engine.start()
+    await until(() => seen.at(-1)?.report?.problems.length)
+    await last()
+    check('o app tenta de novo sozinho', (await until(() => seen.at(-1)?.state === 'synced' && !seen.at(-1).report.problems.length, 20_000)) < 20_000, seen.at(-1))
+    await cel.sync()
+    check('e envia', cel.read('Contas.xlsx') === 'contas 3\n')
+  },
+
+  async 'arquivo com o nome de uma pasta'() {
+    for (const order of [[0, 1], [1, 0]]) {
+      const devices = await vault(['pc', 'celular', 'novo'])
+      const [pc, cel, novo] = devices
+      pc.write('docs', 'arquivo sem extensão\n')
+      cel.write('docs/x.md', 'x\n')
+      cel.write('docs/sub/y.md', 'y\n')
+      for (const i of order) await devices[i].sync()
+      await sameEverywhere(`um arquivo docs e uma pasta docs ficam nos dois (${order})`, [pc, cel], () => pc.read('docs/x.md') === 'x\n' && pc.names().length === 3 && Object.values(pc.files()).some((text) => text.startsWith('arquivo')))
+      await novo.sync()
+      check('e um aparelho novo recebe os dois', !equal(pc, novo).length, novo.names())
+    }
+    const [pc, cel] = await vault()
+    pc.write('docs/x.md', 'x\n')
+    pc.write('Fica.md', 'fica\n')
+    await settle([pc, cel])
+    pc.remove('docs/x.md')
+    rmSync(pc.path('docs'), { recursive: true })
+    pc.write('docs', 'agora é arquivo\n')
+    await sameEverywhere('trocar a pasta por um arquivo chega ao outro', [pc, cel], () => cel.names().join() === 'Fica.md,docs')
+  },
+
+  async 'nome longo demais'() {
+    const [pc, cel] = await vault()
+    pc.write('Nota.md', 'texto da nota\n')
+    pc.write('Fica.md', 'fica\n')
+    await settle([pc, cel])
+    const long = `${'n'.repeat(210)}.md`
+    pc.rename('Nota.md', long)
+    const report = await pc.sync()
+    await cel.sync()
+    check('renomear no Explorador para um nome longo demais não apaga a nota no outro', cel.read('Nota.md') === 'texto da nota\n' && report.problems.some(({ path }) => path === long), { report, cel: cel.names() })
+    pc.write(long, 'texto da nota\neditado\n')
+    await pc.sync()
+    await cel.sync()
+    const still = await pc.sync()
+    check('as edições continuam chegando, com o nome de antes', cel.read('Nota.md') === 'texto da nota\neditado\n' && !still.sent, still)
+    cel.write('Nota.md', 'texto da nota\neditado\nlá\n')
+    await cel.sync()
+    await pc.sync()
+    check('e as de lá também', pc.read(long) === 'texto da nota\neditado\nlá\n', pc.names())
+    pc.rename(long, 'Curta.md')
+    await sameEverywhere('com um nome aceito, tudo volta ao normal', [pc, cel], () => cel.names().join() === 'Curta.md,Fica.md')
+  },
+
+  async 'acentos gravados de dois jeitos'() {
+    for (const [mine, theirs] of [['NFC', 'NFD'], ['NFD', 'NFC']]) {
+      const [pc, cel] = await vault()
+      pc.write('Ação.md'.normalize(mine), 'do pc\n')
+      cel.write('Ação.md'.normalize(theirs), 'do mac\n')
+      const quiet = await settle([cel, pc])
+      const texts = (device) => Object.values(device.files()).sort().join('')
+      check(`o mesmo nome com o acento gravado de dois jeitos (${mine}) guarda os dois textos nos dois`, quiet && texts(pc) === 'do mac\ndo pc\n' && texts(cel) === texts(pc), { quiet, pc: pc.files(), cel: cel.files() })
+      const name = cel.names().find((name) => cel.read(name) === 'do mac\n')
+      cel.write(name, 'do mac, editado\n')
+      await settle([cel, pc])
+      check('e as edições chegam, sem cópias', texts(pc) === 'do mac, editado\ndo pc\n', pc.files())
+    }
+  },
+
+  async 'internet lenta'() {
+    const [pc, cel] = await vault()
+    const impatient = async (device) => {
+      await device.engine.stop()
+      device.engine = new SyncEngine(device.root, device.state, new Couch(device.url, couch.app.user, couch.app.password, 1500))
+    }
+    await impatient(pc)
+    await impatient(cel)
+    pc.write('Anexo.bin', randomBytes(3_000_000))
+    pc.write('Nota.md', 'pequena\n')
+    await pc.engine.couch.instance()
+    pc.net.slow = { pattern: /PUT .*file_/, ms: 5000 }
+    const sending = pc.sync()
+    await new Promise((done) => setTimeout(done, 2500))
+    await cel.sync()
+    check('um anexo grande não segura as notas', cel.names().join() === 'Nota.md', cel.names())
+    const error = await fails(sending)
+    check('e termina, mesmo demorando mais que o limite de um pedido comum', error === null, error)
+    cel.net.slow = { pattern: /conteudo/, ms: 5000 }
+    check('receber também', (await fails(cel.sync())) === null && !equal(pc, cel).length)
+    pc.write('Anexo.bin', randomBytes(3_000_000))
+    pc.net.slow = null
+    pc.net.hang = /file_|GET .*vault$/
+    await pc.engine.couch.instance().catch(() => {})
+    pc.net.hang = /PUT .*file_/
+    const from = performance.now()
+    const stuck = pc.sync()
+    setTimeout(() => (pc.net.hang = /./), 1000)
+    check('se o servidor para de responder, desiste', (await fails(stuck)) === 'offline' && performance.now() - from < 15_000, String(performance.now() - from))
+    pc.net.hang = null
+    await sameEverywhere('e depois envia', [pc, cel])
+  },
+
+  async 'servidor devolvido pelo painel'() {
+    const [pc, cel] = await vault()
+    pc.write('Nota.md', 'primeira\n')
+    pc.write('Igual.md', 'igual\n')
+    await settle([pc, cel])
+    const { rows } = await couch.request('GET', `/${pc.vault}/_all_docs?include_docs=true`)
+    pc.write('Nota.md', 'segunda\n')
+    await settle([pc, cel])
+    pc.write('Nova.md', 'nova\n')
+    await settle([pc, cel])
+    // Uma cópia inteira da VPS: nem o número do cofre muda.
+    await couch.request('DELETE', `/${pc.vault}`)
+    await couch.request('PUT', `/${pc.vault}`)
+    await couch.request('PUT', `/${pc.vault}/_security`, { admins: { names: [], roles: [] }, members: { names: [couch.app.user], roles: [] } })
+    await couch.request('POST', `/${pc.vault}/_bulk_docs`, { new_edits: false, docs: rows.map(({ doc }) => doc) })
+    await sameEverywhere('se o servidor volta no tempo sem avisar, os aparelhos percebem', [pc, cel])
+    const { rows: now } = await couch.request('GET', `/${pc.vault}/_all_docs?include_docs=true`)
+    const there = now.filter(({ id }) => id.startsWith('file_')).map(({ doc }) => doc.content).sort()
+    check('e ele recebe de volta o que tinha perdido, sem repetir', there.join('') === 'igual\nnova\nprimeira\nsegunda\n', there)
+  },
+
   async 'versão do servidor'() {
     const [pc, cel] = await vault()
     pc.write('Nota.md', 'um\n')
@@ -813,6 +1043,8 @@ const tests = {
     pc.remove('Apagada.md')
     await settle([pc, cel])
     // O mesmo que "instalar.sh voltar": os documentos de antes, com as revisões de antes, e outro número no cofre.
+    // As cópias são feitas em minutos diferentes, e a hora entra no nome delas.
+    utimesSync(cel.path('Nota.md'), new Date(), new Date(Date.now() - 600_000))
     await couch.request('DELETE', `/${pc.vault}`)
     await couch.request('PUT', `/${pc.vault}`)
     await couch.request('PUT', `/${pc.vault}/_security`, { admins: { names: [], roles: [] }, members: { names: [couch.app.user], roles: [] } })
@@ -820,6 +1052,7 @@ const tests = {
     await sameEverywhere('com uma cópia antiga no servidor, os aparelhos ficam iguais', [pc, cel])
     const texts = pc.names().map((name) => pc.read(name))
     check('e nenhum texto se perde', ['primeira\n', 'segunda, depois da cópia\n', 'nova\n', 'igual\n'].every((text) => texts.includes(text)) && texts.filter((text) => text === 'igual\n').length === 1, pc.files())
+    check('nem aparece duas vezes', new Set(texts).size === texts.length, pc.files())
   },
 
   async 'sumiço'() {
@@ -957,8 +1190,8 @@ const tests = {
   }
 }
 
-/** Três aparelhos fazem coisas aleatórias, com quedas de rede. No fim, todos iguais e nenhum texto perdido. */
-async function random(seed) {
+/** Três aparelhos fazem coisas aleatórias, com quedas de rede. No fim, todos iguais e nenhum texto perdido. tricky: cada um escreve as pastas de um jeito, e há arquivos com o nome delas. */
+async function random(seed, tricky = false) {
   let value = seed
   const next = (max) => {
     value = (Math.imul(value, 1664525) + 1013904223) >>> 0
@@ -978,14 +1211,17 @@ async function random(seed) {
     const device = devices[next(3)]
     const names = device.names()
     const name = names[next(names.length)]
-    const folder = ['', 'P/', 'Q/'][next(3)]
+    const folder = ['', tricky && device.name === 'b' ? 'p/' : 'P/', 'Q/'][next(3)]
+    // Só cria onde o próprio Windows deixaria.
+    const fits = (path) => !names.some((other) => `${other}/`.toLowerCase().startsWith(`${path}/`.toLowerCase()) || `${path}/`.toLowerCase().startsWith(`${other}/`.toLowerCase())) && !(existsSync(device.path(path)) && !names.includes(path))
+    const pick = () => (tricky && !next(5) ? 'Q' : `${folder}Nota ${next(6)}.md`)
     const action = next(10)
     trace(log.at(-1) ?? 'início')
     log.push(`${step} ${device.name} ${action} ${name}`)
     if (action < 2 || !name) {
       const mark = `#${++token}#`
-      const path = `${folder}Nota ${next(6)}.md`
-      if (names.includes(path)) continue
+      const path = pick()
+      if (names.includes(path) || !fits(path)) continue
       device.write(path, `${mark}\n\nmeio\n\nfim\n`)
       written.add(mark)
     } else if (action < 5) {
@@ -995,8 +1231,8 @@ async function random(seed) {
       device.write(name, lines.join('\n'))
       written.add(mark)
     } else if (action === 5) {
-      const path = `${folder}Nota ${next(6)}.md`
-      if (!names.includes(path)) device.rename(name, path)
+      const path = pick()
+      if (!names.includes(path) && fits(path)) device.rename(name, path)
     } else if (action === 6 && next(2)) {
       for (const mark of tokens(device.read(name))) removed.add(mark)
       device.remove(name)
@@ -1012,11 +1248,13 @@ async function random(seed) {
   }
   const quiet = await settle(devices, { allowMassDelete: true })
   trace('fim')
-  const different = [equal(devices[0], devices[1]), equal(devices[0], devices[2])].flat()
+  // As maiúsculas das pastas podem continuar as de cada aparelho.
+  const shape = (device) => JSON.stringify(Object.entries(device.files()).map(([name, text]) => [tricky ? name.toLowerCase() : name, text]).sort())
+  const different = devices.slice(1).filter((device) => shape(device) !== shape(devices[0])).flatMap((device) => equal(devices[0], device))
   const kept = new Set(Object.values(devices[0].files()).flatMap(tokens))
   const lost = [...written].filter((mark) => !kept.has(mark) && !removed.has(mark))
   const ok = quiet && !different.length && !lost.length
-  if (!ok) console.log(`semente ${seed}`, { quiet, different, lost, names: devices.map((d) => d.names()) }, log.join('\n'))
+  if (!ok) console.log(`semente ${seed}${tricky ? ' com nomes parecidos' : ''}`, { quiet, different, lost, names: devices.map((d) => d.names()) }, log.join('\n'))
   for (const mark of lost) {
     let before = ''
     for (const { what, files } of history) {
@@ -1041,14 +1279,14 @@ try {
     const first = Number(process.argv[3] ?? 1)
     const total = Number(process.argv[4] ?? 24)
     const results = []
-    const seeds = Array.from({ length: total }, (_, i) => first + i)
+    const seeds = Array.from({ length: total }, (_, i) => first + i).flatMap((seed) => [[seed, false], [seed, true]])
     await Promise.all(
       Array.from({ length: 4 }, async () => {
-        for (let seed; (seed = seeds.shift()) !== undefined; ) results.push(await random(seed).catch((e) => (console.log(`semente ${seed}`, e.stack), { ok: false, written: 0 })))
+        for (let seed; (seed = seeds.shift()) !== undefined; ) results.push(await random(...seed).catch((e) => (console.log(`semente ${seed}`, e.stack), { ok: false, written: 0 })))
       })
     )
     const texts = results.reduce((sum, r) => sum + r.written, 0)
-    check(`${total} sequências aleatórias em 3 aparelhos: iguais no fim, nenhum de ${texts} textos perdido`, results.every((r) => r.ok), `${results.filter((r) => !r.ok).length} com problema`)
+    check(`${results.length} sequências aleatórias em 3 aparelhos: iguais no fim, nenhum de ${texts} textos perdido`, results.every((r) => r.ok), `${results.filter((r) => !r.ok).length} com problema`)
   }
 } finally {
   await Promise.all([...engines].map((device) => device.engine.stop().catch(() => {})))

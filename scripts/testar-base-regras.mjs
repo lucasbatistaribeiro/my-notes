@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { rolldown } from 'rolldown'
+import { parse } from 'yaml'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const out = mkdtempSync(join(tmpdir(), 'my-notes-regras-'))
@@ -23,7 +24,7 @@ const bundle = await rolldown({
   ]
 })
 await bundle.write({ file: join(out, 'regras.mjs'), format: 'esm' })
-const { palettes, parseExpression, evaluate, toText, passes, readFilter, readCondition, writeCondition, sourceOf, withSource, demands, BaseDoc, parseBase, LinkResolver, LinkUpdater, changeNote, putProperty, readSearch, folderIn, withFolder, tryColumn, imageIn, compare, applyChanges, revertChanges, formatNumber, toPercent, fromPercent, sorted, rowKeeper, shownAt, typesOf, yearsOf, storedYear, parseMoment, textOf, validLook, makeGradient, lookOf, lookCss } = await import(
+const { palettes, parseExpression, evaluate, toText, passes, readFilter, readCondition, writeCondition, sourceOf, withShared, withSource, demands, BaseDoc, parseBase, LinkResolver, LinkUpdater, changeNote, putProperty, readSearch, folderIn, withFolder, tryColumn, imageIn, compare, applyChanges, revertChanges, formatNumber, toPercent, fromPercent, sorted, rowKeeper, shownAt, typesOf, yearsOf, storedYear, parseMoment, textOf, validLook, makeGradient, lookOf, lookCss } = await import(
   pathToFileURL(join(out, 'regras.mjs')).href
 )
 rmSync(out, { recursive: true, force: true })
@@ -266,6 +267,17 @@ const errors = ['- a\n', 'views: 3\n', 'a: [1\n', 'filters:\n  xor: []\n', 'view
 })
 check('um arquivo errado dá erro', errors.every(Boolean), errors)
 
+// Textos procurados em outros tipos, e contas sem resultado
+const mixedProblems = new Map()
+const numbered = { ...scope, page: page('n.md', [prop('preço', 'number', 42), prop('feito', 'check', true), prop('quando', 'date', '2026-01-31'), prop('itens', 'list', ['abc', 'def'])]) }
+const passing = (text) => passes({ join: 'and', items: [text] }, numbered, mixedProblems)
+check('"contém" vale também quando a página tem um número ou uma data', !passing('note["preço"].contains("x")') && passing('note["preço"].contains("4")') && passing('!note["preço"].contains("x")') && !passing('quando.contains("2025")') && passing('quando.startsWith("2026")') && !passing('feito.contains("x")') && !passing('itens.startsWith("x")') && !passing('itens.contains("ab")') && !mixedProblems.size, [...mixedProblems])
+check('dividir por zero fica vazio', ['0 / 0', '5 / 0', '-5 / 0', '5 % 0'].every((text) => evaluate(parseExpression(text), scope) === null))
+const ratio = { ...scope, formulas: new Map([['r', parseExpression('a / b')]]) }
+const ratios = [[0, 0], [6, 2], [0, 0], [2, 2], [1, 0], [4, 2]].map(([a, b], i) => ({ ...ratio, page: page(`${i}.md`, [prop('a', 'number', a), prop('b', 'number', b)]) }))
+check('e não mistura a ordem', sorted(ratios, [{ id: 'formula.r', down: false }]).map(({ page }) => page.path[0]).join('') === '351024', sorted(ratios, [{ id: 'formula.r', down: false }]).map(({ page }) => page.path[0]).join(''))
+check('um número que não é número, escrito na página, conta como vazio', evaluate(parseExpression('a.isEmpty()'), { ...scope, page: page('x.md', [prop('a', 'number', NaN)]) }) === true)
+
 // Renomear uma pasta
 const updater = new LinkUpdater(['Livros/A.md', 'Outra/B.md'], 'Livros', 'Estante')
 check('renomear a pasta corrige o filtro', updater.base('- file.inFolder("Livros")\n- file.inFolder(\'Livros/Bons\')\n- "file.inFolder(\\"Livros\\")"\n- file.inFolder("Livrosx")\n') ===  '- file.inFolder("Estante")\n- file.inFolder(\'Estante/Bons\')\n- "file.inFolder(\\"Estante\\")"\n- file.inFolder("Livrosx")\n')
@@ -285,6 +297,26 @@ const lets = (chosen, item) => passes(onlyPicks(chosen), { ...scope, page: item 
 check('passam as escolhidas e as das pastas', lets(picks, duna) && lets(picks, frank) && !lets({ folders: [], pages: ['Outra.md', 'E.md'] }, duna) && !lets({ folders: ['Livro', 'Outros'], pages: [] }, duna))
 const paged = new LinkUpdater(['Livros/A.md'], 'Livros/A.md', "Livros/D'Arc.md")
 check('renomear uma página corrige a escolha', paged.base(`- file.path == "Livros/A.md"\n- 'file.path == "Livros/A.md"'\n- file.path == "Livros/AB.md"\n`) === `- file.path == "Livros/D'Arc.md"\n- 'file.path == "Livros/D''Arc.md"'\n- file.path == "Livros/AB.md"\n`, paged.base(`- file.path == "Livros/A.md"\n- 'file.path == "Livros/A.md"'\n`))
+const water = new LinkUpdater(['Copa/A.md'], 'Copa', "Copa d'água")
+const cup = water.base(`- file.inFolder("Copa")\n- 'file.inFolder("Copa")' # um\n- "file.inFolder(\\"Copa\\")"\n- file.inFolder('Copa/Sub')\n- >-\n  file.inFolder("Copa")\n- file.hasLink("x")\n`)
+check('um apóstrofo no nome novo não esvazia a base', cup === `- file.inFolder("Copa d'água")\n- 'file.inFolder("Copa d''água")' # um\n- "file.inFolder(\\"Copa d'água\\")"\n- file.inFolder("Copa d'água/Sub")\n- >-\n  file.inFolder("Copa d'água")\n- file.hasLink("x")\n`, cup)
+const hashed = new LinkUpdater(['Copa/A.md'], 'Copa', 'Copa #1: nova').base('- file.inFolder("Copa")\n')
+check('nem um sinal que o YAML leria de outro jeito', parse(hashed)[0] === 'file.inFolder("Copa #1: nova")', hashed)
+check('uma base com erro fica como está', water.base('a: [1\nb: file.inFolder("Copa")\n') === 'a: [1\nb: file.inFolder("Copa")\n')
+
+// Filtros da base toda, com a origem à parte
+const origin = readFilter({ and: ['file.ext == "md"', 'file.inFolder("Livros")'] })
+const tag = (text) => ({ join: 'and', items: text ? [`file.hasTag("${text}")`] : [] })
+let typed = origin
+let last = { join: 'and', items: [] }
+for (const text of ['b', 'bo', 'bom', 'bo']) [typed, last] = [withShared(typed, last, tag(text)), tag(text)]
+check('escrever uma tag no filtro da base guarda só a última', JSON.stringify(typed.items) === '["file.ext == \\"md\\"","file.inFolder(\\"Livros\\")","file.hasTag(\\"bo\\")"]', typed)
+const twice = withShared(withShared(origin, tag(''), { join: 'and', items: ['file.inFolder("Livros")'] }), { join: 'and', items: ['file.inFolder("Livros")'] }, tag(''))
+check('repetir a pasta da origem e tirar não muda a origem', JSON.stringify(twice) === JSON.stringify(origin), twice)
+const either = { join: 'or', items: ['nota > 1', 'nota < 0'] }
+const joined = withShared(origin, tag(''), either)
+check('trocar o jeito de juntar mantém a origem', JSON.stringify(joined.items.at(-1)) === JSON.stringify(either) && JSON.stringify(withShared(joined, either, tag('x')).items) === JSON.stringify([...origin.items, 'file.hasTag("x")']), joined)
+
 check('renomear a pasta também', updater.base('- file.path == "Livros/A.md"\n') === '- file.path == "Estante/A.md"\n')
 
 // Propriedades diferentes

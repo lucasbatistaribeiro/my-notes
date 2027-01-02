@@ -6,13 +6,13 @@
  * versões são juntadas neste aparelho.
  */
 import { randomUUID } from 'node:crypto'
-import { mkdir, readdir, rm, stat } from 'node:fs/promises'
-import { dirname, extname, join } from 'node:path'
+import { mkdir, readdir, realpath, rename, rm, rmdir, stat } from 'node:fs/promises'
+import { dirname, extname, join, relative, sep } from 'node:path'
 import { ATTACHMENT, type Couch, type FileKind, type RemoteFile, SyncError, type SyncErrorKind } from '../../src/sync/couch'
 import { mergeCanvas, mergeText } from '../../src/sync/merge'
-import { invalidPath, isBase, isBoard, isNote } from '../../src/vault/names'
+import { baseOf, conflictOf, folderOf, invalidPath, isBase, isBoard, isNote, joinPath } from '../../src/vault/names'
 import { setBirths } from '../birth'
-import { isTemp, readIfExists, renameWithRetry, replaceFile, resolveInVault, sha } from '../files'
+import { isTemp, missing, readIfExists, renameWithRetry, replaceFile, resolveInVault, sha } from '../files'
 import { moveToTrash } from '../vault-files'
 import { syncConfig } from './config'
 import { keyOf, type Row, SyncState } from './state'
@@ -54,6 +54,12 @@ interface Local extends Found {
   hash: string
 }
 
+/** Um arquivo daqui que mudou. */
+interface Entry {
+  id: string
+  size: number
+}
+
 interface Outgoing {
   doc: RemoteFile
   local: Local | null
@@ -85,6 +91,18 @@ async function inParallel<T>(items: T[], task: (item: T) => Promise<void>) {
   if (failed) throw failed.reason
 }
 
+/** Outro programa está com o arquivo, ou o Windows não deixa mexer nele. */
+const isBusy = (error: unknown) => ['EBUSY', 'EPERM', 'EACCES'].includes((error as NodeJS.ErrnoException)?.code ?? '')
+const BUSY_WAIT = 2000
+const nfc = (path: string) => path.normalize('NFC')
+/** Nada a enviar sobre o nome. */
+const placeKept = ({ path, remotePath, kept }: Row) => path === remotePath || path === kept
+/** O Windows aceita o mesmo nome acentuado gravado de dois jeitos, e cada sistema prefere um. */
+function spellings(path: string): Set<string> {
+  const forms = (text: string) => [text, nfc(text), text.normalize('NFD')]
+  return new Set(forms(folderOf(path)).flatMap((folder) => forms(baseOf(path)).map((name) => joinPath(folder, name))))
+}
+
 /** O arquivo mudou enquanto era sincronizado. Basta refazer. */
 class Changed extends Error {}
 
@@ -95,6 +113,8 @@ export class SyncEngine {
   private stopped = false
   private wake: (() => void) | null = null
   private poked = false
+  /** Algum arquivo ficou para depois, porque outro programa estava com ele. */
+  private busy = false
 
   constructor(
     private readonly root: string,
@@ -115,19 +135,22 @@ export class SyncEngine {
   /** Mantém o cofre sincronizado até stop(). */
   async start() {
     let delay = 1000
+    let wait = BUSY_WAIT
     let failed = false
     while (!this.stopped) {
       this.poked = false
       let next: (signal: AbortSignal) => Promise<unknown>
       try {
         // Um erro continua na tela até dar certo.
-        if (!failed) this.onStatus({ state: 'syncing' })
-        const report = await this.syncOnce({ allowMassDelete: this.approved })
-        this.approved = 0
+        if (!failed && !this.busy) this.onStatus({ state: 'syncing' })
+        const report = await this.syncOnce()
         failed = false
         this.onStatus({ state: 'synced', report })
         delay = 1000
-        next = (signal) => this.couch.waitForChange(this.state.get('seq') ?? '0', signal)
+        wait = this.busy ? Math.min(wait * 2, 60_000) : BUSY_WAIT
+        // Ninguém avisa quando um arquivo é liberado.
+        const until = this.busy ? [AbortSignal.timeout(wait)] : []
+        next = (signal) => this.couch.waitForChange(this.state.get('seq') ?? '0', AbortSignal.any([signal, ...until]))
       } catch (error) {
         const offline = error instanceof SyncError && error.kind === 'offline'
         const { kind, count } = error instanceof SyncError ? error : { kind: undefined, count: 0 }
@@ -156,11 +179,17 @@ export class SyncEngine {
     this.wake?.()
   }
 
-  private approved = 0
+  /** Os arquivos que a pessoa deixou apagar no servidor. */
+  private readonly approved = new Set<string>()
 
-  /** Aceita que até count arquivos que sumiram daqui sejam apagados no servidor. Se sumirem mais, pergunta de novo. */
+  private ids(key: 'asked' | 'waiting'): Set<string> {
+    return new Set(JSON.parse(this.state.get(key) ?? '[]') as string[])
+  }
+
+  /** Aceita que os count arquivos da pergunta sejam apagados no servidor. Se já forem outros, pergunta de novo. */
   approveDelete(count: number) {
-    this.approved = count
+    const asked = this.ids('asked')
+    if (asked.size <= count) for (const id of asked) this.approved.add(id)
     this.onStatus({ state: 'syncing' })
     this.poke()
   }
@@ -174,7 +203,9 @@ export class SyncEngine {
       this.state.transaction(() => {
         for (const { id } of gone) this.state.remove(id)
         this.state.set('seq', '0')
+        this.state.set('asked', '[]')
       })
+      this.approved.clear()
     })
     this.running = run.catch(() => {})
     return run.finally(() => this.poke())
@@ -204,13 +235,22 @@ export class SyncEngine {
 
   private async round(allowed: number): Promise<SyncReport> {
     this.report = { sent: 0, received: 0, copies: [], problems: [] }
+    this.busy = false
     if (!(await stat(this.root).catch(() => null))?.isDirectory()) throw new SyncError('vault', 'A pasta do cofre não foi encontrada')
+    if (this.approved.size) {
+      // Antes de falar com o servidor: o que voltou à pasta sem internet não pode sumir depois com a mesma permissão.
+      const gone = new Set((await this.scan()).gone.map(({ id }) => id))
+      for (const id of this.approved) if (!gone.has(id)) this.approved.delete(id)
+    }
     const instance = await this.couch.instance()
-    // Banco novo ou recriado: o que se sabia não vale. Os arquivos são comparados de novo, sem apagar nada.
-    if (this.state.get('instance') !== instance) this.state.reset(instance)
+    const last = JSON.parse(this.state.get('last') ?? 'null') as { id: string; rev: string } | null
+    // Banco novo, recriado ou devolvido a um dia anterior: o que se sabia não vale. Os arquivos são comparados de novo, sem apagar nada.
+    if (this.state.get('instance') !== instance || (last && !(await this.couch.knows(last.id, last.rev)))) this.state.reset(instance)
     await this.recover()
     // Antes dos arquivos, para eles já encontrarem o lugar na árvore.
     await syncConfig(this.root, this.couch, this.state)
+
+    await this.retryWaiting()
 
     for (let attempt = 0; attempt < 8; attempt++) {
       // Antes de receber, para reconhecer o que foi renomeado aqui e para uma pasta vazia não parecer em uso com o que chega.
@@ -219,6 +259,8 @@ export class SyncEngine {
       const { gone, dirty } = await this.scan()
       this.checkGone(gone, allowed)
       if (!(await this.push(gone, dirty))) continue
+      this.state.set('asked', '[]')
+      this.approved.clear()
       await this.fixDates()
       return this.report
     }
@@ -227,10 +269,14 @@ export class SyncEngine {
 
   /** Para se sumiu o cofre inteiro, de qualquer tamanho, ou boa parte de um cofre grande. Pode ser a pasta que falhou. */
   private checkGone(gone: Row[], allowed: number, onlyWhole = false) {
-    if (gone.length <= allowed) return
+    if (gone.length <= allowed || gone.every(({ id }) => this.approved.has(id))) return
+    // Uma pergunta sem resposta continua valendo, mesmo que alguns tenham voltado e o resto pareça pouco.
+    const asked = this.ids('asked')
+    const open = gone.some(({ id }) => asked.has(id))
     const known = this.state.all().filter((row) => row.rev).length
     const whole = known > 0 && gone.filter((row) => row.rev).length === known
-    if (!whole && (onlyWhole || gone.length <= 20 || gone.length <= known / 2)) return
+    if (!open && !whole && (onlyWhole || gone.length <= 20 || gone.length <= known / 2)) return
+    this.state.set('asked', JSON.stringify(gone.map(({ id }) => id)))
     const what = gone.length === 1 ? '1 arquivo sumiu' : `${gone.length} arquivos sumiram`
     throw new SyncError('mass-delete', `${what} da pasta. Nada foi apagado no servidor`, gone.length)
   }
@@ -253,10 +299,16 @@ export class SyncEngine {
    */
   private async recover() {
     for (const { row, disk } of this.state.unfinishedWrites()) {
-      const local = await this.read(row.path)
+      let local: Local | null
+      try {
+        local = await this.read(row.path)
+      } catch (error) {
+        if (isBusy(error)) continue
+        throw error
+      }
       const occupant = this.state.byPath(row.path)
       // Só vale se o arquivo é exatamente o que ia ser gravado. Senão, ele não chegou a mudar ou foi editado depois.
-      if (local?.hash === disk && (!occupant || occupant.id === row.id)) this.state.save(row)
+      if (local?.hash === disk && (!occupant || occupant.id === row.id)) this.state.save(await this.placed(row))
       else this.state.forgetWrite(row.id)
     }
   }
@@ -289,24 +341,53 @@ export class SyncEngine {
     if (info && Date.now() - info.mtimeMs > 60_000) await rm(file, { force: true }).catch(() => {})
   }
 
+  private async statOf(path: string) {
+    return stat(await resolveInVault(this.root, path)).catch((error) => {
+      if (missing(error)) return null
+      throw error
+    })
+  }
+
+  /** O arquivo nesse caminho, mesmo que o acento esteja gravado de outro jeito. O path devolvido é o do disco. */
   private async read(path: string): Promise<Local | null> {
-    const file = await resolveInVault(this.root, path)
-    // A data é lida antes: se o arquivo mudar no meio, a próxima conferência percebe.
-    const info = await stat(file).catch(() => null)
-    const data = info?.isFile() ? await readIfExists(file) : null
-    return info && data && { path, size: info.size, mtime: info.mtimeMs, ctime: info.ctimeMs, born: info.birthtimeMs, data, hash: sha(data) }
+    for (const name of spellings(path)) {
+      // A data é lida antes: se o arquivo mudar no meio, a próxima conferência percebe.
+      const info = await this.statOf(name)
+      const data = info?.isFile() ? await readIfExists(await resolveInVault(this.root, name)) : null
+      if (info && data) return { path: name, size: info.size, mtime: info.mtimeMs, ctime: info.ctimeMs, born: info.birthtimeMs, data, hash: sha(data) }
+    }
+    return null
+  }
+
+  /**
+   * O registro com o caminho que ficou no disco. Numa pasta que já existe como projetos, o que chega para Projetos fica em projetos,
+   * e isso não é uma mudança de nome feita aqui: enviá-la faria o outro aparelho responder, sem fim.
+   */
+  private async placed(row: Row): Promise<Row> {
+    const real = await realpath(await resolveInVault(this.root, row.path)).catch(() => null)
+    const found = real && relative(await realpath(this.root), real).replaceAll(sep, '/')
+    const path = found && keyOf(found) === keyOf(row.path) ? found : row.path
+    return { ...row, path, kept: path !== row.remotePath && keyOf(path) === keyOf(row.remotePath) ? path : '' }
+  }
+
+  private skipBusy(path: string) {
+    this.busy = true
+    this.problem(path, 'está em uso por outro programa. Ele sincroniza quando for liberado')
   }
 
   /** Compara a pasta com a última sincronização. */
-  private async scan(): Promise<{ gone: Row[]; dirty: string[] }> {
+  private async scan(): Promise<{ gone: Row[]; dirty: Entry[] }> {
+    const rows = this.state.all()
+    const known = new Set(rows.map(({ path }) => path))
     const found = new Map<string, Found>()
-    for (const file of await this.walk()) {
+    // O que já sincroniza vem antes, e a ordem é sempre a mesma: entre dois nomes iguais, o escolhido não pode variar.
+    const files = (await this.walk()).sort((a, b) => Number(known.has(b.path)) - Number(known.has(a.path)) || (a.path < b.path ? -1 : 1))
+    for (const file of files) {
       if (found.has(keyOf(file.path))) this.problem(file.path, 'outro arquivo tem o mesmo nome, com maiúsculas ou acentos diferentes')
       else found.set(keyOf(file.path), file)
     }
-    const rows = this.state.all()
     const gone: Row[] = []
-    const dirty: string[] = []
+    const dirty: Entry[] = []
     this.misdated = []
     for (const row of rows) {
       const file = found.get(keyOf(row.path))
@@ -319,13 +400,19 @@ export class SyncEngine {
       if (row.created && Math.abs(file.born - row.created) > SAME_DATE) this.misdated.push({ id: row.id, path: file.path, born: file.born, created: row.created })
       let edited = file.size !== row.size || file.ctime !== row.ctime
       if (edited && row.hash) {
-        const local = await this.read(file.path)
-        if (local?.hash === row.hash) {
-          this.state.touch(row.id, local.size, local.ctime)
-          edited = false
+        try {
+          const local = await this.read(file.path)
+          if (local?.hash === row.hash) {
+            this.state.touch(row.id, local.size, local.ctime)
+            edited = false
+          }
+        } catch (error) {
+          if (!isBusy(error)) throw error
+          this.skipBusy(file.path)
+          continue
         }
       }
-      if (edited || !row.rev || file.path !== row.remotePath) dirty.push(row.id)
+      if (this.badName(file.path) ? edited && row.rev : edited || !row.rev || !placeKept({ ...row, path: file.path })) dirty.push({ id: row.id, size: file.size })
     }
 
     // Um arquivo que sumiu e outro igual que apareceu: foi renomeado ou movido.
@@ -333,12 +420,22 @@ export class SyncEngine {
     const missing: Row[] = []
     for (const row of gone) {
       let renamed = false
-      for (const file of row.hash ? (bySize.get(row.size) ?? []) : []) {
-        if (!found.has(keyOf(file.path)) || invalidPath(file.path)) continue
-        if ((await this.read(file.path))?.hash !== row.hash) continue
+      // Um nome que os outros aparelhos não aceitam só serve se não houver outro. Mesmo assim, o arquivo não foi apagado.
+      const same = row.hash ? (bySize.get(row.size) ?? []).toSorted((a, b) => Number(invalidPath(a.path)) - Number(invalidPath(b.path))) : []
+      for (const file of same) {
+        if (!found.has(keyOf(file.path))) continue
+        try {
+          if ((await this.read(file.path))?.hash !== row.hash) continue
+        } catch (error) {
+          if (!isBusy(error)) throw error
+          // Pode ser este, com outro nome. Só dá para saber quando ele for liberado.
+          this.skipBusy(file.path)
+          renamed = true
+          continue
+        }
         this.state.move(row.id, file.path)
         found.delete(keyOf(file.path))
-        dirty.push(row.id)
+        if (!this.badName(file.path)) dirty.push({ id: row.id, size: file.size })
         renamed = true
         break
       }
@@ -350,6 +447,13 @@ export class SyncEngine {
   }
 
   private created: Found[] = []
+
+  /** Um arquivo que já sincroniza e ganhou por fora um nome que os outros não aceitam. Lá, ele continua com o de antes. */
+  private badName(path: string): boolean {
+    if (!invalidPath(path)) return false
+    this.problem(path, 'o nome é longo demais ou não é aceito no Windows. Nos outros aparelhos, fica o nome de antes')
+    return true
+  }
 
   private problem(path: string, reason: string) {
     if (!this.report.problems.some((p) => p.path === path && p.reason === reason)) this.report.problems.push({ path, reason })
@@ -367,27 +471,68 @@ export class SyncEngine {
       this.expect('receive', received + news.size + (news.size ? page.pending : 0), received)
       received += news.size
       const apply = async (doc: RemoteFile) => {
-        await this.applySafely(doc)
+        await this.receive(doc)
         if (news.has(doc)) this.advance()
       }
       // Arquivos novos em caminhos livres não dependem uns dos outros. É o caso da primeira cópia do cofre.
       const keys = new Map<string, number>()
       const keyFor = (doc: RemoteFile) => (typeof doc.path === 'string' ? keyOf(doc.path) : '')
-      for (const doc of docs) keys.set(keyFor(doc), (keys.get(keyFor(doc)) ?? 0) + 1)
+      const folders = new Set<string>()
+      for (const doc of docs) {
+        const key = keyFor(doc)
+        keys.set(key, (keys.get(key) ?? 0) + 1)
+        for (let folder = folderOf(key); folder; folder = folderOf(folder)) folders.add(folder)
+      }
       // O lugar precisa estar livre também no disco. Tirar um arquivo dali escolhe outro nome, que pode ser o de um que está chegando.
       const free: RemoteFile[] = []
       await inParallel(docs, async (doc) => {
         if (doc._deleted || keys.get(keyFor(doc)) !== 1 || invalidPath(doc.path)) return
-        if (this.state.byId(doc._id) || this.state.byPath(doc.path)) return
-        const local = await this.read(doc.path)
-        if (!local || local.hash === doc.hash) free.push(doc)
+        if (this.state.byId(doc._id) || this.state.byPath(doc.path) || conflictOf(doc.path)) return
+        // Um arquivo não pode ter o nome de uma pasta que também está chegando.
+        if (folders.has(keyFor(doc))) return
+        for (let folder = folderOf(keyFor(doc)); folder; folder = folderOf(folder)) if (keys.has(folder)) return
+        try {
+          if (await this.blocked(doc.path)) return
+          const local = await this.read(doc.path)
+          if (!local || local.hash === doc.hash) free.push(doc)
+        } catch (error) {
+          if (!isBusy(error)) throw error
+        }
       })
-      const others = docs.filter((doc) => !free.includes(doc))
+      // O que foi apagado vem antes: uma pasta que virou arquivo precisa sair para ele entrar.
+      const others = docs.filter((doc) => !free.includes(doc)).sort((a, b) => Number(!!b._deleted) - Number(!!a._deleted))
       await inParallel(free, apply)
       for (const doc of others) await apply(doc)
       // Só avança depois de gravar tudo. Se o app cair no meio, a página é recebida de novo.
       this.state.set('seq', page.last_seq)
+      const last = page.results.findLast(({ doc }) => doc?._rev)
+      if (last) this.seen(last.id, last.doc._rev!)
       if (!page.pending) return
+    }
+  }
+
+  private seen(id: string, rev: string) {
+    this.state.set('last', JSON.stringify({ id, rev }))
+  }
+
+  /** Um arquivo preso por outro programa fica para depois, e os outros seguem. */
+  private async receive(doc: RemoteFile) {
+    const waiting = this.ids('waiting')
+    try {
+      await this.applySafely(doc)
+      if (waiting.delete(doc._id)) this.state.set('waiting', JSON.stringify([...waiting]))
+    } catch (error) {
+      if (!isBusy(error)) throw error
+      this.skipBusy(this.state.byId(doc._id)?.path ?? doc.path)
+      // A lista do servidor já passou por ele: sem anotar, a versão nova nunca mais seria pedida.
+      this.state.set('waiting', JSON.stringify([...this.ids('waiting').add(doc._id)]))
+    }
+  }
+
+  private async retryWaiting() {
+    for (const id of this.ids('waiting')) {
+      const latest = await this.couch.latest(id)
+      if (latest) await this.receive(latest)
     }
   }
 
@@ -438,8 +583,8 @@ export class SyncEngine {
     const kind = kindOf(doc.path)
     const local = await this.read(row.path)
     const moved = doc.path !== row.remotePath
-    let target = moved ? doc.path : row.path
-    const next: Row = { ...row, rev: doc._rev!, remotePath: doc.path, created: createdOf(doc) || row.created, sentHash: '', sentBase: null }
+    let target = moved ? nfc(doc.path) : row.path
+    const next: Row = { ...row, rev: doc._rev!, remotePath: doc.path, kept: moved ? '' : row.kept, created: createdOf(doc) || row.created, sentHash: '', sentBase: null }
     let disk = local?.hash ?? ''
 
     if (!local) {
@@ -479,6 +624,7 @@ export class SyncEngine {
       await this.moveFile(row.path, target)
       this.report.received++
     }
+    if (moved) Object.assign(next, await this.placed(next))
     this.state.save(next)
     await this.settle(next.id)
   }
@@ -492,7 +638,7 @@ export class SyncEngine {
 
   private async applyNew(doc: RemoteFile, visiting: Set<string>) {
     const row: Row = {
-      ...{ id: doc._id, path: doc.path, remotePath: doc.path, rev: doc._rev!, hash: doc.hash },
+      ...{ id: doc._id, path: nfc(doc.path), remotePath: doc.path, kept: '', rev: doc._rev!, hash: doc.hash },
       ...{ base: null, size: -1, ctime: 0, created: createdOf(doc), sentHash: '', sentBase: null }
     }
     const kind = kindOf(doc.path)
@@ -501,12 +647,31 @@ export class SyncEngine {
     // O mesmo arquivo já está aqui, sem nunca ter sido sincronizado.
     if (local?.hash === doc.hash && !occupant?.rev) {
       if (occupant) this.state.remove(occupant.id)
-      const { size, ctime, data } = local
-      return this.state.save({ ...row, size, ctime, base: kind === 'binary' ? null : data })
+      const { path, size, ctime, data } = local
+      return this.state.save(await this.placed({ ...row, path, size, ctime, base: kind === 'binary' ? null : data }))
     }
+    if (!local && !occupant && (await this.adoptCopy(doc))) throw new Changed()
     const data = await this.content(doc)
-    row.path = await this.claim(doc.path, doc, visiting)
+    row.path = await this.claim(row.path, doc, visiting)
     await this.write(row.path, data, null, row, kind)
+  }
+
+  /**
+   * Quando o servidor volta no tempo, cada aparelho guarda a mesma versão numa cópia de conflito, com a hora dele no nome.
+   * A que chega primeiro dá o nome a todas. Devolve true se uma daqui passou a ser ela.
+   */
+  private async adoptCopy(doc: RemoteFile): Promise<boolean> {
+    const original = conflictOf(doc.path)?.original
+    if (!original) return false
+    const folder = folderOf(doc.path)
+    for (const name of await readdir(await resolveInVault(this.root, original).then(dirname)).catch(() => [])) {
+      const path = joinPath(folder, name)
+      if (keyOf(conflictOf(path)?.original ?? '') !== keyOf(original) || this.state.byPath(path)) continue
+      if ((await this.read(path))?.hash !== doc.hash) continue
+      await this.moveFile(path, nfc(doc.path))
+      return true
+    }
+    return false
   }
 
   private async applyDelete(doc: RemoteFile, row: Row | undefined) {
@@ -566,9 +731,9 @@ export class SyncEngine {
     for (let n = 1; ; n++) {
       const name = `${stem} (conflito ${day} ${pad(date.getHours())}${pad(date.getMinutes())}${n > 1 ? ` ${n}` : ''})${extension}`
       // Num conflito dentro de uma cópia de conflito, o nome pode ser o do próprio arquivo.
-      if (keyOf(name) === keyOf(path) || this.state.byPath(name)) continue
+      if (keyOf(name) === keyOf(path)) continue
       const local = await this.read(name)
-      if (!local || local.hash === reuse) return name
+      if (local ? local.hash === reuse : !this.state.byPath(name)) return name
     }
   }
 
@@ -577,6 +742,7 @@ export class SyncEngine {
    * Dois arquivos com o mesmo caminho são mantidos, e um deles muda de nome.
    */
   private async claim(path: string, doc: RemoteFile, visiting: Set<string>): Promise<string> {
+    if (!(await this.makeRoom(path))) return this.freeName(path, doc.mtime)
     let occupant = this.state.byPath(path)
     if (occupant?.id === doc._id) occupant = undefined
     if (occupant?.rev && !visiting.has(occupant.id)) {
@@ -588,12 +754,12 @@ export class SyncEngine {
         occupant = this.state.byPath(path)
       }
       // Os aparelhos precisam escolher o mesmo arquivo para mudar de nome.
-      if (occupant && occupant.id < doc._id && occupant.path === occupant.remotePath) return this.freeName(path, doc.mtime)
+      if (occupant && occupant.id < doc._id && placeKept(occupant)) return this.freeName(path, doc.mtime)
     }
     const local = await this.read(path)
-    if (local && local.path === path) {
+    if (local) {
       const name = await this.freeName(path, local.mtime)
-      await this.moveFile(path, name)
+      await this.moveFile(local.path, name)
       if (occupant) this.state.move(occupant.id, name)
     } else if (occupant) {
       // Apagado aqui e ainda não enviado: guarda o registro sem segurar o caminho.
@@ -602,7 +768,57 @@ export class SyncEngine {
     return path
   }
 
+  /** Há um arquivo no lugar de uma das pastas do caminho, ou uma pasta no lugar do arquivo. */
+  private async blocked(path: string): Promise<boolean> {
+    if ((await this.statOf(path))?.isDirectory()) return true
+    for (let folder = folderOf(path); folder; folder = folderOf(folder)) if ((await this.statOf(folder))?.isFile()) return true
+    return false
+  }
+
+  /**
+   * Um aparelho tem um arquivo com o nome de uma pasta do outro. A pasta fica, e o arquivo muda de nome.
+   * Devolve false se é o arquivo que chega que precisa de outro nome.
+   */
+  private async makeRoom(path: string): Promise<boolean> {
+    for (let folder = folderOf(path); folder; folder = folderOf(folder)) {
+      const file = await this.read(folder)
+      if (!file) continue
+      const row = this.state.byPath(folder)
+      const name = await this.freeName(folder, file.mtime)
+      await this.moveFile(file.path, name)
+      if (row) this.state.move(row.id, name)
+    }
+    if (!(await this.statOf(path))?.isDirectory()) return true
+    // Uma pasta que ficou vazia não segura o nome. Com algo dentro, o Windows recusa.
+    return rmdir(await resolveInVault(this.root, path)).then(() => true, () => false)
+  }
+
+  /** Muda as maiúsculas e os acentos das pastas, como no outro aparelho. Devolve como a pasta ficou. */
+  private async recase(from: string, to: string): Promise<string> {
+    const wanted = to.split('/')
+    let folder = ''
+    for (const [i, name] of from.split('/').entries()) {
+      const [now, next] = [joinPath(folder, name), joinPath(folder, wanted[i])]
+      folder = now
+      if (now === next) continue
+      const [source, target] = [await resolveInVault(this.root, now), await resolveInVault(this.root, next)]
+      // Se outro programa está com a pasta, ela fica como está.
+      if (await rename(source, target).then(() => true, () => false)) {
+        this.state.recase(now, next)
+        folder = next
+      }
+    }
+    return folder
+  }
+
   private async moveFile(from: string, to: string) {
+    if (from === to) return
+    if (keyOf(from) === keyOf(to)) {
+      const folder = await this.recase(folderOf(from), folderOf(to))
+      from = joinPath(folder, baseOf(from))
+      to = joinPath(folder, baseOf(to))
+      if (from === to) return
+    }
     const [source, target] = [await resolveInVault(this.root, from), await resolveInVault(this.root, to)]
     if (keyOf(from) !== keyOf(to) && (await stat(target).catch(() => null))) throw new Changed()
     await mkdir(dirname(target), { recursive: true })
@@ -615,12 +831,13 @@ export class SyncEngine {
 
   private async write(path: string, data: Buffer, expected: string | null, row: Row, kind: FileKind) {
     const hash = sha(data)
-    const written: Row = {
+    let written: Row = {
       ...{ ...row, path, hash, base: kind === 'binary' ? null : data },
       ...{ size: data.length, ctime: 0, sentHash: '', sentBase: null }
     }
     this.state.willWrite(written, hash)
     await this.replace(path, data, expected)
+    written = await this.placed(written)
     const info = await stat(join(this.root, path))
     this.state.save({ ...written, size: info.size, ctime: info.size === data.length ? info.ctimeMs : 0 })
     this.report.received++
@@ -629,8 +846,7 @@ export class SyncEngine {
   // Enviar
 
   /** Devolve false se o servidor tinha versões mais novas e é preciso mais uma rodada. */
-  private async push(gone: Row[], dirty: string[]): Promise<boolean> {
-    let clean = true
+  private async push(gone: Row[], dirty: Entry[]): Promise<boolean> {
     let moved = false
     this.expect('send', gone.length + dirty.length + this.created.length)
     let batch: Outgoing[] = []
@@ -654,6 +870,9 @@ export class SyncEngine {
     }
     const add = async ({ doc, local, row }: Outgoing) => {
       if (local && doc.content === undefined) {
+        // Um anexo grande pode demorar: o que já está pronto vai antes.
+        if (local.size > INLINE_LIMIT) await flush()
+        if (moved) return
         // Arquivo grande ou binário: vai sozinho, com o conteúdo anexado.
         doc._attachments = { [ATTACHMENT]: { content_type: 'application/octet-stream', data: local.data.toString('base64') } }
         if (row) this.state.save(row)
@@ -668,8 +887,11 @@ export class SyncEngine {
       if (batch.length >= PAGE || bytes >= BATCH_BYTES) await flush()
     }
 
+    // Há uma versão mais nova destes, que ainda não pôde ser gravada aqui.
+    const waiting = this.ids('waiting')
     for (const row of gone) {
       if (moved) break
+      if (waiting.has(row.id)) continue
       // Nunca chegou ao servidor.
       if (!row.rev) this.state.remove(row.id)
       else {
@@ -678,27 +900,27 @@ export class SyncEngine {
       }
     }
 
-    const files: { id?: string; file?: Found }[] = [...dirty.map((id) => ({ id })), ...this.created.map((file) => ({ file }))]
+    const files: { id?: string; file?: Found; size: number }[] = [...dirty.filter(({ id }) => !waiting.has(id)), ...this.created.map((file) => ({ file, size: file.size }))]
+    files.sort((a, b) => Number(a.size > INLINE_LIMIT) - Number(b.size > INLINE_LIMIT))
     // Resolver um conflito pode mover arquivos que já estavam preparados. Por isso o resto fica para outra rodada.
     for (let start = 0; start < files.length && !moved; start += PARALLEL) {
       const ready = await Promise.all(files.slice(start, start + PARALLEL).map((entry) => this.prepare(entry)))
       for (const outgoing of ready) {
-        if (outgoing === 'busy') clean = false
-        else if (outgoing) await add(outgoing)
+        if (outgoing) await add(outgoing)
         if (moved) break
       }
     }
     if (!moved) await flush()
-    return clean && !moved
+    return !moved
   }
 
   /** Lê um arquivo e monta o envio. */
-  private async prepare(entry: { id?: string; file?: Found }): Promise<Outgoing | 'busy' | null> {
+  private async prepare(entry: { id?: string; file?: Found }): Promise<Outgoing | null> {
     let row = entry.id ? this.state.byId(entry.id) : undefined
     const path = row?.path ?? entry.file?.path
     if (!path) return null
-    if (invalidPath(path)) {
-      this.problem(path, 'o nome não é aceito no Windows')
+    if (!row?.rev && invalidPath(path)) {
+      this.problem(path, 'o nome é longo demais ou não é aceito no Windows')
       return null
     }
     const size = entry.file?.size ?? ((await stat(join(this.root, path)).catch(() => null))?.size ?? 0)
@@ -709,19 +931,22 @@ export class SyncEngine {
     let local: Local | null
     try {
       local = await this.read(path)
-    } catch {
-      this.problem(path, 'está em uso por outro programa')
-      return 'busy'
+    } catch (error) {
+      if (!isBusy(error)) throw error
+      this.skipBusy(path)
+      return null
     }
     if (!local) return null // saiu do lugar agora: a próxima conferência resolve
     const kind = kindOf(path)
     row ??= {
-      ...{ id: `file_${randomUUID()}`, path, remotePath: path, rev: '', hash: '', base: null, size: -1, ctime: 0 },
+      ...{ id: `file_${randomUUID()}`, path, remotePath: path, kept: '', rev: '', hash: '', base: null, size: -1, ctime: 0 },
       ...{ created: 0, sentHash: '', sentBase: null }
     }
     const created = row.created || Math.max(0, Math.round(local.born))
     const pending: Row = { ...row, created, sentHash: local.hash, sentBase: kind === 'binary' ? null : local.data }
-    const doc: RemoteFile = { _id: row.id, path, kind, hash: local.hash, size: local.size, mtime: Math.round(local.mtime) }
+    // Uma diferença só daqui não vai junto com a edição.
+    const there = row.rev && (row.kept === path || invalidPath(path)) ? row.remotePath : path
+    const doc: RemoteFile = { _id: row.id, path: there, kind, hash: local.hash, size: local.size, mtime: Math.round(local.mtime) }
     if (created) doc.created = created
     if (row.rev) doc._rev = row.rev
     if (local.size <= INLINE_LIMIT && isUtf8(local.data)) doc.content = local.data.toString('utf8')
@@ -735,12 +960,13 @@ export class SyncEngine {
       return true
     }
     this.report.sent++
+    this.seen(doc._id, result.rev)
     this.advance()
     const row = this.state.byId(doc._id)
     if (!local || !row) this.state.remove(doc._id)
     else {
       this.state.save({
-        ...{ ...row, remotePath: doc.path, rev: result.rev, hash: local.hash, size: local.size, ctime: local.ctime },
+        ...{ ...row, remotePath: doc.path, kept: row.path !== doc.path && keyOf(row.path) === keyOf(doc.path) ? row.path : '', rev: result.rev, hash: local.hash, size: local.size, ctime: local.ctime },
         ...{ base: doc.kind === 'binary' ? null : local.data, sentHash: '', sentBase: null }
       })
     }
@@ -749,7 +975,7 @@ export class SyncEngine {
 
   private async resolve(id: string) {
     const latest = await this.couch.latest(id)
-    if (latest) await this.applySafely(latest)
+    if (latest) await this.receive(latest)
   }
 }
 

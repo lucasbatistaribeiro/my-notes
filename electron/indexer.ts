@@ -4,7 +4,7 @@ import { readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import Database from 'better-sqlite3'
 import { type FileList, fileList, listChange } from '../src/vault/file-list'
-import { LinkResolver } from '../src/vault/links'
+import { linkKey, LinkResolver } from '../src/vault/links'
 import { splitNote } from '../src/vault/cover'
 import { baseOf, isBase, isBoard, isNote, movedPath, plain } from '../src/vault/names'
 import { readSearch } from '../src/vault/search'
@@ -44,7 +44,7 @@ interface Found {
   ctime: number
 }
 
-const SCHEMA_VERSION = 6
+const SCHEMA_VERSION = 7
 const BATCH = 200
 /** De quanto em quanto tempo um arquivo ocupado é tentado de novo. Depois da última, fica para a próxima vez que o cofre for lido por inteiro. */
 const RETRY_AFTER = [1_000, 2_000, 5_000, 15_000, 30_000]
@@ -58,7 +58,7 @@ let retry: NodeJS.Timeout | undefined
 
 const send = (message: IndexerMessage) => process.parentPort.postMessage(message)
 const emit = (event: VaultEvent) => send({ event })
-const linkName = (path: string) => baseOf(path).replace(/\.md$/i, '').toLowerCase()
+const linkName = (path: string) => baseOf(linkKey(path)).replace(/\.md$/, '')
 
 /** O índice é um cache: se o arquivo estiver corrompido, é apagado e refeito a partir do cofre. */
 function openDatabase(file: string) {

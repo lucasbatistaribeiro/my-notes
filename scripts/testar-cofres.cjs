@@ -51,6 +51,19 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   await run(`window.mynotes.openVault(${q(casa)}).then(() => 0)`)
   check('e a tela volta a mostrar o cofre aberto', await soon(() => run(`[...document.querySelectorAll('.row')].some((r) => r.title === 'Mercado.md')`)))
 
+  // Um disco que não avisa das mudanças
+  const fs = require('node:fs')
+  const { watch } = fs
+  fs.watch = () => {
+    throw new Error('ENOSYS')
+  }
+  await tap(await middle(vault('Estudos')))
+  check('um cofre num disco que não avisa das mudanças abre do mesmo jeito', (await soon(async () => (await names()).includes('*Estudos') && (await run(`[...document.querySelectorAll('.row')].some((r) => r.title === 'Aula.md')`)))) && (await reads('Aula.md')), await names())
+  check('e a pessoa fica sabendo', await soon(() => run(`document.body.textContent.includes('O disco deste cofre não avisa')`)))
+  fs.watch = watch
+  await tap(await middle(vault('Casa')))
+  await soon(async () => (await names()).includes('*Casa') && (await reads('Mercado.md')))
+
   // Trocar
   await tap(await middle(vault('Estudos')))
   check('um clique troca de cofre, e a ordem não muda', await soon(async () => (await names()) === 'Casa,*Estudos,Trabalho,sumiu' && (await run(`[...document.querySelectorAll('.row')].some((r) => r.title === 'Aula.md')`))), await names())
@@ -74,7 +87,7 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   check('e fica no cofre', await soon(() => saved(estudos)?.type === 'gradient' && saved(estudos).spots.length === 3), saved(estudos))
   await photo('janela')
   await press('Cor', 5)
-  check('uma cor da paleta', (await soon(() => saved(estudos)?.type === 'color')) && (await back('Estudos')) === 'none', saved(estudos))
+  check('uma cor da paleta', (await soon(() => saved(estudos)?.type === 'color')) && (await soon(async () => (await back('Estudos')) === 'none')), saved(estudos))
   // Vários cliques seguidos: vale o último.
   for (const at of [0, 1, 2, 3, 7]) await press('Cor', at)
   await soon(() => saved(estudos)?.color === '4')

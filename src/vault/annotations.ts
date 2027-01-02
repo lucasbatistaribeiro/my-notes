@@ -2,7 +2,9 @@
  * Grifos e comentários de uma página. Eles ficam no próprio texto: ==trecho== é um grifo amarelo, e um comentário de HTML
  * encostado nele guarda a cor, quando foi comentado e o comentário, como em ==trecho==<!--azul 2026-12-29 14:30: ver #datas-->. Outros programas não o mostram.
  */
+import { mapCodes } from './code'
 import { MARKS } from './colors'
+import { frontLength } from './text'
 
 export { MARKS }
 
@@ -80,12 +82,11 @@ export interface Note extends Highlight {
 export function notesOf(text: string): Note[] {
   if (!text.includes('==')) return []
   const blank = (code: string) => code.replaceAll('=', ' ')
-  const clean = text
-    .replace(/^---\n[\s\S]*?\n---[ \t]*(?=\n|$)/, blank)
-    .replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n {0,3}\1[^\n]*(?=\n|$)|$(?![\s\S]))/gm, blank)
-    .replace(/(`+)[^`\n]+\1/g, blank)
-  return [...clean.matchAll(new RegExp(PATTERN, 'g'))].map((match) => {
-    const note = read(match)
-    return { ...note, pos: match.index, text: text.slice(match.index + 2, match.index + 2 + note.text.length) }
+  const front = frontLength(text)
+  const clean = blank(text.slice(0, front)) + mapCodes(text, blank).slice(front)
+  return [...clean.matchAll(new RegExp(PATTERN, 'dg'))].map((match) => {
+    // As posições vêm do texto sem os = dos códigos, mas o que se lê é o que está na página.
+    const written = match.indices!.map((range) => range && text.slice(...range)) as unknown as RegExpMatchArray
+    return { ...read(written), pos: match.index }
   })
 }

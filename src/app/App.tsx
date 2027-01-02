@@ -151,7 +151,7 @@ export function App() {
     setError,
     onError: showError
   })
-  const optionsDialog = useOptionLists({ propertyLists: settings.propertyLists, editor, editNote, changeSettings, run, setError })
+  const optionsDialog = useOptionLists({ vault, propertyLists: settings.propertyLists, editor, editNote, changeSettings, run, setError })
   const { headings, marked, size, backlinks, onEdit, readText } = usePageInsights({
     path,
     file,

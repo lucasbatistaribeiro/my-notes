@@ -71,6 +71,8 @@ export function conflictOf(path: string): { original: string; date: Date } | nul
 }
 
 /** '1 arquivo', '2 arquivos'. */
+/** O que abre fora do app: um site, um e-mail ou um telefone. */
+export const opensOutside = (url: string) => /^(?:https?:\/\/|mailto:|tel:)\S+$/i.test(url)
 export const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 /** O nome da pasta de um cofre, a partir do caminho no computador. */
 export const vaultName = (path: string) => path.replace(/[\\/]+$/, '').replace(/^.*[\\/]/, '') || path

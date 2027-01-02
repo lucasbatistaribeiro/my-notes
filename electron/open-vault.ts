@@ -61,9 +61,10 @@ export async function openNow(root: string) {
     (error) => emit({ type: 'error', message: `A ordem da lista não foi salva: ${error instanceof Error ? error.message : error}` })
   )
   await order.load()
-  closeVault()
   const db = indexOf(root)
   mkdirSync(join(db, '..'), { recursive: true })
+  // Daqui em diante nada pode falhar: a tela ficaria com um cofre já fechado.
+  closeVault()
 
   const indexer = utilityProcess.fork(join(__dirname, 'indexer.js'))
   /** Verdadeiro enquanto este for o cofre aberto. */
@@ -144,7 +145,14 @@ export async function openNow(root: string) {
   }
   const watcher = observeFolder(root, {
     change: changedOnDisk,
-    lost: () => open() && emit({ type: 'error', message: 'A pasta do cofre não está acessível. O app volta a acompanhar as mudanças assim que ela voltar.' }),
+    lost: (never) =>
+      open() &&
+      emit({
+        type: 'error',
+        message: never
+          ? 'O disco deste cofre não avisa quando um arquivo muda. O que outro programa mudar só aparece ao abrir o cofre de novo.'
+          : 'A pasta do cofre não está acessível. O app volta a acompanhar as mudanças assim que ela voltar.'
+      }),
     back() {
       if (!open()) return
       post({ type: 'rescan' })

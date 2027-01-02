@@ -7,7 +7,7 @@ import type { FileContent, FilePart, WriteResult } from '../src/platform/types'
 
 export const sha = (data: Buffer) => createHash('sha1').update(data).digest('hex')
 
-const missing = (error: unknown) => {
+export const missing = (error: unknown) => {
   const code = (error as NodeJS.ErrnoException)?.code
   return code === 'ENOENT' || code === 'ENOTDIR'
 }
