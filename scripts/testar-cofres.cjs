@@ -74,7 +74,7 @@ testCanvas(async ({ t, run, key, waitFor, click, page, tap, boxOf }) => {
   check('e fica no cofre', await soon(() => saved(estudos)?.type === 'gradient' && saved(estudos).spots.length === 3), saved(estudos))
   await photo('janela')
   await press('Cor', 5)
-  check('uma cor da paleta', (await soon(() => saved(estudos)?.type === 'color')) && (await back('Estudos')) === 'none', saved(estudos))
+  check('uma cor da paleta', (await soon(() => saved(estudos)?.type === 'color')) && (await soon(async () => (await back('Estudos')) === 'none')), saved(estudos))
   // Vários cliques seguidos: vale o último.
   for (const at of [0, 1, 2, 3, 7]) await press('Cor', at)
   await soon(() => saved(estudos)?.color === '4')
