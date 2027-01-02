@@ -262,7 +262,7 @@ export function propertyValue({ type, value }: Pick<Property, 'type' | 'value'>)
 }
 
 export const isEmpty = (value: Value): boolean =>
-  value === null || value === '' || (Array.isArray(value) && !value.length) || (value instanceof Bag && !value.entries.size)
+  value === null || value === '' || Number.isNaN(value) || (Array.isArray(value) && !value.length) || (value instanceof Bag && !value.entries.size)
 const truthy = (value: Value) => !isEmpty(value) && value !== false && value !== 0
 
 const TYPES: [string, (value: Value) => boolean][] = [
@@ -407,7 +407,9 @@ function math(op: string, a: Value, b: Value): Value {
   if (a === null || b === null) return null
   const [x, y] = [a, b].map((value) => (typeof value === 'number' || typeof value === 'boolean' ? Number(value) : typeof value === 'string' && value.trim() ? Number(value) : NaN))
   if (Number.isNaN(x) || Number.isNaN(y)) throw new Error(`Não dá para calcular ${toText(a) || 'vazio'} ${op} ${toText(b) || 'vazio'}`)
-  return op === '+' ? x + y : op === '-' ? x - y : op === '*' ? x * y : op === '/' ? x / y : x % y
+  const result = op === '+' ? x + y : op === '-' ? x - y : op === '*' ? x * y : op === '/' ? x / y : x % y
+  // Dividir por zero não dá um número.
+  return Number.isFinite(result) ? result : null
 }
 
 // Cálculo
@@ -606,6 +608,8 @@ function method(value: Value, name: string, args: Value[], lazy: Lazy, count: nu
     if (name === 'map') return value.map((item, index) => lazy(0, { value: item, index }))
     if (name === 'reduce') return value.reduce<Value>((acc, item, index) => lazy(0, { value: item, index, acc }), count > 1 ? lazy(1) : null)
   }
+  // Uma coluna de texto pode ter um número ou uma data em algumas páginas: vale o que está escrito.
+  if (/^(?:contains(?:All|Any)?|startsWith|endsWith)$/.test(name) && (typeof value === 'number' || typeof value === 'boolean' || value instanceof DateValue || Array.isArray(value))) return method(toText(value), name, args, lazy, count, scope)
   // Uma propriedade que a página não tem conta como um texto vazio.
   if (typeof value === 'string' || value === null || value instanceof Link) {
     const own = value instanceof Link ? value.target : (value ?? '')

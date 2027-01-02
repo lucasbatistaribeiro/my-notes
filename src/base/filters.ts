@@ -244,6 +244,25 @@ export const withSource = (filter: Group, from: { folder?: string; tag?: string;
   ]
 })
 
+/** O que um grupo ocupa nos filtros da base, que juntam tudo com "e". */
+const placed = (group: Group): Filter[] => (group.join === 'and' ? group.items : group.items.length ? [group] : [])
+
+/**
+ * Troca os filtros da base toda sem mexer na origem. before é o que a janela tinha escrito antes:
+ * uma condição de tag ou de pasta é igual a uma origem, e sem isso cada letra escrita ficava como mais uma.
+ */
+export function withShared(filter: Group, before: Group, now: Group): Group {
+  if (filter.join !== 'and') return now
+  const kept = [...filter.items]
+  for (const item of placed(before)) {
+    const text = JSON.stringify(item)
+    // As da janela ficam depois das da origem.
+    const at = kept.findLastIndex((other) => JSON.stringify(other) === text)
+    if (at >= 0) kept.splice(at, 1)
+  }
+  return kept.length || now.join === 'and' ? { join: 'and', items: [...kept, ...placed(now)] } : now
+}
+
 /** As condições que uma página nova precisa cumprir para aparecer. Só as que têm um jeito óbvio. */
 export const demands = (...filters: Group[]): Condition[] =>
   filters.flatMap((filter) =>

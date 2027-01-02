@@ -28,7 +28,7 @@ import { FILE_FIELDS, GENERAL, keyOf, kindOfColumn, labelOf, NAME, shownAt, stor
 import { applyChanges, type Change, compare, type Comparison, revertChanges } from './differences'
 import { type Column, FilterDialog, FormatDialog, NewPropertyDialog, ShowDialog, SortDialog } from './dialogs'
 import { isEmpty, type Node, parseExpression, type Scope, toText } from './expression'
-import { type Chosen, demands, type Group, passes, sourceOf, withSource } from './filters'
+import { type Chosen, demands, type Group, passes, sourceOf, withShared, withSource } from './filters'
 import { FormulaDialog } from './FormulaDialog'
 import { ConflictsDialog, PagesDialog } from './ImportDialogs'
 import { fromPercent, type NumberFormat, PLAIN, toPercent } from './number-format'
@@ -584,10 +584,7 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
   }
 
   const shared: Group = data.filter.join === 'and' ? { join: 'and', items: source.rest } : data.filter
-  const setShared = (group: Group) => {
-    const kept = data.filter.join === 'and' ? data.filter.items.filter((item) => !source.rest.includes(item)) : []
-    doc.setFilter(null, group.join === 'and' ? { join: 'and', items: [...kept, ...group.items] } : kept.length ? { join: 'and', items: [...kept, ...(group.items.length ? [group] : [])] } : group, 'filtro da base')
-  }
+  const setShared = (group: Group, before: Group) => doc.setFilter(null, withShared(data.filter, before, group), 'filtro da base')
   const from = [
     ...(source.chosen ? [[source.chosen.folders.map(baseOf).join(', '), source.chosen.pages.length && plural(source.chosen.pages.length, 'página escolhida', 'páginas escolhidas')].filter(Boolean).join(' e ') || 'Nenhuma página escolhida'] : []),
     ...source.folders.map((folder) => baseOf(folder) || 'Todo o cofre'),
@@ -619,11 +616,12 @@ function Base({ file, folders, newNotes, resolve, imageUrl, openLink, loadTags, 
         )
       }
       const percent = item.type === 'number' && isPercent(id)
+      const shown = percent && typeof item.value === 'number' ? toPercent(item.value) : item.value
       return (
         <CellEditor
-          item={percent && typeof item.value === 'number' ? { ...item, value: toPercent(item.value) } : item}
+          item={{ ...item, value: shown }}
           suggest={suggestFor(item.key)}
-          onDone={(value, step) => done(page, item, percent && typeof value === 'number' ? fromPercent(value) : value, step)}
+          onDone={(value, step) => done(page, item, value === shown ? item.value : percent && typeof value === 'number' ? fromPercent(value) : value, step)}
         />
       )
     }

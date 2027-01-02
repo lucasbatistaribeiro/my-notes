@@ -1,5 +1,5 @@
 /** As janelas de uma base: filtros, ordem e colunas. */
-import { type ReactNode, useId, useState } from 'react'
+import { type ReactNode, useId, useRef, useState } from 'react'
 import { parseMoment } from '../timeline/dates'
 import { Dialog } from '../ui/Dialog'
 import { IconButton } from '../ui/IconButton'
@@ -144,7 +144,8 @@ function GroupEditor({ group, known, onChange }: { group: Group; known: Known; o
   const put = (row: Row) => change(rows.map((old) => (old.key === row.key ? row : old)))
   return (
     <div className="base-rules">
-      {rows.length > 1 && <Choice label="Como juntar" value={join} options={Object.entries(JOINS) as [Join, string][]} onChange={(next) => change(rows, next)} />}
+      {/* Com "nenhuma", uma condição só já vale ao contrário. */}
+      {(rows.length > 1 || (rows.length > 0 && join === 'not')) && <Choice label="Como juntar" value={join} options={Object.entries(JOINS) as [Join, string][]} onChange={(next) => change(rows, next)} />}
       {rows.map((row) => {
         const { item, condition } = row
         const error = !condition && typeof item === 'string' ? read(item) : null
@@ -188,7 +189,8 @@ interface FilterProps extends Known {
   /** Os que valem para todas as visualizações da base, sem contar a origem. */
   shared: Group
   onOwn(group: Group): void
-  onShared(group: Group): void
+  /** before: o que esta janela tinha escrito antes. */
+  onShared(group: Group, before: Group): void
   under: string
   onClose(): void
 }
@@ -196,6 +198,7 @@ interface FilterProps extends Known {
 export function FilterDialog({ own, shared, onOwn, onShared, under, onClose, ...known }: FilterProps) {
   // Continua na tela mesmo que a última condição seja tirada.
   const [both] = useState(shared.items.length > 0)
+  const written = useRef(shared)
   return (
     <Dialog title="Filtrar" under={under} onClose={onClose}>
       <div className="base-dialog">
@@ -204,7 +207,14 @@ export function FilterDialog({ own, shared, onOwn, onShared, under, onClose, ...
         {both && (
           <>
             <h3>Em toda a base</h3>
-            <GroupEditor group={shared} known={known} onChange={onShared} />
+            <GroupEditor
+              group={shared}
+              known={known}
+              onChange={(group) => {
+                onShared(group, written.current)
+                written.current = group
+              }}
+            />
           </>
         )}
       </div>
