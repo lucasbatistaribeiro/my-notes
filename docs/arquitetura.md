@@ -267,7 +267,7 @@ Metas com um cofre de 10 mil notas, todas atingidas nas [medições](desenvolvim
 | Digitar numa nota de 5 MB | Sem atraso perceptível |
 | Mover um canvas de 500 cartões | Sem travar |
 
-**Mudanças feitas fora do app:** o app observa a pasta e atualiza a tela. Um arquivo que outro programa estava usando na hora da leitura, como o antivírus ou o backup, é tentado de novo sozinho, em intervalos que vão de 1 a 30 segundos. Se a pasta deixar de ser observada, como acontece num disco externo ou de rede que sai do ar, o app volta a observar assim que der e lê o cofre de novo (`electron/observe.ts`).
+**Mudanças feitas fora do app:** o app observa a pasta e atualiza a tela. Um arquivo que outro programa estava usando na hora da leitura, como o antivírus ou o backup, é tentado de novo sozinho, em intervalos que vão de 1 a 30 segundos. Se a pasta deixar de ser observada, como acontece num disco externo ou de rede que sai do ar, o app volta a observar assim que der e lê o cofre de novo (`electron/observe.ts`). Num disco que nunca avisa das mudanças, o cofre abre do mesmo jeito, com um aviso: o que outro programa mudar só aparece ao abrir o cofre de novo.
 
 ## Sincronização experimental
 
@@ -386,7 +386,8 @@ As cópias aparecem em Configurações, Sincronização, e são reconhecidas pel
 - **Salvar:** 800 ms depois da última tecla, e na hora ao trocar de aba, trocar de cofre ou sair. A gravação usa um arquivo temporário e depois troca, para não corromper a nota. A data de criação continua a mesma, com um recurso do Windows explicado em `tempFor`, em `electron/files.ts`. Dentro do OneDrive e de serviços parecidos, ela ainda vira a da última gravação.
 - **Arquivo mudou fora do app:** sem edição pendente, a tela atualiza. Com edição pendente, o app pergunta qual versão manter.
 - **Renomear ou mover:** atualiza os links `[[ ]]` e `[texto](nota.md)` e os cartões de canvas que apontam para o arquivo.
-- **Nomes repetidos:** `[[Nota]]` leva à nota mais perto da raiz do cofre e, se empatar, à primeira em ordem alfabética. Ao atualizar um link, o app usa o caminho completo quando o nome sozinho levaria a outra nota.
+- **Nomes repetidos:** `[[Nota]]` leva à nota mais perto da raiz do cofre e, se empatar, à primeira em ordem alfabética. Ao atualizar um link, o app usa o caminho completo quando o nome sozinho levaria a outra nota. Um `[[link]]` não aceita `#` no caminho, porque dali em diante é um título: numa pasta com esse sinal no nome, criada fora do app, fica só o nome da nota, e, se ele não bastar, o link não muda e o app avisa.
+- **Acentos do Mac:** o Mac pode gravar o acento separado da letra no nome do arquivo. Os links comparam os nomes sem essa diferença.
 - **Excluir:** move para `.mynotes/trash/<id>/`, com o caminho de origem e a data em `<id>.json`. Restaurar nunca passa por cima de outro arquivo. Links para a nota ficam sem destino, mas não são apagados.
 - **Nomes inválidos:** o app bloqueia caracteres e nomes que o Windows não aceita, como `?` e `CON`.
 

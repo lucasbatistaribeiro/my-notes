@@ -1,4 +1,5 @@
 import { withoutNotes } from './annotations'
+import { frontLength } from './text'
 
 export interface Heading {
   level: number
@@ -10,9 +11,8 @@ export interface Heading {
 /** Os títulos com # de uma nota, fora de blocos de código e das propriedades. */
 export function outline(text: string): Heading[] {
   const found: Heading[] = []
-  const front = /^---\n[\s\S]*?\n---[ \t]*(?:\n|$)/.exec(text)
   let fence = ''
-  for (let pos = front?.[0].length ?? 0; pos < text.length; ) {
+  for (let pos = frontLength(text); pos < text.length; ) {
     let end = text.indexOf('\n', pos)
     if (end < 0) end = text.length
     const first = text.slice(pos, pos + 4).trimStart()[0]
@@ -44,7 +44,7 @@ export const plainText = (text: string) =>
 /** Palavras e caracteres do texto, sem as propriedades. */
 export function countWords(source: string) {
   const text = withoutNotes(source)
-  const start = /^---\n[\s\S]*?\n---[ \t]*(?:\n|$)/.exec(text)?.[0].length ?? 0
+  const start = frontLength(text)
   let words = 0
   let inside = false
   let characters = 0

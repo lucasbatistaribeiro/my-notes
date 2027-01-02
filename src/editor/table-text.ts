@@ -28,8 +28,8 @@ export function cellsOf(line: string): Cell[] {
   return cells
 }
 
-/** Do arquivo para a tela: as barras sem escape e as quebras de linha de verdade. */
-export const toCell = (text: string) => text.replace(/\\\|/g, '|').replace(/<br\s*\/?>/gi, '\n')
+/** Do arquivo para a tela: as barras sem escape e as quebras de linha de verdade. O comentário de um grifo continua em uma linha, senão deixaria de ser um. */
+export const toCell = (text: string) => text.replace(/\\\|/g, '|').replace(/(<!--.*?-->)|<br\s*\/?>/gi, (_, comment?: string) => comment ?? '\n')
 export const fromCell = (text: string) =>
   text
     .trim()

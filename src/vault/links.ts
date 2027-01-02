@@ -1,3 +1,5 @@
+import { isScalar, parse, parseDocument, type Scalar, visit } from 'yaml'
+import { codesIn } from './code'
 import { joinRelative, mapMarkdownLinks, readAddress, readRest, relativeTo, writeAddress } from './markdown-links'
 import { baseOf, folderOf, movedPath } from './names'
 import { frontLength } from './text'
@@ -6,14 +8,20 @@ const depth = (path: string) => path.split('/').length
 /** Com nomes repetidos, vale o mais perto da raiz e depois a ordem alfabética, para o resultado ser sempre o mesmo. */
 const isBetter = (path: string, other: string) => depth(path) - depth(other) || (path < other ? -1 : 1)
 
+/** Como um caminho é comparado. O Mac separa o acento da letra nos nomes dos arquivos, e quem escreve um link não. */
+export const linkKey = (path: string) => path.normalize('NFC').toLowerCase()
+
 /** Encontra o arquivo de um link pelo caminho completo ou pelo nome. */
 export class LinkResolver {
+  /** Dois arquivos podem ter o mesmo nome com o acento escrito de dois jeitos. */
+  private exact: Set<string>
   private byPath = new Map<string, string>()
   private byName = new Map<string, string>()
 
   constructor(paths: Iterable<string>) {
-    for (const path of paths) {
-      const key = path.toLowerCase()
+    this.exact = new Set(paths)
+    for (const path of this.exact) {
+      const key = linkKey(path)
       const name = baseOf(key)
       for (const k of new Set([key, key.replace(/\.md$/, '')])) this.byPath.set(k, path)
       for (const k of new Set([name, name.replace(/\.md$/, '')])) {
@@ -28,12 +36,13 @@ export class LinkResolver {
   }
 
   private find(path: string) {
-    const key = path.toLowerCase()
+    if (this.exact.has(path)) return path
+    const key = linkKey(path)
     return this.byPath.get(key) ?? this.byName.get(key) ?? null
   }
 
   file(path: string) {
-    return this.byPath.get(path.toLowerCase()) ?? null
+    return this.exact.has(path) ? path : (this.byPath.get(linkKey(path)) ?? null)
   }
 
   /** O arquivo de um caminho relativo à nota que tem o link. */
@@ -54,19 +63,23 @@ export class LinkResolver {
   }
 }
 
-// Código fica de fora. Em tabelas, a barra do apelido vem escapada: [[Nota\|apelido]].
-const TOKEN = /^(```|~~~)[\s\S]*?^\1|`[^`\n]*`|\[\[([^\]|#\n]+?)(\\?[|#][^\]\n]*)?\]\]/gm
+// Em tabelas, a barra do apelido vem escapada: [[Nota\|apelido]].
+const TOKEN = /\[\[([^\]|#\n]+?)(\\?[|#][^\]\n]*)?\]\]/g
 
-/** Troca o destino de cada [[link]] do texto. Com null, o link fica como está, byte a byte. */
+/** Troca o destino de cada [[link]] do texto, fora dos códigos. Com null, o link fica como está, byte a byte. */
 export function mapWikiLinks(text: string, change: (target: string) => string | null): string {
+  if (!text.includes('[[')) return text
   const front = frontLength(text)
-  return text.replace(TOKEN, (all: string, _fence, target: string | undefined, rest: string | undefined, offset: number) => {
-    if (target === undefined) return all
+  const codes = codesIn(text)
+  let next = 0
+  return text.replace(TOKEN, (all: string, target: string, rest: string | undefined, offset: number) => {
+    while (next < codes.length && codes[next].to <= offset) next++
+    if (next < codes.length && codes[next].from <= offset) return all
     // Numa propriedade entre aspas simples, o YAML escreve ' como ''.
     const before = offset < front ? text.slice(text.lastIndexOf('\n', offset) + 1, offset) : ''
     const quoted = /^[^"']*'/.test(before)
-    const next = change((quoted ? target.replaceAll("''", "'") : target).trim())
-    return next === null ? all : `[[${quoted ? next.replaceAll("'", "''") : next}${rest ?? ''}]]`
+    const changed = change((quoted ? target.replaceAll("''", "'") : target).trim())
+    return changed === null ? all : `[[${quoted ? changed.replaceAll("'", "''") : changed}${rest ?? ''}]]`
   })
 }
 
@@ -76,10 +89,24 @@ export function wikiLinks(text: string): Set<string> {
   return links
 }
 
+/** O texto escrito de novo no lugar de outro, com as mesmas aspas quando elas bastam. */
+function writeScalar(value: string, { type }: Scalar) {
+  const single = `'${value.replaceAll("'", "''")}'`
+  if (type === 'QUOTE_DOUBLE') return JSON.stringify(value)
+  if (type === 'QUOTE_SINGLE') return single
+  try {
+    return parse(value) === value && parse(`[${value}]`)[0] === value ? value : single
+  } catch {
+    return single
+  }
+}
+
 /** Atualiza os links de um arquivo depois que algo foi renomeado ou movido. */
 export class LinkUpdater {
   private readonly before: LinkResolver
   private readonly after: LinkResolver
+  /** Um link do último arquivo não tem como ser escrito no lugar novo. */
+  lost = false
 
   constructor(
     paths: string[],
@@ -99,7 +126,11 @@ export class LinkUpdater {
     const full = /\.md$/i.test(target) ? now : now.replace(/\.md$/i, '')
     // Só o nome, quando ele basta. Quem usava o caminho completo continua com ele.
     const name = baseOf(full)
-    return !target.includes('/') && this.after.resolve(name) === now ? name : full
+    if (this.after.resolve(name) === now && (!target.includes('/') || full.includes('#'))) return name
+    // Num [[link]], o que vem depois de # é um título.
+    if (!full.includes('#')) return full
+    this.lost = true
+    return null
   }
 
   /** O novo endereço de um link Markdown, ou null se ele continua certo. */
@@ -134,26 +165,37 @@ export class LinkUpdater {
     return mapMarkdownLinks(mapWikiLinks(text, this.target), (url, angle) => this.address(url, angle, source))
   }
 
-  /** As pastas e as páginas citadas nos filtros de uma base, e os links. */
+  /** As pastas e as páginas citadas nos filtros de uma base, e os links. Só os textos que mudam são escritos de novo. */
   base(text: string) {
-    const moved = text.replace(/(inFolder\(\s*)(\\?["'])(.*?)(\2\s*\))/g, (all: string, start: string, quote: string, folder: string, end: string) => {
-      const next = movedPath(folder, this.from, this.to)
-      // Uma aspa no nome novo poderia fechar o texto antes da hora.
-      return next === folder || /["']/.test(next) ? all : start + quote + next + end
+    const doc = parseDocument(text, { uniqueKeys: false })
+    if (doc.errors.length) return text
+    const moved = (value: string) =>
+      mapWikiLinks(
+        value.replace(/(inFolder\(\s*|file\.path\s*==\s*)(["'])(.*?)\2/g, (all: string, start: string, quote: string, path: string) => {
+          const next = movedPath(path, this.from, this.to)
+          // Uma aspa no nome novo poderia fechar o texto antes da hora.
+          return next === path ? all : start + (next.includes(quote) ? JSON.stringify(next) : quote + next + quote)
+        }),
+        this.target
+      )
+    const edits: { from: number; to: number; next: string }[] = []
+    visit(doc, {
+      Scalar(_, node) {
+        if (!isScalar(node) || typeof node.value !== 'string' || !node.range) return
+        const [from, to] = node.range
+        // Um texto de várias linhas não tem aspas em volta.
+        const block = node.type?.startsWith('BLOCK')
+        const old = block ? text.slice(from, to) : node.value
+        const next = moved(old)
+        if (next !== old) edits.push({ from, to, next: block ? next : writeScalar(next, node) })
+      }
     })
-    const both = moved.replace(/(file\.path\s*==\s*)(\\?["'])(.*?)(\2)/g, (all: string, start: string, quote: string, path: string, end: string, offset: number) => {
-      // Numa condição entre aspas simples, o YAML escreve ' como ''.
-      const quoted = moved[offset - 1] === "'"
-      const old = quoted ? path.replaceAll("''", "'") : path
-      const next = movedPath(old, this.from, this.to)
-      return next === old || (quote === "'" && next.includes("'")) ? all : start + quote + (quoted ? next.replaceAll("'", "''") : next) + end
-    })
-    return mapWikiLinks(both, this.target)
+    return edits.sort((a, b) => b.from - a.from).reduce((out, { from, to, next }) => out.slice(0, from) + next + out.slice(to), text)
   }
 
   /** Muda só os trechos necessários, para manter a formatação do arquivo. */
   canvas(text: string, source: string) {
-    return text.replace(/("(file|text)"\s*:\s*)("(?:[^"\\]|\\.)*")/g, (all: string, key: string, kind: string, json: string) => {
+    return text.replace(/("(file|text|background)"\s*:\s*)("(?:[^"\\]|\\.)*")/g, (all: string, key: string, kind: string, json: string) => {
       const value: string = JSON.parse(json)
       let next = value
       if (kind === 'text') next = this.note(value, source)

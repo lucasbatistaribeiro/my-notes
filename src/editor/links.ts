@@ -3,7 +3,7 @@ import { syntaxTree } from '@codemirror/language'
 import { type EditorState, type Extension, StateEffect, StateField } from '@codemirror/state'
 import { closeHoverTooltips, type Command, EditorView, hoverTooltip, keymap, showTooltip, type TooltipView } from '@codemirror/view'
 import { domButton } from '../ui/dom'
-import { opensInApp } from '../vault/names'
+import { opensInApp, opensOutside } from '../vault/names'
 
 export interface LinkOptions {
   linkExists(target: string): boolean
@@ -47,13 +47,12 @@ export function linkAt(state: EditorState, from: number, to = from): Link | null
 
 /** O texto como aparece na página, sem as marcas. */
 const visible = (raw: string) => raw.replace(/\*+|~~|`|\\(?=[[\]])/g, '')
-const hasScheme = (text: string) => /^(https?:\/\/|mailto:|tel:)\S+$/i.test(text)
 
 function write(link: Link, text: string, target: string, exists: (target: string) => boolean): string {
   const raw = text === visible(link.raw) ? link.raw : null
-  const site = hasScheme(target) || (/^[\w-]+(\.[\w-]+)+([/?#:]\S*)?$/.test(target) && !opensInApp(target) && !exists(target))
+  const site = opensOutside(target) || (/^[\w-]+(\.[\w-]+)+([/?#:]\S*)?$/.test(target) && !opensInApp(target) && !exists(target))
   if (site || (link.kind === 'url' && target === link.target)) {
-    let url = hasScheme(target) || target === link.target ? target : `https://${target}`
+    let url = opensOutside(target) || target === link.target ? target : `https://${target}`
     if (/[\s()]/.test(url)) url = `<${url.replace(/[<>]/g, encodeURIComponent)}>`
     return `[${raw ?? (text || target).replace(/[[\]]/g, '\\$&')}](${url})`
   }
@@ -181,7 +180,7 @@ export function links(options: LinkOptions): Extension {
         const url = event.clipboardData?.getData('text/plain').trim() ?? ''
         const { from, to } = view.state.selection.main
         const raw = view.state.sliceDoc(from, to)
-        if (!hasScheme(url) || !raw.trim() || hasScheme(raw) || raw.includes('\n') || linkAt(view.state, from, to)) return false
+        if (!opensOutside(url) || !raw.trim() || opensOutside(raw) || raw.includes('\n') || linkAt(view.state, from, to)) return false
         for (let node = syntaxTree(view.state).resolveInner(from, 1); node.parent; node = node.parent) if (/Code/.test(node.name)) return false
         event.preventDefault()
         const insert = write({ from, to, kind: null, raw, target: '' }, visible(raw), url, () => false)

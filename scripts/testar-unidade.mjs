@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { load } from './carregar.mjs'
 
-const { names, order, tabs, canvas, marks, merge, files, vaultOrder, observe, fileList, lists, panelFit, texts } = await load(
+const { names, order, tabs, canvas, marks, merge, files, vaultOrder, observe, fileList, lists, panelFit, texts, links, notes, cover, annotations, table } = await load(
   {
     names: 'src/vault/names.ts',
     order: 'src/vault/order.ts',
@@ -20,7 +20,12 @@ const { names, order, tabs, canvas, marks, merge, files, vaultOrder, observe, fi
     fileList: 'src/vault/file-list.ts',
     lists: 'src/vault/property-lists.ts',
     panelFit: 'src/app/panel-fit.ts',
-    texts: 'src/vault/text.ts'
+    texts: 'src/vault/text.ts',
+    links: 'src/vault/links.ts',
+    notes: 'electron/parse-note.ts',
+    cover: 'src/vault/cover.ts',
+    annotations: 'src/vault/annotations.ts',
+    table: 'src/editor/table-text.ts'
   },
   'node'
 )
@@ -407,6 +412,68 @@ try {
   check('com 300 pares de listas ao acaso, a mudança sempre leva de uma à outra', wrong === 0, wrong)
 }
 
+// Links e código
+{
+  const { LinkResolver, LinkUpdater, wikiLinks } = links
+  const rename = (text, from = 'Alvo.md', to = 'Novo.md', paths = ['Alvo.md', 'Outra.md']) => new LinkUpdater(paths, from, to).note(text, 'Nota.md')
+  const found = (text) => [...wikiLinks(text)].join()
+  const mixed = '```um``` no meio [[Alvo]]\n\nusa ``` solto [[Alvo]]\n\n```js\n[[Alvo]]\n```\n\n~~~\n[[Alvo]]\n```\n[[Alvo]]\n~~~\n\n``a ` [[Alvo]]`` e [[Alvo]]\n\n- item\n\n  ```\n  [[Alvo]]\n  ```\n\n[[Alvo]]\n'
+  const wanted = mixed.replace('meio [[Alvo]]', 'meio [[Novo]]').replace('solto [[Alvo]]', 'solto [[Novo]]').replace('e [[Alvo]]', 'e [[Novo]]').replace(/\[\[Alvo\]\]\n$/, '[[Novo]]\n')
+  check('crases no meio de uma linha não trocam o que é código e o que é link', rename(mixed) === wanted, rename(mixed))
+  check('nem com as quebras de linha do Windows', rename(mixed.replaceAll('\n', '\r\n')) === wanted.replaceAll('\n', '\r\n'))
+  check('um bloco de código que não fecha vai até o fim', found('[[A]]\n```\n[[B]]\n') === 'A')
+  check('as tags seguem a mesma regra', same([...notes.parseNote('```x``` #uma\n\n```\n#duas\n```\n\n#três `#quatro`\n').tags], ['uma', 'três']), [...notes.parseNote('```x``` #uma\n\n```\n#duas\n```\n\n#três `#quatro`\n').tags])
+
+  const board = '{"nodes":[{"id":"g","type":"group","background":"Fotos/Mar.png","backgroundStyle":"cover","label":"Fotos/Mar.png"}]}'
+  check('renomear a imagem de fundo de um grupo muda o canvas', new LinkUpdater(['Fotos/Mar.png'], 'Fotos', 'Imagens').canvas(board, 'Q.canvas') === board.replace('"background":"Fotos', '"background":"Imagens'))
+  check('e o índice sabe que o canvas usa a imagem', notes.parseCanvasFile(board).links.has('Fotos/Mar.png'))
+
+  const mac = 'Cafe\u0301.md'
+  const resolver = new LinkResolver([mac, 'Pasta/Nota.md'])
+  check('um nome escrito no Mac é achado pelo link', 'Café'.length === 4 && resolver.resolve('Café') === mac && resolver.file('Café.md') === mac && resolver.markdown('Café.md', 'x.md') === mac)
+  const twins = new LinkResolver(['Café.md', mac])
+  check('com os dois jeitos no cofre, cada caminho leva ao seu', twins.file('Café.md') === 'Café.md' && twins.file(mac) === mac)
+  check('renomear a nota do Mac muda o link', rename('[[Café]]', mac, 'Chá.md', [mac]) === '[[Chá]]')
+
+  const sharp = (text, paths) => {
+    const updater = new LinkUpdater(paths, 'Pasta', 'C#')
+    return [updater.note(text, 'Outra.md'), updater.lost]
+  }
+  check('numa pasta com # no nome, o link fica só com o nome da nota', same(sharp('[[Pasta/Nota|x]] [[Pasta/Nota#Parte]] [a](Pasta/Nota.md)', ['Pasta/Nota.md']), ['[[Nota|x]] [[Nota#Parte]] [a](C%23/Nota.md)', false]), sharp('[[Pasta/Nota|x]] [[Pasta/Nota#Parte]] [a](Pasta/Nota.md)', ['Pasta/Nota.md']))
+  check('com outra nota de mesmo nome, ele não é estragado e o app avisa', same(sharp('[[Pasta/Nota]] [[Pasta/Só uma]]', ['Pasta/Nota.md', 'Nota.md', 'Pasta/Só uma.md']), ['[[Pasta/Nota]] [[Só uma]]', true]), sharp('[[Pasta/Nota]] [[Pasta/Só uma]]', ['Pasta/Nota.md', 'Nota.md', 'Pasta/Só uma.md']))
+}
+
+// O topo da nota: propriedades ou um título entre duas linhas divisórias
+{
+  const { frontOf, frontLength } = texts
+  const title = '---\n# Capítulo um: o começo\n---\ntexto\n'
+  check('um título entre duas linhas divisórias não é de propriedades', frontOf(title) === null && frontOf('---\nSó um texto\n---\n') === null && frontOf('---\n- a: b\n---\n') === null)
+  check('as propriedades continuam sendo', frontOf('---\na: 1\n---\nx')?.yaml === 'a: 1\n' && frontOf('\uFEFF---\r\n# nota\r\ntags:\r\n- x\r\n---\r\nx')?.length === 31 && frontOf('---\na: [1\n---')?.yaml === 'a: [1\n' && frontOf('---\n"a b": 1\n---\n') !== null, [frontOf('\uFEFF---\r\n# nota\r\ntags:\r\n- x\r\n---\r\nx')])
+  check('um bloco vazio também, sem ir até a próxima linha divisória', frontLength('---\n---\ntexto\n---\n') === 8 && frontLength('---\nsem fim') === 0)
+  const { items, body } = cover.splitNote(title)
+  check('nos cartões e na busca, o título aparece', same(items, []) && body === title && notes.parseNote(title).body === title)
+  const added = cover.changeNote(title, () => 'nota: 1\n')
+  check('e ganhar uma propriedade não o apaga', added === `---\nnota: 1\n---\n${title}`, added)
+}
+
+// Grifos e comentários com código
+{
+  const { notesOf, highlightIn, closing } = annotations
+  const comment = 'use `a == b`, não `a = b`'
+  const text = `antes \`x==y==z\` ==trecho \`i = 1\`==${closing('azul', comment, '2026-12-29 14:30').slice(2)} fim\n\n\`\`\`\n==não==\n\`\`\`\n`
+  const [note, ...rest] = notesOf(text)
+  check('um comentário com código mantém os sinais de =', !rest.length && note.comment === comment && note.text === 'trecho `i = 1`' && note.color === 'azul' && note.pos === text.indexOf('==trecho'), note)
+  check('e é o mesmo que a página lê', same({ ...highlightIn(text.slice(note.pos)), pos: note.pos }, note))
+  const second = '---\na: 1\n---\n---\nb: `c=d`\n---\n==um==\n'
+  check('um segundo bloco entre linhas divisórias não confunde as posições', same(notesOf(second).map(({ pos }) => pos), [second.indexOf('==um')]), notesOf(second))
+  check('três crases na linha não escondem os grifos seguintes', notesOf('```x``` e ==um==\n\n==dois==\n').length === 2, notesOf('```x``` e ==um==\n\n==dois==\n'))
+
+  const { toCell, fromCell } = table
+  const cell = '==a==<!--azul 2026-12-29 14:30: um<br>dois \\| três--><br>fim'
+  check('numa tabela, um comentário de duas linhas continua sendo um', toCell(cell) === '==a==<!--azul 2026-12-29 14:30: um<br>dois | três-->\nfim' && highlightIn(toCell(cell)).comment === 'um\ndois | três', toCell(cell))
+  check('e volta igual para o arquivo', fromCell(toCell(cell)) === cell, fromCell(toCell(cell)))
+}
+
 // Observar a pasta do cofre
 {
   /** Um watch de mentira: os testes dizem quando ele falha ao abrir e quando dá erro depois de aberto. */
@@ -457,8 +524,13 @@ try {
   const second = observe.observeFolder('outro', events, fakeWatch, 5)
   second.close()
   check('fechar solta a pasta', opened.at(-1).root === 'outro' && opened.at(-1).closed)
-  refusals = 1
-  check('se a pasta não abre da primeira vez, o erro é de quem pediu', (() => { try { observe.observeFolder('x', events, fakeWatch, 5); return false } catch { return true } })())
+  seen.length = 0
+  refusals = 3
+  const never = []
+  const silent = observe.observeFolder('mudo', { ...events, lost: (first) => never.push(first) }, fakeWatch, 5)
+  check('uma pasta que não pode ser observada não impede de abrir o cofre', (await until(() => never.length === 1)) && never[0] === true, never)
+  check('e continua sendo tentada', (await until(() => seen.includes('voltou'))) && opened.at(-1).root === 'mudo', seen)
+  silent.close()
 }
 
 // Uma mudança dentro das linhas que acompanha o texto em edição

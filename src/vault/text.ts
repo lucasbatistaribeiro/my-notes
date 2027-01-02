@@ -2,8 +2,21 @@
 
 const BOM = '\uFEFF'
 
-/** O tamanho do bloco de propriedades no topo da nota. */
-export const frontLength = (text: string) => /^\uFEFF?---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/.exec(text)?.[0].length ?? 0
+/** O que está entre duas linhas --- só é de propriedades se alguma linha tem um nome e dois-pontos. Senão, é um título ou um texto entre duas linhas divisórias. */
+export const isFront = (yaml: string) => !yaml.trim() || /^(?![#\s]|- )[^\n]*:(?:\s|$)/m.test(yaml)
+
+/** As propriedades no topo da nota e o tamanho do bloco, com as linhas ---. null se a nota não as tem. */
+export function frontOf(text: string): { yaml: string; length: number } | null {
+  const start = /^\uFEFF?---\r?\n/.exec(text)?.[0].length
+  if (!start) return null
+  const close = /^---[ \t]*(?:\r?\n|(?![\s\S]))/gm
+  close.lastIndex = start
+  const end = close.exec(text)
+  if (!end) return null
+  const yaml = text.slice(start, end.index)
+  return isFront(yaml) ? { yaml, length: close.lastIndex } : null
+}
+export const frontLength = (text: string) => frontOf(text)?.length ?? 0
 
 function split(raw: string) {
   const lines: string[] = []

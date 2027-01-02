@@ -533,6 +533,20 @@ async function main() {
   point('mouseMove', panel)
   check('nas propriedades não há +', await soon(async () => !(await plus())))
 
+  // Um título entre duas linhas divisórias, e links de fora
+  const lines = read('Linhas.md')
+  await open('Linhas')
+  check('um título entre duas linhas divisórias no começo aparece', await soon(() => run(`document.querySelector('.cm-content')?.textContent.includes('Entre linhas')`)))
+  const outside = []
+  require('electron').shell.openExternal = async (url) => void outside.push(url)
+  for (const target of ['mailto:ana@exemplo.com', 'tel:+5511999990000']) {
+    await waitFor(`document.querySelector('[data-target="${target}"]')`, target)
+    await run(`document.querySelector('[data-target="${target}"]').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }))`)
+  }
+  check('links de e-mail e de telefone abrem fora do app', await soon(() => outside.join() === 'mailto:ana@exemplo.com,tel:+5511999990000'), outside.join())
+  await t.saved()
+  check('e a página continua igual', read('Linhas.md') === lines)
+
   await open('Forma')
   check('rodapé com palavras e caracteres', await soon(async () => (await t.text('.size')) === '2 palavras, 13 caracteres'), await t.text('.size'))
   check('sem erros no console', t.errors.length === 0, t.errors.join(' | '))

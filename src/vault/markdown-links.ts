@@ -1,20 +1,13 @@
 /** Links no formato [texto](nota.md) e ![texto](imagem.png). */
-import { GFM, parser } from '@lezer/markdown'
-import { wikiLink } from './wiki-link'
+import { readBody } from './code'
 import { baseOf } from './names'
-import { frontLength } from './text'
-
-// O mesmo analisador do editor: só conta como link o que a página mostra como link. Código fica de fora.
-const markdown = parser.configure([GFM, wikiLink])
 
 /** Troca o endereço de cada link do texto, sem os sinais < e >. Com null, o link fica como está, byte a byte. */
 export function mapMarkdownLinks(text: string, change: (url: string, angle: boolean) => string | null): string {
   if (!text.includes('](')) return text
-  const start = frontLength(text) || (text.startsWith('\uFEFF') ? 1 : 0)
-  // O analisador só conhece "\n". As posições continuam as mesmas do arquivo.
-  const body = text.slice(start).replace(/\r\n?/g, (all) => (all.length === 2 ? ' \n' : '\n'))
+  const { start, body, tree } = readBody(text)
   const edits: { from: number; to: number; next: string }[] = []
-  markdown.parse(body).iterate({
+  tree.iterate({
     enter({ name, node }) {
       if (name !== 'Link' && name !== 'Image') return
       const marks = node.getChildren('LinkMark')

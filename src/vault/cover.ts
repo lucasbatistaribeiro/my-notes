@@ -1,6 +1,7 @@
 /** As duas imagens de uma nota: a do card, no canvas, na timeline e nas bases, e a capa, só no topo da página. */
 import { PAPERS } from './colors'
 import { addProperty, type Property, readProperties, removeProperty, setProperty } from './properties'
+import { frontOf } from './text'
 
 /** A primeira é a que o app escreve. "capa" é o nome antigo, e as outras são comuns em cofres do Obsidian. */
 const CARD_KEYS = ['imagem do card', 'capa', 'cover', 'banner']
@@ -75,20 +76,18 @@ export function setCover(yaml: string, value: string): string | null {
   return items && put(yaml, named(items, [COVER_KEY])[0], COVER_KEY, value)
 }
 
-const FRONT = /^\uFEFF?---\r?\n((?:(?!---[ \t]*\r?(?:\n|$)).*\r?\n)*)---[ \t]*(?:\r?\n|$)/
-
 /** Aplica uma mudança ao YAML de uma nota, já só com "\n". Devolve null se ela não é possível. */
 export function changeNote(text: string, change: (yaml: string) => string | null): string | null {
-  const match = FRONT.exec(text)
-  const body = match ? text.slice(match[0].length) : text
-  const yaml = change(match?.[1] ?? '')
+  const front = frontOf(text)
+  const body = front ? text.slice(front.length) : text
+  const yaml = change(front?.yaml ?? '')
   if (yaml === null) return null
   return yaml.trim() ? `---\n${yaml}---\n${body}` : body
 }
 
 /** As propriedades e o texto de uma nota. As propriedades são null se o YAML tem um erro. */
 export function splitNote(text: string): { items: Property[] | null; body: string } {
-  const match = FRONT.exec(text)
-  if (!match) return { items: [], body: text }
-  return { items: readProperties(match[1].replaceAll('\r\n', '\n')), body: text.slice(match[0].length) }
+  const front = frontOf(text)
+  if (!front) return { items: [], body: text }
+  return { items: readProperties(front.yaml.replaceAll('\r\n', '\n')), body: text.slice(front.length) }
 }

@@ -532,6 +532,30 @@ async function main() {
   check('e um apagado também', (await lists()).slice(sent + 1).join() === 'files-changed 0 1 0 0', (await lists()).slice(sent + 1).join())
   check('em toda a bateria, a lista inteira não foi mandada de novo', sent > 20 && (await lists()).every((list) => list.startsWith('files-changed')), `${sent} ${(await lists()).filter((list) => !list.startsWith('files-changed')).join()}`)
 
+  // Nomes que já estragaram um link, uma base ou um canvas
+  mkdirSync(at('Copa'))
+  const mac = 'Cafe\u0301.md'
+  const made = {
+    'Copa/Mar.png': 'imagem',
+    'Copa/Jogo.md': 'jogo\n',
+    [mac]: 'do Mac\n',
+    'Fundo.canvas': '{"nodes":[{"id":"g","type":"group","background":"Copa/Mar.png","x":0,"y":0,"width":10,"height":10}],"edges":[]}',
+    'Jogos.base': 'filters:\n  and:\n    - file.inFolder("Copa")\nviews:\n  - type: table\n    name: Tabela\n    order:\n      - file.name\n',
+    'Cita.md': '```x``` e [[Jogo]] e [[Café]]\n\n```\n[[Jogo]]\n```\n'
+  }
+  for (const [name, text] of Object.entries(made)) writeFileSync(at(name), text)
+  await soon(async () => (await call('backlinks', 'Copa/Jogo.md')).includes('Cita.md') && (await call('backlinks', 'Copa/Mar.png')).includes('Fundo.canvas'))
+  check('o link com acento leva à nota que veio do Mac', (await call('backlinks', mac)).includes('Cita.md'), JSON.stringify(await call('backlinks', mac)))
+  await call('move', 'Copa', "Copa d'água")
+  check('renomear a pasta com um apóstrofo muda a base', read('Jogos.base') === made['Jogos.base'].replace('"Copa"', `"Copa d'água"`), read('Jogos.base'))
+  check('e a imagem de fundo do grupo', read('Fundo.canvas') === made['Fundo.canvas'].replace('Copa/', "Copa d'água/"), read('Fundo.canvas'))
+  await call('move', "Copa d'água/Jogo.md", "Copa d'água/Final.md")
+  check('crases no meio da linha não escondem o link', read('Cita.md') === made['Cita.md'].replace('[[Jogo]]', '[[Final]]'), read('Cita.md'))
+  await open('Cita')
+  await waitFor(`document.querySelector('[data-target="Café"]')`, 'link')
+  await run(`document.querySelector('[data-target="Café"]').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }))`)
+  check('clicar nele abre a nota, sem criar outra', (await soon(() => run(`document.querySelector('.cm-content')?.textContent.includes('do Mac')`))) && readdirSync(vault).filter((name) => name.normalize('NFC') === 'Café.md').length === 1, readdirSync(vault).join())
+
   check('sem erros no console', t.errors.length === 0, t.errors.join(' | '))
   const temporary = () => readdirSync(vault, { recursive: true }).some((f) => f.endsWith('.tmp'))
   check('sem temporários', await soon(() => !temporary()))

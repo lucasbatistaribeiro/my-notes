@@ -5,6 +5,7 @@ import type { SyntaxNodeRef } from '@lezer/common'
 import { highlightIn } from '../vault/annotations'
 import { isBase } from '../vault/names'
 import { plainText } from '../vault/outline'
+import { isFront } from '../vault/text'
 import { svg } from '../ui/dom'
 import { cleanUrl } from './links'
 import type { PageMode } from './lock'
@@ -174,9 +175,10 @@ const ruleLine = line('lp-rule')
 export function frontmatterEnd(state: EditorState): number {
   if (state.doc.line(1).text !== '---') return 0
   const last = Math.min(state.doc.lines, 300)
+  const first = state.doc.line(1).to + 1
   for (let i = 2; i <= last; i++) {
     const current = state.doc.line(i)
-    if (/^---[ \t]*$/.test(current.text)) return current.to
+    if (/^---[ \t]*$/.test(current.text)) return isFront(state.doc.sliceString(first, current.from)) ? current.to : 0
   }
   return 0
 }

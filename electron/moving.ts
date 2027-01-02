@@ -103,13 +103,16 @@ async function updateLinks(root: string, path: string, source: string, updater: 
   const file = await resolveInVault(root, path)
   for (let attempt = 0; attempt < 5; attempt++) {
     const { text, hash } = await readText(file)
+    updater.lost = false
     const next = isBoard(path) ? updater.canvas(text, source) : isBase(path) ? updater.base(text) : updater.note(text, source)
-    if (next === text) return false
+    const { lost } = updater
+    if (next === text && !lost) return false
     // Se outro programa gravou enquanto isso, lê de novo.
-    const result = await writeText(file, next, hash)
+    const result = next === text ? { ok: true as const, hash } : await writeText(file, next, hash)
     if (!result.ok) continue
     // Logo em seguida, e não no fim: quem está escrevendo nesta nota junta a mudança ao texto dela.
-    emit({ type: 'relinked', path, from: hash, to: result.hash })
+    if (next !== text) emit({ type: 'relinked', path, from: hash, to: result.hash })
+    if (lost) throw new Error('Um link não tem como ser escrito no lugar novo')
     return true
   }
   throw new Error('O arquivo não para de mudar')

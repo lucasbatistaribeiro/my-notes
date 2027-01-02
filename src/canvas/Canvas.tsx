@@ -31,7 +31,7 @@ import { type EditorTools, ToolsContext } from '../editor/NoteCard'
 import { CheckSetting } from '../ui/Setting'
 import { pickFiles } from '../editor/attachments'
 import { type FileEntry, platform } from '../platform'
-import { canOpen, folderOf, isImage, isNote, joinPath, nameProblem, opensInApp } from '../vault/names'
+import { canOpen, folderOf, isImage, isNote, joinPath, nameProblem, opensInApp, opensOutside } from '../vault/names'
 import type { OpenFile } from '../ui/open-file'
 import { isButtonClick, isFor, type KeyArea, useScreenKeys } from '../ui/use-screen-keys'
 import { CanvasDoc } from './canvas-doc'
@@ -946,7 +946,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
               const link = (event.target as HTMLElement).closest<HTMLAnchorElement>('.card-body a[href]')
               if (!link) return
               event.preventDefault()
-              if (/^https?:/i.test(link.href)) window.open(link.href)
+              if (opensOutside(link.href)) window.open(link.href)
             }}
             onDragOver={(event) => {
               if (!event.dataTransfer.types.includes(DRAG) && !event.dataTransfer.types.includes('Files')) return
