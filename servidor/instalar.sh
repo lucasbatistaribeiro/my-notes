@@ -7,6 +7,8 @@
 set -euo pipefail
 
 PASTA=/opt/my-notes
+# Existe enquanto uma troca de senha não termina.
+TROCA=$PASTA/troca-de-senha
 # Só para testes, sem um endereço de verdade: MY_NOTES_CERTIFICADO=interno
 CERTIFICADO=${MY_NOTES_CERTIFICADO:-}
 
@@ -296,34 +298,59 @@ gravar_usuario() {
   confere_codigo "$(couch PUT "$caminho" "{${rev:+\"_rev\":\"$rev\",}\"name\":\"$APP_USUARIO\",\"password\":\"$APP_SENHA\",\"roles\":[],\"type\":\"user\"}")" 'o usuário do app'
 }
 
-bancos() { couch_le /_all_dbs | grep -oE '"(my_notes|vault_[0-9a-f-]+)"' | tr -d '"' || true; }
+# Sem resposta, para tudo: uma lista vazia por engano deixaria os cofres sem ninguém.
+bancos() {
+  local todos
+  todos=$(couch_le /_all_dbs) || parar 'o CouchDB não disse quais cofres tem. Rode o comando de novo.'
+  grep -oE '"(my_notes|vault_[0-9a-f-]+)"' <<<"$todos" | tr -d '"' || true
+}
 
 # O usuário atual passa a abrir tudo o que o antigo abria, e o antigo deixa de existir.
+# Primeiro os dois entram em tudo, e só depois o antigo sai: parar em qualquer ponto não deixa um cofre sem ninguém.
 trocar_usuario() {
-  local antigo=$1 lista banco regras rev
+  local antigo=$1 lista banco regras rev velho novo
   gravar_usuario
   [ "$antigo" != "$APP_USUARIO" ] || return 0
+  velho="\"$antigo\"" novo="\"$APP_USUARIO\""
   lista=$(bancos)
   for banco in $lista; do
     regras=$(couch_le "/$banco/_security")
-    [[ "$regras" == *"\"$antigo\""* ]] || continue
-    confere_codigo "$(couch PUT "/$banco/_security" "${regras/"\"$antigo\""/"\"$APP_USUARIO\""}")" "o acesso a $banco"
+    [[ "$regras" == *"$velho"* && "$regras" != *"$novo"* ]] || continue
+    confere_codigo "$(couch PUT "/$banco/_security" "${regras/"$velho"/"$velho,$novo"}")" "o acesso a $banco"
   done
-  # Só agora: se algo falhou antes, os aparelhos continuam entrando com o usuário antigo.
   gravar_senhas
-  rev=$(couch_le "/_users/org.couchdb.user:$antigo" 2>/dev/null | revisao || true)
-  [ -z "$rev" ] || confere_codigo "$(couch DELETE "/_users/org.couchdb.user:$antigo?rev=$rev")" 'tirar o usuário antigo'
+  for banco in $lista; do
+    regras=$(couch_le "/$banco/_security")
+    [[ "$regras" == *"$velho,"* ]] || continue
+    confere_codigo "$(couch PUT "/$banco/_security" "${regras/"$velho,"/}")" "o acesso a $banco"
+  done
+  [ "$(couch GET "/_users/org.couchdb.user:$antigo")" != 404 ] || return 0
+  rev=$(couch_le "/_users/org.couchdb.user:$antigo" | revisao)
+  confere_codigo "$(couch DELETE "/_users/org.couchdb.user:$antigo?rev=$rev")" 'tirar o usuário antigo'
 }
 
 trocar_senha() {
   precisa_do_servidor
   etapa 'Trocando o usuário e a senha do app'
   cd "$PASTA"
-  local antigo=$APP_USUARIO
-  # O nome muda junto: o aparelho perdido continua tentando, e as senhas erradas dele bloqueariam os outros.
-  APP_USUARIO=notas-$(sorteio 4)
-  APP_SENHA=$(sorteio 16)
+  local antigo=$APP_USUARIO novo_usuario='' nova_senha=''
+  if [ -f "$TROCA" ]; then
+    # Uma troca parou no meio: termina a mesma, para o usuário dela não ficar esquecido com acesso.
+    printf 'Terminando uma troca que parou no meio. Se outro aparelho foi perdido depois dela, rode o comando mais uma vez.\n'
+    { read -r antigo && read -r novo_usuario && read -r nova_senha; } <"$TROCA" || parar "não entendi $TROCA."
+  else
+    # O nome muda junto: o aparelho perdido continua tentando, e as senhas erradas dele bloqueariam os outros.
+    novo_usuario=notas-$(sorteio 4) nova_senha=$(sorteio 16)
+    (
+      umask 077
+      printf '%s\n' "$antigo" "$novo_usuario" "$nova_senha" >"$TROCA.novo"
+      chmod 600 "$TROCA.novo"
+      mv "$TROCA.novo" "$TROCA"
+    )
+  fi
+  APP_USUARIO=$novo_usuario APP_SENHA=$nova_senha
   trocar_usuario "$antigo"
+  rm -f "$TROCA"
   mostrar
   printf '\nEm cada aparelho que continua com você: Configurações, Sincronização, Mudar. O que foi perdido não entra mais.\n'
   printf 'As notas que já estavam nele continuam lá.\n'
