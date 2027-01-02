@@ -37,6 +37,10 @@ export class SyncError extends Error {
 export const SCHEMA = 1
 export const ATTACHMENT = 'conteudo'
 const TIMEOUT = 60_000
+/** Numa internet lenta, um anexo leva bem mais que um minuto. Depois disso, é melhor começar de novo. */
+const LONGEST = 60 * 60_000
+/** Daqui para cima, o envio pode demorar. */
+const LARGE = 256 * 1024
 
 interface ChangesPage {
   results: { id: string; doc: RemoteFile }[]
@@ -52,7 +56,8 @@ export class Couch {
   constructor(
     private readonly url: string,
     user: string,
-    password: string
+    password: string,
+    private readonly timeout = TIMEOUT
   ) {
     const { protocol, hostname } = new URL(url)
     if (protocol !== 'https:' && !isLocal(hostname)) {
@@ -66,18 +71,19 @@ export class Couch {
   async send<T>(
     method: string,
     path: string,
-    options: { body?: unknown; signal?: AbortSignal; read?: 'json' | 'bytes'; accept?: number[] } = {}
+    options: { body?: unknown; signal?: AbortSignal; read?: 'json' | 'bytes'; accept?: number[]; large?: boolean } = {}
   ): Promise<{ status: number; body: T }> {
     const { body, signal, read = 'json', accept = [] } = options
-    const timeout = AbortSignal.timeout(TIMEOUT)
+    const sent = body === undefined ? undefined : JSON.stringify(body)
+    const limit = this.limit(options.large || read === 'bytes' || (sent?.length ?? 0) > LARGE)
     let response: Response
     let result: unknown
     try {
       response = await fetch(this.url + path, {
         method,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: sent,
         headers: { authorization: this.authorization, 'content-type': 'application/json' },
-        signal: signal ? AbortSignal.any([signal, timeout]) : timeout
+        signal: signal ? AbortSignal.any([signal, limit.signal]) : limit.signal
       })
       // Um servidor intermediário pode responder um erro que não é JSON.
       if (response.ok && read === 'bytes') result = await response.arrayBuffer()
@@ -92,11 +98,40 @@ export class Couch {
     } catch (error) {
       if (signal?.aborted) throw error
       throw new SyncError('offline', `Sem conexão com o servidor (${error instanceof Error ? error.message : error})`)
+    } finally {
+      limit.done()
     }
     if (response.ok || accept.includes(response.status)) return { status: response.status, body: result as T }
     if (response.status === 401 || response.status === 403) throw new SyncError('auth', 'O servidor recusou o usuário ou a senha')
     const reason = (result as { reason?: string } | undefined)?.reason ?? ''
     throw new SyncError(response.status >= 500 ? 'offline' : 'server', `O servidor respondeu ${response.status} ${reason}`.trim())
+  }
+
+  /** Quanto esperar por um pedido. Um grande continua enquanto o servidor ainda responder a outros, por mais lenta que seja a internet. */
+  private limit(large: boolean) {
+    const control = new AbortController()
+    const from = Date.now()
+    let finished = false
+    const check = async () => {
+      const alive = large && Date.now() - from < LONGEST && (await this.answers())
+      if (finished) return
+      if (alive) timer = setTimeout(check, this.timeout)
+      else control.abort(new DOMException('o servidor demorou demais', 'TimeoutError'))
+    }
+    let timer = setTimeout(check, this.timeout)
+    return { signal: control.signal, done: () => ((finished = true), clearTimeout(timer)) }
+  }
+
+  private answers(): Promise<boolean> {
+    return fetch(`${this.url}/vault`, { headers: { authorization: this.authorization }, signal: AbortSignal.timeout(this.timeout) }).then(
+      (response) => response.arrayBuffer().then(() => true),
+      () => false
+    ).catch(() => false)
+  }
+
+  /** Falso se o servidor não conhece uma versão que já teve: ele voltou no tempo. */
+  async knows(id: string, rev: string): Promise<boolean> {
+    return !(id in (await this.send<Record<string, unknown>>('POST', '/_revs_diff', { body: { [id]: [rev] } })).body)
   }
 
   /** Identifica o banco. Se ele for recriado, o que o aparelho sabia deixa de valer. Para antes de tudo se o formato for de um app mais novo. */
@@ -128,7 +163,7 @@ export class Couch {
   }
 
   async changes(since: string, limit: number): Promise<ChangesPage> {
-    return (await this.send<ChangesPage>('GET', `/_changes?include_docs=true&limit=${limit}&since=${encodeURIComponent(since)}`)).body
+    return (await this.send<ChangesPage>('GET', `/_changes?include_docs=true&limit=${limit}&since=${encodeURIComponent(since)}`, { large: true })).body
   }
 
   /** Espera a próxima mudança por até 50 segundos. */

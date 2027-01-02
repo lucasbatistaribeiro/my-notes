@@ -9,6 +9,8 @@ export interface Row {
   path: string
   /** Onde ele estava na última sincronização. */
   remotePath: string
+  /** O caminho daqui quando ele só difere do de lá em maiúsculas ou acentos, e isso não deve ser enviado. Vazio: não é o caso. */
+  kept: string
   /** Vazio enquanto o servidor não confirmou a criação. */
   rev: string
   /** Hash e conteúdo da última versão em comum com o servidor. */
@@ -27,10 +29,11 @@ export interface Row {
 /** Cada sistema trata maiúsculas e acentos de um jeito. A comparação ignora isso. */
 export const keyOf = (path: string) => path.normalize('NFC').toLowerCase()
 
-const COLUMNS = 'id, path, remotePath, rev, hash, base, size, ctime, created, sentHash, sentBase'
+const COLUMNS = 'id, path, remotePath, kept, rev, hash, base, size, ctime, created, sentHash, sentBase'
 const LIGHT = COLUMNS.replace('base,', 'NULL AS base,').replace('sentBase', 'NULL AS sentBase')
 
-type MetaKey = 'instance' | 'seq' | `config:${string}`
+/** last: a última versão vista no servidor. asked: os arquivos que sumiram e esperam uma resposta. waiting: os que outro programa não deixou gravar. */
+type MetaKey = 'instance' | 'seq' | 'last' | 'asked' | 'waiting' | `config:${string}`
 
 export class SyncState {
   private readonly db: Database.Database
@@ -45,7 +48,7 @@ export class SyncState {
       CREATE TABLE IF NOT EXISTS files (
         id TEXT PRIMARY KEY, key TEXT UNIQUE NOT NULL, path TEXT NOT NULL, remotePath TEXT NOT NULL,
         rev TEXT NOT NULL, hash TEXT NOT NULL, base BLOB, size INTEGER NOT NULL, ctime REAL NOT NULL,
-        created REAL NOT NULL DEFAULT 0,
+        created REAL NOT NULL DEFAULT 0, kept TEXT NOT NULL DEFAULT '',
         sentHash TEXT NOT NULL, sentBase BLOB
       );
       CREATE TABLE IF NOT EXISTS writes (
@@ -58,6 +61,7 @@ export class SyncState {
     // Antes guardava a data de modificação. Com o valor antigo, cada arquivo é lido de novo uma vez.
     if (this.has('files', 'mtime')) this.db.exec('ALTER TABLE files RENAME COLUMN mtime TO ctime')
     for (const table of ['files', 'writes']) if (!this.has(table, 'created')) this.db.exec(`ALTER TABLE ${table} ADD COLUMN created REAL NOT NULL DEFAULT 0`)
+    if (!this.has('files', 'kept')) this.db.exec("ALTER TABLE files ADD COLUMN kept TEXT NOT NULL DEFAULT ''")
   }
 
   private has(table: string, column: string) {
@@ -94,8 +98,8 @@ export class SyncState {
   save(row: Row) {
     this
       .prepare(
-        `INSERT INTO files (${COLUMNS}, key) VALUES (@id, @path, @remotePath, @rev, @hash, @base, @size, @ctime, @created, @sentHash, @sentBase, @key)
-         ON CONFLICT (id) DO UPDATE SET path = @path, remotePath = @remotePath, rev = @rev, hash = @hash, base = @base,
+        `INSERT INTO files (${COLUMNS}, key) VALUES (@id, @path, @remotePath, @kept, @rev, @hash, @base, @size, @ctime, @created, @sentHash, @sentBase, @key)
+         ON CONFLICT (id) DO UPDATE SET path = @path, remotePath = @remotePath, kept = @kept, rev = @rev, hash = @hash, base = @base,
            size = @size, ctime = @ctime, created = @created, sentHash = @sentHash, sentBase = @sentBase, key = @key`
       )
       .run({ ...row, key: keyOf(row.path) })
@@ -113,8 +117,8 @@ export class SyncState {
   }
 
   unfinishedWrites(): { row: Row; disk: string }[] {
-    const all = this.prepare('SELECT * FROM writes').all() as (Omit<Row, 'ctime' | 'sentHash' | 'sentBase'> & { disk: string })[]
-    return all.map(({ disk, ...row }) => ({ disk, row: { ...row, ctime: 0, sentHash: '', sentBase: null } }))
+    const all = this.prepare('SELECT * FROM writes').all() as (Omit<Row, 'kept' | 'ctime' | 'sentHash' | 'sentBase'> & { disk: string })[]
+    return all.map(({ disk, ...row }) => ({ disk, row: { ...row, kept: '', ctime: 0, sentHash: '', sentBase: null } }))
   }
 
   forgetWrite(id: string) {
@@ -123,6 +127,19 @@ export class SyncState {
 
   move(id: string, path: string) {
     this.prepare('UPDATE files SET path = ?, key = ? WHERE id = ?').run(path, keyOf(path), id)
+  }
+
+  /** Uma pasta mudou só de maiúsculas ou acentos, a pedido de outro aparelho. O que já estava em dia continua em dia. */
+  recase(from: string, to: string) {
+    const rows = this.prepare('SELECT id, path, remotePath, kept FROM files').all() as Pick<Row, 'id' | 'path' | 'remotePath' | 'kept'>[]
+    this.transaction(() => {
+      for (const { id, path, remotePath, kept } of rows) {
+        if (!path.startsWith(`${from}/`)) continue
+        const next = to + path.slice(from.length)
+        const settled = path === remotePath || path === kept
+        this.prepare('UPDATE files SET path = ?, kept = ? WHERE id = ?').run(next, settled && next !== remotePath ? next : '', id)
+      }
+    })
   }
 
   /** O arquivo foi tocado, mas o conteúdo é o mesmo. */

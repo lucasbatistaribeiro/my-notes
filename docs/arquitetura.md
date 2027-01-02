@@ -290,8 +290,8 @@ O comando `servidor/instalar.sh` prepara uma VPS com Ubuntu ou Debian.
 - **Dois usuários**, com nome e senha sorteados: o administrador, que cria os cofres, e o do app, que só lê e grava os que foram liberados para ele. O nome é sorteado porque o CouchDB bloqueia um usuário depois de várias senhas erradas.
 - **Rodar de novo** atualiza tudo e mantém `.env`, onde ficam as senhas.
 - **Cópia de segurança:** `instalar.sh copiar` para o banco por alguns segundos e guarda os cofres e as senhas num arquivo. Ele precisa ser baixado para fora da VPS e guardado com cuidado, porque nada nele é cifrado.
-- **Voltar uma cópia:** `instalar.sh voltar <arquivo>` troca os cofres do servidor pelos da cópia, na mesma VPS ou numa nova. Cada cofre ganha outro `instance`, e por isso os aparelhos comparam tudo de novo em vez de trocar as notas novas pelas antigas. O que mudou depois da cópia fica, e um mesmo arquivo com dois textos vira uma cópia de conflito. Um arquivo apagado depois da cópia volta. Se algo falhar no meio, o servidor volta ao que era.
-- **Aparelho perdido:** `instalar.sh trocar-senha` cria outro usuário do app, com acesso aos mesmos cofres, e tira o antigo. O nome também muda, porque as tentativas do aparelho perdido com a senha errada bloqueariam os outros. Depois, cada aparelho precisa ser conectado de novo. As notas que já estavam no aparelho perdido continuam nele.
+- **Voltar uma cópia:** `instalar.sh voltar <arquivo>` troca os cofres do servidor pelos da cópia, na mesma VPS ou numa nova. Cada cofre ganha outro `instance`, e por isso os aparelhos comparam tudo de novo em vez de trocar as notas novas pelas antigas. Uma cópia da máquina inteira, devolvida pelo painel da VPS, não muda o `instance`. Mesmo assim o aparelho percebe, porque a cada rodada pergunta se o servidor ainda conhece a última versão que viu. O que mudou depois da cópia fica, e um mesmo arquivo com dois textos vira uma cópia de conflito. Um arquivo apagado depois da cópia volta. Se algo falhar no meio, o servidor volta ao que era.
+- **Aparelho perdido:** `instalar.sh trocar-senha` cria outro usuário do app, com acesso aos mesmos cofres, e tira o antigo. O nome também muda, porque as tentativas do aparelho perdido com a senha errada bloqueariam os outros. Os dois usuários abrem tudo até a troca terminar, e só então o antigo sai. Se o comando parar no meio, rodá-lo de novo termina a mesma troca. Depois, cada aparelho precisa ser conectado de novo. As notas que já estavam no aparelho perdido continuam nele.
 - **Teste:** `servidor/testar.sh` instala de verdade numa máquina descartável do GitHub Actions, com e sem o Docker já instalado, sempre que a pasta `servidor` muda. O certificado do teste é interno. O da Let's Encrypt só é pedido numa VPS real.
 
 ### Cofres na nuvem
@@ -300,7 +300,7 @@ O comando `servidor/instalar.sh` prepara uma VPS com Ubuntu ou Debian.
 - **Colocar na nuvem:** só um administrador do CouchDB cria bancos. O app pede a senha dele, usa uma vez e não guarda. Depois, libera o banco para o usuário comum.
 - **Baixar:** o cofre vai para a pasta dos cofres e só aparece na barra quando chega inteiro. Aberto antes, cada arquivo que chegasse iria para o topo da árvore. Se o app fechar no meio, o download continua na próxima vez.
 - **Deixar de sincronizar:** apaga só a ligação e o estado guardado no aparelho. Os arquivos ficam nos dois lados. Para voltar, é preciso baixar o cofre de novo.
-- A ligação entre a pasta e o cofre do servidor fica em `nuvem.json`, na pasta de dados do app, e acompanha o cofre renomeado pelo app. Uma pasta movida por fora vira um cofre local.
+- A ligação entre a pasta e o cofre do servidor fica em `nuvem.json`, na pasta de dados do app, e acompanha o cofre renomeado pelo app. Uma pasta movida por fora vira um cofre local. Uma pasta apagada por fora deixa o cofre livre para ser baixado de novo, e um cofre novo com o mesmo nome não herda a ligação.
 
 ### O que fica no banco
 
@@ -352,13 +352,14 @@ O motor fala com o CouchDB por HTTP, com `fetch`, sem o PouchDB: a pasta e o SQL
 
 ### Proteções
 
-- Se o cofre inteiro sumir da pasta, de qualquer tamanho, ou mais da metade dos arquivos (e mais de 20), nada é apagado no servidor sem confirmação. O cofre inteiro é conferido antes de receber, para um arquivo que chega não esconder o sumiço. O app avisa e oferece trazer tudo de volta ou apagar lá também. A confirmação vale só para a quantidade mostrada.
+- Se o cofre inteiro sumir da pasta, de qualquer tamanho, ou mais da metade dos arquivos (e mais de 20), nada é apagado no servidor sem confirmação. O cofre inteiro é conferido antes de receber, para um arquivo que chega não esconder o sumiço. O app avisa e oferece trazer tudo de volta ou apagar lá também. A confirmação vale só para os arquivos da pergunta. Sem resposta, ela continua valendo, mesmo que alguns voltem ou o app reabra.
 - O `schemaVersion` é conferido a cada rodada. Se for maior que o `SCHEMA` de `src/sync/couch.ts`, o app para antes de ler ou gravar qualquer arquivo e pede a atualização. Ele sobe quando uma versão antiga do app não puder mais gravar no mesmo servidor.
 - Se a pasta do cofre não for encontrada ou não puder ser lida, a sincronização para.
 - O que foi apagado em outro aparelho vai para a lixeira.
 - Um caminho recebido do servidor nunca é gravado fora do cofre nem em pastas com ponto.
 - Antes de gravar na pasta o que chegou, o aparelho anota no estado o que vai gravar. Se o app cair no meio, ele reconhece o arquivo ao voltar e não o confunde com uma edição feita ali.
-
+- Um arquivo que outro programa prendeu, como uma planilha aberta no Excel, fica para depois, e os outros seguem. O app tenta de novo sozinho.
+- Um pedido grande continua enquanto o servidor responder a outros, por mais lenta que seja a internet. Os anexos de mais de 1 MB vão depois das notas.
 - Os arquivos que ficam de fora aparecem com o motivo em Configurações, Sincronização.
 
 ### Conflitos
@@ -373,6 +374,10 @@ Acontecem quando o mesmo arquivo muda em dois aparelhos antes de sincronizar.
 | Imagem ou outro binário | Mantém a mais recente e salva a outra como cópia |
 | Dois arquivos novos com o mesmo caminho | Mantém os dois e renomeia um deles |
 | Apagado num aparelho e editado no outro | O arquivo editado volta |
+| Arquivo num aparelho com o nome de uma pasta do outro | A pasta fica, e o arquivo muda de nome |
+| Pastas que só diferem nas maiúsculas ou nos acentos, como `Projetos` e `projetos` | Cada aparelho mantém a sua, com os mesmos arquivos. Renomear a pasta de propósito chega aos outros |
+| O mesmo nome com o acento gravado de dois jeitos, como fazem o Windows e o Mac | É tratado como o mesmo nome: os dois textos ficam, e um vira cópia |
+| Renomeado por fora para um nome longo demais | Nos outros aparelhos, continua com o nome de antes, e as edições seguem chegando |
 
 As cópias aparecem em Configurações, Sincronização, e são reconhecidas pelo nome. Dá para abrir, descartar ou usar a cópia no lugar do arquivo. Nos dois últimos casos, a versão que sai vai para a lixeira.
 
