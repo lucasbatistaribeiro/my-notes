@@ -41,7 +41,7 @@ async function bringVault(value: unknown, move: boolean) {
   try {
     return await withFolder(from, async () => {
       const result = await bringFolder(from, home.path, move, (path) => shell.trashItem(path), (done, total) => emit({ type: 'bringing', done, total }), control.signal)
-      moveLink(from, result.path)
+      await moveLink(from, result.path)
       await vaultBrought(from, result.path)
       return result
     })
@@ -91,7 +91,7 @@ export function handleVaults() {
     const open = openedVault()?.root === known
     const to = await withFolder(known, async () => {
       const to = await renameVault(known, name)
-      moveLink(known, to)
+      await moveLink(known, to)
       return to
     })
     return open ? openVault(to) : to
@@ -153,7 +153,14 @@ export function handleVaults() {
     })
     return result.canceled ? null : setVaultsHome(result.filePaths[0], create === true)
   })
-  ipcMain.handle('vault:create', (_, name: unknown) => switchVault(async () => openNow(await createVault(name))))
+  ipcMain.handle('vault:create', (_, name: unknown) => 
+    switchVault(async () => {
+      const path = await createVault(name)
+      // Um cofre com esse nome pode ter sido apagado por fora. O novo não continua a sincronização dele.
+      await dropLink(path)
+      return openNow(path)
+    })
+  )
   ipcMain.handle('vault:show', async () => {
     const problem = await shell.openPath(currentVault().root)
     if (problem) throw new Error(problem)

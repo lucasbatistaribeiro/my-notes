@@ -5,6 +5,7 @@ import { connectServer, forgetServer, syncServer, testServer } from '../server'
 import { currentVault, openedVault } from '../session'
 import type { SyncRequest } from '../sync'
 import { connectSync, serverChanged, stopSync } from '../vault-sync'
+import { isFolder } from '../vaults'
 import { emit } from '../window'
 
 export function handleCloud() {
@@ -39,7 +40,15 @@ export function handleCloud() {
     sync.postMessage((typeof erase === 'number' && erase > 0 ? { type: 'delete', count: erase } : { type: 'restore' }) satisfies SyncRequest)
   })
   ipcMain.handle('cloud:download', async (_, id: unknown) => {
-    await downloadVault(id)
+    // A pasta do cofre aberto pode ter sido apagada por fora. Ele precisa soltar a ligação para ser baixado de novo.
+    const open = openedVault()
+    const lost = !!open && !(await isFolder(open.root))
+    if (lost) await stopSync()
+    try {
+      await downloadVault(id)
+    } finally {
+      if (lost) await connectSync()
+    }
     emit({ type: 'cloud' })
   })
   ipcMain.handle('cloud:cancel', async (_, id: unknown) => {

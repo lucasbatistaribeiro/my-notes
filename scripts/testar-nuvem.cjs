@@ -177,6 +177,18 @@ async function main() {
   await second.syncOnce()
   check('desligado, nada mais vai, e os dois lados continuam com os arquivos', readFileSync(join(mirror, 'Nota.md'), 'utf8') === 'sem servidor\n' && names(vault).length === names(mirror).length)
   check('e a cópia do texto guardada pelo app sai do computador', states() === before - 1, `${before} ${states()}`)
+  // A pasta de um cofre apagada no Explorador, com ele aberto e sincronizando.
+  await run(`window.mynotes.openVault(${q(renamed)})`)
+  await passes(async () => (await run(`window.mynotes.cloudState()`)).vault?.name === 'Férias', 'aberto')
+  await run(`window.mynotes.openVault(${q(vault)})`)
+  rmSync(renamed, { recursive: true, maxRetries: 10, retryDelay: 200 })
+  check('apagado por fora, o cofre aparece só no servidor', (await run(`window.mynotes.cloudVaults()`)).find(({ id }) => id === trip.id).here === false)
+  // Com o mesmo nome do que foi apagado.
+  await run(`window.mynotes.createVault('Férias')`)
+  check('um cofre novo com o nome dele não herda a sincronização', (await run(`window.mynotes.cloudState()`)).vault.cloud === false, await run(`window.mynotes.cloudState()`))
+  await run(`window.mynotes.openVault(${q(vault)})`)
+  await run(`window.mynotes.downloadVault(${q(trip.id)})`)
+  check('e ele pode ser baixado de novo', await passes(() => existsSync(trips) && names(trips).join() === names(other).join(), 'baixar de novo', 20_000), existsSync(trips) && names(trips).length)
   check('sem erros no console', errors.filter((e) => !/ERR_/.test(e)).length === 0, errors.join(' | '))
   await engine.stop()
   await second.stop()

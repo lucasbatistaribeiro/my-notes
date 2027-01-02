@@ -44,8 +44,9 @@ function save(list: Link[]) {
 const linkOf = (path: string) => links().find((link) => same(link.path, path))
 const stateFile = (link: Link) => join(app.getPath('userData'), 'sincronizacao', `${link.state}.db`)
 
-/** O cofre mudou de pasta pelo app. */
-export function moveLink(from: string, to: string) {
+/** O cofre mudou de pasta pelo app. Uma ligação que sobrou no lugar novo era de um cofre apagado por fora. */
+export async function moveLink(from: string, to: string) {
+  if (!same(from, to)) await dropLink(to)
   if (linkOf(from)) save(links().map((link) => (same(link.path, from) ? { ...link, path: to } : link)))
 }
 
@@ -106,8 +107,8 @@ export async function cloudState(open: string | null): Promise<CloudState> {
 
 export async function cloudVaults(): Promise<CloudVault[]> {
   const found = await remoteVaults(await login())
-  const mine = links()
-  return found.map(({ id, name }) => ({ id, name, here: mine.some((link) => link.id === id) }))
+  const mine = await Promise.all(links().map(async (link) => ({ id: link.id, here: await isFolder(link.path) })))
+  return found.map(({ id, name }) => ({ id, name, here: mine.some((link) => link.id === id && link.here) }))
 }
 
 /** Cria no servidor o lugar de um cofre daqui. Os arquivos vão depois, pela sincronização. */
@@ -188,13 +189,17 @@ export function downloadVault(id: unknown): Promise<void> {
     const server = await login()
     const remote = (await remoteVaults(server)).find((vault) => vault.id === id)
     if (!remote) throw new Error('Esse cofre não está mais no servidor.')
-    if (links().some((link) => link.id === id)) throw new Error('Esse cofre já está neste computador.')
     const home = await vaultsHome()
     if (!home?.available) throw new Error('Escolha primeiro onde fica a pasta dos cofres.')
+    const old = links().find((link) => link.id === id)
+    if (old && (await isFolder(old.path))) throw new Error('Esse cofre já está neste computador.')
+    // A pasta dele foi apagada ou movida por fora do app.
+    if (old) await abandon(old)
     const wanted = fileNameProblem(remote.name) ? 'Cofre' : remote.name
     let name = wanted
     for (let n = 2; await isFolder(join(home.path, name)); n++) name = `${wanted} ${n}`
     const path = await createVault(name)
+    await dropLink(path)
     const link: Link = { path, id: remote.id, name: remote.name, url: server.url, state: randomUUID(), ready: false }
     save([...links(), link])
     await run(link)
@@ -203,13 +208,18 @@ export function downloadVault(id: unknown): Promise<void> {
   return result
 }
 
-/** Desiste de um download. O que já chegou vai para a Lixeira do Windows. */
-export async function cancelDownload(id: unknown) {
-  const link = links().find((other) => other.id === id && !other.ready)
-  if (!link) return
+/** Esquece a ligação e para o download, se houver um. */
+async function abandon(link: Link) {
   const current = downloads.get(link.id)
   downloads.delete(link.id)
   if (current) await stopProcess(current.process)
   await dropLink(link.path)
+}
+
+/** Desiste de um download. O que já chegou vai para a Lixeira do Windows. */
+export async function cancelDownload(id: unknown) {
+  const link = links().find((other) => other.id === id && !other.ready)
+  if (!link) return
+  await abandon(link)
   if (await isFolder(link.path)) await patiently(() => shell.trashItem(link.path))
 }
